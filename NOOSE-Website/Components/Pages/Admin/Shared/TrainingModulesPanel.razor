@@ -1,217 +1,133 @@
+@inherits SettingsSection
 @inject ITrainingModuleService ModuleService
 @inject IProbationService ProbationService
-@inject IDialogService DialogService
-@inject ISnackbar Snackbar
+@inject IMentionService Mentions
 
-
-<MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2" Class="mb-4">
-    <MudSpacer />
-    <AuthorizeView Policy="@Policies.Leadership">
-        <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add" OnClick="NewAsync">
-            Neues Modul
-        </MudButton>
-    </AuthorizeView>
-</MudStack>
-<MudText Typo="Typo.body2" Class="mud-text-secondary mb-6">
-    Module sind kleine Schulungen, die Agenten absolvieren können. Hier werden sie zentral verwaltet (anlegen,
-    bearbeiten, aktivieren, löschen). Aktive Module lassen sich anschließend in der Personalakte eines Agenten
-    als abgeschlossen markieren. Beim Löschen verschwindet das Modul samt aller Abschlüsse aus den Akten.
-    Pflichtmodule bilden den Einarbeitungsplan, der bei jeder Freigabe eines neuen Agenten entsteht.
-</MudText>
-
-<MudPaper Class="pa-4 mb-6" Elevation="1">
-    <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="3" Wrap="Wrap.Wrap">
-        <MudIcon Icon="@Icons.Material.Filled.HourglassTop" Color="Color.Primary" />
-        <MudText Typo="Typo.subtitle2">Probezeit neuer Agenten</MudText>
-        <MudNumericField T="int" @bind-Value="_probationDays" Label="Tage ab Freigabe" Variant="Variant.Outlined"
-                         Margin="Margin.Dense" Min="@ProbationRules.MinDays" Max="@ProbationRules.MaxDays"
-                         ReadOnly="@(!_mayEditDays)" Style="max-width:160px;" />
-        @if (_mayEditDays)
+<SettingsFrame Of="this" Slug="module" Heading="Was lernt ein neuer Agent?" Scene="@SettingsScenes.Slips(_modules.Count)" Lead="@Sentence">
+    <SettingsTopics Topics="Topics" Keep="true" Context="topic">
+        @if (topic == "probezeit")
         {
-            <MudButton Variant="Variant.Outlined" Color="Color.Primary" Size="Size.Small" Disabled="_busy"
-                       OnClick="SaveDaysAsync">Speichern</MudButton>
+            <SettingsNumber TValue="int" Id="m-tage" Label="Probezeit in Tagen ab Freigabe" @bind-Value="_probationDays" Min="@ProbationRules.MinDays" Max="@ProbationRules.MaxDays" Disabled="!_mayEdit"
+                            Hint="Gilt für Einarbeitungen, die ab jetzt beginnen. Laufende verlängert man in der Personalakte." />
+            <SettingsBar Of="this" Save="SaveDaysAsync" MayEdit="_mayEdit" Closed="Ändern kann das nur die Führung." />
         }
-    </MudStack>
-    <MudText Typo="Typo.caption" Class="mud-text-secondary">
-        Gilt für Einarbeitungen, die ab jetzt beginnen. Laufende verlängert man in der Personalakte.
-    </MudText>
-</MudPaper>
-
-@if (_load)
-{
-    <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
-}
-else
-{
-    <MudTable Items="_modules" Hover="true" Breakpoint="Breakpoint.None" Elevation="2" Dense="true">
-        <HeaderContent>
-            <MudTh Class="noose-mobil-aus"><MudTableSortLabel T="TrainingModule" SortBy="@(x => x.Sorting)">#</MudTableSortLabel></MudTh>
-            <MudTh><MudTableSortLabel T="TrainingModule" SortBy="@(x => x.Name)">Modul</MudTableSortLabel></MudTh>
-            <MudTh Class="noose-mobil-aus">Beschreibung</MudTh>
-            <MudTh><MudTableSortLabel T="TrainingModule" SortBy="@(x => x.IsActive)">Status</MudTableSortLabel></MudTh>
-            <MudTh Style="text-align:right;">Aktion</MudTh>
-        </HeaderContent>
-        <RowTemplate>
-            <MudTd DataLabel="#" Class="noose-mobil-aus">@context.Sorting</MudTd>
-            <MudTd DataLabel="Modul"><MudText Typo="Typo.body2">@context.Name</MudText></MudTd>
-            <MudTd DataLabel="Beschreibung" Class="noose-mobil-aus">
-                <MudText Typo="Typo.body2" Class="mud-text-secondary" Style="white-space:pre-wrap;">@context.Description</MudText>
-            </MudTd>
-            <MudTd DataLabel="Status">
-                @if (context.IsActive)
-                {
-                    <MudChip T="string" Size="Size.Small" Color="Color.Success" Variant="Variant.Filled">Aktiv</MudChip>
-                }
-                else
-                {
-                    <MudChip T="string" Size="Size.Small" Color="Color.Default" Variant="Variant.Outlined">Inaktiv</MudChip>
-                }
-                @if (context.IsMandatory)
-                {
-                    <MudChip T="string" Size="Size.Small" Color="Color.Primary" Variant="Variant.Outlined">Pflicht</MudChip>
-                }
-            </MudTd>
-            <MudTd DataLabel="Aktion" Style="text-align:right;">
-                <MudStack Row="true" Spacing="1" Justify="Justify.FlexEnd" AlignItems="AlignItems.Center">
-                    <MudBadge Content="@DocumentCount(context)" Visible="@(DocumentCount(context) > 0)" Color="Color.Primary" Overlap="true" Bordered="true">
-                        <MudIconButton Icon="@Icons.Material.Filled.Article" Size="Size.Small"
-                                       OnClick="@(() => DocumentsAsync(context))" aria-label="Dokumente des Moduls" />
-                    </MudBadge>
-                <AuthorizeView Policy="@Policies.Leadership" Context="adminCtx">
-                    <MudStack Row="true" Spacing="1" Justify="Justify.FlexEnd" AlignItems="AlignItems.Center">
-                        <MudIconButton Icon="@Icons.Material.Filled.Edit" Size="Size.Small" Color="Color.Primary"
-                                       OnClick="@(() => EditAsync(context))" aria-label="Modul bearbeiten" />
-                        <MudIconButton Icon="@Icons.Material.Filled.Delete" Size="Size.Small" Color="Color.Error"
-                                       OnClick="@(() => DeleteAsync(context))" aria-label="Modul löschen" />
-                    </MudStack>
-                </AuthorizeView>
-                </MudStack>
-            </MudTd>
-        </RowTemplate>
-        <NoRecordsContent>
-            <MudText Typo="Typo.body2" Class="mud-text-secondary pa-4">Noch keine Module angelegt.</MudText>
-        </NoRecordsContent>
-    </MudTable>
-}
+        else
+        {
+            <SettingsRows TItem="TrainingModule" Items="_modules" Key="m => m.Id" OnPick="PickAsync" Tools="Tools" Empty="Noch keine Module."
+                          Row="@(m => new EntryView(m.Name, Note(m), _about.GetValueOrDefault(m.Id)))" />
+            @if (_mayManage)
+            {
+                <div class="taten"><button type="button" class="knopf" @onclick="NewAsync">Modul hinzufügen</button></div>
+            }
+        }
+    </SettingsTopics>
+</SettingsFrame>
 
 @code {
-    [CascadingParameter] private Task<AuthenticationState> AuthStateTask { get; set; } = default!;
+    private static readonly IReadOnlyList<(string Key, string Name)> Topics = [("module", "Module"), ("probezeit", "Probezeit")];
 
-    private bool _load = true;
-    private List<TrainingModule> _modules = new();
-    private Dictionary<string, List<ModuleDocumentRow>> _documents = new();
-    private ClaimsPrincipal _user = default!;
-
+    private List<TrainingModule> _modules = [];
+    private Dictionary<string, List<ModuleDocumentRow>> _documents = [];
+    private Dictionary<string, string?> _about = [];
     private int _probationDays = ProbationRules.DefaultDays;
-    private bool _mayEditDays;
-    private bool _busy;
+    private bool _mayManage;
+    private bool _mayEdit;
 
-    protected override async Task OnInitializedAsync()
+    protected override string State => Shape(_probationDays);
+
+    private string Sentence
     {
-        _user = (await AuthStateTask).User;
-        // mirrors the service guard
-        _mayEditDays = _user.MayWrite() && _user.IsLeadership();
+        get
+        {
+            var duty = _modules.Count(m => m is { IsMandatory: true, IsActive: true });
+            return duty switch
+            {
+                0 => "Noch ist kein Modul Pflicht, die Einarbeitung ist leer.",
+                1 => "Ein Pflichtmodul bildet die Einarbeitung jedes neuen Agenten.",
+                _ => $"{duty} Pflichtmodule bilden die Einarbeitung jedes neuen Agenten.",
+            };
+        }
+    }
+
+    protected override Task PrepareAsync()
+    {
+        _mayManage = User.IsLeadership();
+        // mirrors service guard
+        _mayEdit = User.MayWrite() && User.IsLeadership();
+        return Task.CompletedTask;
+    }
+
+    protected override async Task ReadAsync()
+    {
         _probationDays = await ProbationService.GetDaysAsync();
-        await LoadAsync();
+        await ReadModulesAsync();
     }
 
-    private async Task SaveDaysAsync()
+    private async Task ReadModulesAsync()
     {
-        _busy = true;
-        try
-        {
-            await ProbationService.SetDaysAsync(_probationDays, _user);
-            Snackbar.Add($"Probezeit auf {_probationDays} Tage gesetzt.", Severity.Success);
-        }
-        catch (Exception ex)
-        {
-            Snackbar.Add(ex.Message, Severity.Error);
-        }
-        _busy = false;
-    }
-
-    private async Task LoadAsync()
-    {
-        _load = true;
         _modules = await ModuleService.GetAllAsync();
-        _documents = await ModuleService.GetDocumentsAsync(_modules.Select(m => m.Id).ToList(), _user);
-        _load = false;
+        _documents = await ModuleService.GetDocumentsAsync(_modules.Select(m => m.Id).ToList(), User);
+        var about = await MentionWords.ReadAsync(Mentions, _modules.Select(m => m.Description).ToList(), ViewerScope.From(User));
+        _about = _modules.Zip(about).ToDictionary(x => x.First.Id, x => x.Second);
     }
 
-    private int DocumentCount(TrainingModule module)
-        => _documents.TryGetValue(module.Id, out var rows) ? rows.Count : 0;
+    private string Note(TrainingModule module) => string.Join(", ", new[]
+    {
+        module.IsActive ? module.IsMandatory ? "Pflicht" : "Freiwillig" : "Inaktiv",
+        _documents.TryGetValue(module.Id, out var rows) && rows.Count > 0 ? rows.Count == 1 ? "1 Dokument" : $"{rows.Count} Dokumente" : null,
+    }.Where(t => t is not null));
+
+    private RenderFragment<TrainingModule> Tools => module => __builder =>
+    {
+        <MoreMenu Down="true" Label="@($"Mehr zu {module.Name}")">
+            <button type="button" @onclick="() => DocumentsAsync(module)">Dokumente</button>
+            @if (_mayManage)
+            {
+                <button type="button" @onclick="() => EditAsync(module)">Bearbeiten</button>
+                <hr />
+                <button type="button" @onclick="() => DeleteAsync(module)">Löschen</button>
+            }
+        </MoreMenu>
+    };
+
+    private Task PickAsync(TrainingModule module) => _mayManage ? EditAsync(module) : DocumentsAsync(module);
+
+    private Task SaveDaysAsync() => RunAsync(() => ProbationService.SetDaysAsync(_probationDays, User), $"Probezeit auf {(_probationDays == 1 ? "einen Tag" : $"{_probationDays} Tage")} gesetzt.");
 
     private async Task DocumentsAsync(TrainingModule module)
     {
         if (await ModuleDocumentsDialog.ShowAsync(DialogService, module.Id, module.Name))
         {
-            await LoadAsync();
+            await RunAsync(ReadModulesAsync, reload: false);
         }
     }
 
-    private async Task NewAsync()
+    // keep typed days
+    private Task<bool> WriteModuleAsync(Func<Task> write, string done) => RunAsync(async () =>
     {
-        var input = await ModuleDialog.ShowAsync(DialogService, "Neues Modul");
-        if (input is null)
-        {
-            return;
-        }
-        try
-        {
-            await ModuleService.CreateAsync(input, _user);
-            Snackbar.Add($"Modul „{input.Name}“ angelegt.", Severity.Success);
-            await LoadAsync();
-        }
-        catch (Exception ex)
-        {
-            Snackbar.Add(ex.Message, Severity.Error);
-        }
-    }
+        await write();
+        await ReadModulesAsync();
+    }, done, reload: false);
 
-    private async Task EditAsync(TrainingModule module)
-    {
-        var current = new ModuleInput
-        {
-            Name = module.Name,
-            Description = module.Description,
-            IsActive = module.IsActive,
-            IsMandatory = module.IsMandatory,
-            Sorting = module.Sorting,
-        };
-        var input = await ModuleDialog.ShowAsync(DialogService, "Modul bearbeiten", current);
-        if (input is null)
-        {
-            return;
-        }
-        try
-        {
-            await ModuleService.UpdateAsync(module.Id, input, _user);
-            Snackbar.Add("Modul gespeichert.", Severity.Success);
-            await LoadAsync();
-        }
-        catch (Exception ex)
-        {
-            Snackbar.Add(ex.Message, Severity.Error);
-        }
-    }
+    private Task NewAsync()
+        => ModuleDialog.ShowAsync(DialogService, "Neues Modul", input => WriteModuleAsync(() => ModuleService.CreateAsync(input, User), $"Modul „{input.Name}“ angelegt."));
+
+    private Task EditAsync(TrainingModule module)
+        => ModuleDialog.ShowAsync(DialogService, "Modul bearbeiten", input => WriteModuleAsync(() => ModuleService.UpdateAsync(module.Id, input, User), "Modul gespeichert."),
+            new ModuleInput
+            {
+                Name = module.Name,
+                Description = module.Description,
+                IsActive = module.IsActive,
+                IsMandatory = module.IsMandatory,
+                Sorting = module.Sorting,
+            });
 
     private async Task DeleteAsync(TrainingModule module)
     {
-        var ok = await ConfirmDialog.ShowAsync(DialogService, "Modul löschen?",
-            $"„{module.Name}“ wird gelöscht und aus allen Personalakten entfernt.");
-        if (!ok)
+        if (await ConfirmDialog.ShowAsync(DialogService, "Modul löschen?", $"„{module.Name}“ wird gelöscht und aus allen Personalakten entfernt, samt der Abschlüsse."))
         {
-            return;
-        }
-        try
-        {
-            await ModuleService.DeleteAsync(module.Id, _user);
-            Snackbar.Add("Modul gelöscht.", Severity.Success);
-            await LoadAsync();
-        }
-        catch (Exception ex)
-        {
-            Snackbar.Add(ex.Message, Severity.Error);
+            await WriteModuleAsync(() => ModuleService.DeleteAsync(module.Id, User), "Modul gelöscht.");
         }
     }
 }

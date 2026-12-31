@@ -431,6 +431,9 @@ public class FirearmUseServiceTests
         var file = await svc.GetForAgentAsync("co1", ClaimsPrincipalBuilder.Agent("co1").WithRank(Rank.SpecialAgent).Build());
 
         Assert.Equal(["Adler", "Bär"], Assert.Single(list, r => r.AgentId == "rep").CoAgents);
+        // ids match names
+        Assert.All(list, r => Assert.Equal(r.CoAgents, r.With.Select(a => a.Name)));
+        Assert.Equal(["co1", "co2"], Assert.Single(list, r => r.AgentId == "rep").With.Select(a => a.Id).Order());
         Assert.Equal(["Bär", "Falke"], Assert.Single(list, r => r.AgentId == "co1").CoAgents);
         Assert.Equal(["Adler", "Falke"], Assert.Single(list, r => r.AgentId == "co2").CoAgents);
         Assert.All(list.Where(r => r.AgentId == "solo"), r => Assert.Empty(r.CoAgents));
@@ -452,6 +455,26 @@ public class FirearmUseServiceTests
 
         Assert.Equal("co1", Assert.Single(options).Id);
         await Assert.ThrowsAsync<UnauthorizedAccessException>(() => svc.GetCoAgentOptionsAsync(OnlyReader()));
+    }
+
+    [Fact]
+    public async Task GetCoAgentOptionsAsync_CarriesTheBadge_AndARealNameOnlyForWhoMayReadIt()
+    {
+        using var ctx = new SqliteTestContext();
+        SeedAgent(ctx, "rep", Rank.Trainee, Division.Id);
+        SeedAgent(ctx, "co1", Rank.SpecialAgent, Division.Id, a =>
+        {
+            a.BadgeNumber = "044";
+            a.RealName = "Milo Varga";
+        });
+        var (svc, _) = Build(ctx);
+
+        var plain = Assert.Single(await svc.GetCoAgentOptionsAsync(Trainee("rep").Build()));
+        var trusted = Assert.Single(await svc.GetCoAgentOptionsAsync(
+            ClaimsPrincipalBuilder.Agent("rep").WithRank(Rank.SpecialAgent).Build()));
+
+        Assert.Equal(("044", null), (plain.BadgeNumber, plain.RealName));
+        Assert.Equal(("044", "Milo Varga"), (trusted.BadgeNumber, trusted.RealName));
     }
 
     // ---------- reading ----------

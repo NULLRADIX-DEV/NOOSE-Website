@@ -4,12 +4,11 @@ using NOOSE_Website.Tests.Infrastructure;
 
 namespace NOOSE_Website.Tests.Navigation;
 
-/// <summary>The four header blocks take the preloaded state and load nothing themselves.</summary>
+/// <summary>The header blocks take the preloaded state and load nothing themselves.</summary>
 public sealed class RecordHeaderBlockScanTests
 {
     public static TheoryData<string, string> Blocks => new()
     {
-        { "TagChips", "TagService.GetForRecordAsync" },
         { "FollowButton", "WatchlistService.IsFollowedAsync" },
         { "CompromisedBadge", "AbductionService.GetForTargetAsync" },
         { "ChannelShareButton", "Shares.GetChannelsAsync" },

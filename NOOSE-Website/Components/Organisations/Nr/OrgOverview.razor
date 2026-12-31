@@ -1,0 +1,137 @@
+@using NOOSE_Website.Data.Entities.Common
+@using NOOSE_Website.Models.Organisations
+
+<RecordOverview Name="@Picture.Name" Summary="@Picture.Summary" Facts="_split.Head" Contents="Contents" Scene="Picture.Image"
+                Topics="@(NothingReleased ? [] : Topics)" Loaded="Loaded" NothingReleased="NothingReleased" Notices="Notices" Actions="Actions" />
+
+@code {
+    /// <summary>Timeline entries the overview asks for.</summary>
+    public const int RecentShown = OverviewTopics.RowLimit;
+
+    /// <summary>"Fraktion" and the like, first word under the name.</summary>
+    [Parameter, EditorRequired] public string TypeWord { get; set; } = string.Empty;
+
+    [Parameter, EditorRequired] public string CaseNumber { get; set; } = string.Empty;
+
+    /// <summary>What the viewer may see of the record.</summary>
+    [Parameter, EditorRequired] public OrgPicture Picture { get; set; } = default!;
+
+    /// <summary>The sections this viewer gets.</summary>
+    [Parameter, EditorRequired] public IReadOnlyList<SectionLink> Links { get; set; } = [];
+
+    [Parameter, EditorRequired] public OrgRecordData Data { get; set; } = default!;
+
+    [Parameter] public bool BodyLoaded { get; set; }
+
+    /// <summary>True for a partner whose unit sees no section of this record.</summary>
+    [Parameter] public bool NothingReleased { get; set; }
+
+    /// <summary>Tags of the record, internal viewers only.</summary>
+    [Parameter] public IReadOnlyList<Tag> Tags { get; set; } = [];
+
+    [Parameter, EditorRequired] public IReadOnlyList<FactView> Facts { get; set; } = [];
+
+    /// <summary>Sentences above the facts.</summary>
+    [Parameter] public RenderFragment? Notices { get; set; }
+
+    [Parameter] public RenderFragment? Actions { get; set; }
+
+    private (IReadOnlyList<FactView> Head, IReadOnlyList<FactView> Others) _split = ([], []);
+
+    protected override void OnParametersSet() => _split = OverviewTopics.Split(Facts);
+
+    private bool Shows(string slug) => Links.Any(l => l.Slug == slug);
+
+    private bool Loaded => BodyLoaded && Data.Urgent is not null
+        && (!Shows(OrgSections.Members) || Data.Members is not null || Data.Failed.Contains("members"))
+        && (!Shows(OrgSections.Relations) || Data.Conflicts is not null)
+        && (!Shows(OrgSections.Docs) || Data.Docs is not null)
+        && (!Shows(OrgSections.Timeline) || Data.Timeline is not null);
+
+    private string Alias => string.Join(", ", new[] { TypeWord, Picture.Kind, CaseNumber }
+        .Where(x => !string.IsNullOrWhiteSpace(x)));
+
+    private IReadOnlyDictionary<string, RenderFragment>? Contents
+        => Picture.Colour is { } colour
+            ? new Dictionary<string, RenderFragment>(StringComparer.Ordinal)
+            {
+                [OrgFacts.ColourLabel] = Swatch(colour),
+            }
+            : null;
+
+    private static RenderFragment Swatch(string colour) => __builder =>
+    {
+        <span class="noose-farbfeld" style="@($"background:{colour};")"></span>
+        @($" {colour}")
+    };
+
+    private List<OverviewTopic> Topics
+    {
+        get
+        {
+            var topics = new List<OverviewTopic>();
+            if (Shows(OrgSections.Timeline))
+            {
+                topics.Add(OverviewTopics.Happened(Data.Timeline is { } timeline ? RecordEntries.Recent(timeline) : null,
+                    "Noch nichts passiert.", Picture.Image, Way(OrgSections.Timeline, "Ganzer Zeitstrahl")));
+            }
+            topics.Add(OverviewTopics.Waiting(Data.Urgent, _split.Others, Way("wiedervorlagen", "Alle Reminder")));
+            if (Shows(OrgSections.Members))
+            {
+                topics.Add(new OverviewTopic("mitglieder", "Mitglieder", Members,
+                    Data.Failed.Contains("members") ? "Die Mitglieder ließen sich nicht laden." : "Noch keine Mitglieder erfasst.",
+                    Scenes.Group(Picture.MemberCount),
+                    Way(OrgSections.Members, Data.Members is { Count: > OverviewTopics.RowLimit } all ? $"Alle {all.Count} Mitglieder" : "Alle Mitglieder")));
+            }
+            if (Shows(OrgSections.Relations))
+            {
+                var relations = Relations;
+                topics.Add(new OverviewTopic(OverviewTopics.Around, "Umfeld", relations, "Keine Konflikte und keine Bündnisse erfasst.",
+                    relations?.FirstOrDefault()?.Scene ?? Scenes.Figure("gruppe"), Way(OrgSections.Relations, "Alle Beziehungen")));
+            }
+            if (Shows(OrgSections.Docs))
+            {
+                var docs = Docs;
+                topics.Add(new OverviewTopic(OverviewTopics.Papers, "Unterlagen", docs,
+                    Data.Failed.Contains("docs") ? "Die Doks ließen sich nicht laden." : "Noch keine Doks.",
+                    docs?.FirstOrDefault()?.Scene ?? Scenes.Figure("schrift"), Way(OrgSections.Docs, "Alle Doks")));
+            }
+            topics.Add(new OverviewTopic(OverviewTopics.Profile, "Steckbrief", BodyLoaded ? Profile : null, "Noch nichts beschrieben.",
+                Picture.Image, Way(OrgSections.Master, "Alle Angaben")));
+            return topics;
+        }
+    }
+
+    private SectionLink? Way(string slug, string name)
+        => Links.FirstOrDefault(l => l.Slug == slug) is { } link ? link with { Name = name } : null;
+
+    private List<EntryView>? Members
+        => Data.Members is { } members
+            ? MemberList.Entries(MemberList.Ordered(members), 0, OrgRecordEntries.ChapterLimit)
+            : Data.Failed.Contains("members") ? [] : null;
+
+    private List<EntryView>? Relations
+        => Data.Conflicts is { } conflicts && Data.Alliances is { } alliances
+            ? OrgEntries.Relations(conflicts, alliances, OrgRecordEntries.ChapterLimit)
+            : null;
+
+    private List<EntryView>? Docs
+        => Data.Docs is { } docs
+            ? OrgEntries.Docs(docs, OrgRecordEntries.ChapterLimit)
+                .Select(e => e with { More = null, Href = Links.First(l => l.Slug == OrgSections.Docs).Href })
+                .ToList()
+            : null;
+
+    private List<EntryView> Profile
+    {
+        get
+        {
+            List<EntryView> entries = [.. OverviewTopics.Lines(_split.Others), new EntryView(Alias, "Akte"), .. Picture.MasterEntries()];
+            if (Tags.Count > 0)
+            {
+                entries.Add(new EntryView("Tags", More: string.Join(", ", Tags.Select(t => t.Name))));
+            }
+            return entries;
+        }
+    }
+}

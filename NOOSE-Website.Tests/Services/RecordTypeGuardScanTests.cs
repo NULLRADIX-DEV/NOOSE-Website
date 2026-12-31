@@ -5,6 +5,7 @@ using NOOSE_Website.Data.Entities.Administration;
 using NOOSE_Website.Data.Entities.Appointments;
 using NOOSE_Website.Models.Enums;
 using NOOSE_Website.Services;
+using NOOSE_Website.Tests.Infrastructure;
 
 namespace NOOSE_Website.Tests.Services;
 
@@ -54,11 +55,12 @@ public sealed partial class RecordTypeGuardScanTests
                 && !f.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}"))
             .SelectMany(f => GuardedPanel().Matches(File.ReadAllText(f)))
             .Select(m => m.Groups["clr"].Value)
+            .Concat(OrgRecordTypes.Placed(root, "CommentPanel"))
             .ToHashSet(StringComparer.Ordinal);
     }
 
     /// <summary>A panel that writes links, tags, comments or fields, and the record type it is wired to.</summary>
-    [GeneratedRegex(@"<(?:CommentPanel|TagChips|CustomFieldsPanel|RecordLinksPanel|OrgRelationsPanel|LinkSuggestionPanel)\b[^>]*?EntityType=""@nameof\((?<clr>[A-Za-z0-9_]+)\)""", RegexOptions.Singleline)]
+    [GeneratedRegex(@"<(?:CommentPanel|CustomFieldsPanel|OrgRelationsPanel|LinkSuggestionPanel)\b[^>]*?EntityType=""@nameof\((?<clr>[A-Za-z0-9_]+)\)""", RegexOptions.Singleline)]
     private static partial Regex GuardedPanel();
 
     private static string SourceRoot([CallerFilePath] string here = "")

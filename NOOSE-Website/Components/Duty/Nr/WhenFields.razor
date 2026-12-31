@@ -1,0 +1,78 @@
+<div class="paar">
+    <MudDatePicker Date="_startDay" DateChanged="d => StartDayAsync(d)" Label="Beginn" Editable="true" DateFormat="dd.MM.yyyy"
+                   Variant="Variant.Outlined" />
+    @if (!WholeDay)
+    {
+        <TimeInput Time="_startClock" TimeChanged="t => ChangeAsync(() => _startClock = t)" Label="Uhrzeit" />
+    }
+    <MudDatePicker Date="_endDay" DateChanged="d => ChangeAsync(() => _endDay = d)" Label="Ende (optional)" Editable="true" Clearable="true"
+                   DateFormat="dd.MM.yyyy" Variant="Variant.Outlined" />
+    @if (!WholeDay)
+    {
+        <TimeInput Time="_endClock" TimeChanged="t => ChangeAsync(() => _endClock = t)" Label="Uhrzeit (optional)" />
+    }
+</div>
+
+@code {
+    [Parameter] public DateTime? Start { get; set; }
+
+    [Parameter] public EventCallback<DateTime?> StartChanged { get; set; }
+
+    [Parameter] public DateTime? End { get; set; }
+
+    [Parameter] public EventCallback<DateTime?> EndChanged { get; set; }
+
+    /// <summary>Days only.</summary>
+    [Parameter] public bool WholeDay { get; set; }
+
+    /// <summary>The day of the start moved, so whoever is signed off may have changed.</summary>
+    [Parameter] public EventCallback DayChanged { get; set; }
+
+    private DateTime? _startDay;
+    private TimeSpan? _startClock;
+    private DateTime? _endDay;
+    private TimeSpan? _endClock;
+    private bool _wholeDay;
+
+    protected override void OnInitialized()
+    {
+        (_startDay, _startClock) = (Start?.Date, Start?.TimeOfDay);
+        (_endDay, _endClock) = (End?.Date, End?.TimeOfDay);
+        _wholeDay = WholeDay;
+    }
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (_wholeDay == WholeDay)
+        {
+            return;
+        }
+        _wholeDay = WholeDay;
+        if (WholeDay)
+        {
+            (_startClock, _endClock) = (null, null);
+            await PushAsync();
+        }
+    }
+
+    private async Task StartDayAsync(DateTime? day)
+    {
+        _startDay = day;
+        await PushAsync();
+        await DayChanged.InvokeAsync();
+    }
+
+    private Task ChangeAsync(Action set)
+    {
+        set();
+        return PushAsync();
+    }
+
+    private async Task PushAsync()
+    {
+        await StartChanged.InvokeAsync(Join(_startDay, _startClock));
+        await EndChanged.InvokeAsync(Join(_endDay ?? (_endClock is null ? null : _startDay), _endClock));
+    }
+
+    private static DateTime? Join(DateTime? day, TimeSpan? clock) => day is { } d ? d.Date + (clock ?? TimeSpan.Zero) : null;
+}

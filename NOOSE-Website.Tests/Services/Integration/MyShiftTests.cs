@@ -288,7 +288,7 @@ public sealed class MyShiftTests
         var first = rows[0];
         Assert.True(first.IsRegulation);
         Assert.True(first.Important);
-        Assert.Equal("DVO Abschnitt 1 · Absatz p1", first.Title);
+        Assert.Equal("DVO Abschnitt 1, Absatz p1", first.Title);
         Assert.Null(first.DueAt);
         Assert.All(rows.Skip(2), r => Assert.False(r.IsRegulation));
     }

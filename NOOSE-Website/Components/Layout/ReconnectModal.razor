@@ -1,40 +1,35 @@
-﻿<script type="module" src="@Assets["Components/Layout/ReconnectModal.razor.js"]"></script>
+<script type="module" src="@Assets["Components/Layout/ReconnectModal.razor.js"]"></script>
 
 <dialog id="components-reconnect-modal" data-nosnippet>
-    <div class="components-reconnect-container">
-        <div class="components-rejoining-animation" aria-hidden="true">
-            <div></div>
-            <div></div>
+    <canvas aria-hidden="true"></canvas>
+    <div class="components-reconnect-container" role="status">
+        <div class="components-reconnect-first-attempt-visible">
+            <h2>Verbindung unterbrochen</h2>
+            <p>Sie wird gerade wiederhergestellt. Eingaben auf dieser Seite bleiben stehen.</p>
         </div>
-        <p class="components-reconnect-first-attempt-visible">
-            Verbindung zum Server wird wiederhergestellt...
-        </p>
-        <p class="components-reconnect-repeated-attempt-visible">
-            Wiederverbinden fehlgeschlagen... nächster Versuch in <span id="components-seconds-to-next-attempt"></span> Sekunden.
-        </p>
-        <p class="components-reconnect-failed-visible">
-            Wiederverbinden fehlgeschlagen.<br />Bitte erneut versuchen oder die Seite neu laden.
-        </p>
-        <button id="components-reconnect-button" class="components-reconnect-failed-visible">
-            Erneut versuchen
-        </button>
-        <p class="components-pause-visible">
-            Die Sitzung wurde vom Server pausiert.
-        </p>
-        <p class="components-resume-failed-visible">
-            Fortsetzen der Sitzung fehlgeschlagen.<br />Bitte erneut versuchen oder die Seite neu laden.
-        </p>
-        <button id="components-resume-button" class="components-pause-visible components-resume-failed-visible">
-            Fortsetzen
-        </button>
-        <p class="components-reconnect-rejected-visible">
-            Die Sitzung ist abgelaufen und kann nicht wiederhergestellt werden.<br />Nicht gespeicherte Eingaben gehen beim Neuladen verloren — bitte zuerst kopieren.
-        </p>
-        <button id="components-dismiss-button" class="components-reconnect-rejected-visible">
-            Schließen und Text kopieren
-        </button>
-        <button id="components-reload-button" class="components-reconnect-rejected-visible">
-            Seite neu laden
-        </button>
+        <div class="components-reconnect-repeated-attempt-visible">
+            <h2>Verbindung unterbrochen</h2>
+            <p>Nächster Versuch in <span id="components-seconds-to-next-attempt"></span> Sek. Eingaben auf dieser Seite bleiben stehen.</p>
+        </div>
+        <div class="components-reconnect-failed-visible">
+            <h2>Der Server antwortet nicht</h2>
+            <p>Eingaben auf dieser Seite bleiben stehen, solange sie offen ist.</p>
+            <button id="components-reconnect-button">Erneut versuchen</button>
+        </div>
+        <div class="components-pause-visible">
+            <h2>Die Sitzung ruht</h2>
+            <p>Der Server hat sie angehalten.</p>
+        </div>
+        <div class="components-resume-failed-visible">
+            <h2>Die Sitzung lässt sich nicht fortsetzen</h2>
+            <p>Bitte erneut versuchen oder die Seite neu laden.</p>
+        </div>
+        <button id="components-resume-button" class="components-pause-visible components-resume-failed-visible">Fortsetzen</button>
+        <div class="components-reconnect-rejected-visible">
+            <h2>Die Sitzung ist abgelaufen</h2>
+            <p>Nicht gespeicherte Eingaben gehen beim Neuladen verloren. Bitte vorher von der Seite kopieren.</p>
+            <button id="components-reload-button">Seite neu laden</button>
+            <button id="components-dismiss-button" class="leise">Ausblenden</button>
+        </div>
     </div>
 </dialog>

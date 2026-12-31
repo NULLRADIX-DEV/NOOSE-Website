@@ -1,0 +1,78 @@
+@using NOOSE_Website.Models.Administration
+@using NOOSE_Website.Services.Administration
+@using NOOSE_Website.Components.Workspace.Nr
+@inject IAdministrationService AdministrationService
+@inject IDecorationService DecorationService
+
+<FormSheet Title="@(AgentId is null ? "Wer verdient eine Ehrung?" : $"Wofür verdient {Codename} eine Ehrung?")" Hint="Die Administration entscheidet über den Vorschlag." Verb="Vorschlagen" Save="SaveAsync"
+           Dirty="@(!string.IsNullOrWhiteSpace(_reason))">
+    @if (AgentId is null)
+    {
+        <AgentPick Label="Agent" Except="@_me" PickedChanged="id => _picked = id" />
+    }
+    <label class="zeig" for="ev-zeichen">Ehrenzeichen</label>
+    <select class="feld" id="ev-zeichen" @bind="_decorationId">
+        <option value="">Wähle eines</option>
+        @foreach (var d in _catalog)
+        {
+            <option value="@d.Id">@d.Name</option>
+        }
+    </select>
+    <TextDraft @ref="_draft" DraftKey="@($"ehrungsvorschlag:{AgentId ?? "neu"}:begruendung")" OnRestore="@(t => _reason = t)">
+        <MudTextField @bind-Value="_reason" Label="Begründung" Variant="Variant.Outlined" Lines="4" MaxLength="@DecorationProposalRules.MaxReasonLength" Immediate="true" />
+    </TextDraft>
+    @if (_problem is not null)
+    {
+        <p class="lead" role="alert">@_problem</p>
+    }
+</FormSheet>
+
+@code {
+    [CascadingParameter] private Task<AuthenticationState> AuthStateTask { get; set; } = default!;
+
+    /// <summary>Whom it is about; without one the sheet asks.</summary>
+    [Parameter] public string? AgentId { get; set; }
+
+    [Parameter] public string Codename { get; set; } = string.Empty;
+
+    private IReadOnlyList<DecorationView> _catalog = [];
+    private string _decorationId = string.Empty;
+    private string? _picked;
+    private string? _me;
+    private string? _reason;
+    private string? _problem;
+    private TextDraft? _draft;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var user = (await AuthStateTask).User;
+        _me = user.GetAgentId();
+        _catalog = (await DecorationService.GetCatalogAsync(user)).Where(d => d.IsActive).OrderBy(d => d.Order).ToList();
+    }
+
+    private async Task<bool> SaveAsync()
+    {
+        var agentId = AgentId ?? _picked;
+        _problem = agentId is null ? "Wähle einen Agenten." : string.IsNullOrEmpty(_decorationId) ? "Wähle ein Ehrenzeichen." : string.IsNullOrWhiteSpace(_reason) ? "Es fehlt die Begründung." : null;
+        if (_problem is not null)
+        {
+            StateHasChanged();
+            return false;
+        }
+        await AdministrationService.ProposeDecorationAsync(new DecorationProposalInput { AgentId = agentId!, DecorationId = _decorationId, Reason = _reason! },
+            (await AuthStateTask).User);
+        if (_draft is not null)
+        {
+            await _draft.MarkSavedAsync();
+        }
+        return true;
+    }
+
+    /// <summary>Shows the sheet; true once the proposal is filed.</summary>
+    public static async Task<bool> ShowAsync(IDialogService dialog, string? agentId = null, string codename = "")
+    {
+        var parameters = new DialogParameters<AwardProposalSheet> { { x => x.AgentId, agentId }, { x => x.Codename, codename } };
+        var reference = await dialog.ShowAsync<AwardProposalSheet>(null, parameters, FormSheet.Options);
+        return await reference.Result is { Canceled: false };
+    }
+}

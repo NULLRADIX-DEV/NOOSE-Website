@@ -1,8 +1,8 @@
 namespace NOOSE_Website.Infrastructure.Chat;
 
-public enum ChatChangeKind { Added, Removed }
+public enum ChatChangeKind { Added, Removed, Edited }
 
-/// <summary>One message added to or removed from a chat room.</summary>
+/// <summary>One message added to, removed from or changed in a chat room.</summary>
 public sealed record ChatChange(string RoomId, ChatChangeKind Kind, string MessageId);
 
 /// <summary>Process-wide in-memory broadcaster for one kind of chat room, keyed by room id.</summary>
@@ -15,7 +15,7 @@ public abstract class ChatRoomBroadcaster
     /// <summary>Fired with the affected room id when its chat changes.</summary>
     public event Action<string>? Modified;
 
-    /// <summary>Fired with the message that was added or removed.</summary>
+    /// <summary>Fired with the message that was added, removed or changed.</summary>
     public event Action<ChatChange>? Changed;
 
     public void Report(string roomId) => Modified?.Invoke(roomId);
@@ -31,6 +31,10 @@ public abstract class ChatRoomBroadcaster
         Changed?.Invoke(new ChatChange(roomId, ChatChangeKind.Removed, messageId));
         Modified?.Invoke(roomId);
     }
+
+    /// <summary>A changed wording; no counter moves, so <see cref="Modified"/> stays quiet.</summary>
+    public void ReportEdited(string roomId, string messageId)
+        => Changed?.Invoke(new ChatChange(roomId, ChatChangeKind.Edited, messageId));
 
     /// <summary>An agent has the chat on screen; pair every call with <see cref="Leave"/>.</summary>
     public void Enter(string roomId, string agentId)

@@ -1,0 +1,101 @@
+@inject IMentionService MentionService
+
+<MudDialog AriaLabelledBy="fassungen">
+    <DialogContent>
+        <div class="nr">
+            <h2 id="fassungen">Was stand vorher da?</h2>
+            <p class="muted">@About</p>
+            @if (_error is not null)
+            {
+                <p class="lead" role="alert">@_error</p>
+            }
+            else if (_wordings is null)
+            {
+                <BlankLines Count="2" />
+            }
+            else if (_wordings.Count == 0)
+            {
+                <p class="lead muted">Von dieser Nachricht ist keine frühere Fassung aufgehoben.</p>
+            }
+            else
+            {
+                <ol class="fassungen">
+                    @foreach (var wording in _wordings)
+                    {
+                        <li>
+                            <p class="wer">@When(wording)</p>
+                            <div class="gesagt">
+                                @if (wording.IsHtml)
+                                {
+                                    @* sanitized on save *@
+                                    <div class="dokument-html">@((MarkupString)wording.Text)</div>
+                                }
+                                else if (_segments.TryGetValue(wording, out var segments))
+                                {
+                                    <MentionText Segments="segments" />
+                                }
+                                else
+                                {
+                                    <span class="brief">@wording.Text</span>
+                                }
+                            </div>
+                        </li>
+                    }
+                </ol>
+            }
+            <div class="taten">
+                <button class="knopf" type="button" @onclick="() => Dialog.Close()">Schließen</button>
+            </div>
+        </div>
+    </DialogContent>
+</MudDialog>
+
+@code {
+    [CascadingParameter] private IMudDialogInstance Dialog { get; set; } = default!;
+
+    /// <summary>Which message this is.</summary>
+    [Parameter, EditorRequired] public string About { get; set; } = string.Empty;
+
+    /// <summary>Reads the wordings with the rights of the reader, newest first.</summary>
+    [Parameter, EditorRequired] public Func<Task<IReadOnlyList<MessageWording>>> Read { get; set; } = default!;
+
+    /// <summary>Reader whose rights decide what a mention shows; null where a text holds none.</summary>
+    [Parameter] public ClaimsPrincipal? User { get; set; }
+
+    private readonly Dictionary<MessageWording, IReadOnlyList<MentionSegment>> _segments = new(ReferenceEqualityComparer.Instance);
+    private IReadOnlyList<MessageWording>? _wordings;
+    private string? _error;
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            var wordings = await Read();
+            if (User is not null && wordings.Where(w => !w.IsHtml).ToList() is { Count: > 0 } plain)
+            {
+                var resolved = await MentionService.ResolveManyAsync(plain.Select(w => (string?)w.Text).ToList(), ViewerScope.From(User));
+                for (var i = 0; i < plain.Count; i++)
+                {
+                    _segments[plain[i]] = resolved[i];
+                }
+            }
+            _wordings = wordings;
+        }
+        catch (Exception ex)
+        {
+            _error = ex.Message;
+        }
+    }
+
+    private static string When(MessageWording wording) => wording.ReplacedAt is { } until
+        ? $"{MonthWords.Moment(wording.WrittenAt)} bis {MonthWords.Moment(until)}"
+        : $"Jetzt, seit {MonthWords.Moment(wording.WrittenAt)}";
+
+    public static Task ShowAsync(IDialogService dialogs, string about, Func<Task<IReadOnlyList<MessageWording>>> read, ClaimsPrincipal? user = null)
+        => dialogs.ShowAsync<MessageHistorySheet>(null, new DialogParameters<MessageHistorySheet>
+        {
+            { x => x.About, about },
+            { x => x.Read, read },
+            { x => x.User, user },
+        }, new DialogOptions { NoHeader = true, CloseOnEscapeKey = true, BackdropClick = true });
+}

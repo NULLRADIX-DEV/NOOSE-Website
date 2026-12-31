@@ -1,0 +1,98 @@
+@using NOOSE_Website.Components.Pages.Presentations.Shared
+
+<ol class="folienband" aria-label="Folien">
+    @for (var i = 0; i < Slides.Count; i++)
+    {
+        var place = i;
+        var slide = Slides[i];
+        <li @key="slide.Id" class="@(place == Current ? "an" : null) @(place == _over && _dragged is not null ? "ziel" : null) @(place == _dragged ? "zieht" : null)" draggable="@(Sorts ? "true" : null)"
+            @onclick="() => PickAsync(place)" @ondragstart="() => Drag(place)" @ondragend="Drop" @ondragenter="() => _over = place" @ondragover:preventDefault="Sorts"
+            @ondrop="() => DropAsync(place)" @ondrop:preventDefault="Sorts">
+            <div inert aria-hidden="true"><SlideView Slide="slide" Chapter="SlideLook.Chapter(Slides, place)" /></div>
+            <button type="button" @ref="_keys[slide.Id]" tabindex="@(place == Current ? "0" : "-1")" aria-current="@(place == Current ? "true" : null)"
+                    aria-label="@($"Folie {place + 1}, {PresentationRules.Name(slide)}")" @onkeydown="args => KeyAsync(args, place)">@(place + 1)</button>
+        </li>
+    }
+</ol>
+@if (Sorts)
+{
+    <p class="visually-hidden" role="status">@_said</p>
+}
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<PresentationSlide> Slides { get; set; } = [];
+
+    /// <summary>Place of the open slide.</summary>
+    [Parameter] public int Current { get; set; }
+
+    [Parameter] public EventCallback<int> OnPick { get; set; }
+
+    /// <summary>The slide at the first place goes to the second; without a listener the order stands.</summary>
+    [Parameter] public EventCallback<(int From, int To)> OnMove { get; set; }
+
+    private readonly Dictionary<string, ElementReference> _keys = new(StringComparer.Ordinal);
+    private int? _dragged;
+    private int? _over;
+    private bool _focus;
+    private string? _said;
+
+    private bool Sorts => OnMove.HasDelegate;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!_focus || Current < 0 || Current >= Slides.Count || !_keys.TryGetValue(Slides[Current].Id, out var key))
+        {
+            return;
+        }
+        _focus = false;
+        try
+        {
+            await key.FocusAsync();
+        }
+        catch (Exception ex) when (ex is JSDisconnectedException or JSException or InvalidOperationException)
+        {
+            /* focus stays */
+        }
+    }
+
+    private Task PickAsync(int place) => place == Current ? Task.CompletedTask : OnPick.InvokeAsync(place);
+
+    private async Task KeyAsync(KeyboardEventArgs args, int place)
+    {
+        var by = args.Key switch { "ArrowDown" or "ArrowRight" => 1, "ArrowUp" or "ArrowLeft" => -1, _ => 0 };
+        var to = place + by;
+        if (!Sorts || by == 0 || to < 0 || to >= Slides.Count)
+        {
+            return;
+        }
+        if (args.AltKey)
+        {
+            await MoveAsync(place, to);
+        }
+        else
+        {
+            await PickAsync(to);
+        }
+        _focus = true;
+    }
+
+    private void Drag(int place) => _dragged = Sorts ? place : null;
+
+    private void Drop() => (_dragged, _over) = (null, null);
+
+    private async Task DropAsync(int place)
+    {
+        var from = _dragged;
+        Drop();
+        if (from is { } start && start != place)
+        {
+            await MoveAsync(start, place);
+        }
+    }
+
+    private async Task MoveAsync(int from, int to)
+    {
+        await OnMove.InvokeAsync((from, to));
+        _said = $"Folie {from + 1} steht jetzt an Platz {to + 1}.";
+    }
+}

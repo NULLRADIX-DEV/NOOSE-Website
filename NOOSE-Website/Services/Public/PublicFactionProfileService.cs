@@ -418,7 +418,7 @@ public class PublicFactionProfileService(
             .OrderByDescending(p => p.CreatedAt)
             // the codename, not the identity user: a RealName has no business in a panel the supervision renders
             .Select(p => new PublicFactionProfileEdit(p.Id, p.FactionId, p.DisplayName, p.Faction!.CaseNumber,
-                p.Standing, p.Status, p.PublicHazardLevel, p.PublishedAt, p.PublishedBy!.Codename, p.ModifiedAt))
+                p.Standing, p.Status, p.PublicHazardLevel, p.PublishedAt, p.PublishedBy!.Codename, p.ModifiedAt) { PublishedById = p.PublishedById })
             .ToListAsync(cancellationToken);
 
     /// <summary>Of the given faction files, the ones that may carry anything outside at all.</summary>

@@ -1,57 +1,51 @@
-﻿@* Pins the inbox order of one tip by hand; the automatic computation then leaves the row alone. *@
-<MudDialog>
-    <DialogContent>
-        <MudStack Spacing="3">
-            <MudText Typo="Typo.body2" Class="mud-text-secondary">
-                Normalerweise errechnet sich die Priorität aus Kopfgeld, Gefahrenstufe und Vertrauensstufe des
-                Hinweisgebers. Ein von Hand gesetzter Wert bleibt stehen, bis er zurückgenommen wird.
-            </MudText>
-            <MudNumericField T="int" @bind-Value="_priority" Label="Priorität" Min="MinValue" Max="MaxValue"
-                             Variant="Variant.Outlined" Margin="Margin.Dense" Style="max-width:160px;" />
-            <MudTextField T="string" @bind-Value="_reason" Label="Begründung (optional)" Lines="2"
-                          MaxLength="500" Variant="Variant.Outlined" />
-        </MudStack>
-    </DialogContent>
-    <DialogActions>
-        <MudButton OnClick="Cancel">Abbrechen</MudButton>
-        <MudButton Color="Color.Primary" Variant="Variant.Filled" OnClick="Confirm">Übernehmen</MudButton>
-    </DialogActions>
-</MudDialog>
+<FormSheet Title="Wie dringend ist er?" Verb="Übernehmen" Save="SaveAsync" Dirty="@(_priority != Start || _reason != (Reason ?? string.Empty))"
+           Hint="Sonst errechnet sich die Priorität aus Kopfgeld, Gefahrenstufe und Vertrauen. Ein Wert von Hand bleibt, bis du ihn zurücknimmst.">
+    <label class="zeig" for="p-zahl">@($"Priorität von {TipPriority.Min} bis {TipPriority.Max}")</label>
+    <NumberInput Id="p-zahl" Min="@TipPriority.Min" Max="@TipPriority.Max" @bind-Value="_priority" />
+    <label class="zeig" for="p-grund">Begründung (optional)</label>
+    <input class="feld" id="p-grund" autocomplete="off" maxlength="500" @bind="_reason" @bind:event="oninput" />
+</FormSheet>
 
 @code {
-    [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = default!;
-
     [Parameter] public int Priority { get; set; }
     [Parameter] public string? Reason { get; set; }
 
-    private int MinValue => TipPriority.Min;
-    private int MaxValue => TipPriority.Max;
+    /// <summary>Receives the choice before the sheet closes.</summary>
+    [Parameter] public Action<Pinned> Given { get; set; } = default!;
 
     private int _priority;
-    private string? _reason;
+    private string _reason = string.Empty;
+
+    private int Start => Math.Clamp(Priority, TipPriority.Min, TipPriority.Max);
 
     protected override void OnInitialized()
     {
-        _priority = Math.Clamp(Priority, TipPriority.Min, TipPriority.Max);
-        _reason = Reason;
+        _priority = Start;
+        _reason = Reason ?? string.Empty;
     }
 
-    /// <summary>What the dialog hands back; a named type, because a tuple does not survive DialogResult.</summary>
+    /// <summary>What the sheet hands back.</summary>
     public sealed record Pinned(int Priority, string? Reason);
 
-    private void Confirm() => MudDialog.Close(DialogResult.Ok(new Pinned(_priority, _reason)));
-    private void Cancel() => MudDialog.Cancel();
+    private Task<bool> SaveAsync()
+    {
+        Given(new Pinned(Math.Clamp(_priority, TipPriority.Min, TipPriority.Max), _reason.Length == 0 ? null : _reason));
+        return Task.FromResult(true);
+    }
 
-    /// <summary>Shows the dialog; null when the handler cancelled.</summary>
+    /// <summary>Shows the sheet; null when the handler cancelled.</summary>
     public static async Task<Pinned?> ShowAsync(IDialogService dialog, int current, string? reason)
     {
+        Pinned? picked = null;
+        Action<Pinned> take = given => picked = given;
         var parameters = new DialogParameters<PriorityDialog>
         {
             { x => x.Priority, current },
             { x => x.Reason, reason },
+            { x => x.Given, take },
         };
-        var reference = await dialog.ShowAsync<PriorityDialog>("Priorität setzen", parameters);
+        var reference = await dialog.ShowAsync<PriorityDialog>(null, parameters, FormSheet.Options);
         var result = await reference.Result;
-        return result is { Canceled: false, Data: Pinned data } ? data : null;
+        return result is { Canceled: false } ? picked : null;
     }
 }

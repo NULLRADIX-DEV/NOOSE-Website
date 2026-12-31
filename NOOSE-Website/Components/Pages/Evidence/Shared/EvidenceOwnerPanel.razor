@@ -1,60 +1,23 @@
-@* Evidence entries linked to a record: an owner (person) or a faction's current members.
-   Below 600px owner and date give way (noose-mobil-aus); file number, kind and items stay. *@
 @inject IEvidenceService Evidence
-@inject NavigationManager Nav
 
-<MudStack Spacing="2">
+<SectionPage Key="@Section.Slug" Name="@Section.Name" Heading="@Section.Question" Notices="Notices" Scene="ThingScenes.Groups(_rows.Select(EvidenceRecords.Things).ToList())">
     @if (_load)
     {
-        <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
-    }
-    else if (_rows.Count == 0)
-    {
-        <MudText Typo="Typo.body2" Class="mud-text-secondary">Keine sichergestellten Gegenstände.</MudText>
+        <BlankLines Count="3" />
     }
     else
     {
-        <MudSimpleTable Dense="true" Hover="true" Striped="true">
-            <thead>
-                <tr>
-                    <th>Aktenzeichen</th>
-                    <th>Art</th>
-                    <th>Gegenstände</th>
-                    @if (_showOwner)
-                    {
-                        <th class="noose-mobil-aus">Besitzer</th>
-                    }
-                    <th class="noose-mobil-aus">Datum</th>
-                </tr>
-            </thead>
-            <tbody>
-                @foreach (var r in _rows)
-                {
-                    <tr style="cursor:pointer" @onclick="@(() => Nav.NavigateTo($"/asservatenkammer/eintrag/{r.Entry.Id}"))">
-                        <td>@r.Entry.CaseNumber</td>
-                        <td>
-                            <MudChip T="string" Size="Size.Small" Color="@EvidenceEntryTypeDisplay.ChipColor(r.Entry.Type)">
-                                @EvidenceEntryTypeDisplay.Name(r.Entry.Type)
-                            </MudChip>
-                        </td>
-                        <td style="max-width:360px">
-                            <MudTooltip Text="@EvidenceDisplay.ItemsFull(r)">
-                                <span>@EvidenceDisplay.ItemsSummary(r)</span>
-                            </MudTooltip>
-                        </td>
-                        @if (_showOwner)
-                        {
-                            <td class="noose-mobil-aus">@r.OwnerDisplay</td>
-                        }
-                        <td class="noose-mobil-aus">@r.Entry.Timestamp.ToLocalTime().ToString("dd.MM.yyyy HH:mm")</td>
-                    </tr>
-                }
-            </tbody>
-        </MudSimpleTable>
+        <EntryList Items="Entries" Empty="Nichts eingelagert." />
     }
-</MudStack>
+</SectionPage>
 
 @code {
+    /// <summary>The section of the record page this panel fills.</summary>
+    [Parameter, EditorRequired] public SectionLink Section { get; set; } = default!;
+
+    /// <summary>Sentences about the record, above the section.</summary>
+    [Parameter] public RenderFragment? Notices { get; set; }
+
     /// <summary>Owner mode: entries whose owner is this record.</summary>
     [Parameter] public string? OwnerType { get; set; }
     [Parameter] public string? OwnerId { get; set; }
@@ -68,6 +31,10 @@
     private bool _showOwner;
     private List<EvidenceEntryDisplay> _rows = new();
     private string? _key;
+
+    private List<EntryView> Entries => PersonEntries.Evidence(_rows)
+        .Select((e, i) => _showOwner ? e with { Sub = $"{e.Sub}, {_rows[i].OwnerDisplay}" } : e)
+        .ToList();
 
     protected override async Task OnParametersSetAsync()
     {

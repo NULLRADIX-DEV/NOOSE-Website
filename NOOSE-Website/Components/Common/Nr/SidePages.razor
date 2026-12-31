@@ -1,0 +1,29 @@
+@using NOOSE_Website.Navigation.Shell
+
+@foreach (var block in Blocks)
+{
+    <section class="seiten">
+        @if (block.Title is not null)
+        {
+            <h2>@block.Title</h2>
+        }
+        <ul>
+            @foreach (var link in block.Links)
+            {
+                <li>
+                    <a href="@link.Href" aria-current="@(link.Current ? "page" : null)">
+                        <span>@link.Label</span>
+                        @if (link.Count is { } count)
+                        {
+                            <b class="@(count == 0 ? "null" : null)">@count</b>
+                        }
+                    </a>
+                </li>
+            }
+        </ul>
+    </section>
+}
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<SideBlock> Blocks { get; set; } = [];
+}

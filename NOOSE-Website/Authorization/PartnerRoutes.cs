@@ -22,7 +22,7 @@ public static class PartnerRoutes
         "suche",
     };
 
-    private static readonly string[] BlockedSuffixes = { "/neu", "/bearbeiten", "/papierkorb" };
+    private static readonly string[] BlockedSuffixes = { "/neu", "/bearbeiten", "/papierkorb", "/zusammenfuehren" };
 
     // opened by an agency function
     private static readonly (PartnerFeature Feature, string Prefix)[] FeaturePrefixes =

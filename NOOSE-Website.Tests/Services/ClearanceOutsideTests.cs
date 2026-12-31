@@ -804,7 +804,7 @@ public sealed class ClearanceOutsideTests : IDisposable
         }
         var bell = Bell(out var direct, out _);
 
-        await bell.NotifyManyAsync(["giu", "ciu"], NotificationType.Followup, "Wiedervorlage", "/personen/p", null);
+        await bell.NotifyManyAsync(["giu", "ciu"], NotificationType.Followup, "Reminder", "/personen/p", null);
 
         Assert.Equal(["giu"], direct.ReceivedCalls().SelectMany(c => c.GetArguments()).OfType<DiscordDmJob>().Select(j => j.AgentId));
 

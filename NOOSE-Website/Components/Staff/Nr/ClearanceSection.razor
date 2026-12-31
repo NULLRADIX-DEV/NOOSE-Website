@@ -1,0 +1,100 @@
+@inject IClearanceGrantService Clearances
+@inject IDialogService DialogService
+@inject ISnackbar Snackbar
+
+<SectionPage Key="@Link.Slug" Name="@Link.Name" Heading="@Link.Question" Scene="@Scenes.Figure("schloss")">
+    @if (_failed)
+    {
+        <p class="lead" role="alert">Die Freigaben lassen sich gerade nicht laden.</p>
+    }
+    else if (_holdings is null)
+    {
+        <BlankLines Count="3" />
+    }
+    else
+    {
+        <EntryList Items="_entries" Empty="Keine Freigabe über den Dienstgrad hinaus." Tools="Tools" />
+        @if (ClearanceGrantDialog.Offers(User, Agent))
+        {
+            <div class="taten">
+                <button class="knopf" type="button" disabled="@_busy" @onclick="GrantAsync">Freigabe vergeben</button>
+            </div>
+        }
+    }
+</SectionPage>
+
+@code {
+    [Parameter, EditorRequired] public SectionLink Link { get; set; } = default!;
+    [Parameter, EditorRequired] public Agent Agent { get; set; } = default!;
+    [Parameter, EditorRequired] public ClaimsPrincipal User { get; set; } = default!;
+
+    private IReadOnlyList<ClearanceHoldingView>? _holdings;
+    private IReadOnlyList<EntryView> _entries = [];
+    private bool _failed;
+    private bool _busy;
+
+    protected override Task OnInitializedAsync() => LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        try
+        {
+            _holdings = await Clearances.GetForAgentAsync(Agent.Id, User);
+            _entries = StaffEntries.Clearances(_holdings);
+            _failed = false;
+        }
+        catch (Exception)
+        {
+            _failed = true;
+        }
+    }
+
+    private RenderFragment<int> Tools => index => __builder =>
+    {
+        if (_holdings?[index] is not { GrantId: not null, Ended: false, Granted: { } program } held || !User.MayClearanceGrant(program))
+        {
+            return;
+        }
+        <button class="leise" type="button" disabled="@_busy" aria-label="@($"{held.Program} entziehen")" @onclick="() => RevokeAsync(held)">Entziehen</button>
+    };
+
+    private async Task GrantAsync()
+    {
+        _busy = true;
+        try
+        {
+            if (await ClearanceGrantDialog.ShowAsync(DialogService, Agent, _holdings ?? [], User))
+            {
+                await LoadAsync();
+            }
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private async Task RevokeAsync(ClearanceHoldingView held)
+    {
+        if (held.GrantId is not { } id || !await ConfirmDialog.ShowAsync(DialogService, $"{held.Program} entziehen?",
+                $"{Agent.Codename} verliert die Einzelvergabe sofort.", "Entziehen"))
+        {
+            return;
+        }
+        _busy = true;
+        try
+        {
+            await Clearances.RevokeAsync(id, User);
+            Snackbar.Add($"{held.Program} entzogen.", Severity.Success);
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Error);
+        }
+        finally
+        {
+            _busy = false;
+        }
+        await LoadAsync();
+    }
+}

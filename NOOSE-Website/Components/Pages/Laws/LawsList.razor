@@ -1,5 +1,6 @@
-@* Law books as cards; a search runs across every paragraph. Readable by all, curated by leadership. *@
 @page "/gesetze"
+@using NOOSE_Website.Models.Laws
+@implements IDisposable
 @inject ILawService LawService
 @inject IDialogService DialogService
 @inject ISnackbar Snackbar
@@ -8,151 +9,148 @@
 
 <PageTitle>Gesetze · FIB</PageTitle>
 
-<PageHeader Icon="@Icons.Material.Filled.Gavel" Title="Gesetze"
-            Subtitle="Die Gesetzbücher als Rechtsgrundlage der Ermittlungsarbeit. Paragrafen lassen sich mit Vorgängen, Doks und anderen Akten verknüpfen und tauchen in der globalen Suche auf.">
-    <MoreActions>
+<section class="kapitel seite regalseite" data-k="0" aria-busy="@(_books is null ? "true" : null)">
+    <div class="regalkopf">
+        <h1 class="mittel">@(_isPartner ? "Welches Gesetz suchen Sie?" : "Welches Gesetz suchst du?")</h1>
+        @if (_books is { Count: > 0 })
+        {
+            <div class="suche">
+                <label class="visually-hidden" for="q">In allen Gesetzen suchen</label>
+                <input class="feld" id="q" type="search" autocomplete="off" placeholder="In allen Gesetzen suchen"
+                       @bind="_search" @bind:event="oninput" @bind:after="SearchAsync" />
+            </div>
+        }
         <AuthorizeView Policy="@Policies.LeadershipWrite" Context="fuehrung">
-            <MudButton Variant="Variant.Outlined" Color="Color.Primary" StartIcon="@Icons.Material.Filled.LibraryAdd"
-                       OnClick="NewBookAsync">Neues Gesetzbuch</MudButton>
+            <div class="taten">
+                <button class="knopf zwei" type="button" @onclick="NewParagraphAsync">Neuer Paragraf</button>
+                <button class="leise" type="button" @onclick="NewBookAsync">Neues Gesetzbuch</button>
+            </div>
         </AuthorizeView>
-    </MoreActions>
-    <MoreActionsMenu>
-        <AuthorizeView Policy="@Policies.LeadershipWrite" Context="fuehrungMenu">
-            <MudMenuItem Icon="@Icons.Material.Filled.LibraryAdd" OnClick="NewBookAsync">Neues Gesetzbuch</MudMenuItem>
-        </AuthorizeView>
-    </MoreActionsMenu>
-    <Actions>
-        <AuthorizeView Policy="@Policies.LeadershipWrite" Context="fuehrungNeu">
-            <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add"
-                       OnClick="NewParagraphAsync">Neuer Paragraf</MudButton>
-        </AuthorizeView>
-    </Actions>
-</PageHeader>
+    </div>
 
-@if (_load)
-{
-    <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
-}
-else
-{
-    <MudTextField @bind-Value="_search" Placeholder="In allen Gesetzen suchen (Paragraf, Titel, Text)…" Immediate="true"
-                  DebounceInterval="250" Clearable="true"
-                  Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.Search" Class="mb-4" Variant="Variant.Outlined" />
-
-    @if (string.IsNullOrWhiteSpace(_search))
+    @if (_books is { Count: 0 })
     {
-        @if (_books.Count == 0)
-        {
-            <EmptyState Icon="@Icons.Material.Filled.MenuBook"
-                        Title="@(_isPartner ? "Für Ihre Behörde wurde noch kein Paragraf freigegeben." : "Noch keine Gesetzbücher erfasst.")" />
-        }
-        else
-        {
-            <MudGrid Spacing="3">
-                @foreach (var book in _books)
-                {
-                    <MudItem xs="12" sm="6" md="4" lg="3">
-                        <a href="@BookHref(book.Abbreviation)" class="noose-law-book-card" aria-label="@($"{book.Abbreviation} öffnen")">
-                            <MudPaper Elevation="2" Class="pa-4" Style="height:100%;">
-                                <MudStack Spacing="1">
-                                    <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2">
-                                        <MudIcon Icon="@Icons.Material.Filled.MenuBook" Color="Color.Primary" />
-                                        <MudText Typo="Typo.h5">@book.Abbreviation</MudText>
-                                    </MudStack>
-                                    @if (!string.Equals(book.Name, book.Abbreviation, StringComparison.OrdinalIgnoreCase))
-                                    {
-                                        <MudText Typo="Typo.body1">@book.Name</MudText>
-                                    }
-                                    @if (!string.IsNullOrWhiteSpace(book.Description))
-                                    {
-                                        <MudText Typo="Typo.body2" Class="mud-text-secondary">@book.Description</MudText>
-                                    }
-                                    <MudText Typo="Typo.caption" Class="mud-text-secondary">
-                                        @(book.ParagraphCount == 1 ? "1 Paragraf" : $"{book.ParagraphCount} Paragrafen")
-                                    </MudText>
-                                </MudStack>
-                            </MudPaper>
-                        </a>
-                    </MudItem>
-                }
-            </MudGrid>
-        }
+        <p class="lead muted">@(_isPartner ? "Für Ihre Behörde wurde noch kein Paragraf freigegeben." : "Noch steht kein Gesetzbuch im Regal.")</p>
     }
-    else
+    else if (_books is { } books)
     {
-        var hits = Hits().ToList();
-        <MudText Typo="Typo.body2" Class="mud-text-secondary mb-2">
-            @(hits.Count == 0 ? "Kein Treffer." : hits.Count == 1 ? "1 Treffer" : $"{hits.Count} Treffer")
-            @if (hits.Count > MaxHits)
-            {
-                <span> — die ersten @MaxHits werden gezeigt, grenze die Suche weiter ein.</span>
-            }
-        </MudText>
-        <MudPaper Elevation="2">
-            <MudList T="string" Dense="true">
-                @foreach (var law in hits.Take(MaxHits))
+        <div class="regalplatz">
+            <ul class="regal" aria-label="Gesetzbücher">
+                @foreach (var book in books)
                 {
-                    <MudListItem T="string" Href="@($"{BookHref(law.LawBook)}?p={law.Id}")">
-                        <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2" Wrap="Wrap.Wrap">
-                            <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Color="Color.Primary">@law.LawBook</MudChip>
-                            <MudText Typo="Typo.body2"><b>@law.Paragraph</b> @law.Title</MudText>
-                            @if (!string.IsNullOrWhiteSpace(law.Section))
+                    <li @key="book.Abbreviation">
+                        <a href="@LawShelf.Address(book.Abbreviation)" data-buch="@book.Abbreviation" data-kurz="@LawShelf.Short(book)" data-name="@book.Name"
+                           data-zahl="@book.ParagraphCount" data-treffer="@(_perBook?.GetValueOrDefault(book.Abbreviation))">
+                            <span class="n">@LawShelf.Short(book)</span>
+                            @if (LawShelf.FullName(book) is { } name)
                             {
-                                <MudText Typo="Typo.caption" Class="mud-text-secondary">@law.Section</MudText>
+                                <span class="v">@name</span>
                             }
-                        </MudStack>
-                    </MudListItem>
+                            <span class="z">@LawShelf.Stand(book)</span>
+                            <span class="s">@LawShelf.Summary(book)</span>
+                        </a>
+                    </li>
                 }
-            </MudList>
-        </MudPaper>
+            </ul>
+            @if (_hits is { } hits)
+            {
+                <div class="regalfunde">
+                    <p class="kern" role="status">@LawShelf.Found(_found)</p>
+                    <ul class="eintraege" aria-label="Treffer">
+                        @foreach (var hit in hits)
+                        {
+                            <li>
+                                <a class="eintrag" href="@hit.Href">
+                                    <span class="t">@hit.Name</span>
+                                    <span class="m">@hit.Book</span>
+                                    @if (hit.Section is { } section)
+                                    {
+                                        <span class="s">@section</span>
+                                    }
+                                </a>
+                            </li>
+                        }
+                    </ul>
+                </div>
+            }
+        </div>
+        <div class="regalfuss">
+            <p>@LawShelf.Sentence(books)</p>
+            <div class="regal-schild" aria-hidden="true"></div>
+        </div>
     }
-}
+</section>
 
 @code {
     [CascadingParameter] private Task<AuthenticationState> AuthStateTask { get; set; } = default!;
 
-    private const int MaxHits = 100;
-
-    private bool _load = true;
-    private bool _isPartner;
-    private string _search = string.Empty;
-    private List<LawBookSummary> _books = new();
-    private List<Law> _laws = new();
-    private Dictionary<string, string> _plain = new();
+    private readonly SearchDebounce _debounce = new(TimeSpan.FromMilliseconds(250));
     private ClaimsPrincipal _user = default!;
+    private bool _isPartner;
+    private List<LawBookSummary>? _books;
+    private string _search = string.Empty;
+
+    private Task<List<(Law Law, string Text)>>? _laws;
+    private IReadOnlyList<LawHit>? _hits;
+    private Dictionary<string, int>? _perBook;
+    private int _found;
 
     protected override async Task OnInitializedAsync()
     {
+        Nav.LocationChanged += OnLocationChanged;
         _user = (await AuthStateTask).User;
         _isPartner = _user.IsPartner();
-        await LoadAsync();
+        _books = await LawService.GetBooksAsync(partnerAgency: _user.GetPartnerAgency(), partnerAgentId: _user.GetAgentId());
+        _search = QueryState.Read(Nav, "q") ?? string.Empty;
+        if (_search.Length > 0 && RendererInfo.IsInteractive)
+        {
+            await FindAsync();
+        }
     }
 
-    private async Task LoadAsync()
+    private async Task SearchAsync()
     {
-        _load = true;
-        var agency = _user.GetPartnerAgency();
-        var agentId = _user.GetAgentId();
-        _books = await LawService.GetBooksAsync(partnerAgency: agency, partnerAgentId: agentId);
-        _laws = await LawService.GetListAsync(partnerAgency: agency, partnerAgentId: agentId);
-        // searched as text: matching the markup would hit tag names and entities
-        _plain = _laws.ToDictionary(l => l.Id, l => HtmlCleanup.PlainText(l.Text));
-        _load = false;
+        var token = _debounce.Begin();
+        if (!await _debounce.WaitAsync(token))
+        {
+            return;
+        }
+        await FindAsync();
+        await QueryState.WriteAsync(JS, Nav, ("q", _search));
     }
 
-    private IEnumerable<Law> Hits()
+    private async Task FindAsync()
     {
-        var s = _search.Trim();
-        return _laws.Where(l => l.Title.Contains(s, StringComparison.OrdinalIgnoreCase)
-                                || l.Paragraph.Contains(s, StringComparison.OrdinalIgnoreCase)
-                                || l.LawBook.Contains(s, StringComparison.OrdinalIgnoreCase)
-                                || (l.Section?.Contains(s, StringComparison.OrdinalIgnoreCase) ?? false)
-                                || (l.Sentence?.Contains(s, StringComparison.OrdinalIgnoreCase) ?? false)
-                                || _plain.GetValueOrDefault(l.Id, string.Empty).Contains(s, StringComparison.OrdinalIgnoreCase));
+        var words = _search.Trim();
+        if (words.Length == 0)
+        {
+            (_hits, _perBook, _found) = (null, null, 0);
+            return;
+        }
+        try
+        {
+            var found = (await (_laws ??= LoadLawsAsync())).Where(l => LawShelf.Matches(l.Law, l.Text, words)).Select(l => l.Law).ToList();
+            // typed on meanwhile
+            if (words != _search.Trim())
+            {
+                return;
+            }
+            _found = found.Count;
+            _hits = found.Take(LawShelf.MaxHits).Select(l => LawShelf.Hit(l, words)).ToList();
+            _perBook = _books!.ToDictionary(b => b.Abbreviation,
+                b => found.Count(l => string.Equals(l.LawBook, b.Abbreviation, StringComparison.OrdinalIgnoreCase)));
+        }
+        catch (Exception ex)
+        {
+            _laws = null;
+            Snackbar.Add(ex.Message, Severity.Error);
+        }
     }
 
-    /// <summary>Address of a book page.</summary>
-    public static string BookHref(string abbreviation) => $"/gesetze/buch/{Uri.EscapeDataString(abbreviation)}";
+    // avoid markup hits
+    private async Task<List<(Law Law, string Text)>> LoadLawsAsync()
+        => (await LawService.GetListAsync(partnerAgency: _user.GetPartnerAgency(), partnerAgentId: _user.GetAgentId()))
+            .Select(l => (l, HtmlCleanup.PlainText(l.Text))).ToList();
 
     private async Task NewBookAsync()
     {
@@ -165,7 +163,7 @@ else
         {
             var book = await LawService.CreateBookAsync(input, _user);
             Snackbar.Add("Gesetzbuch angelegt.", Severity.Success);
-            Nav.NavigateTo(BookHref(book.Abbreviation));
+            Nav.NavigateTo(LawShelf.Address(book.Abbreviation));
         }
         catch (Exception ex)
         {
@@ -185,11 +183,33 @@ else
             var law = await LawService.CreateAsync(input, _user);
             await RichTextEditor.DiscardDraftAsync(JS, _user.GetAgentId(), LawDialog.TextDraftKey(null));
             Snackbar.Add("Paragraf angelegt.", Severity.Success);
-            Nav.NavigateTo($"{BookHref(law.LawBook)}?p={law.Id}");
+            Nav.NavigateTo(LawShelf.Address(law.LawBook, law.Id));
         }
         catch (Exception ex)
         {
             Snackbar.Add(ex.Message, Severity.Error);
         }
+    }
+
+    // replaceState skips event
+    private void OnLocationChanged(object? sender, LocationChangedEventArgs e)
+    {
+        var to = new Uri(e.Location);
+        if (_books is null || !to.AbsolutePath.TrimEnd('/').Equals(LawShelf.Route, StringComparison.OrdinalIgnoreCase))
+        {
+            return;
+        }
+        _ = InvokeAsync(async () =>
+        {
+            _search = QueryState.Read(to.Query, "q") ?? string.Empty;
+            await FindAsync();
+            StateHasChanged();
+        });
+    }
+
+    public void Dispose()
+    {
+        Nav.LocationChanged -= OnLocationChanged;
+        _debounce.Dispose();
     }
 }

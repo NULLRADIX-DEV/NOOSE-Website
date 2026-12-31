@@ -1,0 +1,68 @@
+@implements IDisposable
+
+@code {
+    [Parameter, EditorRequired] public string Id { get; set; } = string.Empty;
+
+    /// <summary>Slug of the open section; empty for the overview.</summary>
+    [Parameter] public string Active { get; set; } = string.Empty;
+
+    [Parameter, EditorRequired] public ApplicationViewer Viewer { get; set; } = default!;
+
+    /// <summary>Null while the application still loads.</summary>
+    [Parameter] public BewerbungKind? Kind { get; set; }
+
+    [CascadingParameter] private ShellPageState? Shell { get; set; }
+
+    private IDisposable? _column;
+    private IDisposable? _side;
+    private string? _shown;
+
+    protected override void OnInitialized() => _column = Shell?.UseColumn(ShellPageState.RecordView);
+
+    protected override void OnParametersSet()
+    {
+        // redraws the shell
+        var state = $"{Id}\n{Active}\n{Viewer.Staff}\n{Kind}";
+        if (state == _shown)
+        {
+            return;
+        }
+        _shown = state;
+        if (_side is null)
+        {
+            _side = Shell?.PublishSide(Side, alone: true);
+        }
+        else
+        {
+            Shell?.Refresh();
+        }
+    }
+
+    private RenderFragment Side => __builder =>
+    {
+        <section class="seiten">
+            <ul>
+                <li><a href="@ApplicationSections.ListAddress"><span>Alle Bewerbungen</span></a></li>
+                <li><a href="@ApplicationSections.Address(Id)" aria-current="@(Active.Length == 0 ? "page" : null)"><span>Überblick</span></a></li>
+            </ul>
+        </section>
+        @foreach (var group in ApplicationSections.For(Viewer, Id, Kind).GroupBy(s => s.Group))
+        {
+            <section class="seiten">
+                <h2>@group.Key</h2>
+                <ul>
+                    @foreach (var link in group)
+                    {
+                        <li><a href="@link.Href" aria-current="@(link.Slug == Active ? "page" : null)"><span>@link.Name</span></a></li>
+                    }
+                </ul>
+            </section>
+        }
+    };
+
+    public void Dispose()
+    {
+        _side?.Dispose();
+        _column?.Dispose();
+    }
+}

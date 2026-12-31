@@ -21,6 +21,12 @@ public interface IDashboardService
     /// <summary>People sorted by hazard score descending.</summary>
     Task<List<DashboardFactionHazard>> GetPeopleByHazardAsync(ViewerScope scope, CancellationToken cancellationToken = default);
 
+    /// <summary>Visible records counted by their traits; empty for outsiders.</summary>
+    Task<IReadOnlyList<InventoryCell>> GetInventoryAsync(ViewerScope scope, CancellationToken cancellationToken = default);
+
+    /// <summary>Changes per day; the viewer's own ones without leadership.</summary>
+    Task<DashboardPulse> GetPulseAsync(ViewerScope scope, CancellationToken cancellationToken = default);
+
     /// <summary>Four distribution charts for the dashboard.</summary>
     Task<DashboardDistributions> GetDistributionsAsync(ViewerScope scope, Task<PersonalRequestCounts>? requestCounts = null,
         CancellationToken cancellationToken = default);

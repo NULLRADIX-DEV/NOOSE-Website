@@ -1,4 +1,5 @@
 using System.Security.Claims;
+using NOOSE_Website.Models.Common;
 using NOOSE_Website.Models.Enums;
 using NOOSE_Website.Models.Feedback;
 using FeedbackEntity = NOOSE_Website.Data.Entities.Feedback.Feedback;
@@ -20,6 +21,12 @@ public interface IFeedbackService
     /// <summary>Sets status and the reply to the reporter; any status may follow any other. Leadership only.</summary>
     Task SetStatusAsync(string id, FeedbackStatus status, string? response, ClaimsPrincipal actor,
         CancellationToken cancellationToken = default);
+
+    /// <summary>Changes the caller's own unfinished report and keeps the wording before it.</summary>
+    Task EditAsync(string id, string text, ClaimsPrincipal actor, CancellationToken cancellationToken = default);
+
+    /// <summary>All wordings of a report, newest first, for its author and the leadership.</summary>
+    Task<IReadOnlyList<MessageWording>> GetVersionsAsync(string id, ClaimsPrincipal actor, CancellationToken cancellationToken = default);
 
     Task DeleteAsync(string id, ClaimsPrincipal actor, CancellationToken cancellationToken = default);
 

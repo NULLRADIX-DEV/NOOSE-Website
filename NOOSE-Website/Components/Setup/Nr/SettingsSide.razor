@@ -1,0 +1,43 @@
+@using NOOSE_Website.Navigation
+@using NOOSE_Website.Navigation.Shell
+@implements IDisposable
+
+@code {
+    [Parameter] public SettingsEntry? Section { get; set; }
+
+    [Parameter] public SettingsGroup? Group { get; set; }
+
+    /// <summary>The sections this viewer gets.</summary>
+    [Parameter, EditorRequired] public IReadOnlySet<string> Open { get; set; } = new HashSet<string>();
+
+    /// <summary>Numbers beside a section, by its slug.</summary>
+    [Parameter] public IReadOnlyDictionary<string, int?> Counts { get; set; } = new Dictionary<string, int?>();
+
+    [CascadingParameter] private ShellPageState? Shell { get; set; }
+
+    private IReadOnlyList<SideBlock> _blocks = [];
+    private IDisposable? _side;
+    private string? _shown;
+
+    protected override void OnParametersSet()
+    {
+        _blocks = SettingsPages.Blocks(Section, Group, Open, Counts);
+        // redraws the layout
+        var state = string.Join('\n', _blocks.Select(b => $"{b.Title}:{string.Join('|', b.Links)}"));
+        if (state == _shown)
+        {
+            return;
+        }
+        _shown = state;
+        if (_side is null)
+        {
+            _side = Shell?.PublishSide(@<SidePages Blocks="_blocks" />, alone: true);
+        }
+        else
+        {
+            Shell?.Refresh();
+        }
+    }
+
+    public void Dispose() => _side?.Dispose();
+}

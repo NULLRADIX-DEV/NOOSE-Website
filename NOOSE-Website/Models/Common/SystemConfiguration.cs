@@ -16,6 +16,9 @@ public static class SystemSettingKeys
     public const string LogoContentType = "LogoContentType";
     public const string DemoModeActive = "DemoModusAktiv";
 
+    /// <summary>When the open cases of applications decided earlier were closed; written once, never user-edited.</summary>
+    public const string DecidedApplicationCasesClosed = "BewerbungsVorgaengeGeschlossen";
+
     /// <summary>Who sees in-place editing; mode name, missing means off.</summary>
     public const string InlineEditing = "InlineBearbeiten";
 

@@ -1,0 +1,50 @@
+@using System.Globalization
+
+<div class="tageliste">
+    @foreach (var group in Items.GroupBy(i => i.Day).OrderBy(g => g.Key))
+    {
+        <section @key="group.Key" class="@(Today is { } now && group.Key < now ? "vorbei" : null)">
+            @if (Headed)
+            {
+                <h2 class="klein">@(group.Key == Today ? "Heute, " : null)@group.Key.ToString("dddd, d. MMMM", German)</h2>
+            }
+            @{
+                var lines = CalendarItemView.Ordered(group).ToList();
+            }
+            <ul class="eintraege knapp lange-liste @(Wide ? "weit" : null)">
+                @for (var i = 0; i < lines.Count; i++)
+                {
+                    var item = lines[i];
+                    <Entry @key="item.Id" Item="@(new EntryView(item.Title, Href: item.Href))" Index="i" Still="@(item.Href is null)" Body="@Line(item)" />
+                }
+            </ul>
+        </section>
+    }
+    @if (Items.Count == 0)
+    {
+        <p class="lead muted">@Empty</p>
+    }
+</div>
+
+@code {
+    private static readonly CultureInfo German = CultureInfo.GetCultureInfo("de-DE");
+
+    [Parameter, EditorRequired] public IReadOnlyList<CalendarItemView> Items { get; set; } = [];
+
+    [Parameter, EditorRequired] public string Empty { get; set; } = string.Empty;
+
+    /// <summary>Names every day; a single one is named by the page.</summary>
+    [Parameter] public bool Headed { get; set; }
+
+    [Parameter] public DateOnly? Today { get; set; }
+
+    // days stay aligned
+    private bool Wide => OverviewTopics.Wide(Items.Select(i => i.Span));
+
+    private static RenderFragment Line(CalendarItemView item) => __builder =>
+    {
+        <span class="d">@item.Span</span>
+        <span class="t @(item.Tone == CalendarTone.Quiet ? "matt" : null) @(item.Over ? "hinfaellig" : null)">@item.Title</span>
+        <span class="m">@item.Word@(item.Over ? ", erledigt oder abgesagt" : null)</span>
+    };
+}

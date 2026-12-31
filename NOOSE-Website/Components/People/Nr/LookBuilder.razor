@@ -1,0 +1,124 @@
+@inject ISnackbar Snackbar
+
+@if (ReadOnly)
+{
+    <p class="lead" role="status">@_draft.Sentence</p>
+}
+else
+{
+    <form @onsubmit="SaveAsync" @onsubmit:preventDefault>
+        @foreach (var (part, _) in PersonLook.Vocabulary)
+        {
+            <ChoiceChips @key="part" Label="@LookLabels.Part(part)" Choices="Rows[part]" Value="@(_draft.Look.KeyOf(part) ?? string.Empty)"
+                         ValueChanged="key => ChooseAsync(part, key)" />
+        }
+        <ChoiceChips Label="@LookLabels.Marks" Multiple="true" Choices="Marks" Values="ChosenMarks" Toggled="MarkAsync" />
+        <p class="lead" role="status">@_draft.Sentence</p>
+        @if (TryOnly)
+        {
+            <p class="lead muted">Hier kannst du es ausprobieren. Gespeichert wird nichts.</p>
+        }
+        <div class="taten">
+            @if (!TryOnly)
+            {
+                <button class="knopf" type="submit" disabled="@_busy">Speichern</button>
+            }
+            <button class="leise" type="button" @onclick="ClearAsync">Alles zurücksetzen</button>
+            <a class="leise" href="@CancelHref" @onclick="CancelAsync">Abbrechen</a>
+        </div>
+    </form>
+}
+
+@code {
+    /// <summary>Record the look belongs to; another one starts a new draft.</summary>
+    [Parameter, EditorRequired] public string RecordId { get; set; } = default!;
+
+    /// <summary>The stored look.</summary>
+    [Parameter] public PersonLook? Look { get; set; }
+
+    /// <summary>Without write access: the description only.</summary>
+    [Parameter] public bool ReadOnly { get; set; }
+
+    /// <summary>The choices work, nothing is stored.</summary>
+    [Parameter] public bool TryOnly { get; set; }
+
+    /// <summary>The draft after every choice, for the chapter's picture.</summary>
+    [Parameter] public EventCallback<PersonLook> DraftChanged { get; set; }
+
+    /// <summary>Stores the look, null when nothing is chosen; a thrown message keeps the draft.</summary>
+    [Parameter] public EventCallback<PersonLook?> Save { get; set; }
+
+    /// <summary>Where "Abbrechen" leads.</summary>
+    [Parameter, EditorRequired] public string CancelHref { get; set; } = default!;
+
+    private static readonly IReadOnlyDictionary<string, IReadOnlyList<(string Key, string Label)>> Rows =
+        PersonLook.Vocabulary.ToDictionary(v => v.Part,
+            v => (IReadOnlyList<(string Key, string Label)>)[(string.Empty, "Keine Angabe"), .. LookLabels.Choices(v.Part)]);
+
+    private static readonly IReadOnlyList<(string Key, string Label)> Marks = LookLabels.MarkChoices();
+
+    private readonly LookDraft _draft = new();
+    private string? _loadedId;
+    private bool _busy;
+
+    private IReadOnlyCollection<string> ChosenMarks
+        => _draft.Look.Marks.Select(m => PersonLook.MarkVocabulary[(int)m].Key).ToList();
+
+    protected override void OnParametersSet()
+    {
+        if (_loadedId == RecordId)
+        {
+            _draft.Follow(Look);
+            return;
+        }
+
+        _loadedId = RecordId;
+        _draft.Load(Look);
+    }
+
+    private Task ChooseAsync(string part, string key)
+    {
+        _draft.Choose(part, key.Length == 0 ? null : key);
+        return DraftChanged.InvokeAsync(_draft.Look);
+    }
+
+    private Task MarkAsync((string Key, bool On) mark)
+    {
+        _draft.Mark(mark.Key, mark.On);
+        return DraftChanged.InvokeAsync(_draft.Look);
+    }
+
+    private Task ClearAsync()
+    {
+        _draft.Clear();
+        return DraftChanged.InvokeAsync(_draft.Look);
+    }
+
+    private Task CancelAsync()
+    {
+        _draft.Revert();
+        return DraftChanged.InvokeAsync(_draft.Look);
+    }
+
+    private async Task SaveAsync()
+    {
+        if (_busy || ReadOnly || TryOnly)
+        {
+            return;
+        }
+
+        _busy = true;
+        try
+        {
+            await Save.InvokeAsync(PersonLook.Stored(_draft.Look) is null ? null : _draft.Look);
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Error);
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+}

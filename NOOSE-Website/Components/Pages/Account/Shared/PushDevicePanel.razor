@@ -6,87 +6,60 @@
 
 @if (_panel is { Available: true })
 {
-    <span @ref="_host" class="d-block">
-        <MudText Typo="Typo.subtitle2" Class="mt-3 mb-1">Benachrichtigungen auf dem Handy</MudText>
-        <MudText Typo="Typo.caption" Class="mud-text-secondary d-block mb-2">
-            Kommt, wann immer Discord dich anpingen würde, auch ohne Discord. Auf dem Sperrbildschirm stehen die Art
-            und der kurze Titel der Meldung. Abmelden schaltet das Gerät ab.
-        </MudText>
-
+    <div @ref="_host" class="geraete">
+        <h2 class="klein">Meldungen auf dem Handy</h2>
+        <p class="muted">@(Formal ? "Sie kommen, wann immer Discord Sie anpingen würde. Auf dem Sperrbildschirm steht nur der kurze Titel." : "Sie kommen, wann immer Discord dich anpingen würde. Auf dem Sperrbildschirm steht nur der kurze Titel.")</p>
         @if (_device is null)
         {
-            <MudProgressLinear Indeterminate="true" Color="Color.Primary" Class="mb-2" />
+            <p class="lead muted">Dieses Gerät wird geprüft.</p>
         }
         else if (_device.NeedsInstall)
         {
-            <MudAlert Severity="Severity.Info" Variant="Variant.Outlined" Dense="true" Class="mb-2">
-                Erst zum Home-Bildschirm hinzufügen, dann hier einschalten.
-            </MudAlert>
+            <p class="lead">Erst die App zum Home-Bildschirm hinzufügen, dann geht es hier weiter.</p>
         }
         else if (!_device.Supported)
         {
-            <MudText Typo="Typo.body2" Class="mb-2">Dieser Browser kann keine Benachrichtigungen empfangen.</MudText>
+            <p class="lead">Dieser Browser kann keine Meldungen empfangen.</p>
         }
         else if (ThisDevice is { } mine)
         {
-            <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2" Wrap="Wrap.Wrap" Class="mb-2">
-                <MudChip T="string" Color="Color.Success" Size="Size.Small" Icon="@Icons.Material.Filled.NotificationsActive">
-                    Auf diesem Gerät an
-                </MudChip>
-                <MudButton Variant="Variant.Text" Size="Size.Small" Disabled="_busy" OnClick="() => SwitchOffHereAsync(mine)">
-                    Hier ausschalten
-                </MudButton>
-            </MudStack>
+            <p class="lead">Auf diesem Gerät sind sie an.</p>
+            <div class="taten"><button class="knopf zwei" type="button" disabled="@_busy" @onclick="() => SwitchOffHereAsync(mine)">Hier ausschalten</button></div>
         }
         else
         {
             @if (_device.Permission == "denied")
             {
-                <MudAlert Severity="Severity.Warning" Variant="Variant.Outlined" Dense="true" Class="mb-2">
-                    Der Browser blockiert Benachrichtigungen für diese Seite. Erlaube sie in den Website-Einstellungen.
-                </MudAlert>
+                <p class="lead">Der Browser blockiert sie. Erlauben lässt sich das in den Einstellungen der Website.</p>
             }
-            <MudButton Variant="Variant.Filled" Color="Color.Primary" Size="Size.Small" Class="mb-2" Disabled="_busy"
-                       StartIcon="@Icons.Material.Filled.NotificationAdd" data-push-enable="true">
-                Auf diesem Gerät einschalten
-            </MudButton>
+            <div class="taten"><button class="knopf" type="button" disabled="@_busy" data-push-enable="true">Auf diesem Gerät einschalten</button></div>
         }
-
         @if (_panel.Devices.Count > 0)
         {
-            <MudList T="string" Dense="true" Class="py-0">
+            <ul class="eintraege">
                 @foreach (var device in _panel.Devices)
                 {
-                    <MudListItem T="string" Class="px-0 py-1">
-                        <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween" Spacing="1">
-                            <MudStack Spacing="0">
-                                <MudText Typo="Typo.body2">
-                                    @device.Name@(device.EndpointHash == _device?.EndpointHash ? " · dieses Gerät" : "")
-                                </MudText>
-                                <MudText Typo="Typo.caption" Class="mud-text-secondary">
-                                    @(device.LastDeliveredAt is { } at ? $"Zuletzt zugestellt {MeetingTime.Local(at):dd.MM. HH:mm}" : "Noch nichts zugestellt")
-                                </MudText>
-                            </MudStack>
-                            <MudStack Row="true" Spacing="0">
-                                <MudTooltip Text="Testnachricht senden">
-                                    <MudIconButton Icon="@Icons.Material.Filled.Send" Size="Size.Small" Disabled="_busy"
-                                                   aria-label="Testnachricht senden" OnClick="() => TestAsync(device)" />
-                                </MudTooltip>
-                                <MudTooltip Text="Entfernen">
-                                    <MudIconButton Icon="@Icons.Material.Filled.Delete" Size="Size.Small" Disabled="_busy"
-                                                   aria-label="Gerät entfernen" OnClick="() => RemoveAsync(device)" />
-                                </MudTooltip>
-                            </MudStack>
-                        </MudStack>
-                    </MudListItem>
+                    <li @key="device.Id" class="mit-mehr">
+                        <div class="eintrag">
+                            <span class="t">@PageText.Commas(device.Name)</span>
+                            <span class="m">@(device.EndpointHash == _device?.EndpointHash ? "Dieses Gerät" : null)</span>
+                            <span class="s">@(device.LastDeliveredAt is { } at ? $"zuletzt zugestellt am {MeetingTime.Local(at):dd.MM. HH:mm}" : "noch nichts zugestellt")</span>
+                        </div>
+                        <span class="handgriff">
+                            <button class="leise" type="button" disabled="@_busy" aria-label="@($"Testnachricht an {device.Name}")" @onclick="() => TestAsync(device)">Testen</button>
+                            <button class="leise" type="button" disabled="@_busy" aria-label="@($"{device.Name} entfernen")" @onclick="() => RemoveAsync(device)">Entfernen</button>
+                        </span>
+                    </li>
                 }
-            </MudList>
+            </ul>
         }
-    </span>
+    </div>
 }
 
 @code {
     [CascadingParameter] private Task<AuthenticationState>? AuthState { get; set; }
+
+    [Parameter] public bool Formal { get; set; }
 
     private ElementReference _host;
     private IJSObjectReference? _module;
@@ -168,7 +141,7 @@
         {
             "denied" => "Der Browser blockiert Benachrichtigungen für diese Seite.",
             "dismissed" => "Benachrichtigungen wurden nicht erlaubt.",
-            _ => "Einschalten hat nicht geklappt. Versuch es noch einmal.",
+            _ => Formal ? "Einschalten hat nicht geklappt. Versuchen Sie es noch einmal." : "Einschalten hat nicht geklappt. Versuch es noch einmal.",
         }, Severity.Warning);
         return RefreshAsync();
     }

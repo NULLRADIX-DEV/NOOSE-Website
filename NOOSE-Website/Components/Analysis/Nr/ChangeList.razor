@@ -1,0 +1,112 @@
+@using NOOSE_Website.Models.Analysis
+@using NOOSE_Website.Navigation.Shell
+@inject IAuditLogQueryService AuditQuery
+@inject IRouteAccessService RouteAccess
+@inject IAgentRealNames RealNames
+@inject IDialogService DialogService
+@inject NavigationManager Nav
+@inject ISnackbar Snackbar
+
+@if (_kind is null)
+{
+    <ListLoading />
+}
+else
+{
+    <RecordListPage TRow="AuditChangeRow" TFilter="ProtocolFilter" TExtras="AuditChangeRow" Kind="_kind" Blocks="Blocks"
+                    Title="Wer hat was geändert?" Placeholder="Agent, Akte oder Feld" FirstText="Noch hat niemand etwas geändert.">
+        <Lead>@_lead</Lead>
+        <Actions Context="list"></Actions>
+    </RecordListPage>
+}
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<SideBlock> Blocks { get; set; } = [];
+
+    [Parameter, EditorRequired] public ClaimsPrincipal User { get; set; } = default!;
+
+    [Parameter, EditorRequired] public AuditFilterOptions Options { get; set; } = default!;
+
+    /// <summary>The change to open.</summary>
+    [Parameter] public string? Entry { get; set; }
+
+    private MemoryListKind<AuditChangeRow, ProtocolFilter>? _kind;
+    private IReadOnlyDictionary<string, string> _names = new Dictionary<string, string>();
+    private ProtocolFilter? _asked;
+    private IReadOnlyList<AuditChangeRow> _rows = [];
+    private string? _lead;
+    private string? _opened;
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            _names = await RealNames.GetAsync();
+        }
+        catch (Exception) { /* codenames do */ }
+        _kind = new MemoryListKind<AuditChangeRow, ProtocolFilter>
+        {
+            EntityType = "Änderungsprotokoll",
+            Plural = "Änderungen",
+            NoneFound = "Dazu gibt es keine Änderung",
+            Orders = ProtocolViews.Orders,
+            Everything = new(),
+            Presets = ProtocolViews.ChangePresets,
+            Pairs = ProtocolViews.Pairs,
+            Read = query => ProtocolViews.Read(query, withAction: true),
+            Pick = current => ProtocolFilterSheet.ShowAsync(DialogService, Options, current, withAction: true),
+            Source = async (filter, search, _, token) =>
+            {
+                await ReadAsync(filter, token);
+                return _rows.Where(r => ProtocolViews.Matches(r, search)).ToList();
+            },
+            Id = row => $"{row.Id}",
+            View = (row, _) => ProtocolViews.View(row, DateTime.Now, _names, Address($"{row.Id}")),
+        };
+    }
+
+    private async Task ReadAsync(ProtocolFilter filter, CancellationToken token)
+    {
+        if (_asked == filter)
+        {
+            return;
+        }
+        var page = await AuditQuery.QueryChangesAsync(filter.Query, User, token);
+        (_asked, _rows) = (filter, page.Rows);
+        _lead = ProtocolViews.Cut(page.TotalCount, page.Rows.Count)
+            ?? (page.TotalCount == 0 ? null : $"{NumberWords.Start(NumberWords.Count(page.TotalCount, "eine Änderung", "Änderungen"))} im Protokoll.");
+        await InvokeAsync(StateHasChanged);
+    }
+
+    // keeps filters
+    private string Address(string? entry)
+        => AnalysisPages.Address(AnalysisPages.Evidence, AnalysisPages.Changes, [.. ProtocolViews.Pairs(_asked ?? new()), ("eintrag", entry)]);
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (string.IsNullOrEmpty(Entry))
+        {
+            _opened = null;
+            return;
+        }
+        if (Entry == _opened || _asked is null)
+        {
+            return;
+        }
+        _opened = Entry;
+        if (_rows.FirstOrDefault(r => $"{r.Id}" == Entry) is { } row)
+        {
+            try
+            {
+                var route = AuditEntityDisplay.Route(row.EntityType, row.EntityId);
+                var open = await RouteAccess.OpenableAsync(User, [route]);
+                await ChangeSheet.ShowAsync(DialogService, row, AgentWords.Named(row.AgentName, row.AgentId, _names), route is not null && open.Contains(route) ? route : null);
+            }
+            catch (Exception ex)
+            {
+                Snackbar.Add(ex.Message, Severity.Error);
+            }
+        }
+        Nav.NavigateTo(Address(null), replace: true);
+    }
+}

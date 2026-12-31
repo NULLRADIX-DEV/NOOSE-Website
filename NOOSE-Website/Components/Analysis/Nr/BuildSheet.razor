@@ -1,0 +1,54 @@
+@using NOOSE_Website.Models.Statistics
+@using NOOSE_Website.Services.Statistics
+
+<FormSheet Title="Welche Builds vergleichst du?" Hint="Ein Minus vor der Änderung heißt: der gewählte Build ist schneller." Verb="Zeigen" Save="SaveAsync">
+    <label class="zeig" for="b-build">Build</label>
+    <select class="feld" id="b-build" @bind="_build">
+        <option value="">Alle</option>
+        @foreach (var build in Builds)
+        {
+            <option value="@build.Build">@Words(build)</option>
+        }
+    </select>
+    <label class="zeig" for="b-vergleich">Vergleichen mit</label>
+    <select class="feld" id="b-vergleich" @bind="_compare">
+        <option value="">Kein Vergleich</option>
+        @foreach (var build in Builds)
+        {
+            <option value="@build.Build">@Words(build)</option>
+        }
+    </select>
+</FormSheet>
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<LoadTimeBuild> Builds { get; set; } = [];
+
+    [Parameter, EditorRequired] public BuildChoice Current { get; set; } = new();
+
+    /// <summary>Receives the choice before the sheet closes.</summary>
+    [Parameter, EditorRequired] public Action<BuildChoice> Given { get; set; } = default!;
+
+    private string _build = string.Empty;
+    private string _compare = string.Empty;
+
+    protected override void OnInitialized() => (_build, _compare) = (Current.Build ?? string.Empty, Current.Compare ?? string.Empty);
+
+    private Task<bool> SaveAsync()
+    {
+        Given(new BuildChoice(_build.Length == 0 ? null : _build, _compare.Length == 0 ? null : _compare));
+        return Task.FromResult(true);
+    }
+
+    private static string Words(LoadTimeBuild build) => $"{build.Build}, {build.FirstDay:dd.MM.} bis {build.LastDay:dd.MM.}, {build.Count} Messungen";
+
+    /// <summary>Shows the sheet; null on cancel.</summary>
+    public static async Task<BuildChoice?> ShowAsync(IDialogService dialog, IReadOnlyList<LoadTimeBuild> builds, BuildChoice current)
+    {
+        BuildChoice? picked = null;
+        Action<BuildChoice> take = given => picked = given;
+        var parameters = new DialogParameters<BuildSheet> { { x => x.Builds, builds }, { x => x.Current, current }, { x => x.Given, take } };
+        var reference = await dialog.ShowAsync<BuildSheet>(null, parameters, FormSheet.Options);
+        var result = await reference.Result;
+        return result is { Canceled: false } ? picked : null;
+    }
+}

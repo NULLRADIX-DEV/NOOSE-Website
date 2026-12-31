@@ -32,7 +32,7 @@ public partial class DemoDataService
                 "Mendez koordiniert laut Chatverlauf die Anlieferung der Waffen. In seiner Wohnung werden Lieferlisten vermutet.", "Erlassen, befristet auf 14 Tage."),
             ("Beschlagnahme Konten Briefkastenfirma Del Perro", WarrantType.Seizure, WarrantStatus.Signed, "Devin Weston", CaseLaundering,
                 ["§ 129"], 25, 30, "Kranich",
-                "Über die Firma liefen nachweislich 2,4 Mio. $ aus dem Umfeld des Syndikats. Ohne Sicherung droht der Abzug der Gelder.", "Erlassen."),
+                "Über die Firma liefen nachweislich $2,4 Mio. aus dem Umfeld des Syndikats. Ohne Sicherung droht der Abzug der Gelder.", "Erlassen."),
             ("Haftbefehl Vinnie Moretti", WarrantType.Arrest, WarrantStatus.Signed, "Vinnie Moretti", null,
                 ["§ 250"], 60, 90, "Habicht",
                 "Dringend tatverdächtig des schweren Raubes auf die Fleeca-Bank an der Route 68, flüchtig.", "Erlassen, Fahndung läuft."),
@@ -133,7 +133,7 @@ public partial class DemoDataService
                     "<ul><li>Zwei Lieferungen über Terminal Nord bestätigt</li><li>Empfänger: Los Santos Vagos</li><li>Kontaktmann: Ricardo Mendez</li></ul>",
                     "Die Chats aus dem Handy erwähnen."),
                 (SlideLayout.TitleText, "Zugriff Lagerhalle",
-                    "<p>Sechs Festnahmen, 14 Faustfeuerwaffen und 320.000 $ sichergestellt. Keine Verletzten.</p>", null),
+                    "<p>Sechs Festnahmen, 14 Faustfeuerwaffen und $320.000 sichergestellt. Keine Verletzten.</p>", null),
                 (SlideLayout.TitleText, "Nächste Schritte",
                     "<ol><li>Observation Terminal Nord verlängern</li><li>Zeugenvernehmung Hafenarbeiter</li><li>Zugriff bei der dritten Lieferung</li></ol>",
                     "Freiwillige für die Nachtschicht suchen."),
@@ -291,7 +291,7 @@ public partial class DemoDataService
                     "Abg. R. Delgado", 4, 10, ParliamentaryInquiryStatus.InProgress, Fuchs, null),
                 ("Kosten der Taskforce Hafen", "Welche Kosten sind durch die Taskforce Hafen bisher entstanden?",
                     "Abg. T. Whitmore", 26, 14, ParliamentaryInquiryStatus.Answered, Kranich,
-                    "Die Taskforce verursachte bisher Sachkosten von 28.200 $. Personalkosten entstehen nicht gesondert."),
+                    "Die Taskforce verursachte bisher Sachkosten von $28.200. Personalkosten entstehen nicht gesondert."),
                 ("Personalstärke des FIB", "Wie viele Agenten beschäftigt das FIB derzeit je Abteilung?",
                     "Abg. R. Delgado", 1, 14, ParliamentaryInquiryStatus.Received, null, null),
             ];
@@ -405,6 +405,7 @@ public partial class DemoDataService
         }
         (string Agenda, string Job)[] specs =
         [
+            ("Wer übernimmt das Terminal Nord?", "Zeugenvernehmung Hafenarbeiter vorbereiten"),
             ("Stand Hafenobservation", "Mobiltelefon von Ricardo Mendez auswerten"),
             ("Auswertung Bürgerhinweise", "Zeugenvernehmung Hafenarbeiter vorbereiten"),
             ("Rückblick Zugriff Hafenviertel", "Durchsuchungsbeschluss für das Clubhaus beantragen"),

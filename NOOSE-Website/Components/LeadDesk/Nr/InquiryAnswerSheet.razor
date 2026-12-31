@@ -1,0 +1,61 @@
+<FormSheet Title="Welche Akte ist gemeint?" Hint="@Asked" Verb="Freigeben" Save="SaveAsync" Dirty="@(_record is not null || _note.Length > 0)">
+    <QuickRecordPicker Allowed="Answerable" @bind-Value="_record" Label="Akte, die freigegeben wird"
+                       HelperText="Personen, Fraktionen, Gruppen, Parteien, Routen, Operationen, Vorgänge oder Dokumente." />
+    <SwitchRow Label="Nur für das anfragende Konto" Hint="Sonst liest die ganze Behörde mit." @bind-Value="_toAccountOnly" />
+    <SwitchRow Label="Ganze Akte" Hint="Mit allen Einträgen darin." @bind-Value="_whole" />
+    <label class="zeig" for="pa-notiz">Notiz an die Behörde (optional)</label>
+    <textarea class="feld" id="pa-notiz" rows="2" @bind="_note" @bind:event="oninput"></textarea>
+    @if (_problem is not null)
+    {
+        <p class="lead" role="alert">@_problem</p>
+    }
+</FormSheet>
+
+@code {
+    [Parameter] public string Target { get; set; } = string.Empty;
+
+    [Parameter] public string? Justification { get; set; }
+
+    /// <summary>Receives the answer before the sheet closes.</summary>
+    [Parameter] public Action<PartnerInquiryAnswer> Given { get; set; } = default!;
+
+    /// <summary>Releasable types a designation can be resolved for.</summary>
+    private static readonly IReadOnlySet<string> Answerable = new HashSet<string>
+    {
+        nameof(Person), nameof(Faction), nameof(PersonGroup), nameof(Party), nameof(DrugRoute),
+        nameof(Operation), nameof(Case), nameof(Document),
+    };
+
+    private QuickHit? _record;
+    private bool _toAccountOnly;
+    private bool _whole;
+    private string _note = string.Empty;
+    private string? _problem;
+
+    private string Asked => string.IsNullOrWhiteSpace(Justification) ? Target : $"{Target}: {Justification}";
+
+    private Task<bool> SaveAsync()
+    {
+        if (_record is not { } record)
+        {
+            _problem = "Wähle zuerst die Akte.";
+            StateHasChanged();
+            return Task.FromResult(false);
+        }
+        Given(new PartnerInquiryAnswer(record.Category, record.TargetId, _toAccountOnly, _whole, _note));
+        return Task.FromResult(true);
+    }
+
+    /// <summary>Shows the sheet; null on cancel.</summary>
+    public static async Task<PartnerInquiryAnswer?> ShowAsync(IDialogService dialog, string target, string? justification)
+    {
+        PartnerInquiryAnswer? picked = null;
+        Action<PartnerInquiryAnswer> take = given => picked = given;
+        var parameters = new DialogParameters<InquiryAnswerSheet>
+        {
+            { x => x.Target, target }, { x => x.Justification, justification }, { x => x.Given, take },
+        };
+        var reference = await dialog.ShowAsync<InquiryAnswerSheet>(null, parameters, FormSheet.Options);
+        return await reference.Result is { Canceled: false } ? picked : null;
+    }
+}

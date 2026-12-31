@@ -7,6 +7,7 @@ using NOOSE_Website.Data.Entities.Common;
 using NOOSE_Website.Infrastructure;
 using NOOSE_Website.Models.Enums;
 using NOOSE_Website.Models.Lists;
+using NOOSE_Website.Models.Nr;
 using NOOSE_Website.Services;
 using NOOSE_Website.Services.Lists;
 using NOOSE_Website.Services.Prefetch;
@@ -229,7 +230,7 @@ public sealed class ListFirstPagePrefetcherTests
         };
 
         Assert.StartsWith(route + "\n{", key);
-        Assert.Contains("\"PageSize\":25", key);
+        Assert.Contains("\"PageSize\":50", key);
         Assert.Contains("\"Archive\":0", key);
     }
 
@@ -251,26 +252,13 @@ public sealed class ListFirstPagePrefetcherTests
         Assert.NotEqual(ListFirstPagePrefetcher.KeyFor(route, start),
             ListFirstPagePrefetcher.KeyFor(route, start with { Request = request with { Sorts = [new ListSort("titel", false)] } }));
         Assert.NotEqual(ListFirstPagePrefetcher.KeyFor(route, start),
-            ListFirstPagePrefetcher.KeyFor(route, start with { Request = request with { PageSize = 50 } }));
+            ListFirstPagePrefetcher.KeyFor(route, start with { Request = request with { PageSize = 25 } }));
     }
 
     [Fact]
-    public void Default_queries_follow_the_grid_markup()
+    public void Default_queries_keep_their_sorts()
     {
-        var pages = ListPages();
-        var threatFirst = new[] { "PeopleList.razor", "FactionsList.razor" };
-
-        foreach (var (file, text) in pages)
-        {
-            Assert.Contains("RowsPerPage=\"ListDefaults.RowsPerPage\"", text);
-            var initial = text.Contains("InitialDirection=", StringComparison.Ordinal);
-            Assert.Equal(threatFirst.Contains(file), initial);
-            if (initial)
-            {
-                Assert.Matches(@"x => x\.ThreatScore""[^>]*InitialDirection=""SortDirection\.Descending""", text);
-            }
-        }
-        Assert.Equal(new[] { new ListSort("gefaehrdung", true) }, ListFirstPagePrefetcher.PeopleQuery(Leader).Request.Sorts);
+        Assert.Equal(new[] { new ListSort("zuletzt", true) }, ListFirstPagePrefetcher.PeopleQuery(Leader).Request.Sorts);
         Assert.Equal(new[] { new ListSort("gefaehrdung", true) }, ListFirstPagePrefetcher.FactionsQuery().Request.Sorts);
         Assert.Empty(ListFirstPagePrefetcher.CasesQuery().Request.Sorts);
         Assert.Equal(ListDefaults.RowsPerPage, ListFirstPagePrefetcher.FirstPageSize);
@@ -278,13 +266,47 @@ public sealed class ListFirstPagePrefetcherTests
     }
 
     [Fact]
-    public void List_pages_take_the_warmed_first_page()
+    public void The_record_lists_take_the_warmed_first_page_of_their_default_view()
     {
-        foreach (var (file, text) in ListPages())
+        var frame = File.ReadAllText(Path.Combine(SourceRoot(), "Components", "Common", "Nr", "RecordListPage.razor"));
+        Assert.Contains("Prefetch.TakeOrLoadAsync(", frame);
+        Assert.Contains("_fresh ? Kind.PrefetchKey(filter, request) : null", frame);
+        foreach (var (folder, page, route) in new[]
+                 {
+                     ("Factions", "FactionsList", "Factions"), ("Groups", "GroupsList", "Groups"), ("Parties", "PartiesList", "Parties"),
+                     ("Cases", "CasesList", "Cases"),
+                 })
         {
-            Assert.True(text.Contains("Prefetch.TakeOrLoadAsync(", StringComparison.Ordinal), file);
-            Assert.True(text.Contains("_loader.LoadedOnce ? null : ListFirstPagePrefetcher.KeyFor(", StringComparison.Ordinal), file);
+            var text = File.ReadAllText(Path.Combine(SourceRoot(), "Components", "Pages", folder, page + ".razor"));
+            Assert.Contains($"ListFirstPagePrefetcher.KeyFor(ListFirstPagePrefetcher.{route}, filter.Query(request))", text);
         }
+        Assert.Equal(ListFirstPagePrefetcher.KeyFor(ListFirstPagePrefetcher.Cases, ListFirstPagePrefetcher.CasesQuery()),
+            ListFirstPagePrefetcher.KeyFor(ListFirstPagePrefetcher.Cases,
+                new CaseListFilter().Query(CaseListOrders.FirstRequest())));
+        Assert.Equal(ListFirstPagePrefetcher.KeyFor(ListFirstPagePrefetcher.Groups, ListFirstPagePrefetcher.GroupsQuery()),
+            ListFirstPagePrefetcher.KeyFor(ListFirstPagePrefetcher.Groups,
+                new GroupListFilter().Query(OrgListOrders.FirstRequest())));
+        Assert.Equal(ListFirstPagePrefetcher.KeyFor(ListFirstPagePrefetcher.Parties, ListFirstPagePrefetcher.PartiesQuery()),
+            ListFirstPagePrefetcher.KeyFor(ListFirstPagePrefetcher.Parties,
+                new PartyListFilter().Query(OrgListOrders.FirstRequest())));
+        Assert.Equal(ListFirstPagePrefetcher.KeyFor(ListFirstPagePrefetcher.Factions, ListFirstPagePrefetcher.FactionsQuery()),
+            ListFirstPagePrefetcher.KeyFor(ListFirstPagePrefetcher.Factions,
+                new FactionListFilter().Query(FactionListOrders.FirstRequest())));
+    }
+
+    [Fact]
+    public void The_people_list_takes_the_warmed_first_page_of_its_default_view()
+    {
+        var text = File.ReadAllText(Path.Combine(SourceRoot(), "Components", "Pages", "People", "PeopleList.razor"));
+
+        Assert.Contains("Prefetch.TakeOrLoadAsync(", text);
+        Assert.Contains("_fresh ? ListFirstPagePrefetcher.KeyFor(ListFirstPagePrefetcher.People, query) : null", text);
+
+        // mirrors the page
+        var opened = new PersonListFilter().Query(
+            new ListRequest(0, RowPaging.PageSize, PersonListOrders.Sorts(PersonListOrders.Default), string.Empty), "lead");
+        Assert.Equal(ListFirstPagePrefetcher.KeyFor(ListFirstPagePrefetcher.People, opened),
+            ListFirstPagePrefetcher.KeyFor(ListFirstPagePrefetcher.People, ListFirstPagePrefetcher.PeopleQuery(Leader)));
     }
 
     [Fact]
@@ -333,11 +355,14 @@ public sealed class ListFirstPagePrefetcherTests
 
     /// <summary>A location changing handler costs every link click one more server round trip.</summary>
     [Fact]
-    public void Only_the_test_page_and_one_dialog_may_hold_a_navigation()
+    public void Only_the_test_page_one_dialog_and_the_editors_may_hold_a_navigation()
     {
         var root = SourceRoot();
         string[] allowed =
         [
+            Path.Combine("Components", "Common", "Nr", "UnsavedGuard.razor"),
+            Path.Combine("Components", "Duty", "Nr", "MeetingAgendaSection.razor"),
+            Path.Combine("Components", "Duty", "Nr", "MeetingMinutesSection.razor"),
             // only while open
             Path.Combine("Components", "Pages", "Operations", "Shared", "OperationEvidenceDialog.razor"),
             Path.Combine("Components", "Pages", "Tests", "TestTake.razor"),
@@ -361,16 +386,4 @@ public sealed class ListFirstPagePrefetcherTests
 
     private static string SourceRoot([CallerFilePath] string here = "")
         => Path.GetFullPath(Path.Combine(Path.GetDirectoryName(here)!, "..", "..", "NOOSE-Website"));
-
-    private static IReadOnlyList<(string File, string Text)> ListPages()
-    {
-        var pages = Path.Combine(SourceRoot(), "Components", "Pages");
-        string[] files =
-        [
-            Path.Combine("People", "PeopleList.razor"), Path.Combine("Factions", "FactionsList.razor"),
-            Path.Combine("Cases", "CasesList.razor"), Path.Combine("Operations", "OperationsList.razor"),
-            Path.Combine("Groups", "GroupsList.razor"), Path.Combine("Parties", "PartiesList.razor"),
-        ];
-        return files.Select(f => (Path.GetFileName(f), File.ReadAllText(Path.Combine(pages, f)))).ToList();
-    }
 }

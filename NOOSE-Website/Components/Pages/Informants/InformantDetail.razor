@@ -1,113 +1,160 @@
 @page "/informanten/{Id}"
 @attribute [Authorize(Policy = Policies.InternalAgent)]
-@using NOOSE_Website.Models.Enums
-@using NOOSE_Website.Models.Informants
-@using NOOSE_Website.Components.Pages.Informants.Shared
+@using NOOSE_Website.Components.Informants.Nr
+@using NOOSE_Website.Components.Records.Nr
 @using NOOSE_Website.Data.Entities.Informants
+@using NOOSE_Website.Models.Informants
+@using NOOSE_Website.Models.Organisations
+@using NOOSE_Website.Models.Records
+@using NOOSE_Website.Services.Lists
 @inject IInformantService Service
 @inject IRecordOpenService OpenService
+@inject IPersonListInsightService Insights
+@inject IMentionService Mentions
 @inject IDialogService DialogService
 @inject ISnackbar Snackbar
 @inject NavigationManager Nav
 @implements IDisposable
 
-<PageTitle>@Label · FIB</PageTitle>
+<PageTitle>@(_detail?.Name ?? "Informant") · FIB</PageTitle>
+
+<RecordSide Links="Links" Active="@(Active.Slug)" Counts="Counts" />
+<SectionScroll Shown="@(Tab ?? string.Empty)" />
 
 @if (_load)
 {
-    <RecordHeadSkeleton />
+    <section class="kapitel start seite" aria-busy="true">
+        <h1 class="anker">&nbsp;</h1>
+        <BlankLines Count="4" />
+    </section>
 }
 else if (_detail is null)
 {
-    <PageHeader Icon="@Icons.Material.Filled.VisibilityOff" Title="Informant" BackHref="/informanten" />
-    <MudAlert Severity="Severity.Warning" Variant="Variant.Outlined">Nicht gefunden oder kein Zugriff.</MudAlert>
+    <section class="kapitel start seite">
+        <p class="lead" role="alert">Informant nicht gefunden oder kein Zugriff.</p>
+        <p class="weiter"><a href="/informanten">Alle Informanten</a></p>
+    </section>
 }
 else
 {
-    <PageHeader Icon="@Icons.Material.Filled.VisibilityOff"
-                Title="@Label"
-                Subtitle="@($"{_detail.CaseNumber} · V-Person · {InformantEnumDisplay.Status(_detail.Status)}")"
-                BackHref="/informanten" MoreActionsLast="true">
-        <Actions>
-            @if (_detail.MayEdit)
+    var detail = _detail;
+    var link = Active;
+    if (link.Slug == OrgSections.Overview)
+    {
+        <FileOverview @key="@($"{detail.Id}:ueberblick")" Name="@detail.Name" View="InformantRules.Overview(detail, _look, _description)"
+                      Chapters="InformantRules.Chapters(detail, _look, _description, _notes, MeetingEntries(FileRecordEntries.ChapterLimit), Links)"
+                      Loaded="_loaded" Urgent="InformantRules.Urgent(detail)" Actions="@Actions" />
+    }
+    else if (link.Slug == InformantRules.Meetings)
+    {
+        <SectionPage Key="@link.Slug" Name="@link.Name" Heading="@link.Question" Scene="InformantRules.Picture(detail, _look)">
+            @if (_meetings.Count == 0)
             {
-                <MudButton Variant="Variant.Outlined" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Edit"
-                           Href="@($"/informanten/{Id}/bearbeiten")">Bearbeiten</MudButton>
+                <p class="lead muted">Noch kein Treffen erfasst.</p>
             }
-        </Actions>
-        @* deleting is behind the same MayEdit check as a button and as a menu entry *@
-        <MoreActions>
-            @if (_detail.MayEdit)
+            else
             {
-                <MudButton Variant="Variant.Outlined" Color="Color.Error" StartIcon="@Icons.Material.Filled.Delete"
-                           OnClick="DeleteAsync">Löschen</MudButton>
+                var entries = MeetingEntries(int.MaxValue) ?? [];
+                <ul class="eintraege">
+                    @for (var i = 0; i < entries.Count; i++)
+                    {
+                        var entry = entries[i];
+                        var meeting = _meetings[i];
+                        <Entry @key="meeting.Id" Item="entry" Index="i" Still="true">
+                            <Body>
+                                <span class="t">@CaseNumberText.Of(entry.Title)</span>
+                                <span class="m">@entry.Meta</span>
+                                @if (!string.IsNullOrWhiteSpace(meeting.Content))
+                                {
+                                    <span class="mehr text"><MentionDisplay Text="@meeting.Content" /></span>
+                                }
+                                <span class="s">@entry.More</span>
+                            </Body>
+                        </Entry>
+                    }
+                </ul>
             }
-        </MoreActions>
-        <MoreActionsMenu>
-            @if (_detail.MayEdit)
+            @if (detail.MayEdit)
             {
-                <MudMenuItem Icon="@Icons.Material.Filled.Delete" IconColor="Color.Error" OnClick="DeleteAsync">Löschen</MudMenuItem>
+                <div class="taten">
+                    <button class="knopf" type="button" @onclick="AddMeetingAsync">Treffen eintragen</button>
+                </div>
             }
-        </MoreActionsMenu>
-    </PageHeader>
-
-    <RecordSectionRail>
-        <RecordSection Slug="uebersicht" Label="Übersicht" Icon="@Icons.Material.Filled.Info">
-            <MudSimpleTable Dense="true" Elevation="0">
-                <tbody>
-                    <tr><td class="informant-feld" style="width:12rem;">Status</td><td>@InformantEnumDisplay.Status(_detail.Status)</td></tr>
-                    <tr><td>Zuverlässigkeit</td><td>@InformantEnumDisplay.Reliability(_detail.Reliability)</td></tr>
-                    <tr><td>Führungsagent</td><td>@(_detail.HandlerName ?? "—")</td></tr>
-                    <tr>
-                        <td>Personenakte</td>
-                        <td>
-                            @if (_detail.PersonId is not null)
-                            {
-                                <MudLink Href="@($"/personen/{_detail.PersonId}")">@_detail.PersonName (@_detail.PersonCaseNumber)</MudLink>
-                            }
-                            else
-                            {
-                                <text>— nicht verknüpft</text>
-                            }
-                        </td>
-                    </tr>
-                    <tr>
-                        <td>Fraktion</td>
-                        <td>
-                            @if (_detail.FactionId is not null)
-                            {
-                                <MudLink Href="@($"/fraktionen/{_detail.FactionId}")">@_detail.FactionName</MudLink>
-                            }
-                            else
-                            {
-                                <text>— nicht verknüpft</text>
-                            }
-                        </td>
-                    </tr>
-                    <tr><td>Beschreibung</td><td><MentionDisplay Text="@(_detail.Description ?? "—")" /></td></tr>
-                    <tr><td>Kontakt</td><td>@(_detail.ContactInfo ?? "—")</td></tr>
-                    <tr><td>Notizen</td><td><MentionDisplay Text="@(_detail.Notes ?? "—")" /></td></tr>
-                </tbody>
-            </MudSimpleTable>
-        </RecordSection>
-
-        <RecordSection Slug="treffen" Label="Treffen" Icon="@Icons.Material.Filled.Forum">
-            <InformantMeetingPanel InformantId="@Id" MayWrite="_detail.MayEdit" User="_user" />
-        </RecordSection>
-    </RecordSectionRail>
+        </SectionPage>
+    }
+    else
+    {
+        <SectionPage Key="@link.Slug" Name="@link.Name" Heading="@link.Question" Scene="InformantRules.Picture(detail, _look)">
+            <FactGrid Facts="Profile(detail)" />
+            @if (!string.IsNullOrWhiteSpace(detail.Description))
+            {
+                <h2 class="klein">Beschreibung</h2>
+                <p class="lead"><MentionDisplay Text="@detail.Description" /></p>
+            }
+            @if (!string.IsNullOrWhiteSpace(detail.Notes))
+            {
+                <h2 class="klein">Notizen</h2>
+                <p class="lead"><MentionDisplay Text="@detail.Notes" /></p>
+            }
+        </SectionPage>
+    }
 }
 
 @code {
     [Parameter] public string Id { get; set; } = string.Empty;
+    [SupplyParameterFromQuery(Name = "tab")] public string? Tab { get; set; }
     [CascadingParameter] private Task<AuthenticationState> AuthStateTask { get; set; } = default!;
 
     private ClaimsPrincipal _user = default!;
     private bool _load = true;
+    private bool _loaded;
     private string _loadedId = string.Empty;
     private InformantDisplay? _detail;
+    private PersonLook? _look;
+    private string? _description;
+    private string? _notes;
+    private List<InformantMeetingDisplay> _meetings = [];
+    private IReadOnlyList<string?> _contents = [];
     private RecordPhases _phases = default!;
 
-    private string Label => _detail?.Name ?? "Informant";
+    private IReadOnlyList<SectionLink> Links => _detail is { } d ? InformantRules.Sections(d.Id) : [];
+
+    private SectionLink Active => Links.Count > 0
+        ? InformantRules.Find(Links, Tab)
+        : new SectionLink(OrgSections.Overview, "Informant", string.Empty, string.Empty, InformantRules.ListAddress);
+
+    private IReadOnlyDictionary<string, int> Counts => _loaded
+        ? new Dictionary<string, int> { [InformantRules.Meetings] = _meetings.Count }
+        : new Dictionary<string, int>();
+
+    private List<EntryView>? MeetingEntries(int take)
+        => _loaded ? InformantRules.MeetingEntries(_meetings, _contents, take) : null;
+
+    private static IReadOnlyList<FactView> Profile(InformantDisplay d) =>
+    [
+        new("Status", InformantEnumDisplay.Status(d.Status)),
+        new("Zuverlässigkeit", InformantEnumDisplay.Reliability(d.Reliability)),
+        FactView.Agent("Führung", d.HandlerId, d.HandlerName, "niemand"),
+        new("Kontakt", d.ContactInfo),
+        new("Personenakte", d.PersonId is null ? "nicht verknüpft" : $"{d.PersonName} ({d.PersonCaseNumber})",
+            Href: d.PersonId is null ? null : $"/personen/{d.PersonId}"),
+        new("Fraktion", d.FactionId is null ? "nicht verknüpft" : d.FactionName,
+            Href: d.FactionId is null ? null : $"/fraktionen/{d.FactionId}"),
+    ];
+
+    private RenderFragment Actions => __builder =>
+    {
+        <div class="taten">
+            @if (_detail is { MayEdit: true } d)
+            {
+                <a class="knopf" href="@($"{InformantRules.Address(d.Id)}/bearbeiten")">Bearbeiten</a>
+                <button class="knopf zwei" type="button" @onclick="AddMeetingAsync">Treffen eintragen</button>
+                <MoreMenu>
+                    <button type="button" @onclick="DeleteAsync">Löschen</button>
+                </MoreMenu>
+            }
+        </div>
+    };
 
     protected override void OnInitialized() => _phases = new RecordPhases(() => InvokeAsync(StateHasChanged));
 
@@ -122,7 +169,13 @@ else
         }
         _loadedId = Id;
         _load = true;
+        _loaded = false;
         _detail = null;
+        _look = null;
+        _description = null;
+        _notes = null;
+        _meetings = [];
+        _contents = [];
         var id = Id;
         var run = _phases.Begin();
         RecordOpenResult<InformantDisplay> opened;
@@ -141,9 +194,46 @@ else
         }
         _detail = opened.Head;
         _load = false;
+        if (_detail is null)
+        {
+            return;
+        }
+        StateHasChanged();
+        await LoadExtrasAsync(_detail);
+    }
+
+    private async Task LoadExtrasAsync(InformantDisplay detail)
+    {
+        var scope = ViewerScope.From(_user);
+        var words = await MentionWords.ReadAsync(Mentions, [detail.Description, detail.Notes], scope);
+        var meetings = await Service.GetMeetingsAsync(detail.Id, _user);
+        var contents = await MentionWords.ReadAsync(Mentions, meetings.Select(m => m.Content).ToList(), scope);
+        PersonLook? look = null;
+        // service-named only
+        if (detail.PersonId is { } person)
+        {
+            var extras = await Insights.GetExtrasAsync([person], scope);
+            look = extras.TryGetValue(person, out var found) ? found.Look : null;
+        }
+        // another record meanwhile
+        if (detail.Id != Id)
+        {
+            return;
+        }
+        (_description, _notes) = (words[0], words[1]);
+        (_meetings, _contents, _look) = (meetings, contents, look);
+        _loaded = true;
     }
 
     public void Dispose() => _phases.Dispose();
+
+    private async Task AddMeetingAsync()
+    {
+        if (_detail is { } detail && await InformantMeetingSheet.ShowAsync(DialogService, detail.Id))
+        {
+            await LoadExtrasAsync(detail);
+        }
+    }
 
     private async Task DeleteAsync()
     {

@@ -327,6 +327,7 @@ public class PersonMergeService(
         {
             target.Description = source.Description;
         }
+        target.Look ??= source.Look;
         var targetBecomesRestricted = !target.IsRestricted && mergedLevel != DocumentClassification.None;
         CriticalChange.NoteSecrecy(db, type, targetId, target.SecrecyLevel, mergedLevel, "Zusammenführung mit einer offenen Akte", actor);
         target.SecrecyLevel = mergedLevel;

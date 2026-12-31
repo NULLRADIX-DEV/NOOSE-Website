@@ -1,74 +1,52 @@
+@using NOOSE_Website.Models.Lists
 @inject IBewerbungService BewerbungService
 @inject IPersonService PersonService
 @inject ISnackbar Snackbar
 
-<section class="noose-karte">
-    <SectionHeader Title="Person und Risiko" Icon="@Icons.Material.Filled.PersonSearch" />
-
-    @if (_linked is not null)
+<h3 class="klein">Verknüpfte Person</h3>
+@if (_linked is not null)
+{
+    <ul class="eintraege">
+        <li>
+            <a class="eintrag" href="@($"/personen/{_linked.PersonId}")">
+                <span class="t">@_linked.Name</span>
+                <span class="m">@(_linked.ThreatScore is { } score ? $"Risiko {score} von 100" : "Kein Risiko-Score")</span>
+                <span class="s">@Details(_linked)</span>
+            </a>
+        </li>
+    </ul>
+    @if (_canWrite)
     {
-        <MudStack Spacing="2">
-            <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2" Wrap="Wrap.Wrap">
-                <MudLink Href="@($"/personen/{_linked.PersonId}")">@_linked.Name</MudLink>
-                <MudText Typo="Typo.caption" Class="mud-text-secondary">@_linked.CaseNumber</MudText>
-                <ClearanceChip Level="_linked.SecrecyLevel" />
-            </MudStack>
-            @if (_linked.ThreatScore is { } score)
-            {
-                <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2" Class="noose-kopf-umbruch">
-                    <MudChip T="string" Color="ScoreColor(score)" Variant="Variant.Filled">EHK-Score: @score</MudChip>
-                    @if (_linked.ThreatConfidence is { } conf)
-                    {
-                        <MudText Typo="Typo.caption" Class="mud-text-secondary">Konfidenz @conf %</MudText>
-                    }
-                    @if (_linked.ScoreCalculatedAt is { } at)
-                    {
-                        <MudText Typo="Typo.caption" Class="mud-text-secondary">· Stand @at.ToLocalTime().ToString("dd.MM.yyyy")</MudText>
-                    }
-                </MudStack>
-            }
-            else
-            {
-                <MudText Typo="Typo.body2" Class="mud-text-secondary">Für diese Person liegt kein Risiko-Score vor.</MudText>
-            }
-            @if (_canWrite)
-            {
-                <MudButton Variant="Variant.Text" Color="Color.Error" Size="Size.Small"
-                           StartIcon="@Icons.Material.Filled.LinkOff" OnClick="Unlink">Verknüpfung entfernen</MudButton>
-            }
-        </MudStack>
+        <p class="weiter"><button type="button" class="leise" @onclick="Unlink">Verknüpfung entfernen</button></p>
     }
-    else
+}
+else
+{
+    <p class="lead muted">@(_linkedId is not null ? "Eine verknüpfte Person ist für dich nicht sichtbar." : "Keine Akte verknüpft.")</p>
+    @if (_canWrite)
     {
-        @if (_linkedId is not null)
+        <label class="zeig" for="person-suche">Person suchen</label>
+        <input class="feld" id="person-suche" type="search" autocomplete="off" @bind:get="_search" @bind:set="v => _search = v ?? string.Empty"
+               @bind:event="oninput" @onkeyup="OnKey" />
+        <div class="taten">
+            <button class="knopf zwei" type="button" @onclick="SearchAsync">Suchen</button>
+        </div>
+        @if (_results.Count > 0)
         {
-            <MudText Typo="Typo.body2" Class="mud-text-secondary mb-2">Eine verknüpfte Person ist für dich nicht sichtbar.</MudText>
-        }
-        else
-        {
-            <MudText Typo="Typo.body2" Class="mud-text-secondary mb-2">Keine Person-Akte verknüpft.</MudText>
-        }
-        @if (_canWrite)
-        {
-            <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2" Class="noose-filterleiste">
-                <MudTextField @bind-Value="_search" Label="Person suchen" Variant="Variant.Outlined" Margin="Margin.Dense"
-                              Immediate="true" OnKeyUp="OnKey" Class="noose-filter-feld" Style="min-width:240px;" />
-                <MudButton Variant="Variant.Outlined" OnClick="SearchAsync" StartIcon="@Icons.Material.Filled.Search">Suchen</MudButton>
-            </MudStack>
-            @if (_results.Count > 0)
-            {
-                <MudList T="Person" Dense="true">
-                    @foreach (var p in _results)
-                    {
-                        <MudListItem T="Person" OnClick="@(() => LinkAsync(p.Id))">
-                            @p.Name <MudText Typo="Typo.caption" Class="mud-text-secondary">@p.CaseNumber</MudText>
-                        </MudListItem>
-                    }
-                </MudList>
-            }
+            <ul class="eintraege">
+                @foreach (var p in _results)
+                {
+                    <li @key="p.Id">
+                        <button type="button" class="eintrag" @onclick="() => LinkAsync(p.Id)">
+                            <span class="t">@p.Name</span>
+                            <span class="m">@p.CaseNumber</span>
+                        </button>
+                    </li>
+                }
+            </ul>
         }
     }
-</section>
+}
 
 @code {
     [Parameter, EditorRequired] public string BewerbungId { get; set; } = default!;
@@ -92,6 +70,14 @@
         _linkedId = LinkedPersonId;
         _linked = await BewerbungService.GetLinkedPersonAsync(BewerbungId, User);
     }
+
+    private static string Details(LinkedPersonInfo linked) => string.Join(", ", new[]
+    {
+        linked.CaseNumber,
+        linked.ThreatScore is not null && linked.ThreatConfidence is { } confidence ? $"Konfidenz {confidence} %" : null,
+        linked.ThreatScore is not null && linked.ScoreCalculatedAt is { } at ? $"Stand {at.ToLocalTime():dd.MM.yyyy}" : null,
+        $"Freigabe: {FilterChoices.LevelName(linked.SecrecyLevel)}",
+    }.Where(x => x is not null));
 
     private async Task OnKey(KeyboardEventArgs e)
     {
@@ -140,7 +126,4 @@
             Snackbar.Add(ex.Message, Severity.Error);
         }
     }
-
-    private static Color ScoreColor(int score)
-        => score >= 70 ? Color.Error : score >= 40 ? Color.Warning : Color.Success;
 }

@@ -142,8 +142,8 @@ public static class NotificationCards
             {
                 NotificationType.JobAssigned or NotificationType.JobDueSoon => ActionButton("cjd", "Erledigt", "✅", id),
                 // reminder implies duty
-                NotificationType.Announcement when acknowledgeable => ActionButton("cack", "Quittieren", "✍️", id),
-                NotificationType.AcknowledgmentReminder => ActionButton("cack", "Quittieren", "✍️", id),
+                NotificationType.Announcement when acknowledgeable => ActionButton("cack", "Bestätigen", "✍️", id),
+                NotificationType.AcknowledgmentReminder => ActionButton("cack", "Bestätigen", "✍️", id),
                 NotificationType.PublicTipCreated => ActionButton("ctip", "Übernehmen", "🙋", id),
                 NotificationType.PublicTicketCreated => ActionButton("ctk", "Übernehmen", "🙋", id),
                 NotificationType.Recruiting => ActionButton("cbw", "Übernehmen", "🙋", id),
@@ -284,8 +284,8 @@ public static class NotificationCards
 
     private static string TitleOf(NotificationType type) => type switch
     {
-        NotificationType.Announcement => "Neue Ankündigung",
-        NotificationType.Followup => "Wiedervorlage fällig",
+        NotificationType.Announcement => "Neuer Aushang",
+        NotificationType.Followup => "Reminder",
         NotificationType.SituationReport => "Neuer Lagebericht",
         NotificationType.Recruiting => "Bewerbungswesen",
         NotificationType.Mention => "Neue Erwähnung",
@@ -305,7 +305,7 @@ public static class NotificationCards
         NotificationType.PublicCaptureReported => "Ergreifungsmeldung",
         NotificationType.PublicTipCreated => "Neuer Bürgerhinweis",
         NotificationType.PingDigest => "Tagesüberblick",
-        NotificationType.AcknowledgmentReminder => "Quittierung ausstehend",
+        NotificationType.AcknowledgmentReminder => "Bestätigung ausstehend",
         NotificationType.SavedSearchHit => "Neue Suchtreffer",
         NotificationType.InactivityNudge => "Rückmeldung erbeten",
         NotificationType.FactionThreatBoard => "Gefahrenlage der Fraktionen",

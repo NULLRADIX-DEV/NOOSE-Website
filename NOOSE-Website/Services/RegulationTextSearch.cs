@@ -70,6 +70,39 @@ public static partial class RegulationTextSearch
     public static string FoldedText(RegulationParagraphRow paragraph)
         => Fold(HtmlCleanup.PlainText(InlineTag().Replace(paragraph.ShownHtml ?? string.Empty, string.Empty)));
 
+    private const int SnippetBefore = 50;
+    private const int SnippetLength = 170;
+
+    /// <summary>Words around the first hit in the shown wording, or its start if only the heading matched.</summary>
+    public static string Snippet(RegulationParagraphRow paragraph, IReadOnlyList<string> terms)
+    {
+        var text = MentionParser.Strip(HtmlCleanup.PlainText(InlineTag().Replace(paragraph.ShownHtml ?? string.Empty, string.Empty)));
+        // folding may expand
+        var folded = new StringBuilder(text.Length);
+        var from = new List<int>(text.Length);
+        for (var i = 0; i < text.Length; i++)
+        {
+            foreach (var sign in Fold(text[i].ToString()))
+            {
+                folded.Append(sign);
+                from.Add(i);
+            }
+        }
+        var words = folded.ToString();
+        var first = terms.Select(t => words.IndexOf(t, StringComparison.Ordinal)).Where(i => i >= 0).DefaultIfEmpty(-1).Min();
+        var start = first < 0 ? 0 : Math.Max(0, from[first] - SnippetBefore);
+        if (start > 0 && text.IndexOf(' ', start) is var gap && gap >= 0 && gap < from[first])
+        {
+            start = gap + 1;
+        }
+        var end = Math.Min(text.Length, start + SnippetLength);
+        if (end < text.Length && text.LastIndexOf(' ', end) is var space && space > start)
+        {
+            end = space;
+        }
+        return $"{(start > 0 ? "… " : string.Empty)}{text[start..end].Trim()}{(end < text.Length ? " …" : string.Empty)}";
+    }
+
     [GeneratedRegex(@"</?(?:b|strong|i|em|u|s|strike|span|a|sub|sup|mark|code|small|font)\b[^>]*>", RegexOptions.IgnoreCase)]
     private static partial Regex InlineTag();
 

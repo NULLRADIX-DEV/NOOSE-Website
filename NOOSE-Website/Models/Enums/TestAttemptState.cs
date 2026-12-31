@@ -1,5 +1,3 @@
-using MudBlazor;
-
 namespace NOOSE_Website.Models.Enums;
 
 /// <summary>How far an applicant is through their assigned test.</summary>
@@ -11,7 +9,7 @@ public enum TestAttemptState
     Submitted = 3,
 }
 
-/// <summary>Display labels and chip colors.</summary>
+/// <summary>Display labels.</summary>
 public static class TestAttemptStateDisplay
 {
     public static string Name(TestAttemptState state) => state switch
@@ -21,18 +19,6 @@ public static class TestAttemptStateDisplay
         TestAttemptState.Expired => "Zeit abgelaufen",
         TestAttemptState.Submitted => "Abgegeben",
         _ => "—",
-    };
-
-    /// <summary>Chip colour; expired is a warning, never Error.</summary>
-    /// <remarks>Error is already the failed-verdict colour in the grading panel, so a red expiry chip
-    /// would read as a second verdict next to the first.</remarks>
-    public static Color ChipColor(TestAttemptState state) => state switch
-    {
-        TestAttemptState.NotStarted => Color.Default,
-        TestAttemptState.Running => Color.Info,
-        TestAttemptState.Expired => Color.Warning,
-        TestAttemptState.Submitted => Color.Success,
-        _ => Color.Default,
     };
 }
 

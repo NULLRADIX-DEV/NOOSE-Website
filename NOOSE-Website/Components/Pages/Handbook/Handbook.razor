@@ -1,183 +1,141 @@
-@* The handbook: chapters on a rail, a glossary tab, and a search that stays inside the book. *@
 @page "/handbuch"
 @attribute [Authorize(Policy = Policies.InternalAgent)]
+@using NOOSE_Website.Components.Handbook.Nr
+@using NOOSE_Website.Infrastructure.Handbook
 @inject IHandbookService HandbookService
 @inject IDialogService DialogService
 @inject ISnackbar Snackbar
 @inject IJSRuntime JS
 @inject NavigationManager Nav
 @inject INavPreferencesService NavPrefs
+@implements IDisposable
 
 <PageTitle>Handbuch · FIB</PageTitle>
 
-<PageHeader Icon="@Icons.Material.Filled.MenuBook"
-            Title="Handbuch"
-            Subtitle="Wie diese Seite und die Abläufe dahinter funktionieren — vom ersten Anmelden bis zu den Werkzeugen."
-            ShowHelp="false">
-    @* the article is the main action; a new chapter folds into the ⋮ menu below 960px *@
-    <MoreActions>
-        <AuthorizeView Policy="@Policies.HrbOrLeadershipWrite" Context="redaktion">
-            <MudButton Variant="Variant.Outlined" Color="Color.Primary"
-                       StartIcon="@Icons.Material.Filled.CreateNewFolder"
-                       OnClick="NewChapterAsync">Kapitel</MudButton>
-        </AuthorizeView>
-    </MoreActions>
-    <MoreActionsMenu>
-        <AuthorizeView Policy="@Policies.HrbOrLeadershipWrite" Context="redaktion">
-            <MudMenuItem Icon="@Icons.Material.Filled.CreateNewFolder" OnClick="NewChapterAsync">Kapitel</MudMenuItem>
-        </AuthorizeView>
-    </MoreActionsMenu>
-    <Actions>
-        <AuthorizeView Policy="@Policies.HrbOrLeadershipWrite" Context="redaktion">
-            <MudButton Variant="Variant.Filled" Color="Color.Primary"
-                       StartIcon="@Icons.Material.Filled.PostAdd"
-                       OnClick="@(() => NewArticleAsync(null))"
-                       Disabled="@(_allChapters.Count == 0)">Artikel</MudButton>
-        </AuthorizeView>
-    </Actions>
-</PageHeader>
+<HandbookSide Chapters="_chapters" Chapter="@(Searching ? null : OpenChapter?.Slug ?? (InGlossary ? HandbookPages.Glossary : null))" />
+<SectionScroll Shown="@($"{OpenChapter?.Slug}{InGlossary}")" />
 
-@if (_load)
-{
-    <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
-}
-else
-{
-    @* in-memory, not a second search provider: the whole book is small enough to load once per visit *@
-    <MudTextField @bind-Value="_search" @bind-Value:after="OnSearchAsync"
-                  Placeholder="Im Handbuch suchen (Artikel und Begriffe)…" Immediate="true" DebounceInterval="150"
-                  Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.Search"
-                  Variant="Variant.Outlined" Clearable="true" Class="mb-5" />
+<section class="kapitel seite handbuch" data-k="0" aria-busy="@(_load ? "true" : null)">
+    <div class="regalkopf">
+        <h1 class="mittel">@Heading</h1>
+        @* not a provider *@
+        <div class="suche">
+            <label class="visually-hidden" for="q">Im Handbuch suchen</label>
+            <input class="feld" id="q" type="search" autocomplete="off" placeholder="Artikel oder Begriff suchen"
+                   @bind="_search" @bind:event="oninput" @bind:after="OnSearchAsync" />
+        </div>
+        <AuthorizeView Policy="@Policies.HrbOrLeadershipWrite" Context="redaktion">
+            <div class="taten">
+                @if (InGlossary && !Searching)
+                {
+                    <button class="knopf zwei" type="button" @onclick="NewTermAsync">Neuer Begriff</button>
+                }
+                else
+                {
+                    <button class="knopf zwei" type="button" disabled="@(_allChapters.Count == 0)" @onclick="@(() => NewArticleAsync(OpenChapter?.Id))">Neuer Artikel</button>
+                }
+                <MoreMenu Down="true">
+                    @if (OpenChapter is { } open && !Searching)
+                    {
+                        <button type="button" @onclick="@(() => EditChapterAsync(open.Id))">Kapitel bearbeiten</button>
+                    }
+                    <button type="button" @onclick="NewChapterAsync">Neues Kapitel</button>
+                </MoreMenu>
+            </div>
+        </AuthorizeView>
+    </div>
 
-    @if (!string.IsNullOrWhiteSpace(_search))
+    @if (_load)
     {
-        <MudText Typo="Typo.subtitle2" Class="mb-3">
-            @(_hitArticles.Count + _hitTerms.Count) Treffer für „@_search“
-        </MudText>
-
+        <BlankLines Count="6" />
+    }
+    else if (Searching)
+    {
+        <p class="kern" role="status">@HandbookPages.Found(_hitArticles.Count + _hitTerms.Count, _search!)</p>
         @if (_hitArticles.Count == 0 && _hitTerms.Count == 0)
         {
-            <EmptyState Icon="@Icons.Material.Filled.SearchOff"
-                        Title="Nichts gefunden"
-                        Text="Kein Artikel und kein Begriff passt dazu. Versuch ein anderes Wort." />
+            <p class="lead muted">Kein Artikel und kein Begriff passt dazu. Versuch ein anderes Wort.</p>
         }
-
         @if (_hitArticles.Count > 0)
         {
-            <MudText Typo="Typo.overline" Class="mud-text-secondary">Artikel</MudText>
-            <MudStack Spacing="2" Class="mb-5 mt-1">
-                @foreach (var a in _hitArticles)
-                {
-                    <MudPaper Elevation="1" Class="pa-3 cursor-pointer" @onclick="@(() => Open(a.Slug))">
-                        <MudText Typo="Typo.subtitle2">@a.Title</MudText>
-                        <MudText Typo="Typo.caption" Class="mud-text-secondary">@a.ChapterTitle</MudText>
-                        <MudText Typo="Typo.body2" Class="mud-text-secondary mt-1">@a.Summary</MudText>
-                    </MudPaper>
-                }
-            </MudStack>
+            <h2 class="klein">Artikel</h2>
+            <EntryList Items="@(_hitArticles.Select(a => Line(a, a.ChapterTitle)).ToList())" />
         }
-
         @if (_hitTerms.Count > 0)
         {
-            <MudText Typo="Typo.overline" Class="mud-text-secondary">Begriffe</MudText>
-            <MudStack Spacing="2" Class="mt-1">
-                @foreach (var t in _hitTerms)
-                {
-                    <MudPaper Elevation="1" Class="pa-3">
-                        <MudText Typo="Typo.subtitle2">@t.Term</MudText>
-                        <MudText Typo="Typo.body2" Class="mud-text-secondary">@t.ShortDefinition</MudText>
-                        @if (t.ArticleSlug is { } slug)
-                        {
-                            <MudLink Href="@($"/handbuch/{slug}")" Typo="Typo.caption">mehr dazu: @t.ArticleTitle</MudLink>
-                        }
-                    </MudPaper>
-                }
-            </MudStack>
+            <h2 class="klein">Begriffe</h2>
+            <GlossaryList Terms="_hitTerms" />
+        }
+    }
+    else if (InGlossary)
+    {
+        <GlossaryPanel Terms="_terms" OnEdit="EditTermAsync" />
+    }
+    else if (OpenChapter is { } chapter)
+    {
+        @if (!string.IsNullOrWhiteSpace(chapter.Description))
+        {
+            <p class="lead">@chapter.Description</p>
+        }
+        @if (chapter.Articles.Count == 0)
+        {
+            <p class="lead muted">Dieses Kapitel wird noch geschrieben. Bis dahin hilft die Suche über den ganzen Bestand.</p>
+        }
+        else
+        {
+            <EntryList Items="@(chapter.Articles.Select(a => Line(a, null)).ToList())" Tools="@(_mayEdit ? Tools(chapter) : null)" />
         }
     }
     else
     {
-        <RecordSectionRail>
-            @foreach (var chapter in _chapters)
+        <ul class="kapitelwahl">
+            @foreach (var c in _chapters)
             {
-                <RecordSection Slug="@chapter.Slug" Label="@(chapter.IsVisible ? chapter.Title : chapter.Title + " (ausgeblendet)")" Icon="@Icon(chapter.IconName)">
-                    <MudStack Row="true" AlignItems="AlignItems.Start" Spacing="2" Class="mb-4">
-                        <MudText Typo="Typo.body2" Class="mud-text-secondary" Style="flex:1;">
-                            @if (!chapter.IsVisible)
-                            {
-                                <MudChip T="string" Size="Size.Small" Color="Color.Warning" Variant="Variant.Outlined"
-                                         Class="mr-2">Ausgeblendet</MudChip>
-                            }
-                            @chapter.Description
-                        </MudText>
-                        <AuthorizeView Policy="@Policies.HrbOrLeadershipWrite" Context="kapitelAktion">
-                            <MudStack Row="true" Spacing="0">
-                                <MudIconButton Icon="@Icons.Material.Filled.PostAdd" Size="Size.Small"
-                                               aria-label="Artikel in diesem Kapitel anlegen"
-                                               OnClick="@(() => NewArticleAsync(chapter.Id))" />
-                                <MudIconButton Icon="@Icons.Material.Filled.Edit" Size="Size.Small"
-                                               aria-label="Kapitel bearbeiten"
-                                               OnClick="@(() => EditChapterAsync(chapter.Id))" />
-                            </MudStack>
-                        </AuthorizeView>
-                    </MudStack>
-
-                    @if (chapter.Articles.Count == 0)
-                    {
-                        <EmptyState Icon="@Icons.Material.Filled.EditNote"
-                                    Title="Dieses Kapitel wird noch geschrieben"
-                                    Text="Die Artikel dazu kommen als Nächstes. Bis dahin hilft die Suche über den ganzen Bestand." />
-                    }
-                    else
-                    {
-                        <MudStack Spacing="2">
-                            @foreach (var article in chapter.Articles)
-                            {
-                                <MudPaper Elevation="1" Class="pa-3">
-                                    <MudStack Row="true" Spacing="2" AlignItems="AlignItems.Center" Class="noose-eintrag">
-                                        <div class="noose-eintrag-titel" style="flex:1;cursor:pointer;" @onclick="@(() => Open(article.Slug))">
-                                            <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="1">
-                                                <MudText Typo="Typo.subtitle2">@article.Title</MudText>
-                                                @if (!article.IsVisible)
-                                                {
-                                                    <MudChip T="string" Size="Size.Small" Color="Color.Warning"
-                                                             Variant="Variant.Outlined">Ausgeblendet</MudChip>
-                                                }
-                                            </MudStack>
-                                            <MudText Typo="Typo.body2" Class="mud-text-secondary">@article.Summary</MudText>
-                                        </div>
-                                        <AuthorizeView Policy="@Policies.HrbOrLeadershipWrite" Context="artikelAktion">
-                                            <MudIconButton Icon="@Icons.Material.Filled.Edit" Size="Size.Small"
-                                                           aria-label="Artikel bearbeiten"
-                                                           OnClick="@(() => EditArticleAsync(article.Id))" />
-                                            <MudIconButton Icon="@Icons.Material.Filled.Delete" Size="Size.Small"
-                                                           Color="Color.Error" aria-label="Artikel löschen"
-                                                           OnClick="@(() => DeleteArticleAsync(article))" />
-                                        </AuthorizeView>
-                                        <MudIcon Icon="@Icons.Material.Filled.ChevronRight" Class="mud-text-secondary" />
-                                    </MudStack>
-                                </MudPaper>
-                            }
-                        </MudStack>
-                    }
-                </RecordSection>
+                <li @key="c.Id">
+                    <a href="@HandbookPages.Chapter(c.Slug)">
+                        <b>@HandbookPages.Name(c.Title, c.IsVisible)</b>
+                        <span>@c.Description</span>
+                        <small>@HandbookPages.Count(c.Articles.Count)</small>
+                    </a>
+                </li>
             }
-
-            <RecordSection Slug="glossar" Label="Glossar" Icon="@Icons.Material.Filled.Abc">
-                <AuthorizeView Policy="@Policies.HrbOrLeadershipWrite" Context="glossarAktion">
-                    <MudButton Variant="Variant.Outlined" Color="Color.Primary" Class="mb-4"
-                               StartIcon="@Icons.Material.Filled.Add"
-                               OnClick="NewTermAsync">Neuer Begriff</MudButton>
-                </AuthorizeView>
-                <GlossaryPanel Terms="_terms" OnEdit="EditTermAsync" />
-            </RecordSection>
-        </RecordSectionRail>
+            <li>
+                <a href="@HandbookPages.Chapter(HandbookPages.Glossary)">
+                    <b>Glossar</b>
+                    <span>Die Sprache der Behörde und dieser Seite, von A bis Z.</span>
+                    <small>@_terms.Count @(_terms.Count == 1 ? "Begriff" : "Begriffe")</small>
+                </a>
+            </li>
+        </ul>
     }
-}
+</section>
 
 @code {
     private bool _load = true;
     private string? _search;
+    private string? _tab;
+
+    private bool Searching => !_load && !string.IsNullOrWhiteSpace(_search);
+    private bool InGlossary => _tab == HandbookPages.Glossary;
+    private HandbookChapterView? OpenChapter => ChapterOf(_tab) ?? ChapterOf(HandbookContent.ChapterAfter(_tab));
+    private HandbookChapterView? ChapterOf(string? slug) => _chapters.FirstOrDefault(c => string.Equals(c.Slug, slug, StringComparison.OrdinalIgnoreCase));
+
+    private string Heading => Searching ? "Was suchst du?" : InGlossary ? "Was bedeutet das Wort?"
+        : OpenChapter is { } c ? HandbookPages.Name(c.Title, c.IsVisible) : "Wobei brauchst du Hilfe?";
+
+    private static EntryView Line(HandbookArticleCard article, string? meta)
+        => new(HandbookPages.Name(article.Title, article.IsVisible), meta, article.Summary, Href: HandbookPages.Article(article.Slug));
+
+    private RenderFragment<int> Tools(HandbookChapterView chapter) => index => __builder =>
+    {
+        var article = chapter.Articles[index];
+        <MoreMenu Down="true" Label="@($"Mehr zu {article.Title}")">
+            <button type="button" @onclick="@(() => EditArticleAsync(article.Id))">Bearbeiten</button>
+            <hr />
+            <button type="button" @onclick="@(() => DeleteArticleAsync(article))">Löschen</button>
+        </MoreMenu>
+    };
+
     private ClaimsPrincipal _user = new();
 
     private List<HandbookChapterView> _chapters = [];
@@ -191,7 +149,7 @@ else
     private bool _mayEdit;
 
     /// <summary>Last query state acted on, so a repeat render does not re-open what the reader closed.</summary>
-    private (string? Search, string? Term) _queryStand;
+    private (string? Search, string? Term, string? Tab) _queryStand;
 
     /// <summary>Whether that state has been read once; both halves empty is a legal state of its own.</summary>
     private bool _gelesen;
@@ -203,6 +161,7 @@ else
 
     protected override async Task OnInitializedAsync()
     {
+        Nav.LocationChanged += OnLocationChanged;
         if (AuthState is not null)
         {
             _user = (await AuthState).User;
@@ -226,16 +185,39 @@ else
     {
         var such = QueryState.Read(Nav, "suche");
         var begriff = QueryState.Read(Nav, "begriff");
-        if (_gelesen && _queryStand == (such, begriff))
+        var tab = QueryState.Read(Nav, "tab");
+        if (_gelesen && _queryStand == (such, begriff, tab))
         {
             return;
         }
+        ReadQuery(such, begriff, tab);
+    }
+
+    private void ReadQuery(string? such, string? begriff, string? tab)
+    {
         _gelesen = true;
-        _queryStand = (such, begriff);
-        _search = such;
+        _queryStand = (such, begriff, tab);
+        (_search, _tab) = (such, tab);
         OpenTermFromQuery(begriff);
         Filter();
     }
+
+    // replaceState skips event
+    private void OnLocationChanged(object? sender, LocationChangedEventArgs e)
+    {
+        var to = new Uri(e.Location);
+        if (!to.AbsolutePath.TrimEnd('/').Equals(HandbookPages.Route, StringComparison.OrdinalIgnoreCase))
+        {
+            return;
+        }
+        _ = InvokeAsync(() =>
+        {
+            ReadQuery(QueryState.Read(to.Query, "suche"), QueryState.Read(to.Query, "begriff"), QueryState.Read(to.Query, "tab"));
+            StateHasChanged();
+        });
+    }
+
+    public void Dispose() => Nav.LocationChanged -= OnLocationChanged;
 
     private async Task LoadAsync()
     {
@@ -291,8 +273,6 @@ else
         }
     }
 
-    private void Open(string slug) => Nav.NavigateTo($"/handbuch/{slug}");
-
     /// <summary>Lands a glossary hit from the global search on its term.</summary>
     /// <remarks>
     /// By id, not by name: the search catalog formats its route template without URL-encoding, and a term carries
@@ -344,11 +324,6 @@ else
 
     private static bool Contains(string? haystack, string needle)
         => haystack is not null && haystack.Contains(needle, StringComparison.CurrentCultureIgnoreCase);
-
-    /// <summary>An icon name from the content, resolved against the Material set; unknown names fall back.</summary>
-    private static string Icon(string? name)
-        => (name is null ? null : typeof(Icons.Material.Filled).GetField(name)?.GetValue(null) as string)
-           ?? Icons.Material.Filled.Article;
 
     // --- editing ----------------------------------------------------------
 
@@ -429,7 +404,7 @@ else
     private async Task DeleteArticleAsync(HandbookArticleCard article)
     {
         var ok = await ConfirmDialog.ShowAsync(DialogService, "Artikel löschen",
-            $"„{article.Title}“ in den Papierkorb legen?", "Löschen", Color.Error);
+            $"„{article.Title}“ in den Papierkorb legen?", "Löschen");
         if (!ok)
         {
             return;

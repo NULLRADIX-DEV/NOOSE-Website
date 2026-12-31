@@ -1,0 +1,157 @@
+@using NOOSE_Website.Models.Records
+@inject ILinkService LinkService
+@inject IDialogService DialogService
+@inject ISnackbar Snackbar
+
+<SectionPage Key="@Link.Slug" Name="@Link.Name" Heading="@Link.Question" Notices="Notices" Scene="@Web">
+    @if (_load)
+    {
+        <BlankLines Count="3" />
+    }
+    else
+    {
+        <EntryList Items="_entries" Empty="@(_files == 0 ? Empty : null)" Tools="@(_mayWrite ? Tools : null)" />
+    }
+    @* participants only *@
+    <RecordInvestigationLinks From="_entries.Count" EntityType="@EntityType" EntityId="@EntityId" User="User"
+                              MayWrite="_mayWrite" CountChanged="@(n => _files = n)" />
+    @if (Suggest)
+    {
+        <LinkSuggestionPanel EntityType="@EntityType" EntityId="@EntityId" User="User" Linked="ReloadAsync" />
+    }
+    @if (_mayWrite)
+    {
+        <div class="taten">
+            <button class="knopf" type="button" @onclick="AddAsync">@AddWord</button>
+        </div>
+    }
+</SectionPage>
+
+@code {
+    [Parameter, EditorRequired] public SectionLink Link { get; set; } = default!;
+
+    [Parameter, EditorRequired] public string EntityType { get; set; } = string.Empty;
+
+    [Parameter, EditorRequired] public string EntityId { get; set; } = string.Empty;
+
+    [Parameter, EditorRequired] public ClaimsPrincipal User { get; set; } = default!;
+
+    [Parameter, EditorRequired] public string AddWord { get; set; } = string.Empty;
+
+    [Parameter, EditorRequired] public string Empty { get; set; } = string.Empty;
+
+    /// <summary>Restricts what may be linked here; null offers every type.</summary>
+    [Parameter] public IReadOnlyList<string>? AllowedTypes { get; set; }
+
+    /// <summary>Label of the note field where <see cref="AllowedTypes"/> is set.</summary>
+    [Parameter] public string LabelCaption { get; set; } = "Notiz (optional)";
+
+    [Parameter] public string? LabelPlaceholder { get; set; }
+
+    /// <summary>Set for a file whose links are its content: the label of a link can be changed.</summary>
+    [Parameter] public bool Content { get; set; }
+
+    /// <summary>Offers records that probably belong here.</summary>
+    [Parameter] public bool Suggest { get; set; }
+
+    /// <summary>Runs after a change.</summary>
+    [Parameter] public EventCallback Changed { get; set; }
+
+    [Parameter] public RenderFragment? Notices { get; set; }
+
+    private bool _load = true;
+    private bool _mayWrite;
+    private int _files;
+    private List<LinkDisplay> _links = [];
+    private List<EntryView> _entries = [];
+
+    private Scene Web => _load ? Scenes.Figure("frage") : FileRecordEntries.Web(_links, -1);
+
+    protected override async Task OnInitializedAsync()
+    {
+        _mayWrite = User.MayWrite();
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        _links = FileRecordEntries.Ordered(await LinkService.GetForRecordAsync(EntityType, EntityId, ViewerScope.From(User),
+            LinkKind.Default));
+        _entries = FileRecordEntries.Links(_links);
+        _load = false;
+    }
+
+    private RenderFragment<int> Tools => index => __builder =>
+    {
+        var link = _links[index];
+        <MoreMenu Down="true" Label="@($"Mehr zu {link.Shown}")">
+            @if (Content)
+            {
+                <button type="button" @onclick="() => RenameAsync(link)">Bezeichnung bearbeiten</button>
+            }
+            <hr />
+            <button type="button" @onclick="() => RemoveAsync(link)">@(Content ? "Aus dem Vorgang entfernen" : "Verknüpfung entfernen")</button>
+        </MoreMenu>
+    };
+
+    private async Task AddAsync()
+    {
+        var choice = Content
+            ? await LinkDialog.ShowAsync(DialogService, sourceType: EntityType)
+            : await LinkDialog.ShowAsync(DialogService, allowedTypes: AllowedTypes,
+                excluded: LinkDialog.Exclusions(_links, EntityType, EntityId),
+                labelCaption: AllowedTypes is null ? "Bezeichnung (optional)" : LabelCaption,
+                labelPlaceholder: LabelPlaceholder ?? "z. B. siehe auch / Quelle für");
+        if (choice is null)
+        {
+            return;
+        }
+        try
+        {
+            await LinkService.CreateAsync(EntityType, EntityId, choice.TargetType, choice.TargetId, choice.Label, User, LinkKind.Default,
+                allowedTargetTypes: AllowedTypes);
+            Snackbar.Add(Content ? "Akte dem Vorgang hinzugefügt." : "Akte verknüpft.", Severity.Success);
+            await ReloadAsync();
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Error);
+        }
+    }
+
+    private async Task RenameAsync(LinkDisplay link)
+    {
+        if (await LinkLabelEditDialog.ShowAsync(DialogService, link, link.OtherType == nameof(Person)))
+        {
+            Snackbar.Add("Bezeichnung gespeichert.", Severity.Success);
+            await ReloadAsync();
+        }
+    }
+
+    private async Task RemoveAsync(LinkDisplay link)
+    {
+        var sure = Content
+            ? await ConfirmDialog.ShowAsync(DialogService, "Akte entfernen?", $"„{link.Shown}“ wird aus dem Vorgang entfernt.", "Entfernen")
+            : await ConfirmDialog.ShowAsync(DialogService, "Verknüpfung entfernen?", $"„{link.Shown}“ wird entfernt.", "Entfernen");
+        if (!sure)
+        {
+            return;
+        }
+        try
+        {
+            await LinkService.RemoveAsync(link.LinkId, User);
+            Snackbar.Add(Content ? "Akte aus dem Vorgang entfernt." : "Verknüpfung entfernt.", Severity.Success);
+            await ReloadAsync();
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Error);
+        }
+    }
+
+    private async Task ReloadAsync()
+    {
+        await LoadAsync();
+        await Changed.InvokeAsync();
+    }
+}

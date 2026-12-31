@@ -17,6 +17,7 @@ using NOOSE_Website.Data.Entities.Cases;
 using NOOSE_Website.Data.Entities.Common;
 using NOOSE_Website.Data.Entities.Meetings;
 using NOOSE_Website.Models.Enums;
+using NOOSE_Website.Models.Nr;
 using NOOSE_Website.Models.Timeline;
 
 namespace NOOSE_Website.Services;
@@ -130,7 +131,7 @@ public static class TimelineDisplay
         }
         if (entityType == nameof(Followup))
         {
-            return (TimelineCategory.Followup, $"Wiedervorlage {Verb("angelegt", "gelöscht")}");
+            return (TimelineCategory.Followup, $"Reminder {Verb("angelegt", "gelöscht")}");
         }
         if (entityType == nameof(PersonRelation))
         {
@@ -229,7 +230,6 @@ public static class TimelineDisplay
         {
             return null;
         }
-        text = text.Trim();
-        return text.Length <= max ? text : string.Concat(text.AsSpan(0, max), "…");
+        return PageText.Cut(text.Trim(), max);
     }
 }

@@ -1,303 +1,129 @@
 @page "/profil"
-@* Self-service profile edit; leadership changes apply instantly, others go to the release inbox. *@
+@using NOOSE_Website.Components.Own.Nr
+@using NOOSE_Website.Models.Own
+@using NOOSE_Website.Models.Personnel
 @inject IAgentManagementService AgentService
 @inject IAgentAvatarStorageService Avatars
 @inject IRequestService RequestService
 @inject ISnackbar Snackbar
 @inject NavigationManager Nav
-@inject IGamificationService Gamification
 @inject IDialogService DialogService
 @inject INavPreferencesService NavPrefs
-@using NOOSE_Website.Models.Gamification
 
 <PageTitle>Mein Profil · FIB</PageTitle>
 
-@* no help button *@
-<PageHeader Icon="@Icons.Material.Filled.AccountCircle" Title="Mein Profil" ShowHelp="false">
-    <SubtitleContent>
-        @if (!_mayWrite)
-        {
-            <span>Hier siehst du deine Stammdaten. Änderungen sind in deiner Rolle nicht möglich.</span>
-        }
-        else if (_isLeadership)
-        {
-            <span>Hier pflegst du deine Stammdaten und Einstellungen. Als Führungskraft greifen deine Änderungen <b>sofort</b>.</span>
-        }
-        else
-        {
-            <span>Hier pflegst du deine Stammdaten und Einstellungen. Änderungen an Namen und Bild gibt die Führung frei.</span>
-        }
-    </SubtitleContent>
-</PageHeader>
-
 @if (_load)
 {
-    <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
+    <ListLoading />
 }
-else if (_agent is null)
+else if (_agent is not { } agent)
 {
-    <MudAlert Severity="Severity.Error" Variant="Variant.Outlined">
-        Dein Konto konnte nicht geladen werden. Bitte melde dich neu an.
-    </MudAlert>
+    <section class="kapitel start seite">
+        <p class="lead" role="alert">@(_isPartner ? "Ihr Konto ließ sich nicht laden. Bitte melden Sie sich neu an." : "Dein Konto ließ sich nicht laden. Melde dich bitte neu an.")</p>
+    </section>
 }
 else
 {
-    <section class="noose-karte noose-karte-akzent noose-profilkopf mb-4" data-einfuegen-zone="1">
-        <div class="noose-profilkopf-bild">
-            @if (AgentAvatar.Url(_agent.AvatarFileName) is { } bild)
-            {
-                <MudAvatar Rounded="true" Style="height:96px;width:96px;">
-                    <MudImage Src="@bild" Alt="Mein Profilbild" />
-                </MudAvatar>
-            }
-            else
-            {
-                <MudAvatar Color="Color.Primary" Rounded="true" Style="height:96px;width:96px;font-size:2rem;">
-                    @AgentAvatar.Initials(_agent.Codename)
-                </MudAvatar>
-            }
-        </div>
-        <div class="noose-profilkopf-text">
-            <div class="noose-profilkopf-name">@(string.IsNullOrWhiteSpace(_agent.Codename) ? "Unbenannter Agent" : _agent.Codename)</div>
-            @if (!string.IsNullOrWhiteSpace(_agent.RealName))
-            {
-                <MudText Typo="Typo.body2" Class="mud-text-secondary">@_agent.RealName</MudText>
-            }
-            <div class="noose-testkarte-angaben mt-2">
-                <span class="noose-pille"><MudIcon Icon="@Icons.Material.Filled.MilitaryTech" Size="Size.Small" />@DivisionRules.RankName(_agent)</span>
-                @if (!string.IsNullOrWhiteSpace(_agent.BadgeNumber))
+    var link = ProfileSections.Find(_links, Tab, Nav.Uri);
+    <RecordSide Links="_links" Active="@link.Slug" Counts="_waiting" />
+    <SectionScroll Shown="@link.Slug" />
+    @switch (link.Slug)
+    {
+        case ProfileSections.Work:
+            <OwnWorkSection Link="link" User="_user" />
+            break;
+        case ProfileSections.Requests:
+            <OwnRequestsSection Link="link" User="_user" Requests="_myRequests" />
+            break;
+        case ProfileSections.Notices:
+            <OwnNoticeSection Link="link" User="_user" DirectMessagesBlockedAt="agent.DiscordDmBlockedAt" Formal="@_isPartner" />
+            break;
+        case ProfileSections.Snippets:
+            <OwnSnippetsSection Link="link" User="_user" />
+            break;
+        case ProfileSections.Calendar:
+            <OwnCalendarSection Link="link" User="_user" />
+            break;
+        case ProfileSections.Phone:
+            <OwnPhoneSection Link="link" Formal="@_isPartner" />
+            break;
+        case ProfileSections.Roster:
+            <OwnRosterSection Link="link" User="_user" />
+            break;
+        case ProfileSections.Usage:
+            <OwnUsageSection Link="link" User="_user" />
+            break;
+        default:
+            <section class="kapitel start seite" id="kapitel-stammdaten" data-k="0" data-szene="@StaffWords.Picture(agent).ToAttribute()" data-einfuegen-zone="1">
+                <h1 class="anker @(OverviewTopics.Long(StaffWords.Name(agent)) ? "lang" : null)">@StaffWords.Name(agent)</h1>
+                <p class="kern">@Sentence(agent)</p>
+                <FactGrid Facts="Facts(agent)" />
+                @if (agent.NameChangeRequestedAt is { } asked)
                 {
-                    <span class="noose-pille"><MudIcon Icon="@Icons.Material.Filled.Numbers" Size="Size.Small" />Dienstnummer @_agent.BadgeNumber</span>
+                    <p class="lead">@($"Der Codename „{agent.PendingCodename}“ wartet seit dem {MonthWords.Moment(asked)} auf die Freigabe.")</p>
                 }
-                @if (!string.IsNullOrWhiteSpace(_agent.DiscordUsername))
+                @if (agent.AvatarRequestedAt is { } sent)
                 {
-                    <span class="noose-pille"><MudIcon Icon="@Icons.Custom.Brands.Discord" Size="Size.Small" />@_agent.DiscordUsername</span>
+                    <ul class="eintraege">
+                        <Entry Item="@(new EntryView("Ein neues Bild wartet auf die Freigabe", null, $"eingereicht am {MonthWords.Moment(sent)}", Scene: PendingPicture(agent)))" Still="true" />
+                    </ul>
                 }
-                @if (_agent.NameChangeRequestedAt is not null || _agent.AvatarRequestedAt is not null)
-                {
-                    <span class="noose-pille noose-pille-warnung"><MudIcon Icon="@Icons.Material.Filled.HourglassTop" Size="Size.Small" />Freigabe ausstehend</span>
-                }
-            </div>
-        </div>
-        <div class="noose-profilkopf-aktionen">
-            @if (_mayWrite)
-            {
-                <PasteImageButton OnPasted="@(p => AvatarUploadAsync(p.ToBrowserFile()))" MaxBytes="AvatarMaxBytes"
-                                  IsAllowedType="Avatars.IsAllowedType" Disabled="_avatarBusy" Size="Size.Small" NeedsClick="true" />
-                <MudFileUpload T="IBrowserFile" FilesChanged="AvatarUploadAsync" Accept="image/*">
-                    <CustomContent>
-                        <MudButton Variant="Variant.Outlined" Color="Color.Primary" Size="Size.Small"
-                                   StartIcon="@Icons.Material.Filled.PhotoCamera" Disabled="_avatarBusy"
-                                   OnClick="@context.OpenFilePickerAsync">
-                            Profilbild @(_agent.AvatarFileName is null ? "hochladen" : "ändern")
-                        </MudButton>
-                    </CustomContent>
-                    <SelectedTemplate />
-                </MudFileUpload>
-                @if (_agent.AvatarFileName is not null || _agent.PendingAvatarFileName is not null)
-                {
-                    <MudButton Variant="Variant.Text" Color="Color.Error" Size="Size.Small"
-                               StartIcon="@Icons.Material.Filled.Delete" Disabled="_avatarBusy"
-                               OnClick="AvatarRemoveAsync">Bild entfernen</MudButton>
-                }
-            }
-            @if (ServiceIdRules.IsHolder(_agent) && ServiceIdRules.MayPrint(_user, _agent.Id))
-            {
-                <MudButton Variant="Variant.Text" Color="Color.Primary" Size="Size.Small"
-                           StartIcon="@Icons.Material.Filled.Badge" Href="@($"/personal/{_agent.Id}/ausweis")"
-                           Target="_blank">Dienstausweis drucken</MudButton>
-            }
-        </div>
-    </section>
-
-    <RecordSectionRail>
-        <RecordSection Group="Ich" Slug="stammdaten" Label="Stammdaten" Icon="@Icons.Material.Filled.Badge"
-                       Badge="@(_agent.NameChangeRequestedAt is not null || _agent.AvatarRequestedAt is not null ? 1 : null)">
-            <SectionHeader Icon="@Icons.Material.Filled.Badge" Title="Stammdaten" Class="mb-3" />
-            @if (_agent.NameChangeRequestedAt is not null)
-            {
-                <section class="noose-karte noose-karte-warnung mb-4" role="status">
-                    <MudText Typo="Typo.subtitle2">Antrag wartet auf Freigabe</MudText>
-                    <MudText Typo="Typo.body2" Class="mud-text-secondary">
-                        Eingereicht am @_agent.NameChangeRequestedAt.Value.ToLocalTime().ToString("dd.MM.yyyy, HH:mm") Uhr,
-                        beantragter Codename <b>@_agent.PendingCodename</b>. Du kannst die Eingaben anpassen und neu einreichen.
-                    </MudText>
-                </section>
-            }
-            @if (_agent.AvatarRequestedAt is not null)
-            {
-                <section class="noose-karte noose-karte-warnung mb-4" role="status">
-                    <div class="d-flex align-center gap-3">
-                        <MudAvatar Rounded="true" Style="height:56px;width:56px;">
-                            <MudImage Src="@AgentAvatar.Url(_agent.PendingAvatarFileName)" Alt="Beantragtes Profilbild" />
-                        </MudAvatar>
-                        <div>
-                            <MudText Typo="Typo.subtitle2">Neues Profilbild wartet auf Freigabe</MudText>
-                            <MudText Typo="Typo.body2" Class="mud-text-secondary">
-                                Eingereicht am @_agent.AvatarRequestedAt.Value.ToLocalTime().ToString("dd.MM.yyyy, HH:mm") Uhr.
-                                Bis dahin bleibt dein bisheriges Bild sichtbar.
-                            </MudText>
-                        </div>
-                    </div>
-                </section>
-            }
-            @if (!_mayWrite)
-            {
-                <MudAlert Severity="Severity.Info" Dense="true" Variant="Variant.Outlined" Icon="@Icons.Material.Filled.Lock" Class="mb-4">
-                    @(_isPartner ? "Als Partnerbehörde" : "In der Aufsichtsrolle") können Sie Ihre Stammdaten nur einsehen, nicht ändern.
-                </MudAlert>
-            }
-            <MudForm @ref="_form" Style="max-width:640px;">
-                <MudStack Spacing="3">
-                    <MudTextField @bind-Value="_codename" Label="Codename (Deckname)" Variant="Variant.Outlined"
-                                  Required="true" RequiredError="Der Codename darf nicht leer sein." ReadOnly="@(!_mayWrite)"
-                                  Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.Badge"
-                                  HelperText="Für alle Nutzer sichtbar, dein überall angezeigter Name." />
-
-                    <MudTextField @bind-Value="_realName" Label="Klarname (echter Name)" Variant="Variant.Outlined"
-                                  ReadOnly="@(!_mayWrite)"
-                                  Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.VisibilityOff"
-                                  HelperText="Intern nur für Agents ab Special Agent sichtbar, öffentlich nur auf der Mitarbeiterliste, wenn du sie einschaltest." />
-
-                    <MudSelect T="string" @bind-Value="_badgeNumber" Label="Dienstnummer" Variant="Variant.Outlined"
-                               ReadOnly="@(!_mayWrite)" Clearable="true"
-                               Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.Numbers"
-                               HelperText="Für alle Nutzer sichtbar (optional). Freie Nummern 01 bis 99.">
-                        <MudSelectItem T="string" Value="@(null as string)">— keine —</MudSelectItem>
-                        @foreach (var badgeNumber in _badgeNumberOptions)
-                        {
-                            <MudSelectItem T="string" Value="@badgeNumber">@badgeNumber</MudSelectItem>
-                        }
-                    </MudSelect>
-
+                <div class="taten">
                     @if (_mayWrite)
                     {
-                        <MudText Typo="Typo.caption" Class="mud-text-secondary">
-                            Profilbild: JPG, PNG, WebP oder GIF, höchstens 2 MB.
-                            @(_isLeadership ? "Als Führungskraft greift dein Bild sofort." : "Dein Bild wird erst nach Freigabe durch die Führung sichtbar.")
-                        </MudText>
-                        <FormActions Busy="@_save" Spacing="3">
-                            <MudButton Color="Color.Primary" Variant="Variant.Filled" OnClick="SaveAsync"
-                                       Disabled="_save" StartIcon="@(_isLeadership ? Icons.Material.Filled.Save : Icons.Material.Filled.Send)">
-                                @(_isLeadership ? "Speichern" : "Zur Freigabe einreichen")
-                            </MudButton>
-                        </FormActions>
+                        <button class="knopf" type="button" @onclick="() => EditAsync(agent)">Ändern</button>
+                        <MudFileUpload T="IBrowserFile" FilesChanged="AvatarUploadAsync" Accept="image/*">
+                            <CustomContent>
+                                <button class="knopf zwei" type="button" disabled="@_avatarBusy" @onclick="context.OpenFilePickerAsync">@(agent.AvatarFileName is null ? "Bild hochladen" : "Neues Bild")</button>
+                            </CustomContent>
+                            <SelectedTemplate />
+                        </MudFileUpload>
+                        <PasteImageButton OnPasted="@(p => AvatarUploadAsync(p.ToBrowserFile()))" MaxBytes="AvatarMaxBytes"
+                                          IsAllowedType="Avatars.IsAllowedType" Disabled="_avatarBusy" NeedsClick="true" />
                     }
-                </MudStack>
-            </MudForm>
-        </RecordSection>
-
-        @if (!_isPartner)
-        {
-            <RecordSection Group="Ich" Slug="leistung" Label="Leistung und Ehrungen" Icon="@Icons.Material.Filled.EmojiEvents">
-                <SectionHeader Icon="@Icons.Material.Filled.Insights" Title="Meine Leistung" Class="mb-3" />
-                <dl class="noose-kennzahlen mb-2">
-                    <div><dt>Punkte</dt><dd>@_stats.Points</dd></div>
-                    <div><dt>davon für Texte</dt><dd>@_stats.TextPoints</dd></div>
-                    <div><dt>Akten</dt><dd>@_stats.Records</dd></div>
-                    <div><dt>Berichte</dt><dd>@_stats.Reports</dd></div>
-                    <div><dt>Einsätze</dt><dd>@_stats.Operations</dd></div>
-                    <div><dt>Doks</dt><dd>@_stats.Docs</dd></div>
-                    <div><dt>Verknüpfungen</dt><dd>@_stats.Links</dd></div>
-                    <div><dt>Einstufungen</dt><dd>@_stats.Classifications</dd></div>
-                    <div><dt>Observationen</dt><dd>@_stats.Observations</dd></div>
-                    <div><dt>Gelöste Vorgänge</dt><dd>@_stats.SolvedCases</dd></div>
-                    <div><dt>Fotos</dt><dd>@_stats.Photos</dd></div>
-                </dl>
-                <div class="noose-unterkopf">Auszeichnungen</div>
-                <MyDecorations User="_user" />
-                <div class="noose-unterkopf">Abzeichen</div>
-                <AgentBadgesPanel AgentId="@_agent.Id" />
-            </RecordSection>
-        }
-
-        @if (_myRequests.Count > 0)
-        {
-            <RecordSection Group="Ich" Slug="antraege" Label="Hochstufungs-Anträge" Icon="@Icons.Material.Filled.Shield"
-                           Badge="@_myRequests.Count(r => r.Status == RequestStatus.Requested)">
-                <SectionHeader Icon="@Icons.Material.Filled.Shield" Title="Meine Hochstufungs-Anträge" Class="mb-1" />
-                <MudText Typo="Typo.caption" Class="mud-text-secondary d-block mb-3">
-                    Von dir gestellte Anträge auf die Einstufung „Gesichert staatsgefährdend“.
-                </MudText>
-                <div class="noose-karte-stapel">
-                    @foreach (var a in _myRequests)
-                    {
-                        <article class="@($"noose-karte {RequestStripe(a.Status)}")">
-                            <div class="d-flex flex-wrap align-center gap-2">
-                                <span class="noose-testkarte-titel">@a.TargetDesignation</span>
-                                <MudSpacer />
-                                <MudChip T="string" Size="Size.Small" Color="@StatusColour(a.Status)" Variant="Variant.Outlined">@RequestStatusDisplay.Name(a.Status)</MudChip>
-                            </div>
-                            <MudText Typo="Typo.caption" Class="mud-text-secondary">gestellt am @a.CreatedAt.ToLocalTime().ToString("dd.MM.yyyy")</MudText>
-                            @if (!string.IsNullOrWhiteSpace(a.DecisionNote))
-                            {
-                                <div class="noose-textblock mt-2"><MentionDisplay Text="@a.DecisionNote" /></div>
-                            }
-                        </article>
-                    }
+                    <MoreMenu>
+                        @if (ServiceIdRules.IsHolder(agent) && ServiceIdRules.MayPrint(_user, agent.Id))
+                        {
+                            <a href="@($"/personal/{agent.Id}/ausweis")" target="_blank" rel="noopener">Dienstausweis drucken</a>
+                        }
+                        @if (_mayWrite && (agent.AvatarFileName is not null || agent.PendingAvatarFileName is not null))
+                        {
+                            <hr />
+                            <button type="button" disabled="@_avatarBusy" @onclick="AvatarRemoveAsync">Bild entfernen</button>
+                        }
+                    </MoreMenu>
                 </div>
-            </RecordSection>
-        }
-
-        <RecordSection Group="Einstellungen" Slug="benachrichtigungen" Label="Benachrichtigungen" Icon="@Icons.Material.Filled.NotificationsActive">
-            <NotificationSettingsPanel User="_user" DirectMessagesBlockedAt="_agent?.DiscordDmBlockedAt" />
-        </RecordSection>
-
-        <RecordSection Group="Einstellungen" Slug="textbausteine" Label="Textbausteine" Icon="@Icons.Material.Filled.ShortText">
-            <TextSnippetsPanel User="_user" />
-        </RecordSection>
-
-        @if (CalendarFeedRules.MayHold(_user))
-        {
-            <RecordSection Group="Einstellungen" Slug="kalender" Label="Kalender-Abo" Icon="@Icons.Material.Filled.EventAvailable">
-                <CalendarFeedPanel User="_user" />
-            </RecordSection>
-        }
-
-        <RecordSection Group="Einstellungen" Slug="handy-app" Label="Handy-App" Icon="@Icons.Material.Filled.InstallMobile">
-            <HandyAppPanel />
-        </RecordSection>
-
-        @* roster-nameable only *@
-        @if (!_isPartner && !_user.IsTeamLead())
-        {
-            <RecordSection Group="Einstellungen" Slug="mitarbeiterliste" Label="Mitarbeiterliste" Icon="@Icons.Material.Filled.Groups">
-                <PublicRosterVisibilityPanel User="_user" />
-            </RecordSection>
-        }
-
-        @* counted accounts only *@
-        @if (UsageRules.IsCounted(_user))
-        {
-            <RecordSection Group="Einstellungen" Slug="nutzung" Label="Meine Nutzung" Icon="@Icons.Material.Filled.QueryStats">
-                <UsageStatsPanel User="_user" />
-            </RecordSection>
-        }
-    </RecordSectionRail>
+                <p class="muted nachsatz">@Remark</p>
+            </section>
+            break;
+    }
 }
 
 @code {
     [CascadingParameter]
     private Task<AuthenticationState> AuthStateTask { get; set; } = default!;
 
+    [SupplyParameterFromQuery(Name = "tab")] public string? Tab { get; set; }
+
     private bool _load = true;
-    private bool _save;
     private bool _isLeadership;
     private bool _mayWrite;
     private bool _isPartner;
     private ClaimsPrincipal _user = default!;
     private Agent? _agent;
     private List<Request> _myRequests = new();
-    private AgentStats _stats = AgentStats.Empty;
+    private IReadOnlyList<SectionLink> _links = [];
+    private IReadOnlyDictionary<string, int>? _waiting;
 
     // mirrors FileUploadOptions.AvatarMaxBytes; the service revalidates against the real option
     private const long AvatarMaxBytes = 2 * 1024 * 1024;
     private bool _avatarBusy;
-    private MudForm _form = default!;
-    private string _codename = string.Empty;
-    private string? _realName;
-    private string? _badgeNumber;
     private List<string> _badgeNumberOptions = [];
+
+    private string Remark => !_mayWrite
+        ? _isPartner ? "Ihre Stammdaten können Sie hier nur ansehen." : "In deiner Rolle lassen sich die Stammdaten nur ansehen."
+        : _isLeadership ? "Als Führungskraft gelten deine Änderungen sofort. Bilder bis 2 MB, als JPG, PNG, WebP oder GIF."
+        : "Namen und Bild gibt die Führung frei. Bilder bis 2 MB, als JPG, PNG, WebP oder GIF.";
 
     protected override async Task OnInitializedAsync()
     {
@@ -316,51 +142,88 @@ else
         _agent = string.IsNullOrWhiteSpace(id) ? null : await AgentService.FindAsync(id);
         if (_agent is not null)
         {
-            FieldsPrefill();
             _badgeNumberOptions = await AgentService.GetAvailableBadgeNumbersAsync(_agent.Id);
         }
         if (!string.IsNullOrWhiteSpace(id))
         {
             // inquiries live on /anfragen
             _myRequests = (await RequestService.GetMyAsync(id, ViewerScope.From(_user))).Where(r => r.Type != RequestType.PartnerAnfrage).ToList();
-            if (!_isPartner)
-            {
-                _stats = await Gamification.GetStatsAsync(id);
-            }
         }
+        _links = ProfileSections.For(ProfileViewer.Of(_user, _myRequests.Count > 0));
+        Count();
         _load = false;
     }
 
-    private static string RequestStripe(RequestStatus status) => status switch
+    private void Count()
     {
-        RequestStatus.Requested => "noose-karte-akzent",
-        RequestStatus.Approved => "noose-karte-erfolg",
-        RequestStatus.Rejected => "noose-karte-fehler",
-        _ => string.Empty,
-    };
-
-    private static Color StatusColour(RequestStatus status) => status switch
-    {
-        RequestStatus.Requested => Color.Info,
-        RequestStatus.Approved => Color.Success,
-        RequestStatus.Rejected => Color.Error,
-        _ => Color.Default,
-    };
-
-    // Prefill from a pending request if one exists, else from live data
-    private void FieldsPrefill()
-    {
-        if (_agent!.NameChangeRequestedAt is not null)
+        var waiting = new Dictionary<string, int>(StringComparer.Ordinal);
+        if (_agent is { } agent && (agent.NameChangeRequestedAt is not null || agent.AvatarRequestedAt is not null))
         {
-            _codename = _agent.PendingCodename ?? string.Empty;
-            _realName = _agent.PendingRealName;
-            _badgeNumber = BadgeNumbers.Normalize(_agent.PendingBadgeNumber);
+            waiting[ProfileSections.Master] = 1;
         }
-        else
+        if (_myRequests.Count(r => r.Status == RequestStatus.Requested) is var open and > 0)
         {
-            _codename = _agent.Codename;
-            _realName = _agent.RealName;
-            _badgeNumber = BadgeNumbers.Normalize(_agent.BadgeNumber);
+            waiting[ProfileSections.Requests] = open;
+        }
+        _waiting = waiting;
+    }
+
+    private string Sentence(Agent agent)
+    {
+        var words = agent.PartnerAgency is null ? DivisionRules.RankName(agent) : StaffWords.Partner(agent);
+        return StaffWords.Since(agent.ReleasedAt, DateTime.UtcNow) is { } since ? $"{words}, {since}." : $"{words}.";
+    }
+
+    private static IReadOnlyList<FactView> Facts(Agent agent) =>
+    [
+        new("Klarname", agent.RealName),
+        new("Dienstnummer", agent.BadgeNumber),
+        new("Discord", agent.DiscordUsername),
+    ];
+
+    private static Scene PendingPicture(Agent agent)
+        => AgentAvatar.Url(agent.PendingAvatarFileName) is { } url ? Scenes.Photo(url, "Dein neues Bild") : Scenes.Figure("auge");
+
+    private async Task EditAsync(Agent agent)
+    {
+        var pending = agent.NameChangeRequestedAt is not null;
+        var saved = await MasterDataSheet.ShowAsync(DialogService, new DialogParameters<MasterDataSheet>
+        {
+            { x => x.Codename, pending ? agent.PendingCodename ?? string.Empty : agent.Codename },
+            { x => x.RealName, pending ? agent.PendingRealName : agent.RealName },
+            { x => x.Badge, BadgeNumbers.Normalize(pending ? agent.PendingBadgeNumber : agent.BadgeNumber) },
+            { x => x.Numbers, _badgeNumberOptions },
+            { x => x.AtOnce, _isLeadership },
+            { x => x.Formal, _isPartner },
+            { x => x.Write, input => WriteAsync(agent, input) },
+        });
+        if (!saved)
+        {
+            return;
+        }
+        if (_isLeadership)
+        {
+            // session is invalid
+            Nav.NavigateTo("/Account/Login", forceLoad: true);
+            return;
+        }
+        Snackbar.Add("Antrag eingereicht. Die Änderung greift nach Freigabe durch die Führung.", Severity.Success);
+        await AgentReloadAsync();
+    }
+
+    private async Task<string?> WriteAsync(Agent agent, MasterDataSheet.Input input)
+    {
+        try
+        {
+            await (_isLeadership
+                ? AgentService.MasterDataChangeAsync(agent.Id, input.RealName, input.Codename, input.Badge, _user)
+                : AgentService.NameChangeRequestAsync(agent.Id, input.RealName, input.Codename, input.Badge, _user));
+            return null;
+        }
+        catch (Exception ex)
+        {
+            // keep circuit alive
+            return ex.Message;
         }
     }
 
@@ -407,7 +270,7 @@ else
             return;
         }
         var ok = await ConfirmDialog.ShowAsync(DialogService, "Profilbild entfernen?",
-            "Dein Bild wird gelöscht; überall erscheinen wieder deine Initialen.", "Entfernen");
+            "Das Bild wird gelöscht, überall erscheinen wieder die Initialen.", "Entfernen");
         if (!ok)
         {
             return;
@@ -429,48 +292,9 @@ else
         }
     }
 
-    // no SecurityStamp rotation on a picture, so the session stays; the form fields are left
-    // untouched on purpose, re-prefilling them would discard unsubmitted master-data edits
     private async Task AgentReloadAsync()
-        => _agent = await AgentService.FindAsync(_agent!.Id) ?? _agent;
-
-    private async Task SaveAsync()
     {
-        await _form.ValidateAsync();
-        if (!_form.IsValid || _agent is null)
-        {
-            return;
-        }
-
-        _save = true;
-        try
-        {
-            if (_isLeadership)
-            {
-                await AgentService.MasterDataChangeAsync(_agent.Id, _realName, _codename.Trim(), _badgeNumber, _user);
-                // New SecurityStamp invalidates this session; redirect to re-login cleanly
-                Nav.NavigateTo("/Account/Login", forceLoad: true);
-                return;
-            }
-
-            await AgentService.NameChangeRequestAsync(_agent.Id, _realName, _codename.Trim(), _badgeNumber, _user);
-            Snackbar.Add("Antrag eingereicht. Die Änderung greift nach Freigabe durch die Führung.", Severity.Success);
-
-            // Reload so the status banner is correct
-            _agent = await AgentService.FindAsync(_agent.Id);
-            if (_agent is not null)
-            {
-                FieldsPrefill();
-            }
-        }
-        catch (Exception ex)
-        {
-            // Don't let a write-block or service error kill the circuit
-            Snackbar.Add(ex.Message, Severity.Error);
-        }
-        finally
-        {
-            _save = false;
-        }
+        _agent = await AgentService.FindAsync(_agent!.Id) ?? _agent;
+        Count();
     }
 }

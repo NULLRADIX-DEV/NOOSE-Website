@@ -1,0 +1,109 @@
+@implements IDisposable
+
+@code {
+    /// <summary>Null while it loads.</summary>
+    [Parameter, EditorRequired] public RegulationDocument? Document { get; set; }
+
+    /// <summary>What is open; null marks nothing.</summary>
+    [Parameter] public RegulationPlace? Place { get; set; }
+
+    [Parameter] public bool MayTrash { get; set; }
+
+    [CascadingParameter] private ShellPageState? Shell { get; set; }
+
+    private IDisposable? _column;
+    private IDisposable? _side;
+    private string? _shown;
+
+    protected override void OnInitialized() => _column = Shell?.UseColumn(ShellPageState.RecordView);
+
+    protected override void OnParametersSet()
+    {
+        // redraws the shell
+        var state = Document is null ? string.Empty : $"{Place?.Show}|{Place?.Section?.Id}|{MayTrash}|{Document.Repealed.Count}|{string.Join('|', Document.Sections.Select(s => $"{s.Id}:{s.Number}:{s.Title}:{s.OpenCount}:{string.Join(',', s.Paragraphs.Select(p => $"{p.Id}:{p.Heading}:{p.MustAcknowledge}"))}"))}";
+        if (state == _shown)
+        {
+            return;
+        }
+        _shown = state;
+        if (_side is null)
+        {
+            _side = Shell?.PublishSide(Side, alone: true);
+        }
+        else
+        {
+            Shell?.Refresh();
+        }
+    }
+
+    private string? Page(RegulationShow show) => Place?.Show == show ? "page" : null;
+
+    private RenderFragment Side => __builder =>
+    {
+        <section class="seiten">
+            <ul>
+                <li><a href="@RegulationPages.Route" aria-current="@Page(RegulationShow.Overview)"><span>Überblick</span></a></li>
+            </ul>
+        </section>
+        @if (Document is { Sections.Count: > 0 } document)
+        {
+            <section class="seiten handbuch-liste dvo-liste">
+                <h2>Abschnitte</h2>
+                @foreach (var section in document.Sections)
+                {
+                    var open = section.Id == Place?.Section?.Id;
+                    @if (section.Paragraphs.Count == 0)
+                    {
+                        <a class="allein" href="@RegulationPages.OfSection(section.Id)" aria-current="@(open ? "page" : null)">@RegulationPages.Name(section)</a>
+                        continue;
+                    }
+                    <details @key="@($"{section.Id}:{open}")" open="@open">
+                        <summary>
+                            <span>@RegulationPages.Name(section)</span>
+                            @if (section.OpenCount > 0)
+                            {
+                                <b class="alarm">@section.OpenCount<span class="visually-hidden"> neu</span></b>
+                            }
+                        </summary>
+                        <ul>
+                            @foreach (var paragraph in section.Paragraphs)
+                            {
+                                <li>
+                                    <a href="@RegulationPages.InPlace(paragraph)" data-h="@(Place?.Show == RegulationShow.Section ? RegulationPages.Anchor(paragraph.Id) : null)">
+                                        <span>@paragraph.Heading</span>
+                                        @if (paragraph.MustAcknowledge)
+                                        {
+                                            <i class="neu" role="img" aria-label="Neu für dich"></i>
+                                        }
+                                    </a>
+                                </li>
+                            }
+                        </ul>
+                    </details>
+                }
+            </section>
+        }
+        @if (Document?.Repealed.Count > 0 || MayTrash)
+        {
+            <section class="seiten">
+                <h2>Weiteres</h2>
+                <ul>
+                    @if (Document?.Repealed.Count > 0)
+                    {
+                        <li><a href="@($"{RegulationPages.Route}?tab={RegulationPages.Repealed}")" aria-current="@Page(RegulationShow.Repealed)"><span>Aufgehoben</span><b>@Document.Repealed.Count</b></a></li>
+                    }
+                    @if (MayTrash)
+                    {
+                        <li><a href="@($"{RegulationPages.Route}?tab={RegulationPages.Trash}")" aria-current="@Page(RegulationShow.Trash)"><span>Papierkorb</span></a></li>
+                    }
+                </ul>
+            </section>
+        }
+    };
+
+    public void Dispose()
+    {
+        _side?.Dispose();
+        _column?.Dispose();
+    }
+}

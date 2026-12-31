@@ -25,13 +25,13 @@ public sealed class FollowupSearchProvider(IDbContextFactory<AppDbContext> dbFac
         var raw = await db.Followups
             .Where(w => w.Note != null && w.Note.Contains(s))
             .OrderBy(w => w.DueAt)
-            .Select(w => new { w.Id, w.EntityType, w.EntityId, w.Note, w.DueAt })
+            .Select(w => new { w.Id, w.EntityType, w.EntityId, w.Note, w.DueAt, w.HasTime })
             .Take(query.PerCategory * 4)
             .ToListAsync(cancellationToken);
 
         return await SearchChildResolver.ResolveAsync(db, query, nameof(Followup),
             raw.Select(w => (w.Id, w.EntityType, w.EntityId, w.Note ?? string.Empty, (DateTime?)w.DueAt)).ToList(),
-            cancellationToken);
+            cancellationToken, raw.Where(w => !w.HasTime).Select(w => w.Id).ToHashSet(StringComparer.Ordinal));
     }
 }
 
@@ -147,7 +147,7 @@ internal static class SearchChildResolver
     internal static async Task<IReadOnlyList<SearchHit>> ResolveAsync(
         AppDbContext db, SearchQuery query, string category,
         IReadOnlyList<(string ChildId, string EntityType, string EntityId, string Snippet, DateTime? When)> raw,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken, IReadOnlySet<string>? wholeDays = null)
     {
         if (raw.Count == 0)
         {
@@ -180,6 +180,7 @@ internal static class SearchChildResolver
             hits.Add(new SearchHit(category, parent.Id, parent.Title, r.Snippet, parent.CaseNumber, parent.Type)
             {
                 Timestamp = r.When,
+                WholeDay = wholeDays?.Contains(r.ChildId) == true,
             });
             if (hits.Count >= query.PerCategory)
             {

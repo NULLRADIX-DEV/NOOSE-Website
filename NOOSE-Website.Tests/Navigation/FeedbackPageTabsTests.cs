@@ -18,7 +18,7 @@ public class FeedbackPageTabsTests
     public void Merged_page_slugs_are_covered_by_the_feedback_tabs()
     {
         // one direction only
-        foreach (var (route, mergedSlugs) in MergedPageSections.ByRoute)
+        foreach (var (route, mergedSlugs) in MergedPageSections.Known)
         {
             if (!FeedbackPageTabs.ByRoute.TryGetValue(route, out var tabs))
             {

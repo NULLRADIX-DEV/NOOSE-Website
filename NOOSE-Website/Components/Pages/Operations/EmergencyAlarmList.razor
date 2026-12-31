@@ -1,150 +1,181 @@
 @page "/einsatzalarme"
 @attribute [Authorize(Policy = Policies.InternalAgent)]
-@implements IAsyncDisposable
+@implements IDisposable
+@using NOOSE_Website.Models.Lists
+@using NOOSE_Website.Services.Lists
 @inject IEmergencyAlarmService AlarmService
 @inject EmergencyAlarmBroadcaster Broadcaster
 @inject IDialogService DialogService
 @inject QuickActions Actions
 @inject NavigationManager Nav
-@using NOOSE_Website.Models.Navigation
+@inject IJSRuntime JS
 
 <PageTitle>Einsatzalarme · FIB</PageTitle>
 
-<PageHeader Icon="@Icons.Material.Filled.NotificationsActive" Title="Einsatzalarme"
-            Subtitle="Kurzfristig Agenten zusammenrufen oder für einen Termin anpingen: wer gerufen wurde, wer kommt, wer absagt. Die Liste läuft live mit.">
+<ListHead Title="Wer kommt?" Placeholder="Lage oder Name" Search="@_search" SearchChanged="SearchAsync">
     <Actions>
-        @if (_mayPing)
-        {
-            <MudButton Variant="Variant.Outlined" Color="Color.Primary" StartIcon="@Icons.Material.Filled.EventAvailable"
-                       OnClick="PingAsync" Disabled="_triggers">Ping senden</MudButton>
-        }
         @if (_mayTrigger)
         {
-            <MudButton Variant="Variant.Filled" Color="Color.Error" StartIcon="@Icons.Material.Filled.NotificationsActive"
-                       OnClick="TriggerAsync" Disabled="_triggers">Alarm auslösen</MudButton>
+            <button class="knopf zwei" type="button" disabled="@_triggers" @onclick="TriggerAsync">Alarm auslösen</button>
+        }
+        @if (_mayPing)
+        {
+            <MoreMenu Down="true">
+                <button type="button" disabled="@_triggers" @onclick="PingAsync">Ping senden</button>
+            </MoreMenu>
         }
     </Actions>
-</PageHeader>
+</ListHead>
 
-@if (_load)
-{
-    <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
-}
-else
-{
-    @* the "Spalten" button shows below 600px only; from 600px up it renders nothing visible *@
-    <MobileColumnPicker ListKey="einsatzalarme" Columns="PhoneColumns" Defaults="PhoneDefaults"
-                        VisibleChanged="@(v => _phoneColumns = v)" />
-    <MudTable T="EmergencyAlarmSummary" Items="_rows" Hover="true" Dense="true" Elevation="2" Breakpoint="Breakpoint.None"
-              OnRowClick="@(args => Open(args.Item!))" RowStyle="cursor:pointer;">
-        <HeaderContent>
-            <MudTh Class="@Col("ausgeloest")">Ausgelöst</MudTh>
-            <MudTh Class="@Col("lage")">Lage</MudTh>
-            <MudTh Class="@Col("ziel")">Ziel</MudTh>
-            <MudTh Class="@Col("ausloeser")">Auslöser</MudTh>
-            <MudTh Class="@Col("status")">Status</MudTh>
-            <MudTh Class="@Col("rueckmeldung")">Rückmeldung</MudTh>
-            <MudTh Class="@Col("operation")">Operation</MudTh>
-        </HeaderContent>
-        <RowTemplate>
-            <MudTd DataLabel="Ausgelöst" Class="@Col("ausgeloest")">@context.TriggeredAt.ToLocalTime().ToString("dd.MM.yyyy HH:mm")</MudTd>
-            <MudTd DataLabel="Lage" Class="@Col("lage")">
-                @if (context.Kind == EmergencyAlarmKind.Ping)
-                {
-                    <MudChip T="string" Size="Size.Small" Color="Color.Info" Variant="Variant.Outlined" Icon="@Icons.Material.Filled.EventAvailable"
-                             Class="mr-1">Ping@(context.ScheduledAt is { } at ? $" · {at.ToLocalTime():dd.MM. HH:mm}" : "")</MudChip>
-                }
-                @if (context.IsClassified)
-                {
-                    <MudChip T="string" Size="Size.Small" Color="Color.Warning" Variant="Variant.Outlined" Icon="@Icons.Material.Filled.Lock" Class="mr-1">VS</MudChip>
-                }
-                <MudLink Href="@($"/einsatzalarme/{context.Id}")" @onclick:stopPropagation="true">@context.Situation</MudLink>
-            </MudTd>
-            <MudTd DataLabel="Ziel" Class="@Col("ziel")">@EmergencyAlarmDisplay.Target(context.Target, context.IsClassified)</MudTd>
-            <MudTd DataLabel="Auslöser" Class="@Col("ausloeser")">
-                @context.TriggeredByName
-                @if (context.IsEmergency)
-                {
-                    <MudChip T="string" Size="Size.Small" Color="Color.Warning" Variant="Variant.Outlined" Class="ml-1">Gefahr im Verzug</MudChip>
-                }
-            </MudTd>
-            <MudTd DataLabel="Status" Class="@Col("status")">
-                @if (context.IsOpen)
-                {
-                    <MudChip T="string" Size="Size.Small" Color="Color.Error" Variant="Variant.Filled">Läuft</MudChip>
-                }
-                else
-                {
-                    <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined">Beendet</MudChip>
-                }
-            </MudTd>
-            <MudTd DataLabel="Rückmeldung" Class="@Col("rueckmeldung")">
-                <MudText Typo="Typo.body2">
-                    <span class="mud-success-text">@context.Coming kommen</span> ·
-                    <span class="mud-error-text">@context.NotComing nicht</span> ·
-                    <span class="mud-text-secondary">@context.Open offen</span>
-                </MudText>
-            </MudTd>
-            <MudTd DataLabel="Operation" Class="@Col("operation")">
-                @if (context.OperationId is { } operationId)
-                {
-                    <MudLink Href="@($"/operationen/{operationId}")" @onclick:stopPropagation="true">Zur Operation</MudLink>
-                }
-                else
-                {
-                    <span class="mud-text-secondary">—</span>
-                }
-            </MudTd>
-        </RowTemplate>
-        <NoRecordsContent>
-            <EmptyState Icon="@Icons.Material.Filled.NotificationsActive" Title="Noch kein Einsatzalarm"
-                        Text="Hier erscheint jeder Alarm mit seiner Rückmeldung, sobald jemand einen auslöst." />
-        </NoRecordsContent>
-    </MudTable>
-}
+<ListFilters Presets="Presets" Preset="@Preset" PresetChanged="PickAsync" />
+
+<RecordRows @ref="_rows" TRow="EmergencyAlarmSummary" Load="LoadAsync" View="ToView" Search="@_search" QueryKey="@Preset"
+            EmptyTitle="@EmptyTitle" EmptyText="@EmptyText" />
 
 @code {
     [CascadingParameter] private Task<AuthenticationState> AuthStateTask { get; set; } = default!;
 
+    private sealed record Loaded(IReadOnlyList<EmergencyAlarmSummary> Alarms,
+        IReadOnlyDictionary<string, EmergencyAlarmRowExtras> Extras);
+
+    private RecordRows<EmergencyAlarmSummary>? _rows;
     private ClaimsPrincipal _user = new();
-    private bool _load = true;
     private bool _mayTrigger;
     private bool _mayPing;
     private bool _triggers;
-    private List<EmergencyAlarmSummary> _rows = new();
+    private bool _running;
+    private string _search = string.Empty;
+    private Task<Loaded>? _loading;
+    private Loaded? _data;
 
-    /// <summary>The table's columns for the phone column picker, in table order; keys in lower case without umlauts.</summary>
-    private static readonly IReadOnlyList<(string Key, string Label)> PhoneColumns =
-    [
-        ("ausgeloest", "Ausgelöst"), ("lage", "Lage"), ("ziel", "Ziel"), ("ausloeser", "Auslöser"), ("status", "Status"),
-        ("rueckmeldung", "Rückmeldung"), ("operation", "Operation"),
-    ];
+    private string Preset => _running ? AlarmListPresets.Running : AlarmListPresets.All;
 
-    /// <summary>What a phone shows until the agent chooses: the situation and whether the alarm still runs.</summary>
-    private static readonly IReadOnlyList<string> PhoneDefaults = ["lage", "status"];
+    private IReadOnlyList<ListPreset> Presets => FilterPresets.Choices(AlarmListPresets.Everything, Counts);
 
-    // the defaults until the picker reports the stored choice, so even the first paint is narrow on a phone
-    private IReadOnlySet<string> _phoneColumns = MobileColumnSet.Resolve(PhoneColumns.Select(c => c.Key).ToList(), PhoneDefaults, null);
+    private IReadOnlyDictionary<string, int> Counts => _data is null
+        ? new Dictionary<string, int>()
+        : new Dictionary<string, int>
+        {
+            [AlarmListPresets.All] = _data.Alarms.Count,
+            [AlarmListPresets.Running] = _data.Alarms.Count(AlarmListRules.IsRunning),
+        };
 
-    // below 600px only; from 600px up every column shows, as before
-    private string Col(string key) => MobileColumnSet.ClassFor(_phoneColumns, key);
+    private bool Filtered => _running || !string.IsNullOrWhiteSpace(_search);
+
+    private string EmptyTitle => Filtered ? "Kein passender Alarm" : "Noch kein Einsatzalarm";
+
+    private string EmptyText => Filtered
+        ? "Prüfe die Schreibweise."
+        : "Hier erscheint jeder Alarm mit seiner Rückmeldung, sobald jemand einen auslöst.";
+
+    private (string Name, string? Value)[] FilterState => [("q", _search), ("laeuft", _running ? "1" : null)];
 
     protected override async Task OnInitializedAsync()
     {
         _user = (await AuthStateTask).User;
         _mayTrigger = EmergencyAlarmRules.MayTrigger(_user);
         _mayPing = EmergencyAlarmRules.MayPing(_user);
+        var query = new Uri(Nav.Uri).Query;
+        _search = QueryState.Read(query, "q") ?? string.Empty;
+        _running = QueryState.ReadFlag(query, "laeuft");
         Broadcaster.Modified += OnModified;
-        await LoadAsync();
     }
 
-    private async Task LoadAsync()
+    private async Task<Loaded> FetchAsync()
     {
-        _rows = await AlarmService.GetListAsync(_user);
-        _load = false;
+        var alarms = await AlarmService.GetListAsync(_user);
+        var extras = await AlarmService.GetRowExtrasAsync(alarms.Select(a => a.Id).ToList(), _user);
+        return new Loaded(alarms, extras);
     }
 
-    private void Open(EmergencyAlarmSummary row) => Nav.NavigateTo($"/einsatzalarme/{row.Id}");
+    private async Task<ListPage<EmergencyAlarmSummary>> LoadAsync(ListRequest request, CancellationToken cancellationToken)
+    {
+        var loading = _loading ??= FetchAsync();
+        Loaded data;
+        try
+        {
+            data = await loading;
+        }
+        catch
+        {
+            if (_loading == loading)
+            {
+                _loading = null;
+            }
+            throw;
+        }
+        if (_loading == loading && _data != data)
+        {
+            _data = data;
+            StateHasChanged();
+        }
+        var hits = AlarmListRules.Select(data.Alarms, data.Extras, _running, request.Search);
+        return new ListPage<EmergencyAlarmSummary>(hits.Skip(request.Skip).Take(request.PageSize).ToList(), hits.Count);
+    }
+
+    private RowView ToView(EmergencyAlarmSummary alarm)
+    {
+        var more = _data?.Extras.GetValueOrDefault(alarm.Id);
+        var now = DateTime.UtcNow;
+        var running = AlarmListRules.IsRunning(alarm);
+        var called = AlarmListRules.Called(alarm);
+
+        var marks = new List<string>();
+        if (alarm.Kind == EmergencyAlarmKind.Ping)
+        {
+            marks.Add("Ping");
+        }
+        if (alarm.IsClassified)
+        {
+            marks.Add("VS");
+        }
+
+        var hints = new List<string>();
+        if (running && more is not null)
+        {
+            hints.Add(AlarmWording.TimeLeft(more.Expiry - now));
+        }
+        if (alarm.ScheduledAt is { } at)
+        {
+            hints.Add(AlarmWording.Appointment(at, now));
+        }
+        if (alarm.IsEmergency)
+        {
+            hints.Add("Gefahr im Verzug");
+        }
+
+        var preview = new PreviewView(more?.Reason ?? alarm.Situation, hints.Count == 0 ? null : string.Join(", ", hints),
+        [
+            ("Ziel", EmergencyAlarmDisplay.Target(alarm.Target, alarm.IsClassified)),
+            ("Ort", more?.Location),
+            ("Offen", more is null ? null : AlarmListRules.OpenNames(more.Rows)),
+        ]) { Agents = more?.Rows.Where(r => r.Answer is null).Select(r => new NamedAgent(r.AgentId, r.Codename)).ToList() ?? [] };
+        var scene = running
+            ? Scenes.Figure("glocke")
+            : Scenes.Ring(AlarmListRules.Percent(alarm.Coming, called), [100], -1, $"{alarm.Coming}/{called}");
+
+        return new RowView(alarm.Id, $"/einsatzalarme/{alarm.Id}", alarm.Situation,
+            marks.Count == 0 ? null : string.Join(", ", marks),
+            $"{AlarmWording.Sent(alarm.TriggeredAt, now)}, von {alarm.TriggeredByName}",
+            new LevelView(AlarmListRules.State(alarm), 0, 0, Urgent: running),
+            $"{alarm.Coming} von {called} kommen", false, null, scene, preview)
+        { Short = more?.Reason ?? string.Empty };
+    }
+
+    private Task SearchAsync(string value)
+    {
+        _search = value;
+        return PersistAsync();
+    }
+
+    private Task PickAsync(string key)
+    {
+        _running = key == AlarmListPresets.Running;
+        _search = string.Empty;
+        return PersistAsync();
+    }
+
+    private Task PersistAsync() => QueryState.WriteAsync(JS, Nav, FilterState);
 
     private async Task TriggerAsync()
     {
@@ -193,8 +224,11 @@ else
             {
                 try
                 {
-                    await LoadAsync();
-                    StateHasChanged();
+                    _loading = null;
+                    if (_rows is not null)
+                    {
+                        await _rows.ReloadAsync();
+                    }
                 }
                 catch (Exception)
                 {
@@ -208,9 +242,5 @@ else
         }
     }
 
-    public ValueTask DisposeAsync()
-    {
-        Broadcaster.Modified -= OnModified;
-        return ValueTask.CompletedTask;
-    }
+    public void Dispose() => Broadcaster.Modified -= OnModified;
 }

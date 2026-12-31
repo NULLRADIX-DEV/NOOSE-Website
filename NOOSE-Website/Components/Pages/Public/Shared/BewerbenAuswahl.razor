@@ -1,102 +1,56 @@
-@* The apply button of /karriere. With oral applications open, a click asks for the kind first. *@
-@*
-   Native <details>/<summary>: /karriere carries [ExcludeFromInteractiveRouting], so a MudMenu would never open. The
-   summary wears MudBlazor's button classes to look like the plain button it replaces. Via login both choices are
-   submit buttons of one form and carry the return address as their own value.
-*@
-
-@if (!Oral)
+@if (ViaLogin)
 {
-    @if (ViaLogin)
-    {
-        <form method="post" action="/Account/PerformExternalLogin">
-            <AntiforgeryToken />
+    <form method="post" action="/Account/PerformExternalLogin">
+        <AntiforgeryToken />
+        <input type="hidden" name="source" value="bewerbung" />
+        @if (Oral)
+        {
+            <div class="taten">
+                <button type="submit" class="knopf" name="returnUrl" value="@WrittenUrl">Schriftlich bewerben</button>
+                <button type="submit" class="knopf zwei" name="returnUrl" value="@OralUrl">Mündlich bewerben</button>
+            </div>
+        }
+        else
+        {
             <input type="hidden" name="returnUrl" value="@WrittenUrl" />
-            <input type="hidden" name="source" value="bewerbung" />
-            <MudButton ButtonType="ButtonType.Submit" Variant="Variant.Filled" Color="Color.Primary"
-                       Size="Size.Large" StartIcon="@Icon">
-                @Label
-            </MudButton>
-        </form>
-    }
-    else
-    {
-        <MudButton Href="@WrittenUrl" Variant="Variant.Filled" Color="Color.Primary"
-                   Size="Size.Large" StartIcon="@Icon">
-            @Label
-        </MudButton>
-    }
+            <div class="taten"><button type="submit" class="knopf">@Label</button></div>
+        }
+    </form>
 }
 else
 {
-    <details class="bewerben-auswahl">
-        <summary class="mud-button-root mud-button mud-button-filled mud-button-filled-primary mud-button-filled-size-large">
-            <span class="mud-button-label">
-                <span class="mud-button-icon-start mud-button-icon-size-large">
-                    <MudIcon Icon="@Icon" />
-                </span>
-                @Label
-                <MudIcon Icon="@Icons.Material.Filled.ExpandMore" Class="bewerben-auswahl-pfeil" />
-            </span>
-        </summary>
-        <div class="bewerben-auswahl-liste" role="group" aria-label="Art der Bewerbung">
-            @if (ViaLogin)
-            {
-                <form method="post" action="/Account/PerformExternalLogin">
-                    <AntiforgeryToken />
-                    <input type="hidden" name="source" value="bewerbung" />
-                    <div class="bewerben-auswahl-optionen">
-                        <MudButton ButtonType="ButtonType.Submit" name="returnUrl" value="@WrittenUrl"
-                                   Variant="Variant.Outlined" Color="Color.Primary" FullWidth="true"
-                                   StartIcon="@Icons.Material.Filled.EditNote" Class="bewerben-auswahl-option">
-                            @Option("Schriftlich bewerben", WrittenHint)
-                        </MudButton>
-                        <MudButton ButtonType="ButtonType.Submit" name="returnUrl" value="@OralUrl"
-                                   Variant="Variant.Outlined" Color="Color.Primary" FullWidth="true"
-                                   StartIcon="@Icons.Material.Filled.RecordVoiceOver" Class="bewerben-auswahl-option">
-                            @Option("Mündlich bewerben", OralHint)
-                        </MudButton>
-                    </div>
-                </form>
-            }
-            else
-            {
-                <div class="bewerben-auswahl-optionen">
-                    <MudButton Href="@WrittenUrl" Variant="Variant.Outlined" Color="Color.Primary" FullWidth="true"
-                               StartIcon="@Icons.Material.Filled.EditNote" Class="bewerben-auswahl-option">
-                        @Option("Schriftlich bewerben", WrittenHint)
-                    </MudButton>
-                    <MudButton Href="@OralUrl" Variant="Variant.Outlined" Color="Color.Primary" FullWidth="true"
-                               StartIcon="@Icons.Material.Filled.RecordVoiceOver" Class="bewerben-auswahl-option">
-                        @Option("Mündlich bewerben", OralHint)
-                    </MudButton>
-                </div>
-            }
-        </div>
-    </details>
+    <div class="taten">
+        <a class="knopf" href="@WrittenUrl">@(Oral ? "Schriftlich bewerben" : Label)</a>
+        @if (Oral)
+        {
+            <a class="knopf zwei" href="@OralUrl">Mündlich bewerben</a>
+        }
+    </div>
 }
+<p class="fuss">
+    @if (Oral)
+    {
+        <text>Schriftlich heißt mit Anschreiben und Eignungstest. Mündlich überzeugen Sie im Gespräch, ohne beides.</text>
+    }
+    @if (ViaLogin)
+    {
+        <text>Sie melden sich mit Ihrem Discord-Konto an und sehen den Stand jederzeit im Portal.</text>
+    }
+</p>
 
 @code {
-    private const string WrittenUrl = "/portal";
-    private const string OralUrl = "/portal?art=muendlich";
-    private const string WrittenHint = "Mit Anschreiben und Eignungstest.";
-    private const string OralHint = "Ohne Anschreiben und Test, du überzeugst im Gespräch.";
+    private string WrittenUrl => $"/portal?stelle={Posting}";
+    private string OralUrl => $"{WrittenUrl}&art=muendlich";
 
-    /// <summary>Text of the button.</summary>
+    /// <summary>Address segment of the job.</summary>
+    [Parameter, EditorRequired] public string Posting { get; set; } = "";
+
+    /// <summary>Text of the button while there is only one kind.</summary>
     [Parameter, EditorRequired] public string Label { get; set; } = "";
 
-    /// <summary>Icon in front of the text.</summary>
-    [Parameter, EditorRequired] public string Icon { get; set; } = "";
-
-    /// <summary>Whether oral applications are open, so the button asks for the kind.</summary>
+    /// <summary>Whether oral applications are open, so there are two ways in.</summary>
     [Parameter] public bool Oral { get; set; }
 
     /// <summary>Whether the way in is the Discord login, which a citizen also takes to become an applicant.</summary>
     [Parameter] public bool ViaLogin { get; set; }
-
-    private static RenderFragment Option(string title, string hint) =>
-        @<span class="bewerben-auswahl-text">
-            <span class="bewerben-auswahl-titel">@title</span>
-            <span class="bewerben-auswahl-hinweis">@hint</span>
-        </span>;
 }

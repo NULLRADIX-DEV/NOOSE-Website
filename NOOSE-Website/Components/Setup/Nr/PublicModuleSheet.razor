@@ -1,0 +1,50 @@
+<FormSheet Title="@Module.DefaultLabel" Hint="@(MayEdit ? "Gespeichert wird erst mit „Speichern“ auf der Seite." : null)" Verb="@(MayEdit ? "Übernehmen" : "Fertig")" Save="SaveAsync" Dirty="@(MayEdit && Input != _start)">
+    <SwitchRow Label="Eingeschaltet" @bind-Value="_on" Disabled="!MayEdit" />
+    <label class="zeig" for="mo-name">Eigener Name</label>
+    <input class="feld" id="mo-name" autocomplete="off" placeholder="@Module.DefaultLabel" disabled="@(!MayEdit)" @bind="_label" @bind:event="oninput" />
+    <label class="zeig" for="mo-aus">Was steht da, wenn es aus ist?</label>
+    <textarea class="feld" id="mo-aus" rows="2" placeholder="@Module.DefaultOfflineText" disabled="@(!MayEdit)" @bind="_offline" @bind:event="oninput"></textarea>
+    <label class="zeig" for="mo-ordnung">Reihenfolge, kleine Zahlen zuerst</label>
+    <NumberInput Id="mo-ordnung" @bind-Value="_order" Min="0" Max="9999" Disabled="!MayEdit" />
+</FormSheet>
+
+@code {
+    [Parameter, EditorRequired] public PublicModuleRow Module { get; set; } = default!;
+
+    [Parameter] public bool MayEdit { get; set; }
+
+    [Parameter, EditorRequired] public Action Applied { get; set; } = default!;
+
+    private bool _on;
+    private string? _label;
+    private string? _offline;
+    private int _order;
+    private (bool, string?, string?, int) _start;
+
+    private (bool, string?, string?, int) Input => (_on, _label, _offline, _order);
+
+    protected override void OnInitialized()
+    {
+        var input = Module.Input;
+        (_on, _label, _offline, _order) = _start = (input.IsEnabled, input.LabelOverride, input.OfflineText, input.SortOrder);
+    }
+
+    private Task<bool> SaveAsync()
+    {
+        if (MayEdit)
+        {
+            var input = Module.Input;
+            (input.IsEnabled, input.LabelOverride, input.OfflineText, input.SortOrder) = (_on, _label, _offline, _order);
+            Applied();
+        }
+        return Task.FromResult(true);
+    }
+
+    public static Task ShowAsync(IDialogService dialog, PublicModuleRow module, bool mayEdit, Action applied)
+        => dialog.ShowAsync<PublicModuleSheet>(null, new DialogParameters<PublicModuleSheet>
+        {
+            { x => x.Module, module },
+            { x => x.MayEdit, mayEdit },
+            { x => x.Applied, applied },
+        }, FormSheet.Options);
+}

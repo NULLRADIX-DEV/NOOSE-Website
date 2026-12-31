@@ -1,7 +1,11 @@
 @page "/taskforces/{Id}"
-@using NOOSE_Website.Services.Prefetch
-@using NOOSE_Website.Models.Timeline
+@* partners read too *@
+@using NOOSE_Website.Components.Records.Nr
+@using NOOSE_Website.Components.Taskforces.Nr
+@using NOOSE_Website.Models.Organisations
 @using NOOSE_Website.Models.Records
+@using NOOSE_Website.Models.Timeline
+@using NOOSE_Website.Services.Prefetch
 @inject ITaskforceService TaskforceService
 @inject IRecordOpenService OpenService
 @inject PrefetchCache Prefetch
@@ -10,216 +14,71 @@
 @inject IDialogService DialogService
 @inject ISnackbar Snackbar
 @inject NavigationManager Nav
-@inject IJSRuntime JS
 @inject IPartnerVisibilityPolicyService PartnerPolicy
 @inject ITaskforceChatService ChatService
+@inject IRecordUrgencyService Urgency
+@inject IRecencyService Recency
+@inject ITagService TagService
+@inject ILinkService LinkService
+@inject IInvestigationService Investigations
+@inject IInvestigationLinkService InvestigationLinks
+@inject ICommentService CommentService
+@inject IFollowupService FollowupService
+@inject ISourceService SourceService
 @implements IDisposable
+
+@{
+    var view = Compose();
+}
 
 <PageTitle>@(_taskforce?.Name ?? "Taskforce") · FIB</PageTitle>
 
+<RecordSide Links="view.Links" Active="@(view.Active?.Slug ?? string.Empty)" Counts="view.Counts" />
+<SectionScroll Shown="@(Tab ?? string.Empty)" />
+
 @if (_load)
 {
-    <RecordHeadSkeleton />
+    <section class="kapitel start seite" aria-busy="true">
+        <h1 class="anker">&nbsp;</h1>
+        <BlankLines Count="4" />
+    </section>
 }
-else if (_taskforce is null)
+else if (_taskforce is null || view.Active is null || view.Head is null)
 {
-    <MudAlert Severity="Severity.Warning" Variant="Variant.Outlined">
-        Taskforce nicht gefunden oder nicht zugänglich (ggf. Verschlusssache).
-    </MudAlert>
+    <section class="kapitel start seite">
+        <p class="lead" role="alert">Taskforce nicht gefunden oder nicht zugänglich (vielleicht Verschlusssache).</p>
+    </section>
+}
+else if (view.Active.Slug == OrgSections.Overview)
+{
+    var chapters = Chapters(_taskforce, view.Links);
+    <FileOverview @key="@($"{_taskforce.Id}:ueberblick")" Name="@_taskforce.Name" View="Shown(_taskforce)" Chapters="chapters"
+                  Loaded="@(RecordLoaded && chapters.All(c => c.Entries is not null))" Urgent="UrgentLines(view.Links, view.Head)"
+                  NothingReleased="@(_isPartner && _visibleTabs is { Count: 0 })" Notices="@Notices(view.Head)" Actions="@Actions" />
+}
+else if (view.Active.Slug == TaskforceSections.Search)
+{
+    <RecordSearchView @key="@($"{_taskforce.Id}:suche")" Heading="@view.Active.Question" Sections="@(() => SearchSections(view.Links))"
+                      Loading="@(!RecordLoaded)" Scene="TaskforceRecord.Picture" Unsearched="Unsearched(view.Links)" />
 }
 else
 {
-    @if (_taskforce.IsArchived)
-    {
-        <MudAlert Severity="Severity.Info" Variant="Variant.Outlined" Dense="true" Class="mb-4">
-            <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2" Class="noose-kopf-umbruch">
-                <div>
-                    <MudText Typo="Typo.body2">
-                        Archiviert am @(_taskforce.ArchivedAt?.ToLocalTime().ToString("dd.MM.yyyy HH:mm") ?? "—") —
-                        erscheint nicht in Listen, Auswahllisten und der Standardsuche.
-                    </MudText>
-                    @if (!string.IsNullOrWhiteSpace(_taskforce.ArchiveReason))
-                    {
-                        <MudText Typo="Typo.caption" Class="mud-text-secondary">Grund: @_taskforce.ArchiveReason</MudText>
-                    }
-                </div>
-                <MudSpacer />
-                <AuthorizeView Policy="@Policies.WriteAccess" Context="archiv">
-                    <MudButton Size="Size.Small" Variant="Variant.Text" StartIcon="@Icons.Material.Filled.Unarchive"
-                               OnClick="UnarchiveAsync">Zurückholen</MudButton>
-                </AuthorizeView>
-            </MudStack>
-        </MudAlert>
-    }
-
-        <TaskforceCard Taskforce="_taskforce" Lead="_lead" LeadLoading="@(!_isPartner && !_leadLoaded)" User="_user" Changed="NewLoadAsync"
-                       Footer="@(_isPartner ? null : Tags)">
-            <Actions>
-            <ActionDrops>
-                <ActionDrop Icon="@Icons.Material.Filled.Print" Label="Druckansicht" Href="@($"/taskforces/{Id}/druck")" Target="_blank" />
-                @if (!_isPartner)
-                {
-                    <FollowButton EntityType="@nameof(Taskforce)" EntityId="@_taskforce.Id" User="_user" Followed="_headFollowed"
-                                      Preloaded="_header" OnChanged="ReloadHeaderAsync" AsDrop="true" />
-                    <JobCreateButton AsDrop="true" EntityType="@nameof(Taskforce)" EntityId="@_taskforce.Id" />
-                }
-                <AuthorizeView Policy="@Policies.WriteAccess" Context="freigabe">
-                    <PartnerShareButton AsDrop="true" EntityType="@nameof(Taskforce)" EntityId="@_taskforce.Id" />
-                </AuthorizeView>
-                <AuthorizeView Policy="@Policies.Leadership">
-                    <ActionDrop Icon="@Icons.Material.Filled.Gavel" Label="Genehmigung" Color="Color.Secondary">
-                        <Menu>
-                            <MudMenuItem Disabled="@(_taskforce.Status == TaskforceStatus.Approved)" OnClick="@(() => StatusSetAsync(TaskforceStatus.Approved))">Genehmigen</MudMenuItem>
-                            <MudMenuItem Disabled="@(_taskforce.Status == TaskforceStatus.Rejected)" OnClick="@(() => StatusSetAsync(TaskforceStatus.Rejected))">Ablehnen</MudMenuItem>
-                            <MudMenuItem Disabled="@(_taskforce.Status == TaskforceStatus.Resolved)" OnClick="@(() => StatusSetAsync(TaskforceStatus.Resolved))">Auflösen</MudMenuItem>
-                        </Menu>
-                    </ActionDrop>
-                </AuthorizeView>
-                <AuthorizeView Policy="@Policies.WriteAccess" Context="ablegen">
-                    @if (!_taskforce.IsArchived)
-                    {
-                        <ActionDrop Icon="@Icons.Material.Filled.Archive" Label="Archivieren" OnClick="ArchiveAsync" />
-                    }
-                </AuthorizeView>
-                <AuthorizeView Policy="@Policies.Leadership" Context="loeschen">
-                    <ActionDrop Icon="@Icons.Material.Filled.Delete" Label="Löschen" OnClick="DeleteAsync" Color="Color.Error" />
-                </AuthorizeView>
-            </ActionDrops>
-            <AuthorizeView Policy="@Policies.WriteAccess" Context="schreib">
-                <MudButton Href="@($"/taskforces/{_taskforce.Id}/bearbeiten")" Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Edit">Bearbeiten</MudButton>
-            </AuthorizeView>
-            </Actions>
-        </TaskforceCard>
-
-    @if (_renderTabs.Count == 0)
-    {
-        <MudAlert Severity="Severity.Info" Variant="Variant.Outlined">
-            Für Ihren Zugang sind in dieser Akte keine Bereiche freigegeben.
-        </MudAlert>
-    }
-    else
-    {
-    @if (TabOn("historie"))
-    {
-        <SinceLastVisitBar EntityType="@nameof(Taskforce)" EntityId="@_taskforce.Id" User="_user" Since="_since" Preloaded="_sinceEntries" />
-    }
-    <RecordSectionRail>
-        @if (TabOn("stammdaten"))
-        {
-        <RecordSection Group="Akte" Slug="stammdaten" Label="Stammdaten" Icon="@Icons.Material.Filled.Info">
-            @if (!_bodyLoaded)
-            {
-                <MudSkeleton SkeletonType="SkeletonType.Rectangle" Animation="Animation.False" Class="noose-schimmer" Width="100%" Height="8rem" />
-            }
-            else
-            {
-                <MudStack Spacing="3">
-                    @if (!string.IsNullOrWhiteSpace(_body.Purpose))
-                    {
-                        <div>
-                            <MudText Typo="Typo.subtitle2">Sinn / Zweck</MudText>
-                            <MudText Typo="Typo.body2" Class="mud-text-secondary" Style="white-space:pre-line;"><MentionDisplay Text="@_body.Purpose" /></MudText>
-                        </div>
-                    }
-                    @if (!string.IsNullOrWhiteSpace(_body.Remarks))
-                    {
-                        <div>
-                            <MudText Typo="Typo.subtitle2">Bemerkungen</MudText>
-                            <MudText Typo="Typo.body2" Class="mud-text-secondary" Style="white-space:pre-line;"><MentionDisplay Text="@_body.Remarks" /></MudText>
-                        </div>
-                    }
-                    @if (string.IsNullOrWhiteSpace(_body.Purpose) && string.IsNullOrWhiteSpace(_body.Remarks))
-                    {
-                        <MudText Typo="Typo.body2" Class="mud-text-secondary">Keine weiteren Stammdaten erfasst.</MudText>
-                    }
-                </MudStack>
-            }
-        </RecordSection>
-        }
-        @* internal only *@
-        @if (!_isPartner)
-        {
-        <RecordSection Group="Struktur" Slug="agents" Label="Zugeteilte Agents" Icon="@Icons.Material.Filled.ManageAccounts">
-            <TaskforceAgentsPanel TaskforceId="@_taskforce.Id" User="_user" Changed="LeadRefreshAsync" />
-        </RecordSection>
-        }
-        @if (TabOn("chat"))
-        {
-        var chatId = _taskforce.Id;
-        <RecordSection Group="Kommunikation" Slug="chat" Label="Chat" Icon="@Icons.Material.Filled.Forum" Badge="_chatUnread">
-            <TaskforceChatPanel TaskforceId="@chatId" User="_user" Read="@(() => ChatRead(chatId))" />
-        </RecordSection>
-        }
-        @if (TabOn("ermittlungen"))
-        {
-        <RecordSection Group="Struktur" Slug="ermittlungen" Label="Ermittlungen" Icon="@Icons.Material.Filled.Gavel">
-            <TaskforceInvestigationsPanel TaskforceId="@_taskforce.Id" User="_user" />
-        </RecordSection>
-        }
-        @if (TabOn("beziehungen"))
-        {
-        <RecordSection Group="Struktur" Slug="beziehungen" Label="Beziehungen" Icon="@Icons.Material.Filled.Hub">
-            <TaskforceRelationsPanel TaskforceId="@_taskforce.Id" User="_user" />
-        </RecordSection>
-        }
-        @if (TabOn("quellen"))
-        {
-        <RecordSection Group="Anhänge" Slug="quellen" Label="Quellen" Icon="@Icons.Material.Filled.AttachFile">
-            <SourcesPanel EntityType="@nameof(Taskforce)" EntityId="@_taskforce.Id" User="_user" />
-        </RecordSection>
-        }
-        @if (TabOn("wiedervorlagen"))
-        {
-        <RecordSection Group="Verlauf" Slug="wiedervorlagen" Label="Wiedervorlagen" Icon="@Icons.Material.Filled.EventRepeat">
-            <FollowupPanel EntityType="@nameof(Taskforce)" EntityId="@_taskforce.Id" User="_user" />
-        </RecordSection>
-        }
-        @if (TabOn("kommentare"))
-        {
-        <RecordSection Group="Verlauf" Slug="kommentare" Label="Notizen" Icon="@Icons.Material.Filled.StickyNote2">
-            <CommentPanel EntityType="@nameof(Taskforce)" EntityId="@_taskforce.Id" User="_user" />
-        </RecordSection>
-        }
-        @if (TabOn("zusatzfelder"))
-        {
-        <RecordSection Group="Akte" Slug="zusatzfelder" Label="Zusatzfelder" Icon="@Icons.Material.Filled.Tune">
-            <CustomFieldsPanel EntityType="@nameof(Taskforce)" EntityId="@_taskforce.Id" User="_user" />
-        </RecordSection>
-        }
-        @if (TabOn("historie"))
-        {
-        <RecordSection Group="Verlauf" Slug="historie" Label="Zeitstrahl" Icon="@Icons.Material.Filled.Timeline">
-            <TimelinePanel EntityType="@nameof(Taskforce)" EntityId="@_taskforce.Id" User="_user" NewSince="_since" @key="_historyKey" />
-        </RecordSection>
-        }
-        @if (!_isPartner)
-        {
-        <RecordSection Group="Analyse" Slug="ki-kurzbrief" Label="FIBI-Kurzbrief" Icon="@Icons.Material.Filled.SmartToy">
-            <KiBriefPanel EntityType="@nameof(Taskforce)" EntityId="@_taskforce.Id" User="_user" />
-        </RecordSection>
-        }
-    </RecordSectionRail>
-    }
+    <div @key="@($"{_taskforce.Id}:{view.Active.Slug}")">
+        @Section(view.Active, _taskforce, view.Head)
+    </div>
 }
 
 @code {
+    private const int RecentShown = 5;
+
     [Parameter] public string Id { get; set; } = default!;
+    [SupplyParameterFromQuery(Name = "tab")] public string? Tab { get; set; }
     [CascadingParameter] private Task<AuthenticationState> AuthStateTask { get; set; } = default!;
 
+    // for source scans
+    private static string EntityType => nameof(Taskforce);
+
     private bool _load = true;
-
-    private RenderFragment Tags => __builder =>
-    {
-        if (_header is not null)
-        {
-            <TagChips EntityType="@nameof(Taskforce)" EntityId="@_taskforce!.Id" User="_user" Preloaded="_header" OnChanged="ReloadHeaderAsync" />
-        }
-        else
-        {
-            <MudSkeleton SkeletonType="SkeletonType.Rectangle" Animation="Animation.False" Class="noose-schimmer" Width="12rem" Height="32px" />
-        }
-    };
-
     private bool _isPartner;
     private bool _leadLoaded;
     private bool _chatRead;
@@ -227,13 +86,15 @@ else
     private Taskforce? _taskforce;
     private TaskforceBody _body = EmptyBody;
     private bool _bodyLoaded;
-    private List<(string Codename, TaskforceRole Role)> _lead = new();
+    private List<(NamedAgent Agent, TaskforceRole Role)> _lead = [];
     private RecordHeaderState? _header;
+    private TaskforceRecordData _data = new();
     private ClaimsPrincipal _user = default!;
     private RecordPhases _phases = default!;
     private CancellationToken _run;
     private Guid _historyKey = Guid.NewGuid();
     private string? _loadedId;
+    private string? _shownTab;
     // head-loaded, no pop-in
     private bool _headFollowed;
     // previous visit
@@ -243,20 +104,278 @@ else
 
     private static readonly TaskforceBody EmptyBody = new(null, null);
 
-    // every section slug on this page; the rail persists the active one in the URL
-    private static readonly string[] _tabs =
+    private IReadOnlySet<string>? _visibleTabs;
+    private bool TabOn(string slug) => _visibleTabs is null || _visibleTabs.Contains(slug);
+
+    private sealed record PageView(IReadOnlyList<SectionLink> Links, SectionLink? Active = null, OrgHead? Head = null,
+        IReadOnlyDictionary<string, int>? Counts = null);
+
+    private IReadOnlyList<Tag> Tags => _isPartner ? [] : _header?.Tags ?? [];
+
+    private static OrgHead HeadOf(Taskforce record)
+        => new(record.Id, record.Name, record.CaseNumber, Classification.Unknown, DocumentClassification.None, record.IsArchived,
+            record.ArchivedAt, record.ArchiveReason, record.AgingDisabled, record.ModifiedAt ?? record.CreatedAt);
+
+    private OrgSectionContext ContextOf(Taskforce record)
+        => new(record.Id, record.Name, _isPartner, _user.MayWrite(), _visibleTabs);
+
+    private IReadOnlyList<SectionLink> LinksOf(Taskforce record)
+        => OrgSections.For(TaskforceSections.All, ContextOf(record), TaskforceSections.ListAddress);
+
+    private SectionLink FindSection(Taskforce record)
+        => OrgSections.Find(TaskforceSections.All, ContextOf(record), Tab, TaskforceSections.ListAddress);
+
+    private string Current => _taskforce is { } record ? FindSection(record).Slug : string.Empty;
+
+    private bool ShowsRecord => _taskforce is not null && Current is OrgSections.Overview or TaskforceSections.Search;
+
+    private bool RecordLoaded => _bodyLoaded && _data.Urgent is not null && (_isPartner || _leadLoaded)
+        && (!TabOn(OrgSections.Timeline) || _data.TimelineComplete || Current != TaskforceSections.Search);
+
+    private PageView Compose()
     {
-        "stammdaten", "agents", "chat", "ermittlungen", "beziehungen", "quellen", "wiedervorlagen", "kommentare", "zusatzfelder", "historie",
+        if (_load || _taskforce is not { } record)
+        {
+            return new PageView([]);
+        }
+        var links = LinksOf(record);
+        return new PageView(links, FindSection(record), HeadOf(record), CountsOf(links));
+    }
+
+    private Dictionary<string, int> CountsOf(IReadOnlyList<SectionLink> links)
+    {
+        var own = new Dictionary<string, int?>(StringComparer.Ordinal)
+        {
+            [TaskforceSections.Agents] = _data.Agents?.Count,
+            [TaskforceSections.Investigations] = _data.Cases?.Count,
+            [TaskforceSections.Relations] = Related is { } related ? related.Count + (_data.Investigations?.Count ?? 0) : null,
+            [TaskforceSections.Chat] = _chatUnread > 0 ? _chatUnread : null,
+        };
+        return FileRecordEntries.Counts(_data, null, links, own);
+    }
+
+    private IReadOnlyList<LinkDisplay>? Related => _data.Links is { } all ? FileRecordEntries.Ordered(all) : null;
+
+    private OrgFreshness? Freshness(OrgHead head)
+        => _data.Recency is { } recency ? OrgFreshness.For(head, recency, DateTime.UtcNow) : null;
+
+    private FileView Shown(Taskforce record)
+        => new(TaskforceRecord.Picture, TaskforceRecord.Alias(record),
+            ListWording.Summary(TabOn(TaskforceSections.Master) ? _body.Purpose : null) ?? TaskforceRecord.Sentence(record.Status),
+            TaskforceRecord.Facts(record, _lead, _isPartner));
+
+    private const int UrgentShown = 3;
+
+    private IReadOnlyList<UrgentView>? UrgentLines(IReadOnlyList<SectionLink> links, OrgHead head)
+    {
+        if (_data.Urgent is not { } urgent)
+        {
+            return null;
+        }
+        var lines = new List<UrgentView>();
+        if (links.Any(l => l.Slug == TaskforceSections.Chat) && TaskforceRecord.UnreadLine(Id, _chatUnread) is { } unread)
+        {
+            lines.Add(unread);
+        }
+        lines.AddRange(urgent);
+        if (TaskforceRecord.StaleLine(Freshness(head), DateTime.UtcNow) is { } stale)
+        {
+            lines.Add(stale);
+        }
+        return lines.Take(UrgentShown).ToList();
+    }
+
+    private IReadOnlyList<FileChapter> Chapters(Taskforce record, IReadOnlyList<SectionLink> links)
+    {
+        var chapters = new List<FileChapter>();
+        bool Shows(string slug) => links.Any(l => l.Slug == slug);
+        List<SectionLink> Only(string slug, int total, string word)
+            => FileRecordEntries.Group(links, "Struktur", (slug, total, word)).Where(l => l.Slug == slug).ToList();
+
+        if (Shows(OrgSections.Timeline))
+        {
+            var course = _data.Timeline is { } timeline ? RecordEntries.Recent(timeline) : null;
+            chapters.Add(new FileChapter("verlauf", "Verlauf", "Was ist zuletzt passiert?",
+                course?.FirstOrDefault()?.Scene ?? Scenes.Figure("schrift"), course, "Noch nichts passiert.",
+                FileRecordEntries.Group(links, "Verlauf")));
+        }
+        if (Shows(TaskforceSections.Investigations))
+        {
+            var cases = _data.Cases is { } rows ? TaskforceRecord.Investigations(rows, FileRecordEntries.ChapterLimit) : null;
+            chapters.Add(new FileChapter("ermittlungen", "Ermittlungen", "Woran wird ermittelt?", Scenes.Figure("lupe"),
+                FileRecordEntries.Settled(cases, _data.Failed.Contains("cases")),
+                _data.Failed.Contains("cases") ? "Die Ermittlungen ließen sich nicht laden." : "Keine Ermittlung, an der du beteiligt bist.",
+                Only(TaskforceSections.Investigations, _data.Cases?.Count ?? 0, "Ermittlungen")));
+        }
+        if (Shows(TaskforceSections.Relations))
+        {
+            var related = Related;
+            chapters.Add(new FileChapter("beziehungen", "Beziehungen", "Um wen geht es?",
+                related is { Count: > 0 } ? FileRecordEntries.Web(related, -1) : Scenes.Figure("klammer"),
+                FileRecordEntries.Settled(related is null ? null : FileRecordEntries.Links(related, FileRecordEntries.ChapterLimit),
+                    _data.Failed.Contains("links")),
+                _data.Failed.Contains("links") ? "Die Beziehungen ließen sich nicht laden." : "Noch nichts verknüpft.",
+                Only(TaskforceSections.Relations, related?.Count ?? 0, "Verknüpfungen")));
+        }
+        if (Shows(TaskforceSections.Agents))
+        {
+            chapters.Add(new FileChapter("agenten", "Agenten", "Wer gehört dazu?", Scenes.Figure("gruppe"),
+                FileRecordEntries.Settled(AgentEntries(FileRecordEntries.ChapterLimit), _data.Failed.Contains("agents")),
+                _data.Failed.Contains("agents") ? "Die Agenten ließen sich nicht laden." : "Noch niemand zugeteilt.",
+                Only(TaskforceSections.Agents, _data.Agents?.Count ?? 0, "Agenten")));
+        }
+        if (Shows(TaskforceSections.Master) || Tags.Count > 0)
+        {
+            var entries = Shows(TaskforceSections.Master) ? TaskforceRecord.MasterEntries(record, _body) : [];
+            if (Tags.Count > 0)
+            {
+                entries.Add(FileRecordEntries.TagEntry(Tags));
+            }
+            chapters.Add(new FileChapter("stand", "Stand", "Wozu gibt es sie?", Scenes.Figure("schrift"),
+                _bodyLoaded ? entries : null, "Noch nichts beschrieben.", FileRecordEntries.Group(links, "Akte")));
+        }
+        return chapters;
+    }
+
+    private List<EntryView>? AgentEntries(int take)
+        => _data.Agents is { } agents ? OrgEntries.Agents(agents, take, "Leitung") : null;
+
+    private IReadOnlyList<SectionEntries> SearchSections(IReadOnlyList<SectionLink> links)
+    {
+        if (_taskforce is not { } record)
+        {
+            return [];
+        }
+        var master = TaskforceRecord.MasterEntries(record, _body);
+        if (Tags.Count > 0)
+        {
+            master.Add(FileRecordEntries.TagEntry(Tags));
+        }
+        var own = new Dictionary<string, List<EntryView>>(StringComparer.Ordinal) { [TaskforceSections.Master] = master };
+        if (AgentEntries(int.MaxValue) is { } agents)
+        {
+            own[TaskforceSections.Agents] = agents;
+        }
+        if (_data.Cases is { } cases)
+        {
+            own[TaskforceSections.Investigations] = TaskforceRecord.Investigations(cases);
+        }
+        if (Related is { } related)
+        {
+            own[TaskforceSections.Relations] =
+                [.. FileRecordEntries.Links(related), .. OrgRecordEntries.Investigations(_data.Investigations ?? [])];
+        }
+        return FileRecordEntries.BySection(_data, null, links, own);
+    }
+
+    private IReadOnlyList<string> Unsearched(IReadOnlyList<SectionLink> links)
+        => links.Where(l => TaskforceSections.NeverSearched.Contains(l.Slug)
+                || (LoadKeys.TryGetValue(l.Slug, out var key) && _data.Failed.Contains(key)))
+            .Select(l => l.Name)
+            .ToList();
+
+    private static readonly Dictionary<string, string> LoadKeys = new(StringComparer.Ordinal)
+    {
+        ["historie"] = "timeline", ["kommentare"] = "notes", ["wiedervorlagen"] = "followups", ["quellen"] = "sources",
+        ["agents"] = "agents", ["ermittlungen"] = "cases", ["beziehungen"] = "links",
     };
 
-    // assigned-agents tab exposes internal codenames; hidden from partners regardless of tab config
-    private static readonly HashSet<string> _internalOnlyTabs = new() { "agents" };
+    private RenderFragment Section(SectionLink link, Taskforce record, OrgHead head) => __builder =>
+    {
+        var id = record.Id;
+        switch (link.Slug)
+        {
+            case TaskforceSections.Master:
+                @Details(link, record, head)
+                break;
+            case TaskforceSections.Agents:
+                <TaskforceAgentsSection Link="link" TaskforceId="@id" User="_user" Changed="AgentsChangedAsync" Notices="@Notices(head)" />
+                break;
+            case TaskforceSections.Chat:
+                var chatId = record.Id;
+                <TaskforceChatSection Link="link" TaskforceId="@chatId" User="_user" Read="@(() => ChatRead(chatId))" Notices="@Notices(head)" />
+                break;
+            case TaskforceSections.Investigations:
+                <TaskforceInvestigationsSection Link="link" TaskforceId="@id" User="_user" Notices="@Notices(head)" />
+                break;
+            case TaskforceSections.Relations:
+                <RecordLinkedSection Link="link" EntityType="@nameof(Taskforce)" EntityId="@id" User="_user" AllowedTypes="OrgTypes"
+                                     LabelPlaceholder="z. B. Zielperson, Zeuge, beteiligte Bande" AddWord="Verknüpfung hinzufügen" Changed="@(() => ListChangedAsync("links"))"
+                                     Empty="Noch keine Verknüpfungen. Agenten werden unter Agenten zugeteilt." Notices="@Notices(head)" />
+                break;
+            default:
+                <FileSharedSection Link="link" EntityType="@EntityType" Head="head" User="_user" Scene="TaskforceRecord.Picture"
+                                   Notices="@Notices(head)" Since="_since" HistoryKey="_historyKey" ListChanged="ListChangedAsync" />
+                break;
+        }
+    };
 
-    // partner tab gating: null = no restriction (internal/unconfigured/individually released)
-    private IReadOnlySet<string>? _visibleTabs;
-    private List<string> _renderTabs = new();
-    private bool TabOn(string slug) => _visibleTabs is null || _visibleTabs.Contains(slug);
-    private void RebuildRenderTabs() => _renderTabs = _tabs.Where(s => (!_internalOnlyTabs.Contains(s) || !_isPartner) && TabOn(s)).ToList();
+    // property shadows class
+    private static readonly IReadOnlyList<string> OrgTypes = NOOSE_Website.Services.LinkService.InvolvedTypes;
+
+    private RenderFragment Details(SectionLink link, Taskforce record, OrgHead head) => __builder =>
+    {
+        <SectionPage Key="@link.Slug" Name="@link.Name" Heading="@link.Question" Notices="@Notices(head)" Scene="TaskforceRecord.Picture">
+            <FactGrid Facts="TaskforceRecord.DetailFacts(record, _lead, _data.Agents?.Count, Freshness(head), _isPartner, DateTime.UtcNow)" />
+            @if (!_bodyLoaded)
+            {
+                <BlankLines Count="3" />
+            }
+            else
+            {
+                if (!string.IsNullOrWhiteSpace(_body.Purpose))
+                {
+                    <h2 class="klein">Sinn / Zweck</h2>
+                    <p class="lead"><MentionDisplay Text="@_body.Purpose" User="_user" /></p>
+                }
+                if (!string.IsNullOrWhiteSpace(_body.Remarks))
+                {
+                    <h2 class="klein">Bemerkungen</h2>
+                    <p class="lead"><MentionDisplay Text="@_body.Remarks" User="_user" /></p>
+                }
+                if (string.IsNullOrWhiteSpace(_body.Purpose) && string.IsNullOrWhiteSpace(_body.Remarks))
+                {
+                    <p class="lead muted">Keine weiteren Stammdaten erfasst.</p>
+                }
+            }
+            <AuthorizeView Policy="@Policies.WriteAccess" Context="stamm">
+                <p class="weiter"><a class="leise" href="@($"{TaskforceSections.ListAddress}/{record.Id}/bearbeiten")">Bearbeiten</a></p>
+            </AuthorizeView>
+        </SectionPage>
+    };
+
+    private RenderFragment Notices(OrgHead head) => __builder =>
+    {
+        @foreach (var notice in OrgFacts.Notices(head.Archived, head.ArchivedAt, head.ArchiveReason))
+        {
+            <p class="lead">@notice.Text</p>
+        }
+        @if (head.Archived)
+        {
+            <AuthorizeView Policy="@Policies.WriteAccess" Context="archiv">
+                <p class="weiter"><button type="button" class="leise" @onclick="UnarchiveAsync">Zurückholen</button></p>
+            </AuthorizeView>
+        }
+    };
+
+    private RenderFragment Actions => __builder =>
+    {
+        if (_taskforce is not { } record)
+        {
+            return;
+        }
+        <RecordActions EntityType="@EntityType" RecordId="@record.Id" CaseNumber="@record.CaseNumber"
+                       ListAddress="@TaskforceSections.ListAddress" User="_user" IsPartner="_isPartner" Followed="_headFollowed"
+                       Header="_header" Archived="record.IsArchived" AgingDisabled="record.AgingDisabled" Dossier="false"
+                       HeaderChanged="ReloadHeaderAsync" EditTags="EditTagsAsync" ToggleAging="ToggleAgingAsync" Archive="ArchiveAsync"
+                       Delete="DeleteAsync">
+            <AuthorizeView Policy="@Policies.Leadership" Context="genehmigung">
+                <button type="button" disabled="@(record.Status == TaskforceStatus.Approved)" @onclick="() => StatusSetAsync(TaskforceStatus.Approved)">Genehmigen</button>
+                <button type="button" disabled="@(record.Status == TaskforceStatus.Rejected)" @onclick="() => StatusSetAsync(TaskforceStatus.Rejected)">Ablehnen</button>
+                <button type="button" disabled="@(record.Status == TaskforceStatus.Resolved)" @onclick="() => StatusSetAsync(TaskforceStatus.Resolved)">Auflösen</button>
+            </AuthorizeView>
+        </RecordActions>
+    };
 
     // late callback dropped
     private void ChatRead(string taskforceId)
@@ -277,12 +396,13 @@ else
         _isPartner = _user.IsPartner();
     }
 
-    // Component is reused across ids; react to id changes here since OnInitialized won't rerun
+    // page is reused
     protected override async Task OnParametersSetAsync()
     {
         // circuit only
         if (!RendererInfo.IsInteractive || _loadedId == Id)
         {
+            await EnterSectionAsync();
             return;
         }
         _loadedId = Id;
@@ -291,7 +411,8 @@ else
         _header = null;
         _body = EmptyBody;
         _bodyLoaded = false;
-        _lead = new();
+        _data = new TaskforceRecordData();
+        _lead = [];
         _leadLoaded = false;
         _chatUnread = 0;
         _chatRead = false;
@@ -329,10 +450,8 @@ else
         _headFollowed = await followed;
         _since = result.PreviousVisit;
         _visibleTabs = _taskforce is null ? null : await tabs;
-        RebuildRenderTabs();
         if (_taskforce is not null && TabOn("historie"))
         {
-            // bar loads early
             var fresh = await RecordVisits.PreloadNewAsync(TimelineService, nameof(Taskforce), id, _user, _since, run);
             if (run.IsCancellationRequested)
             {
@@ -345,11 +464,27 @@ else
         {
             return;
         }
+        _shownTab = Tab;
+        var parts = Parts(id, scope, true);
         StateHasChanged();
-        await _phases.RunAsync(run, Parts(id, scope, true));
+        await _phases.RunAsync(run, parts);
     }
 
-    // rail stays mounted
+    private async Task EnterSectionAsync()
+    {
+        if (_load || _taskforce is not { } record || _shownTab == Tab)
+        {
+            return;
+        }
+        _shownTab = Tab;
+        if (!ShowsRecord)
+        {
+            return;
+        }
+        var parts = RecordExtras(record, ViewerScope.From(_user));
+        await Task.WhenAll(parts.Select(p => _phases.RunLatestAsync(p.Key!, _run, p)));
+    }
+
     private async Task NewLoadAsync()
     {
         if (_taskforce is null)
@@ -376,7 +511,6 @@ else
         var fresh = await head;
         _taskforce = fresh;
         _visibleTabs = fresh is null ? null : await tabs;
-        RebuildRenderTabs();
         _historyKey = Guid.NewGuid();
         StateHasChanged();
         if (fresh is null)
@@ -396,6 +530,7 @@ else
         var parts = new List<RecordPart>
         {
             RecordPart.Of(c => TaskforceService.GetBodyAsync(id, scope, c), ApplyBody),
+            RecordPart.Of(c => Recency.GetSettingsAsync(nameof(Taskforce), c), recency => _data.Recency = recency),
         };
         // partners skip lead
         if (!_isPartner)
@@ -404,7 +539,7 @@ else
             parts.Add(LeadPart(id, scope).Keyed("lead"));
         }
         // first open only
-        if (opening)
+        if (opening && TabOn("chat"))
         {
             parts.Add(RecordPart.Of(c => ChatService.GetReadStateAsync(id, _user, c), state =>
             {
@@ -414,8 +549,92 @@ else
                 }
             }));
         }
+        if (ShowsRecord && _taskforce is { } record)
+        {
+            parts.AddRange(RecordExtras(record, scope));
+        }
         return [.. parts];
     }
+
+    private List<RecordPart> RecordExtras(Taskforce record, ViewerScope scope)
+    {
+        var data = _data;
+        var user = _user;
+        var id = record.Id;
+        const string type = nameof(Taskforce);
+        var links = LinksOf(record);
+        bool Shows(string slug) => links.Any(l => l.Slug == slug);
+        var search = Current == TaskforceSections.Search;
+        var parts = new List<RecordPart>
+        {
+            Extra("urgent", c => Urgency.GetWithNewsAsync(nameof(Taskforce), id, user, _sinceEntries, _since, c),
+                urgent => data.Urgent = urgent, () => data.Urgent = []),
+        };
+        if (Shows(TaskforceSections.Agents))
+        {
+            parts.Add(Extra<IReadOnlyList<OrgAgent>>("agents", async c => await AgentsAsync(id, c),
+                agents => data.Agents = agents, () => data.Agents = null));
+        }
+        if (Shows(TaskforceSections.Investigations))
+        {
+            parts.Add(Extra<IReadOnlyList<InvestigationListItem>>("cases",
+                async c => await Investigations.GetListAsync(user, taskforceId: id, cancellationToken: c),
+                cases => data.Cases = cases, () => data.Cases = null));
+        }
+        if (Shows(TaskforceSections.Relations))
+        {
+            parts.Add(Extra<IReadOnlyList<LinkDisplay>>("links",
+                async c => await LinkService.GetForRecordAsync(type, id, scope, LinkKind.Default, c),
+                found => data.Links = found, () => data.Links = null));
+            parts.Add(Extra<IReadOnlyList<InvestigationLinkView>>("investigations",
+                async c => await InvestigationLinks.GetForRecordAsync(type, id, user, c),
+                found => data.Investigations = found, () => data.Investigations = null));
+        }
+        if (Shows(OrgSections.Timeline))
+        {
+            parts.Add(Extra("timeline", c => search
+                    ? TimelineService.GetTimelineAsync(type, id, user, c)
+                    : TimelineService.GetNewestAsync(type, id, user, RecentShown, c),
+                timeline =>
+                {
+                    data.Timeline = timeline;
+                    data.TimelineComplete = search;
+                },
+                () =>
+                {
+                    data.Timeline = [];
+                    data.TimelineComplete = search;
+                }));
+        }
+        if (Shows("kommentare"))
+        {
+            parts.Add(Extra<IReadOnlyList<Comment>>("notes",
+                async c => await CommentService.GetForRecordAsync(type, id, scope, c),
+                notes => data.Comments = notes, () => data.Comments = null));
+        }
+        if (Shows("wiedervorlagen"))
+        {
+            parts.Add(Extra<IReadOnlyList<FollowupItem>>("followups",
+                async c => await FollowupService.GetForRecordAsync(type, id, user, c),
+                followups => data.Followups = followups, () => data.Followups = null));
+        }
+        if (Shows("quellen"))
+        {
+            parts.Add(Extra<IReadOnlyList<Source>>("sources",
+                async c => await SourceService.GetForRecordAsync(type, id, scope, c),
+                sources => data.Sources = sources, () => data.Sources = null));
+        }
+        return parts;
+    }
+
+    private async Task<List<OrgAgent>> AgentsAsync(string id, CancellationToken cancellationToken)
+        => (await TaskforceService.GetAgentsAsync(id, cancellationToken))
+            .Select(a => new OrgAgent(a.Id, a.AgentId, a.Agent?.Codename ?? "?", OrgEntries.RankName(a.Agent),
+                TaskforceRoleDisplay.IsLead(a.Role)))
+            .ToList();
+
+    private RecordPart Extra<T>(string key, Func<CancellationToken, Task<T>> load, Action<T> apply, Action fail)
+        => RecordPart.BestEffort(key, _data.Failed, load, apply, fail);
 
     private void ApplyBody(TaskforceBody? body)
     {
@@ -427,12 +646,35 @@ else
         => RecordPart.Of(c => TaskforceService.GetLeadAsync(id, scope, c),
             lead =>
             {
-                _lead = lead.Select(a => (a.Agent?.Codename ?? "?", a.Role)).ToList();
+                _lead = lead.Select(a => (NamedAgent.From(a.AgentId, a.Agent), a.Role)).ToList();
                 _leadLoaded = true;
             });
 
     private RecordPart HeaderPart(string id)
         => RecordPart.Of(c => HeaderService.GetAsync(nameof(Taskforce), id, _user, c), header => _header = header);
+
+    // loaded lists only
+    private async Task ListChangedAsync(string key)
+    {
+        object? loaded = key switch
+        {
+            "notes" => _data.Comments,
+            "followups" => _data.Followups,
+            "sources" => _data.Sources,
+            "links" => _data.Links,
+            "agents" => _data.Agents,
+            _ => null,
+        };
+        if (loaded is null || _taskforce is not { } record)
+        {
+            return;
+        }
+        var part = RecordExtras(record, ViewerScope.From(_user)).FirstOrDefault(p => p.Key == key);
+        if (part is not null)
+        {
+            await _phases.RunLatestAsync(key, _run, part);
+        }
+    }
 
     private async Task ReloadHeaderAsync()
     {
@@ -440,6 +682,12 @@ else
         {
             await _phases.RunLatestAsync("header", _run, HeaderPart(taskforce.Id));
         }
+    }
+
+    private async Task AgentsChangedAsync()
+    {
+        await LeadRefreshAsync();
+        await ListChangedAsync("agents");
     }
 
     private async Task LeadRefreshAsync()
@@ -450,9 +698,50 @@ else
         }
     }
 
-    public void Dispose() => _phases.Dispose();
+    public void Dispose() => _phases?.Dispose();
 
-    private async Task StatusSetAsync(TaskforceStatus @new)
+    private async Task EditTagsAsync()
+    {
+        if (_taskforce is not { } record || _header is not { } header)
+        {
+            return;
+        }
+        var selected = await TagPickerDialog.ShowAsync(DialogService, header.Tags.Select(t => t.Id).ToList(), _user);
+        if (selected is null)
+        {
+            return;
+        }
+        try
+        {
+            await TagService.SetAsync(nameof(Taskforce), record.Id, selected, _user);
+            await ReloadHeaderAsync();
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Error);
+        }
+    }
+
+    private async Task ToggleAgingAsync()
+    {
+        if (_taskforce is not { } record)
+        {
+            return;
+        }
+        var disabled = !record.AgingDisabled;
+        try
+        {
+            await Recency.SetRecordExemptionAsync(nameof(Taskforce), record.Id, disabled, _user);
+            Snackbar.Add(disabled ? "Veralterung für diese Akte deaktiviert." : "Veralterung wieder aktiv.", Severity.Success);
+            await NewLoadAsync();
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Error);
+        }
+    }
+
+    private async Task StatusSetAsync(TaskforceStatus wanted)
     {
         if (_taskforce is null)
         {
@@ -460,8 +749,8 @@ else
         }
         try
         {
-            await TaskforceService.ApprovalSetAsync(_taskforce.Id, @new, _user);
-            Snackbar.Add($"Status gesetzt: {TaskforceStatusDisplay.Name(@new)}.", Severity.Success);
+            await TaskforceService.ApprovalSetAsync(_taskforce.Id, wanted, _user);
+            Snackbar.Add($"Status gesetzt: {TaskforceStatusDisplay.Name(wanted)}.", Severity.Success);
             await NewLoadAsync();
         }
         catch (Exception ex)
@@ -512,8 +801,15 @@ else
         {
             return;
         }
-        await TaskforceService.DeleteAsync(_taskforce.Id, reason, _user);
-        Snackbar.Add("Taskforce in den Papierkorb verschoben.", Severity.Success);
-        Nav.NavigateTo("/taskforces");
+        try
+        {
+            await TaskforceService.DeleteAsync(_taskforce.Id, reason, _user);
+            Snackbar.Add("Taskforce in den Papierkorb verschoben.", Severity.Success);
+            Nav.NavigateTo(TaskforceSections.ListAddress);
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Error);
+        }
     }
 }

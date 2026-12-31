@@ -1,0 +1,168 @@
+@using NOOSE_Website.Models.Organisations
+@inject IPersonService PersonService
+@inject IProfileSuggestionService Suggestions
+
+<FormSheet Title="@(IsEdit ? "Mitgliedschaft bearbeiten" : "Wen nimmst du auf?")" Verb="@(IsEdit ? "Speichern" : "Hinzufügen")"
+           Save="SaveAsync" Dirty="@Dirty">
+    @if (IsEdit)
+    {
+        <p class="lead">@PersonNameExists</p>
+    }
+    else
+    {
+        <ChoiceChips Label="Person" Choices="Modes" Value="@(_modeNew ? "neu" : "vorhanden")" ValueChanged="PickMode" />
+        @if (_modeNew)
+        {
+            <label class="zeig" for="om-name">Name der neuen Person</label>
+            <input class="feld" id="om-name" autocomplete="off" maxlength="200" @bind="_newName" @bind:event="oninput" />
+            <p class="muted">Es wird automatisch eine neue Akte angelegt, das Aktenzeichen wird vergeben.</p>
+        }
+        else
+        {
+            <MudAutocomplete T="Person" Label="Person" @bind-Value="_person" SearchFunc="@SearchPeople"
+                             ToStringFunc="@(p => p?.Name ?? string.Empty)" Variant="Variant.Outlined" Clearable="true"
+                             CoerceText="false" CoerceValue="false" ResetValueOnEmptyText="true" MinCharacters="0" Immediate="true" form="kein">
+                <ItemTemplate Context="p">
+                    <span>@p.Name, @p.CaseNumber</span>
+                </ItemTemplate>
+            </MudAutocomplete>
+        }
+    }
+
+    <span class="zeig">Rolle (optional)</span>
+    <SuggestInput Label="Rolle" Suggestions="_roles" Value="@_role" ValueChanged="v => _role = v" />
+    <p class="muted">@Example</p>
+
+    <ChoiceChips Label="Leitung" Multiple="true" Choices="LeadChoices" Values="@(_isLead ? LeadValues : [])"
+                 Toggled="t => _isLead = t.On" />
+    @if (_error is not null)
+    {
+        <p class="muted" role="alert">@_error</p>
+    }
+</FormSheet>
+
+@code {
+    private static readonly IReadOnlyList<(string Key, string Label)> Modes =
+        [("vorhanden", "Bestehende Person"), ("neu", "Neue Person anlegen")];
+
+    private static readonly IReadOnlyList<(string Key, string Label)> LeadChoices = [("leitung", "Gehört zur Leitung")];
+    private static readonly string[] LeadValues = ["leitung"];
+
+    [Parameter] public ViewerScope Viewer { get; set; }
+
+    [Parameter] public IReadOnlyList<string> ExclusionPersonIds { get; set; } = Array.Empty<string>();
+
+    /// <summary>Catalog of roles already in use; null offers none.</summary>
+    [Parameter] public SuggestionType? Roles { get; set; }
+
+    /// <summary>Line under the role field.</summary>
+    [Parameter] public string Example { get; set; } = string.Empty;
+
+    // set means edit
+    [Parameter] public string? PersonNameExists { get; set; }
+
+    [Parameter] public string? RoleExists { get; set; }
+
+    [Parameter] public bool IsLeadExists { get; set; }
+
+    /// <summary>Receives the input before the sheet closes.</summary>
+    [Parameter, EditorRequired] public Action<OrgMemberInput> Picked { get; set; } = default!;
+
+    private bool IsEdit => PersonNameExists is not null;
+
+    private Person? _person;
+    private bool _modeNew;
+    private string? _newName;
+    private string? _role;
+    private bool _isLead;
+    private IReadOnlyList<string> _roles = [];
+    private string? _error;
+
+    private bool Dirty => !IsEdit ? _person is not null || !string.IsNullOrWhiteSpace(_newName)
+        : _role != RoleExists || _isLead != IsLeadExists;
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (IsEdit)
+        {
+            _role = RoleExists;
+            _isLead = IsLeadExists;
+        }
+        if (Roles is { } catalog)
+        {
+            _roles = await Suggestions.GetAsync(catalog);
+        }
+    }
+
+    private void PickMode(string mode) => _modeNew = mode == "neu";
+
+    private async Task<IEnumerable<Person>> SearchPeople(string value, CancellationToken token)
+    {
+        var hit = await PersonService.SearchAsync(value, Viewer, 20, token);
+        return hit.Where(p => !ExclusionPersonIds.Contains(p.Id));
+    }
+
+    private Task<bool> SaveAsync()
+    {
+        var personId = string.Empty;
+        string? newName = null;
+        var displayName = PersonNameExists;
+        if (!IsEdit)
+        {
+            if (_modeNew)
+            {
+                if (string.IsNullOrWhiteSpace(_newName))
+                {
+                    _error = "Der Name fehlt.";
+                    return Task.FromResult(false);
+                }
+                newName = _newName.Trim();
+                displayName = newName;
+            }
+            else
+            {
+                if (_person is null)
+                {
+                    _error = "Wähle eine Person.";
+                    return Task.FromResult(false);
+                }
+                personId = _person.Id;
+                displayName = _person.Name;
+            }
+        }
+        Picked(new OrgMemberInput(personId, newName, displayName, string.IsNullOrWhiteSpace(_role) ? null : _role, _isLead));
+        return Task.FromResult(true);
+    }
+
+    /// <summary>Shows the add sheet; null when cancelled.</summary>
+    public static Task<OrgMemberInput?> ShowAsync(IDialogService dialog, ViewerScope viewer,
+        IReadOnlyList<string> exclusionPersonIds, SuggestionType? roles, string example)
+        => OpenAsync(dialog, new DialogParameters<OrgMemberSheet>
+        {
+            { x => x.Viewer, viewer },
+            { x => x.ExclusionPersonIds, exclusionPersonIds },
+            { x => x.Roles, roles },
+            { x => x.Example, example },
+        });
+
+    /// <summary>Shows the sheet for a membership's role and lead; null when cancelled.</summary>
+    public static Task<OrgMemberInput?> ShowToEditAsync(IDialogService dialog, string personName, string? role, bool isLead,
+        SuggestionType? roles, string example)
+        => OpenAsync(dialog, new DialogParameters<OrgMemberSheet>
+        {
+            { x => x.PersonNameExists, personName },
+            { x => x.RoleExists, role },
+            { x => x.IsLeadExists, isLead },
+            { x => x.Roles, roles },
+            { x => x.Example, example },
+        });
+
+    private static async Task<OrgMemberInput?> OpenAsync(IDialogService dialog, DialogParameters<OrgMemberSheet> parameters)
+    {
+        OrgMemberInput? picked = null;
+        parameters.Add(x => x.Picked, value => picked = value);
+        var reference = await dialog.ShowAsync<OrgMemberSheet>(null, parameters, FormSheet.Options);
+        var result = await reference.Result;
+        return result is { Canceled: false } ? picked : null;
+    }
+}

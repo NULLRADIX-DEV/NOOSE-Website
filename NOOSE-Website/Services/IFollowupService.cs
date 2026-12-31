@@ -14,6 +14,7 @@ public interface IFollowupService
     Task<string> CreateAsync(string entityType, string entityId, FollowupInput input, ClaimsPrincipal actor,
         CancellationToken cancellationToken = default);
 
+    /// <summary>Saves a changed follow-up; a new day, time or lead announces it again.</summary>
     Task RefreshAsync(string id, FollowupInput input, ClaimsPrincipal actor,
         CancellationToken cancellationToken = default);
 

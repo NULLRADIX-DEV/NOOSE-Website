@@ -4,7 +4,7 @@ using Step = NOOSE_Website.Infrastructure.Handbook.HandbookContent.SeededStep;
 
 namespace NOOSE_Website.Infrastructure.Handbook.Content;
 
-/// <summary>Chapter four: everything that leaves the building - wanted notices, citizens, press.</summary>
+/// <summary>Everything that leaves the building: wanted notices, citizens, press.</summary>
 internal static class WantedChapter
 {
     internal static readonly Chapter Chapter = new(
@@ -12,239 +12,140 @@ internal static class WantedChapter
         "Ausschreibung, Kopfgeld, Bürgerhinweise, Tickets, Einspruch und Presse.", "PersonSearch",
         [
             new Article("art-fahndung-grundlagen", "fahndung-grundlagen", "Was nach draußen geht",
-                "Die wichtigste Regel des öffentlichen Bereichs - und warum sie so streng ist.",
+                "Bürger sehen nur, was jemand ausdrücklich veröffentlicht hat.",
                 """
-                <p>Die Seite hat zwei Hälften. Innen liegen die Akten. Außen liegt das, was jeder Bürger ohne
-                Anmeldung sehen kann: die Fahndungsliste, Presseerklärungen, Warnungen, Gesetzesauszüge.</p>
-                <p>Dazwischen steht eine einzige Regel: <strong>nach außen geht nur, was jemand ausdrücklich
-                veröffentlicht hat</strong>. Es gibt keinen Weg, auf dem ein Akteninhalt „aus Versehen“ nach
-                draußen rutscht. Eine öffentliche Ausschreibung ist eine <em>eigene Abschrift</em>, kein Blick
-                in die Akte - sie trägt genau die Felder, die jemand hineingeschrieben hat.</p>
-                <p>Deshalb musst du beim Veröffentlichen zweimal denken, aber danach nie mehr Angst haben:
-                Änderst du später die Akte, ändert sich die Ausschreibung nicht von selbst.</p>
-                <p>Eine bewusste Ausnahme gibt es: die Seite <strong>Mitarbeiter</strong>. Solange ihr Modul
-                eingeschaltet ist, nennt sie jeden aktiven Agenten mit Klarnamen, der sich in seinem Profil dafür
-                eingeschaltet hat; diese Freigabe gibt jeder nur für sich selbst. Codename, Einheit und Dienstnummer
-                gehen dabei nie mit.</p>
+                <p>Bürger sehen ohne Anmeldung die Fahndungsliste, Pressemitteilungen, Warnungen und freigegebene Auszüge aus dem
+                Gesetzbuch. Alles davon hat jemand von uns <strong>ausdrücklich veröffentlicht</strong>.</p>
+                <p>Eine Ausschreibung ist eine eigene Abschrift. Sie enthält nur, was du hineinschreibst. Änderst du später die Akte,
+                ändert sich die Ausschreibung nicht mit.</p>
+                <p>Die öffentliche Seite „Mitarbeiter“ nennt Mitglieder der Führung ab Deputy Section Chief, die das in ihrem Profil
+                selbst eingeschaltet haben. Alle anderen Agenten stehen dort nie.</p>
                 """),
 
             new Article("art-fahndung-anlegen", "fahndung-ausschreiben", "Eine Fahndung ausschreiben",
-                "Vom Entwurf zur Veröffentlichung - und wieder zurück.",
+                "Vom Entwurf bis zur Festnahme.",
                 """
-                <p>Die öffentliche Ausschreibung legst du direkt an der Personenakte an, im Abschnitt
-                <em>Öffentliche Fahndung</em>. Du füllst Vorwurf, Foto und Hinweise für die Bevölkerung - und
-                bleibst zunächst im <strong>Entwurf</strong>.</p>
-                <p>Das Foto wählst du aus den Fotos der Akte oder lädst im Dialog direkt ein neues hoch; es
-                landet dann ganz normal in der Foto-Galerie der Akte und ist gleich ausgewählt. Eine Fahrzeug-
-                oder Waffen-Ausschreibung trägt kein Foto.</p>
-                <p>Wer den Dienstgrad <strong>Senior Special Agent</strong> oder höher hat, veröffentlicht
-                selbst. Darunter stellst du stattdessen einen <strong>Antrag</strong>; er landet im Posteingang
-                unter <em>Freigaben</em> und wird dort entschieden.</p>
-                <p>Mit der ersten Veröffentlichung bekommt die Ausschreibung ein eigenes Aktenzeichen, das mit
-                <em>FA</em> beginnt. Unter dieser Nummer meldet sich später jeder Bürger, der etwas dazu
-                sagen will.</p>
-                <p>Ist ein Discord-Kanal für öffentliche Fahndungen eingerichtet, erscheint jede Veröffentlichung
-                dort als <strong>Steckbrief-Karte</strong>: Art und Name, das Foto, das FA-Aktenzeichen, die
-                Gefahrenstufe als Farbe, das Kopfgeld, falls eines steht, Aliase und die Warnhinweise. Ein Klick führt
-                auf den öffentlichen Steckbrief. Den <strong>Vorwurf</strong> trägt die Karte bewusst nicht: ein
-                Discord-Beitrag lässt sich nicht zurückholen, und nach einem Zurückziehen soll dort keine
-                Beschuldigung stehen bleiben, nur ein Link, der ins Leere führt. Teilt jemand den Link auf den
-                Steckbrief von Hand, zeigt Discord eine Vorschau mit Name, Vorwurf und Foto.</p>
-                <p>Am öffentlichen Steckbrief liegt ein <strong>Fahndungsposter</strong> zum Drucken. Es trägt einen
-                QR-Code und eine kurze Adresse, die man abtippen kann: aus <em>FIB-FA-2026-0042</em> wird
-                <em>/g/2026-0042</em>. Beides führt direkt zum Steckbrief, wo ein Bürger seinen Hinweis abgibt,
-                solange das Hinweisformular eingeschaltet ist. Die kurze Adresse funktioniert nur, solange die
-                Ausschreibung öffentlich steht.</p>
-                <p>Ist die Person gefasst, setzt du die Ausschreibung auf <strong>gefasst</strong>; war sie
-                falsch, ziehst du sie <strong>zurück</strong>. Beides nimmt sie sofort von der öffentlichen
-                Seite. Zurückgezogen behält sie Aktenzeichen und Inhalt - ein erneutes Veröffentlichen ist ein
-                Klick.</p>
+                <p>Eine Ausschreibung legst du in der Personenakte an. Alle zusammen stehen unter „Ermittlung &amp; Einsatz“, „Fahndung
+                &amp; Überwachung“, links bei „Ausschreibungen“.</p>
+                <p>Ab <strong>Senior Special Agent</strong> veröffentlichst du selbst. Darunter heißt der Knopf „Veröffentlichung
+                beantragen“, und die Führung entscheidet.</p>
+                <p>Mit der Veröffentlichung bekommt die Ausschreibung ein eigenes Aktenzeichen mit FA. Darunter melden sich Bürger. Ist
+                ein Kanal dafür eingerichtet, erscheint sie auch in Discord, ohne den Vorwurf.</p>
+                <p>„Plakat drucken“ auf dem öffentlichen Steckbrief gibt ein Fahndungsposter mit QR-Code aus.</p>
+                <p>Ist die Person gefasst, klick auf „Gefasst“. War die Ausschreibung falsch, nimm „Zurückziehen“. Beides nimmt sie sofort
+                von der Fahndungsliste.</p>
                 """,
                 DiagramKey: "fahndung-lebenszyklus",
                 NavKey: "fahndung",
                 Steps:
                 [
-                    new Step("ContactPage", "Steckbrief prüfen",
-                        "Foto und Merkmale müssen stimmen, bevor etwas nach außen geht. Danach ändert sich die Ausschreibung nicht mehr mit der Akte."),
-                    new Step("EditNote", "Entwurf schreiben",
-                        "Vorwurf in einem Satz, verständlich für Bürger. Keine internen Kürzel, keine Aktenzeichen aus der Ermittlung."),
-                    new Step("Send", "Veröffentlichen oder beantragen",
-                        "Ab Senior Special Agent direkt. Darunter geht ein Antrag an die Freigaben."),
-                    new Step("Public", "Draußen nachsehen",
-                        "Die Ausschreibung steht unter ihrem FA-Aktenzeichen öffentlich. Genau das sehen Bürger."),
-                    new Step("CheckCircle", "Abschließen",
-                        "Gefasst oder zurückgezogen - beides nimmt sie sofort offline."),
+                    new Step("EditNote", "Anlegen", "In der Personenakte unter „Fahndung“ auf „Ausschreibung anlegen“ klicken."),
+                    new Step("ContactPage", "Ausfüllen", "Foto, Vorwurf und Warnhinweise. Den Vorwurf in einem Satz, den jeder Bürger versteht."),
+                    new Step("Send", "Veröffentlichen", "Selbst veröffentlichen oder beantragen."),
+                    new Step("Public", "Nachsehen", "Die öffentliche Seite öffnen und so lesen, wie ein Bürger sie sieht."),
                 ]),
 
-            new Article("art-sachfahndung", "sachfahndung", "Sachfahndung",
-                "Wenn nicht eine Person gesucht wird, sondern ein Gegenstand.",
+            new Article("art-sachfahndung", "sachfahndung", "Fahrzeug oder Waffe suchen",
+                "Wenn keine Person gesucht wird, sondern eine Sache.",
                 """
-                <p>Neben der Personenfahndung gibt es die <strong>Sachfahndung</strong>: ein gesuchtes
-                Fahrzeug, eine Waffe, ein Gegenstand. Sie funktioniert genauso - Entwurf, Veröffentlichung,
-                Abschluss - und erscheint auf derselben öffentlichen Seite.</p>
-                <p>Der Unterschied liegt in der Beschreibung: hier zählen Kennzeichen, Farbe, Merkmale. Ein
-                Foto hilft mehr als drei Absätze Text.</p>
+                <p>Nach einem Fahrzeug oder einer Waffe suchst du mit der <strong>Sachfahndung</strong>. Du legst sie in der
+                Personenakte unter „Sachfahndung“ an. Danach läuft sie wie jede Ausschreibung.</p>
+                <p>Ein Foto hat sie nicht. Schreib Kennzeichen, Farbe und Merkmale deshalb so auf, dass man die Sache auf der Straße
+                erkennt.</p>
                 """),
 
             new Article("art-kopfgeld", "kopfgeld", "Kopfgeld",
-                "Geld auf eine Fahndung setzen - und was davon öffentlich ist.",
+                "Geld auf eine Fahndung setzen.",
                 """
-                <p>Auf eine veröffentlichte Fahndung kann <strong>Kopfgeld</strong> gesetzt werden: von der
-                Behörde aus der Kasse, oder von einem Agenten aus eigenen Mitteln.</p>
-                <p>Nach außen geht davon <strong>eine einzige Zahl</strong>: die Summe. Wer wie viel gestiftet
-                hat, ist öffentlich nicht zu erfahren - und das ist keine Nachlässigkeit, sondern Absicht. Eine
-                Aufschlüsselung wäre ein öffentliches Verzeichnis darüber, welcher Agent auf wen Geld
-                gesetzt hat.</p>
-                <p>In die öffentliche Summe zählen nur <strong>zugesagte und gesicherte</strong> Anteile. Ein
-                Anteil, der noch beantragt ist, ist kein Geld - und würde nebenbei eine laufende interne
-                Entscheidung verraten.</p>
-                <p>Ab Senior Special Agent setzt du behördliches Geld selbst; darunter beantragst du es.</p>
-                <p>Steigt die öffentliche Summe, kommt im Discord-Kanal der öffentlichen Fahndungen eine goldene
-                Karte <em>Kopfgeld erhöht</em> mit der neuen Summe - auch dort ohne Namen der Stifter.</p>
+                <p>In der Ausschreibung unter „Kopfgeld“ setzt du mit „Kopfgeld setzen“ einen Betrag: „Behördlich“ aus der Kasse oder
+                „Privat“ aus eigener Tasche. Behördliches Geld gibt erst ein Senior Special Agent selbst frei, darunter beantragst du
+                es.</p>
+                <p>Öffentlich steht nur die <strong>Summe</strong>, zum Beispiel $25.000. Wer wie viel gegeben hat, bleibt im Haus. Was
+                noch beantragt ist, zählt nicht mit.</p>
+                <p>Ob die Kasse für alle Kopfgelder reicht, zeigt in der „Kasse“ die Seite „Kopfgeld“.</p>
                 """),
 
             new Article("art-buergerhinweise", "buergerhinweise", "Bürgerhinweise",
                 "Was passiert, wenn draußen jemand etwas meldet.",
                 """
-                <p>Bürger können über ein öffentliches Formular <strong>Hinweise</strong> abgeben - allgemein
-                oder zu einer bestimmten Fahndung. Diese Hinweise landen im internen Eingang unter
-                <em>Bürgerhinweise</em>.</p>
-                <p>Jeder Hinweis durchläuft feste Zustände: <em>Neu</em> → <em>In Prüfung</em> →
-                <em>Bestätigt</em> oder <em>Verworfen</em>. Braucht ihr eine Antwort vom Hinweisgeber, setzt du
-                <em>Rückfrage</em> und schreibst ihm direkt - er bekommt sie in seinem Bürgerkonto.</p>
-                <p>Übernimm einen Hinweis, bevor du daran arbeitest. Dann sieht jeder, dass er nicht liegen
-                bleibt, und ihr schreibt dem Bürger nicht zu zweit.</p>
-                <p>Unter dem Antwortfeld schreibt dir <em>FIBI-Entwurf</em> einen Vorschlag aus dem Hinweis und dem
-                bisherigen Schriftwechsel, ohne interne Notizen. Lies den Entwurf, pass ihn an und schick ihn
-                selbst ab.</p>
+                <p>Bürger melden sich über ein Formular, allgemein oder zu einer Fahndung. Ihre Hinweise liegen unter „Ermittlung &amp;
+                Einsatz“, „Bürgerhinweise“, links geordnet nach „Eingang“, „In Arbeit“ und „Erledigt“.</p>
+                <p>„FIBI-Entwurf“ unter dem Antwortfeld schlägt dir eine Antwort vor. Lies sie, ändere sie und schick sie selbst ab.</p>
+                <p>„Führte zur Ergreifung“ stellst du nicht von Hand ein. Das passiert, wenn die Belohnung ausgezahlt ist.</p>
                 """,
                 DiagramKey: "hinweis-weg",
                 NavKey: "buergerhinweise",
                 Steps:
                 [
-                    new Step("Inbox", "Eingang sichten",
-                        "Neue Hinweise stehen oben. Das Menü zeigt eine Zahl, solange etwas unbearbeitet ist."),
-                    new Step("AssignmentInd", "Übernehmen",
-                        "Damit bist du zuständig und niemand schreibt doppelt."),
-                    new Step("QuestionAnswer", "Rückfragen",
-                        "Der Bürger antwortet in seinem Konto. Schreib so, wie du es einem Fremden erklären würdest."),
-                    new Step("Link", "Mit der Akte verknüpfen",
-                        "Ein Hinweis ohne Verknüpfung ist in zwei Wochen nicht mehr auffindbar."),
-                    new Step("Gavel", "Abschließen",
-                        "Bestätigt, verworfen oder „führte zur Ergreifung“. Der letzte Wert ist die Grundlage für eine Belohnung."),
+                    new Step("AssignmentInd", "Übernehmen", "Im Eingang auf „Übernehmen“ klicken. Dann schreibt dem Bürger niemand doppelt."),
+                    new Step("QuestionAnswer", "Nachfragen", "Mit „Rückfrage stellen“ um eine Antwort bitten und unter „Schriftwechsel“ schreiben."),
+                    new Step("Link", "In eine Akte", "Unter „In eine Akte“ wird daraus eine Person, ein Vorgang oder eine Observation."),
+                    new Step("Gavel", "Abschließen", "Bestätigen oder verwerfen."),
                 ]),
 
-            new Article("art-belohnung", "belohnung", "Belohnung",
-                "Wenn ein Hinweis zum Erfolg geführt hat.",
+            new Article("art-ergreifung", "ergreifungsmeldung", "Ergreifungsmeldung",
+                "Ein Bürger meldet, dass er jemanden gestellt hat.",
                 """
-                <p>Hat ein Hinweis zur Ergreifung geführt, kann die Behörde eine <strong>Belohnung</strong>
-                auszahlen. Der Weg dorthin ist der Status des Hinweises: erst <em>führte zur Ergreifung</em>,
-                dann die Auszahlung.</p>
-                <p>Die Auszahlung ist eine Buchung in der Kasse und bekommt einen Beleg. Sie ist damit
-                nachvollziehbar, ohne dass irgendwo öffentlich steht, wer das Geld bekommen hat.</p>
-                <p>Ein anonymer Hinweisgeber kann eine Belohnung annehmen, ohne seine Anonymität aufzugeben -
-                die Abwicklung läuft über sein Bürgerkonto.</p>
+                <p>Diese Meldung ist ein besonderer Bürgerhinweis und eilt. Sie liegt im selben Eingang und trägt das Wort
+                „Ergreifungsmeldung“. „Nur Ergreifungen“ links zeigt sie allein.</p>
+                <p>Prüf zuerst, ob die Person wirklich ausgeschrieben ist. Klick in der Ausschreibung erst auf „Gefasst“, wenn die Übergabe
+                stattgefunden hat. Sonst ist sie von der Liste verschwunden, und niemand meldet mehr etwas.</p>
                 """),
 
-            new Article("art-ergreifung", "ergreifungsmeldung", "Ergreifungsmeldung",
-                "Ein Bürger meldet, dass er selbst jemanden gestellt hat.",
+            new Article("art-belohnung", "belohnung", "Belohnung auszahlen",
+                "Wenn ein Hinweis zum Erfolg geführt hat.",
                 """
-                <p>Eine <strong>Ergreifungsmeldung</strong> ist ein Sonderfall des Bürgerhinweises: jemand
-                meldet nicht, wo eine gesuchte Person ist, sondern dass er sie bereits gestellt hat.</p>
-                <p>Sie kommt im selben Eingang an, ist aber als eigene Art gekennzeichnet - weil sie eilt.
-                Prüfe zuerst, ob die Person tatsächlich ausgeschrieben ist, dann was mit ihr geschehen soll.</p>
-                <p>Setze die Fahndung erst auf <em>gefasst</em>, wenn die Übergabe wirklich stattgefunden hat.
-                Eine vorschnell geschlossene Ausschreibung ist von außen nicht mehr zu sehen - und niemand
-                meldet dann noch etwas.</p>
+                <p>Steht die Ausschreibung auf „Gefasst“, zahlt die Führung dort unter „Kopfgeld“ mit „Auszahlen“ die Belohnung aus. Die
+                Auszahlung wird in der Kasse gebucht.</p>
+                <p>Ein Hinweisgeber, der anonym bleiben wollte, muss dafür bekannt sein. Die Führung hebt die Anonymität vorher im Hinweis
+                unter „Melder“ mit „Anonymität aufheben“ und einer Begründung auf.</p>
                 """),
 
             new Article("art-einspruch", "einspruch", "Einspruch gegen eine Fahndung",
-                "Wenn ein Bürger sagt: Das bin ich nicht, oder das stimmt nicht.",
+                "Wenn jemand sagt: Das bin ich nicht.",
                 """
-                <p>Zu jeder öffentlichen Ausschreibung kann ein Bürger <strong>Einspruch</strong> einlegen. Er
-                landet intern in einem eigenen Eingang und hat vier Zustände: <em>Neu</em>, <em>In
-                Prüfung</em>, <em>Stattgegeben</em>, <em>Abgelehnt</em>.</p>
-                <p>Ein Einspruch ist kein Ärgernis, sondern eine Kontrolle. Nimm ihn ernst: eine falsche
-                Ausschreibung ist ein Schaden, den die Behörde selbst angerichtet hat. Wird ihm stattgegeben,
-                zieh die Ausschreibung zurück.</p>
-                <p>Der Bürger bekommt in jedem Fall eine Antwort. Formuliere sie so, dass sie ohne Kenntnis der
-                Akte verständlich ist.</p>
-                <p>Dabei hilft <em>FIBI-Entwurf</em> unter dem Begründungsfeld: Schreib deine Gründe in
-                Stichpunkten hinein und wähle, ob du stattgeben oder ablehnen willst. FIBI formuliert daraus den
-                Text, erfindet aber keine Gründe. Entscheiden tust du danach mit den Knöpfen darunter.</p>
+                <p>Wer öffentlich gesucht wird, kann mit seinem Bürgerkonto Einspruch einlegen. Gegen eine Sachfahndung geht das nicht.
+                Einsprüche stehen unter „Fahndung &amp; Überwachung“, „Einsprüche“. Lesen kannst du sie ab Senior Special Agent,
+                entscheiden darf nur die Führung.</p>
+                <p>Willst du stattgeben, zieh zuerst die Ausschreibung zurück.</p>
+                <p>Der Bürger bekommt immer eine Antwort. Schreib deine Gründe in Stichpunkten in das Feld, dann macht „FIBI-Entwurf zum
+                Stattgeben“ oder „FIBI-Entwurf zum Ablehnen“ einen Text daraus. Die Entscheidung triffst du danach selbst.</p>
                 """),
 
             new Article("art-tickets", "buerger-tickets", "Tickets",
-                "Bürger-Tickets und interne Anliegen an einer Stelle - mit Schriftwechsel.",
+                "Anliegen an die Führung, von Bürgern und aus dem Haus.",
                 """
-                <p>Ein <strong>Ticket</strong> ist ein Anliegen eines Bürgers an die Führung: eine Beschwerde,
-                eine Anfrage, ein Anliegen, das in kein anderes Formular passt. Es hat einen Verlauf wie ein
-                Schriftwechsel - beide Seiten schreiben, bis es geschlossen wird. Ein <strong>internes
-                Ticket</strong> legt ein Agent selbst an, mit dem Knopf <em>Internes Ticket</em>, für ein Anliegen
-                an die Führung.</p>
-                <p>Beide Arten liegen auf derselben Seite. Oben schaltest du zwischen <em>Alle Tickets</em>,
-                <em>Extern (Bürger)</em> und <em>Intern</em> um. Der Schalter gilt für jeden Reiter, auch für
-                <em>Beteiligt</em>, und bleibt in der Adresse stehen. In der Gesamtansicht trägt ein internes
-                Ticket den Zusatz <em>Intern</em>.</p>
-                <p>Tickets sind <strong>führungsvertraulich</strong>. Ihr Inhalt taucht deshalb bewusst nicht
-                im Änderungsprotokoll auf; wer nicht beteiligt ist, sieht sie nicht. Mitlesen darf die
-                Administration Division, in ihrem eigenen Bereich unter <em>Tickets</em>. Antworten und
-                abschließen bleibt bei der Führung.</p>
-                <p>Bist du an einem Ticket beteiligt oder als sein Bearbeiter eingetragen, findest du es unter <em>Meine Tickets</em> im Menü hinter
-                deinem Namen oben rechts - auch ohne Führungsrang.</p>
-                <p>Die <em>Antwort an den Bürger</em> schreibst du in einem Textfeld mit Formatierung: fett,
-                kursiv, Listen und Links kommen beim Bürger genau so an. Eine <em>Vorlage</em> oder der
-                <em>FIBI-Entwurf</em> füllt das Feld, gesendet wird erst mit deinem Klick. Bilder hängst du
-                darunter als Anhang an, im Text selbst nimmt das Feld keine. Der Bürger sieht den Anhang unter
-                einem neutralen Namen und ohne versteckte Angaben wie den Aufnahmeort; animierte Bilder lehnt das
-                Feld ab. Dieselbe Formatierung hat die Nachricht an einen Hinweisgeber.</p>
-                <p><em>Vorgang anlegen</em> macht aus einem Ticket einen Vorgang. Im Titel steht nur das Aktenzeichen
-                des Tickets, der Schriftwechsel kommt in die Beschreibung, und der Vorgang beginnt auf der Stufe FAP.</p>
+                <p>Ein Ticket ist ein Anliegen an die Führung. Bürger öffnen es auf der öffentlichen Seite. Auch du kannst eines öffnen: im
+                Menü hinter deinem Namen unter „Meine Tickets“ mit „Eigenes Anliegen“.</p>
+                <p><strong>Lesen</strong> können es nur die Führung, die Administration Division, der Bearbeiter und die Beteiligten.
+                Tickets, an denen du beteiligt bist, stehen ebenfalls unter „Meine Tickets“.</p>
+                <p><strong>Antworten</strong> an den Bürger schreibt die Führung unter „Mit dem Bürger“. „Vorlage“ und „FIBI entwirft“ füllen
+                das Feld, gesendet wird erst mit „Antwort senden“. Was nur Kollegen lesen sollen, gehört unter „Nur im Haus“.</p>
+                <p>Bilder hängst du an, in den Text passen sie nicht. Der Bürger sieht sie ohne Dateinamen und ohne Aufnahmeort.</p>
+                <p>Unter „Mehr“ macht „Vorgang anlegen“ aus dem Ticket einen Vorgang. Nach „Ticket abschließen“ kann der Bürger nicht mehr
+                antworten.</p>
                 """,
                 NavKey: "tickets"),
 
             new Article("art-presse", "presse-und-warnungen", "Presse und Warnungen",
                 "Was die Behörde von sich aus sagt.",
                 """
-                <p>Zwei Wege führen vom FIB zur Öffentlichkeit, ohne dass jemand fragt:</p>
-                <p>Eine <strong>Presseerklärung</strong> ist eine redaktionelle Mitteilung. Sie wird
-                geschrieben, geprüft und dann veröffentlicht - mit Datum und ohne Verfasser.</p>
-                <p>Eine <strong>Warnung</strong> ist dringender: eine Gefahr, vor der die Bevölkerung jetzt
-                gewarnt werden soll. Sie erscheint hervorgehoben und hat ein Ende - eine Warnung, die drei
-                Wochen steht, warnt niemanden mehr.</p>
-                <p>Beides ist nicht zurückzunehmen, nur zu widerrufen. Was einmal draußen war, war draußen.</p>
+                <p>Eine <strong>Pressemitteilung</strong> schreiben Führung und Administration Division in den „Einstellungen“ unter
+                „Pressemitteilungen“. Sie erscheint mit Datum und ohne Verfasser.</p>
+                <p>Eine <strong>Warnung</strong> steht oben auf der öffentlichen Startseite. Die Führung schreibt sie in den „Einstellungen“
+                unter „Warnungen“. Trag bei „Gilt bis“ ein Ende ein. Eine Warnung, die drei Wochen steht, liest niemand mehr.</p>
+                <p>„Zurückziehen“ nimmt beides wieder von der Seite. Wer es schon gelesen hat, hat es gelesen.</p>
                 """),
 
             new Article("art-oeffentliche-lage", "oeffentliche-lage", "Gefahrenlage und öffentliche Zahlen",
-                "Die Ampel nach außen - und was sie zeigt.",
+                "DEFCON, Zahlen auf der Startseite und Organisationsprofile.",
                 """
-                <p>Die öffentliche Startseite trägt eine <strong>Gefahrenlage-Ampel</strong>: eine Stufe, die
-                die Führung von Hand setzt und begründet. Sie ist eine Aussage der Behörde, keine berechnete
-                Zahl.</p>
-                <p>Angezeigt wird sie als <strong>DEFCON</strong> in fünf Stufen: DEFCON 5 (Niedrig), DEFCON 4
-                (Erhöht), DEFCON 3 (Hoch), DEFCON 2 (Schwer) und DEFCON 1 (Kritisch). Je niedriger die Zahl,
-                desto ernster die Lage. Was eine Stufe im Dienst ändert, regelt die <em>Dienstverordnung</em>
-                (Menü <em>Wissen</em>).</p>
-                <p>Daneben stehen <strong>öffentliche Zahlen</strong> - wie viele Fahndungen laufen, wie viele
-                Hinweise eingegangen sind. Sie sind bewusst grob: aus ihnen darf sich nichts über einzelne
-                Akten ableiten lassen.</p>
-                <p>Ebenfalls öffentlich sind <strong>Organisationsprofile</strong>: das, was die Behörde über
-                eine Gruppierung offen sagt. Ein Profil ist eine eigene, freigegebene Darstellung - nicht die
-                Fraktionsakte.</p>
-                """),
-
-            new Article("art-module", "module-und-notaus", "Module und der Not-Aus",
-                "Wie sich der öffentliche Bereich abschalten lässt.",
-                """
-                <p>Jeder Teil des öffentlichen Bereichs ist ein <strong>Modul</strong>, das sich einzeln
-                abschalten lässt: Fahndung, Hinweise, Tickets, Presse, Warnungen. Ein abgeschaltetes Modul ist
-                von außen einfach nicht da.</p>
-                <p>Darüber steht der <strong>Not-Aus</strong>: ein einziger Schalter, der alles nach außen
-                schließt. Er überstimmt jedes einzelne Modul, ohne die gespeicherte Einstellung zu ändern -
-                nach dem Ausschalten ist alles wieder so, wie es vorher war.</p>
-                <p>Eine Sache funktioniert auch bei geschlossenem Not-Aus weiter: das <strong>Zurückziehen</strong>
-                einer Veröffentlichung. Veröffentlichen braucht ein laufendes Modul, Depublizieren nie - sonst
-                machte der Not-Aus genau das unmöglich, wofür er da ist.</p>
+                <p>Die öffentliche Seite „Lage“ zeigt eine Stufe von DEFCON 5 (Niedrig) bis DEFCON 1 (Kritisch). Je kleiner die Zahl, desto
+                ernster ist es. Die Führung setzt sie von Hand in den „Einstellungen“ unter „Gefahrenlage“.</p>
+                <p>Auf der öffentlichen Startseite stehen einige Zahlen, etwa wie viele Fahndungen laufen. Sie verraten nichts über
+                einzelne Akten.</p>
+                <p><strong>Organisationsprofile</strong> sind das, was wir öffentlich über eine Gruppe sagen, nicht ihre Akte. Du findest
+                sie unter „Fahndung &amp; Überwachung“, „Organisationsprofile“.</p>
                 """),
         ]);
 }

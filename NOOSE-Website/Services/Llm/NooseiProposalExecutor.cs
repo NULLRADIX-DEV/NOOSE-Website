@@ -170,9 +170,8 @@ public sealed class NooseiProposalExecutor(
         switch (proposal.Kind)
         {
             case NooseiProposalKind.Followup:
-                // a local day, like the dialog
                 await followups.CreateAsync(a.EntityType!, a.EntityId!,
-                    new FollowupInput(a.Due!.Value.ToDateTime(TimeOnly.MinValue), a.Text, a.AgentIds.FirstOrDefault()),
+                    new FollowupInput(Instant(a.Due!.Value, a.Time), a.Text, a.AgentIds.FirstOrDefault(), a.Time is not null, a.Lead),
                     actor, cancellationToken);
                 return (SearchNavigation.For(a.EntityType, a.EntityId!), null);
             case NooseiProposalKind.Tag:

@@ -1,61 +1,138 @@
 @page "/kalender/neu"
 @page "/kalender/{Id}/bearbeiten"
+@using NOOSE_Website.Components.Duty.Nr
+@using NOOSE_Website.Models.Organisations
 @inject IAppointmentService AppointmentService
+@inject IAgentManagementService AgentService
+@inject IAbsenceService AbsenceService
 @inject ISnackbar Snackbar
 @inject NavigationManager Nav
 @inject IJSRuntime JS
 
 <PageTitle>@(IsEdit ? "Termin bearbeiten" : "Neuer Termin") · FIB</PageTitle>
 
+<RecordSide Links="Links" />
+<UnsavedGuard @ref="_guard" IsDirty="Dirty" />
+
 @if (_load)
 {
-    <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
+    <section class="kapitel start seite" aria-busy="true">
+        <h1 class="anker">&nbsp;</h1>
+        <BlankLines Count="4" />
+    </section>
 }
-else if (_noAccess)
+else if (_noAccess || _input is null)
 {
-    <MudAlert Severity="Severity.Warning" Variant="Variant.Outlined">
-        Diesen Termin darf nur sein Ersteller oder die Führung bearbeiten.
-        <MudButton Href="@BackHref" Variant="Variant.Text" Color="Color.Primary" Class="ml-2">Zum Termin</MudButton>
-    </MudAlert>
-}
-else if (_input is null)
-{
-    <MudAlert Severity="Severity.Warning" Variant="Variant.Outlined">
-        Termin nicht gefunden.
-    </MudAlert>
+    <section class="kapitel start seite">
+        <p class="lead" role="alert">@(_noAccess ? "Diesen Termin darf nur sein Ersteller oder die Führung bearbeiten." : "Termin nicht gefunden.")</p>
+        <p class="weiter"><a href="@(_noAccess ? BackHref : CalendarPlan.Address)">@(_noAccess ? "Zum Termin" : "Zum Kalender")</a></p>
+    </section>
 }
 else
 {
-    <PageHeader Compact="true" BackTooltip="false" BackHref="@BackHref" Icon="@(IsEdit ? Icons.Material.Filled.Edit : Icons.Material.Filled.EventNote)"
-                Title="@(IsEdit ? "Termin bearbeiten" : "Neuen Termin anlegen")" ShowHelp="false" />
+    var input = _input;
+    <SectionPage Key="bearbeiten" Name="@(IsEdit ? "Bearbeiten" : "Neuer Termin")" Heading="@Question" Scene="Picture">
+        <ChoiceChips Label="Schritt" Choices="@(IsEdit ? EditSteps : NewSteps)" Value="@_step.ToString()" ValueChanged="v => _step = int.Parse(v)" />
 
-    <MudForm @ref="_form">
-        <AppointmentForm DraftScope="@DraftScope" Input="_input" ShowAssignment="@(!IsEdit)" @bind-AgentIds="_agentIds" @key="_loadedId" />
-    </MudForm>
-    @if (IsEdit)
-    {
-        <MudText Typo="Typo.caption" Class="mud-text-secondary mt-2">
-            Hinweis: Teilnehmer werden im Termin unter „Teilnehmer" verwaltet.
-        </MudText>
-    }
+        @* keeps drafts alive *@
+        <div hidden="@(_step != 1)">
+            <FieldRow Index="0" Label="Titel" For="t-titel" Error="@_titleProblem">
+                <input class="feld" id="t-titel" autocomplete="off" maxlength="200" @bind="input.Title" @bind:event="oninput" />
+            </FieldRow>
+            <FieldRow Index="1" Error="@_startProblem">
+                <WhenFields @key="_loadedId" @bind-Start="input.Start" @bind-End="input.End" WholeDay="input.AllDay" DayChanged="ReloadAbsencesAsync" />
+            </FieldRow>
+            <SwitchRow Index="2" Label="Den ganzen Tag" Value="input.AllDay" ValueChanged="v => input.AllDay = v" />
+            <FieldRow Index="3" Label="Ort (optional)" For="t-ort">
+                <input class="feld" id="t-ort" autocomplete="off" maxlength="200" @bind="input.Location" @bind:event="oninput" />
+            </FieldRow>
+        </div>
 
-    <FormActions Busy="@_saves" Justify="Justify.FlexStart" Class="mt-4">
-        <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Save" OnClick="SaveAsync" Disabled="_saves">@(IsEdit ? "Speichern" : "Anlegen")</MudButton>
-        <MudButton Variant="Variant.Text" Href="@BackHref">Abbrechen</MudButton>
-    </FormActions>
+        <div hidden="@(_step != 2)">
+            @if (!IsEdit)
+            {
+                <FieldRow Index="4">
+                    <div class="auswahl">
+                        <ChoiceChips Label="Wer kommt? Sie bekommen eine Benachrichtigung." Multiple="true" Choices="AgentChoices" Values="_agentIds" Toggled="Toggle" />
+                    </div>
+                    @if (SelectedAbsenceNote() is { Length: > 0 } note)
+                    {
+                        <p class="lead" role="status">@note</p>
+                    }
+                </FieldRow>
+            }
+            <FieldRow Index="5">
+                <ChoiceChips Label="Wer darf ihn sehen?" Choices="Levels" Value="@input.Visibility.ToString()" ValueChanged="v => input.Visibility = Enum.Parse<AppointmentVisibilityLevel>(v)" />
+                <p class="muted">@AppointmentVisibilityLevelDisplay.Help(input.Visibility)</p>
+            </FieldRow>
+        </div>
+
+        <div hidden="@(_step != 3)">
+            <FieldRow Index="6">
+                <ChoiceChips Label="Art" Choices="Categories" Value="@input.Category.ToString()" ValueChanged="v => input.Category = Enum.Parse<AppointmentCategory>(v)" />
+            </FieldRow>
+            <FieldRow Index="7">
+                <ChoiceChips Label="Status" Choices="States" Value="@input.Status.ToString()" ValueChanged="v => input.Status = Enum.Parse<AppointmentStatus>(v)" />
+            </FieldRow>
+            <FieldRow Index="8">
+                <MentionInput Text="@(input.Description ?? string.Empty)" TextChanged="@(v => input.Description = v)"
+                              DraftKey='@DraftKeys.In(DraftScope, "description")' Label="Beschreibung (optional)" Lines="3" AutoGrow="true" MaxLines="8"
+                              MaxLength="4000" HelperText="@($"Worum geht es bei diesem Termin? {MentionInput.Hint}")" />
+            </FieldRow>
+        </div>
+
+        @if (_problem is not null)
+        {
+            <p class="lead" role="alert">@_problem</p>
+        }
+        <div class="taten">
+            @if (_step < 3)
+            {
+                <button class="@(IsEdit ? "knopf zwei" : "knopf")" type="button" @onclick="() => _step++">Weiter</button>
+            }
+            <button class="@(IsEdit || _step == 3 ? "knopf" : "leise")" type="button" disabled="@_saves" @onclick="SaveAsync">@(IsEdit ? "Speichern" : "Termin anlegen")</button>
+            <a class="leise" href="@BackHref">Abbrechen</a>
+        </div>
+        @if (IsEdit)
+        {
+            <p class="muted">Wer kommt, änderst du im Termin unter „Teilnehmer“.</p>
+        }
+    </SectionPage>
 }
 
 @code {
     [Parameter] public string? Id { get; set; }
+
+    /// <summary>The day chosen in the calendar.</summary>
+    [SupplyParameterFromQuery(Name = "tag")] public string? Day { get; set; }
+
     [CascadingParameter] private Task<AuthenticationState> AuthStateTask { get; set; } = default!;
+
+    private static readonly IReadOnlyList<(string Key, string Label)> NewSteps = [("1", "1. Wann und wo"), ("2", "2. Wer kommt"), ("3", "3. Worum es geht")];
+    private static readonly IReadOnlyList<(string Key, string Label)> EditSteps = [("1", "Wann und wo"), ("2", "Wer ihn sieht"), ("3", "Worum es geht")];
+    private static readonly IReadOnlyList<(string Key, string Label)> Categories =
+        AppointmentCategoryDisplay.All.Select(c => (c.ToString(), AppointmentCategoryDisplay.Name(c))).ToList();
+    private static readonly IReadOnlyList<(string Key, string Label)> States =
+        AppointmentStatusDisplay.All.Select(s => (s.ToString(), AppointmentStatusDisplay.Name(s))).ToList();
+    private static readonly IReadOnlyList<(string Key, string Label)> Levels =
+        AppointmentVisibilityLevelDisplay.All.Select(l => (l.ToString(), AppointmentVisibilityLevelDisplay.Name(l))).ToList();
 
     // RouteView only supplies the matched template's route values, so a stale Id survives bearbeiten -> neu
     private bool IsEdit { get; set; }
-    private string BackHref => IsEdit ? $"/kalender/{Id}" : "/kalender";
+    private string BackHref => IsEdit ? AppointmentRecord.Address(Id!) : CalendarPlan.Address;
 
-    private MudForm _form = default!;
+    private string Question => IsEdit ? "Was hat sich geändert?" : _step switch { 1 => "Was steht an?", 2 => "Wer kommt dazu?", _ => "Worum geht es?" };
+
+    private IReadOnlyList<SectionLink> Links =>
+        [new(OrgSections.List, IsEdit ? "Zum Termin" : "Zum Kalender", string.Empty, string.Empty, BackHref)];
+
+    private Scene Picture => _input is { Start: { } start } input ? DutyScenes.Day(start, !input.AllDay) : Scenes.Figure("stift");
+
     private AppointmentInput? _input;
-    private IReadOnlyCollection<string> _agentIds = new HashSet<string>();
+    private HashSet<string> _agentIds = new(StringComparer.Ordinal);
+    private List<Agent> _agents = [];
+    private IReadOnlyDictionary<string, DateOnly> _absent = new Dictionary<string, DateOnly>();
+    private DateOnly _reference = DateOnly.FromDateTime(DateTime.Now);
     private ClaimsPrincipal _user = default!;
 
     // one scope for every text field of the form; dropped once the save went through
@@ -63,12 +140,26 @@ else
     private bool _load = true;
     private bool _noAccess;
     private bool _saves;
+    private int _step = 1;
+    private string? _titleProblem;
+    private string? _startProblem;
+    private string? _problem;
     private string? _loadedId;
+    private UnsavedGuard? _guard;
+    // state at load
+    private string _start = string.Empty;
 
-    protected override async Task OnInitializedAsync()
-    {
-        _user = (await AuthStateTask).User;
-    }
+    private string Snapshot => _input is not { } i ? string.Empty
+        : string.Join('\u001f', i.Title, i.Description, i.Status, i.Category, i.Start, i.End, i.AllDay, i.Location, i.Visibility, string.Join(',', _agentIds));
+
+    private bool Dirty() => !_load && _input is not null && Snapshot != _start;
+
+    private IReadOnlyList<(string Key, string Label)> AgentChoices
+        => _agents.Select(a => (a.Id, AbsenceHint.For(_absent, a.Id, _reference) is { Length: > 0 } hint
+            ? $"{a.Codename} ({DivisionRules.RankName(a)}), {hint}"
+            : $"{a.Codename} ({DivisionRules.RankName(a)})")).ToList();
+
+    protected override async Task OnInitializedAsync() => _user = (await AuthStateTask).User;
 
     // both routes bind the same component, so Blazor reuses the instance across neu ↔ bearbeiten
     protected override async Task OnParametersSetAsync()
@@ -84,45 +175,67 @@ else
         _load = true;
         _input = null;
         _noAccess = false;
+        _step = 1;
+        (_titleProblem, _startProblem, _problem) = (null, null, null);
+        _saves = false;
+        _guard?.Arm();
+        _agentIds = new HashSet<string>(StringComparer.Ordinal);
 
         if (!IsEdit)
         {
-            _agentIds = new HashSet<string>();
-            // Prefill next full hour (local RP time)
             var now = DateTime.Now;
-            _input = new AppointmentInput
-            {
-                Start = new DateTime(now.Year, now.Month, now.Day, now.Hour, 0, 0).AddHours(1),
-            };
+            var start = new DateTime(now.Year, now.Month, now.Day, now.Hour, 0, 0).AddHours(1);
+            var today = DateOnly.FromDateTime(now);
+            var day = CalendarPlan.ReadDay(Day, today);
+            _agents = await AgentService.GetSelectableAsync();
+            _input = new AppointmentInput { Start = day == today ? start : day.ToDateTime(TimeOnly.FromDateTime(start)) };
+            await ReloadAbsencesAsync();
+            _start = Snapshot;
             _load = false;
             return;
         }
 
-        var t = await AppointmentService.GetDetailAsync(Id!, _user);
-        if (t is not null)
+        if (await AppointmentService.GetDetailAsync(Id!, _user) is { } stored)
         {
-            // Mirror the server-side creator/leadership write gate in the UI
-            if (!_user.IsLeadership() && t.CreatedById != _user.GetAgentId())
-            {
-                _noAccess = true;
-            }
-            else
-            {
-                _input = new AppointmentInput
-                {
-                    Title = t.Title,
-                    Category = t.Category,
-                    Status = t.Status,
-                    Location = t.Location,
-                    Start = UtcByLocal(t.Start),
-                    End = t.End is { } e ? UtcByLocal(e) : null,
-                    AllDay = t.AllDay,
-                    Description = t.Description,
-                    Visibility = t.Visibility,
-                };
-            }
+            // mirrors service gate
+            _noAccess = !_user.IsLeadership() && stored.CreatedById != _user.GetAgentId();
+            _input = _noAccess ? null : AppointmentRecord.InputOf(stored);
         }
+        _start = Snapshot;
         _load = false;
+    }
+
+    /// <summary>Reads the sign-offs for the start day, or for today while none is set.</summary>
+    private async Task ReloadAbsencesAsync()
+    {
+        if (IsEdit)
+        {
+            return;
+        }
+        _reference = DateOnly.FromDateTime(_input?.Start ?? DateTime.Now);
+        try
+        {
+            _absent = await AbsenceService.GetAbsentOnAsync(_reference, _user);
+        }
+        catch (Exception)
+        {
+            _absent = new Dictionary<string, DateOnly>();
+        }
+    }
+
+    private string SelectedAbsenceNote()
+        => AbsenceHint.Selected(_absent, _agents.Where(a => _agentIds.Contains(a.Id)).Select(a => (a.Id, a.Codename)), _reference);
+
+    private void Toggle((string Key, bool On) choice)
+    {
+        if (choice.On)
+        {
+            _agentIds.Add(choice.Key);
+        }
+        else
+        {
+            _agentIds.Remove(choice.Key);
+        }
     }
 
     private async Task SaveAsync()
@@ -131,9 +244,13 @@ else
         {
             return;
         }
-        await _form.ValidateAsync();
-        if (!_form.IsValid)
+        _problem = null;
+        _titleProblem = string.IsNullOrWhiteSpace(_input.Title) ? "Ohne Titel geht es nicht." : null;
+        _startProblem = _input.Start is null ? "Wann fängt er an?"
+            : _input.End is { } end && end < _input.Start ? "Das Ende liegt vor dem Beginn." : null;
+        if (_titleProblem is not null || _startProblem is not null)
         {
+            _step = 1;
             return;
         }
 
@@ -145,23 +262,23 @@ else
                 await AppointmentService.RefreshAsync(Id!, _input, _user);
                 await TextDraft.DiscardScopeAsync(JS, _user.GetAgentId(), DraftScope);
                 Snackbar.Add("Änderungen gespeichert.", Severity.Success);
-                Nav.NavigateTo($"/kalender/{Id}");
+                _guard?.Release();
+                Nav.NavigateTo(AppointmentRecord.Address(Id!));
+                return;
             }
-            else
-            {
-                var appointment = await AppointmentService.CreateAsync(_input, _agentIds.ToList(), _user);
-                await TextDraft.DiscardScopeAsync(JS, _user.GetAgentId(), DraftScope);
-                Snackbar.Add($"Termin {appointment.CaseNumber} angelegt.", Severity.Success);
-                Nav.NavigateTo($"/kalender/{appointment.Id}");
-            }
+            var appointment = await AppointmentService.CreateAsync(_input, _agentIds.ToList(), _user);
+            await TextDraft.DiscardScopeAsync(JS, _user.GetAgentId(), DraftScope);
+            Snackbar.Add($"Termin {appointment.CaseNumber} angelegt.", Severity.Success);
+            _guard?.Release();
+            Nav.NavigateTo(AppointmentRecord.Address(appointment.Id));
         }
         catch (Exception ex)
         {
-            Snackbar.Add(ex.Message, Severity.Error);
+            _problem = ex.Message;
+        }
+        finally
+        {
             _saves = false;
         }
     }
-
-    private static DateTime UtcByLocal(DateTime utc)
-        => DateTime.SpecifyKind(utc, DateTimeKind.Utc).ToLocalTime();
 }

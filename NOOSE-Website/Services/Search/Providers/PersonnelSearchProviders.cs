@@ -175,7 +175,7 @@ public sealed class InformantMeetingSearchProvider(IDbContextFactory<AppDbContex
             where (m.Content != null && m.Content.Contains(s)) || (m.Location != null && m.Location.Contains(s))
             join i in db.Informants on m.InformantId equals i.Id
             orderby m.MeetingDate descending
-            select new { m.Id, m.InformantId, m.Content, m.MeetingDate, i.RealName, i.CaseNumber })
+            select new { m.Id, m.InformantId, m.Content, m.MeetingDate, m.HasTime, i.RealName, i.CaseNumber })
             .Take(SearchEntryGate.Take(query))
             .ToListAsync(cancellationToken);
         rows = await SearchEntryGate.KeepAsync(db, query, nameof(Informant), rows, m => m.InformantId, cancellationToken);
@@ -185,6 +185,7 @@ public sealed class InformantMeetingSearchProvider(IDbContextFactory<AppDbContex
                 m.CaseNumber, nameof(Informant))
             {
                 Timestamp = m.MeetingDate,
+                WholeDay = m.HasTime != true,
             })
             .ToList();
     }
@@ -408,7 +409,8 @@ public sealed class AbsenceSearchProvider(IDbContextFactory<AppDbContext> dbFact
                 AbsenceVisibility.MayReadPrivateFields(granted, a.AgentId == meId) ? a.Reason ?? string.Empty : string.Empty,
                 string.Empty)
             {
-                Href = granted == AbsenceViewScope.All ? "/abmeldungen?tab=uebersicht" : "/abmeldungen?tab=meine",
+                Href = granted == AbsenceViewScope.All ? "/abmeldungen?tab=uebersicht"
+                    : a.AgentId == meId ? "/abmeldungen?tab=meine" : "/abmeldungen",
             })
             .ToList();
     }

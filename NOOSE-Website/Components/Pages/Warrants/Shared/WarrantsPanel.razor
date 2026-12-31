@@ -1,34 +1,29 @@
 @* Warrants concerning one person or filed under one case; internal sections only. *@
 @inject IWarrantService WarrantService
 
-<MudStack Spacing="3">
-    <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2" Class="noose-kopf-umbruch">
-        <MudText Typo="Typo.body2" Class="mud-text-secondary">
-            Durchsuchungs-, Beschlagnahme- und Festnahmeanordnungen. Die Führung unterzeichnet; erst dann gilt das Papier.
-        </MudText>
-        <MudSpacer />
-        @if (_mayRequest)
-        {
-            <MudButton Href="@RequestHref" Variant="Variant.Filled" Color="Color.Primary"
-                       StartIcon="@Icons.Material.Filled.Add">Anordnung beantragen</MudButton>
-        }
-    </MudStack>
-
+<SectionPage Key="@Section.Slug" Name="@Section.Name" Heading="@Section.Question" Notices="Notices" Scene="@Scenes.Figure("unterschrift")">
     @if (_load)
     {
-        <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
-    }
-    else if (_rows.Count == 0)
-    {
-        <EmptyState Icon="@Icons.Material.Filled.Approval" Title="Keine Anordnungen" />
+        <BlankLines Count="3" />
     }
     else
     {
-        <WarrantTable Rows="_rows" ShowPerson="@(PersonId is null)" />
+        <EntryList Items="Entries" Empty="Keine Anordnungen." />
     }
-</MudStack>
+    @if (_mayRequest)
+    {
+        <div class="taten"><a class="knopf" href="@RequestHref">Anordnung beantragen</a></div>
+    }
+    <p class="fuss">Die Führung unterzeichnet; erst dann gilt das Papier.</p>
+</SectionPage>
 
 @code {
+    /// <summary>The section of the record page this panel fills.</summary>
+    [Parameter, EditorRequired] public SectionLink Section { get; set; } = default!;
+
+    /// <summary>Sentences about the record, above the section.</summary>
+    [Parameter] public RenderFragment? Notices { get; set; }
+
     [Parameter] public string? PersonId { get; set; }
     [Parameter] public string? CaseId { get; set; }
     [Parameter, EditorRequired] public ClaimsPrincipal User { get; set; } = default!;
@@ -41,6 +36,8 @@
     private string RequestHref => PersonId is not null
         ? $"/anordnungen/neu?person={Uri.EscapeDataString(PersonId)}"
         : $"/anordnungen/neu?vorgang={Uri.EscapeDataString(CaseId ?? string.Empty)}";
+
+    private List<EntryView> Entries => PersonEntries.WarrantLines(_rows, PersonId is null);
 
     protected override async Task OnParametersSetAsync()
     {

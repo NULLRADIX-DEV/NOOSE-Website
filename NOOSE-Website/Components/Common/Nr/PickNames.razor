@@ -1,0 +1,76 @@
+<div>
+    @if (Picked.Count < Max && !Disabled)
+    {
+        <MudAutocomplete @ref="_field" @key="_round" T="NameChoice" InputId="@Id" ValueChanged="AddAsync" SearchFunc="FindAsync"
+                         ToStringFunc="@(c => c?.Name ?? string.Empty)" Placeholder="@Placeholder" Variant="Variant.Outlined"
+                         CoerceText="false" CoerceValue="false" ResetValueOnEmptyText="true" MinCharacters="0" MaxItems="null" form="kein">
+            <ItemTemplate Context="choice">
+                <span class="namenzeile"><span>@choice.Name</span><small>@choice.Note</small></span>
+            </ItemTemplate>
+            <NoItemsTemplate><p class="namenzeile leer">So heißt niemand, den du nennen kannst.</p></NoItemsTemplate>
+        </MudAutocomplete>
+    }
+    @if (Picked.Count > 0)
+    {
+        <ul class="gewaehlte" aria-label="Gewählt">
+            @foreach (var key in Picked)
+            {
+                var name = Choices.FirstOrDefault(c => c.Key == key)?.Name ?? "Nicht mehr vorhanden";
+                <li @key="key"><button type="button" disabled="@Disabled" aria-label="@($"{name} entfernen")" @onclick="() => RemoveAsync(key)">@name</button></li>
+            }
+        </ul>
+    }
+</div>
+
+@code {
+    /// <summary>Id of the field, for its label.</summary>
+    [Parameter, EditorRequired] public string Id { get; set; } = string.Empty;
+
+    [Parameter, EditorRequired] public IReadOnlyList<NameChoice> Choices { get; set; } = [];
+
+    /// <summary>The picked keys, edited in place.</summary>
+    [Parameter, EditorRequired] public List<string> Picked { get; set; } = [];
+
+    [Parameter] public string Placeholder { get; set; } = "Name eintippen";
+
+    /// <summary>At this many the field goes away.</summary>
+    [Parameter] public int Max { get; set; } = int.MaxValue;
+
+    [Parameter] public bool Disabled { get; set; }
+
+    [Parameter] public EventCallback Changed { get; set; }
+
+    private MudAutocomplete<NameChoice>? _field;
+
+    private int _round;
+    private bool _again;
+
+    private Task<IEnumerable<NameChoice>> FindAsync(string? text, CancellationToken token)
+        => Task.FromResult(Choices.Where(c => !Picked.Contains(c.Key) && c.Fits(text)));
+
+    private async Task AddAsync(NameChoice? choice)
+    {
+        if (choice is null || Picked.Contains(choice.Key) || Picked.Count >= Max)
+        {
+            return;
+        }
+        Picked.Add(choice.Key);
+        (_round, _again) = (_round + 1, true);
+        await Changed.InvokeAsync();
+    }
+
+    private Task RemoveAsync(string key)
+    {
+        Picked.Remove(key);
+        return Changed.InvokeAsync();
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (_again && _field is not null)
+        {
+            _again = false;
+            await _field.FocusAsync();
+        }
+    }
+}

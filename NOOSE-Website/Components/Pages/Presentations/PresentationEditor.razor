@@ -1,6 +1,9 @@
 @page "/praesentationen/neu"
 @page "/praesentationen/{Id}/bearbeiten"
 @attribute [Authorize(Policy = Policies.InternalAgent)]
+@using NOOSE_Website.Models.Analysis
+@using NOOSE_Website.Components.Duty.Nr
+@using NOOSE_Website.Models.Organisations
 @inject IPresentationService Presentations
 @inject NOOSE_Website.Services.Import.ISlidesImportService SlidesImport
 @inject ITextImageStorageService ImageStorage
@@ -10,231 +13,166 @@
 
 <PageTitle>@(IsNew ? "Neue Präsentation" : _view?.Presentation.Title ?? "Präsentation") · FIB</PageTitle>
 
+<RecordSide Links="Links" Active="@Active.Slug" />
+
 @if (_loading)
 {
-    <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
+    <section class="kapitel start seite" aria-busy="true">
+        <h1 class="anker">&nbsp;</h1>
+        <BlankLines Count="4" />
+    </section>
 }
 else if (IsNew)
 {
-    <PageHeader Icon="@Icons.Material.Filled.CoPresent" Title="Neue Präsentation" BackHref="/praesentationen" BackText="Zur Übersicht" />
-    @if (!_mayCreate)
-    {
-        <MudAlert Severity="Severity.Warning" Variant="Variant.Outlined">Präsentationen anlegen dürfen interne Agenten mit Schreibrecht.</MudAlert>
-    }
-    else
-    {
-        <MudPaper Class="pa-4" Elevation="1">
-            <PresentationSettingsForm Input="_input" User="_user" />
-            <FormActions Busy="@_busy" Spacing="3" Class="mt-4">
-                <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="SaveSettingsAsync" Disabled="_busy"
-                           StartIcon="@Icons.Material.Filled.Add">Anlegen und Folien bearbeiten</MudButton>
-            </FormActions>
-        </MudPaper>
-    }
+    <SectionPage Key="neu" Name="Neue Präsentation" Heading="Was willst du vorführen?" Scene="@Scenes.Figure("stift")">
+        @if (!_mayCreate)
+        {
+            <p class="lead" role="alert">Präsentationen anlegen dürfen interne Agenten mit Schreibrecht.</p>
+        }
+        else
+        {
+            <PresentationSettingsForm @key="@("neu")" Input="_input" User="_user" />
+            @if (_problem is not null)
+            {
+                <p class="lead" role="alert">@_problem</p>
+            }
+            <div class="taten">
+                <button class="knopf" type="button" disabled="@_busy" @onclick="SaveSettingsAsync">Anlegen, dann Folien</button>
+                <a class="leise" href="@PresentationRules.Address">Abbrechen</a>
+            </div>
+        }
+    </SectionPage>
 }
 else if (_view is null)
 {
-    <MudAlert Severity="Severity.Warning" Variant="Variant.Outlined">
-        Diese Präsentation existiert nicht (mehr), oder du darfst sie nicht bearbeiten.
-    </MudAlert>
+    <section class="kapitel start seite">
+        <p class="lead" role="alert">Diese Präsentation gibt es nicht mehr, oder du darfst sie nicht bearbeiten.</p>
+        <p class="weiter"><a href="@PresentationRules.Address">Alle Präsentationen</a></p>
+    </section>
 }
 else
 {
-    <PageHeader Icon="@Icons.Material.Filled.CoPresent" Title="@_view.Presentation.Title"
-                Subtitle="@($"Bearbeiten · {_view.AccessLabel}")" BackHref="@($"/praesentationen/{Id}")" BackText="Zur Ansicht">
-        <Actions>
-            <MudButton Href="@($"/praesentationen/{Id}/live")" Variant="Variant.Filled" Color="Color.Error"
-                       StartIcon="@Icons.Material.Filled.PlayArrow" Disabled="@(_slides.Count == 0)">Vorführen</MudButton>
-        </Actions>
-    </PageHeader>
-
-    <MudExpansionPanels Class="mb-4" Elevation="1">
-        <MudExpansionPanel Text="Titel und Sichtbarkeit">
+    var slides = Active.Slug == OrgSections.Overview;
+    if (slides)
+    {
+        <WideClaim />
+    }
+    else if (Active.Slug == PresentationRules.Settings)
+    {
+        <SectionPage Key="@Active.Slug" Name="@Active.Name" Heading="@Active.Question" Scene="@Cover">
             <PresentationSettingsForm @key="Id" Input="_input" User="_user" />
-            <MudStack Row="true" Justify="Justify.FlexEnd" Class="mt-4">
-                <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="SaveSettingsAsync" Disabled="_busy">Speichern</MudButton>
-            </MudStack>
-        </MudExpansionPanel>
-        @if (_view.Files.Count > 0)
+            @if (_problem is not null)
+            {
+                <p class="lead" role="alert">@_problem</p>
+            }
+            <div class="taten">
+                <button class="knopf" type="button" disabled="@_busy" @onclick="SaveSettingsAsync">Speichern</button>
+            </div>
+        </SectionPage>
+    }
+    else
+    {
+        <SectionPage Key="@Active.Slug" Name="@Active.Name" Heading="@Active.Question" Scene="@Cover">
+            <EntryList Items="_view.Files.Select(PresentationRules.Import).ToList()" Tools="FileTools" />
+            <p class="muted">Aktualisieren holt die neue Fassung, Platz und Notizen jeder Folie bleiben.</p>
+        </SectionPage>
+    }
+
+    @* keeps typed text *@
+    <div class="ganzseite folienwerk" hidden="@(!slides)">
+        <PageBar Title="@_view.Presentation.Title">
+            <MoreMenu Down="true" Title="Folie hinzufügen">
+                @foreach (var look in PresentationDisplay.EditableLayouts)
+                {
+                    <button type="button" disabled="@_busy" @onclick="() => AddSlideAsync(look)">@PresentationDisplay.Name(look)</button>
+                }
+                <button type="button" disabled="@_busy" @onclick="ImportSlidesAsync">Aus Google Slides einfügen</button>
+            </MoreMenu>
+            @if (_slides.Count > 0)
+            {
+                <a class="knopf" href="@PresentationRules.LiveAddress(Id!)">Vorführen</a>
+            }
+        </PageBar>
+
+        @if (_selected is null)
         {
-            <MudExpansionPanel Text="@($"Google-Importe ({_view.Files.Count})")">
-                <MudSimpleTable Dense="true" Hover="true" Elevation="0">
-                    <thead>
-                        <tr><th>Präsentation</th><th class="noose-mobil-aus">Seiten</th><th>Folien</th><th class="noose-mobil-aus">Quelle</th><th class="noose-mobil-aus">Importiert</th><th></th></tr>
-                    </thead>
-                    <tbody>
-                        @foreach (var file in _view.Files)
-                        {
-                            <tr>
-                                <td>@file.Title</td>
-                                <td class="noose-mobil-aus">@file.PageCount</td>
-                                <td>@file.SlideCount</td>
-                                <td class="noose-mobil-aus">@(file.SourceKind switch { ImportSourceKind.Link => "Freigabe-Link", ImportSourceKind.Drive => "Google-Anmeldung", _ => "Datei" })</td>
-                                <td class="noose-mobil-aus">@file.ImportedAt.ToLocalTime().ToString("dd.MM.yyyy HH:mm") · @file.ImportedByCodename</td>
-                                <td style="text-align:right; white-space:nowrap;">
-                                    <MudTooltip Text="Aktualisieren">
-                                        <MudIconButton Icon="@Icons.Material.Filled.Sync" Size="Size.Small" Disabled="_busy"
-                                                       OnClick="@(() => RefreshImportAsync(file))" />
-                                    </MudTooltip>
-                                    <MudTooltip Text="Mit allen Folien entfernen">
-                                        <MudIconButton Icon="@Icons.Material.Filled.Delete" Size="Size.Small" Color="Color.Error" Disabled="_busy"
-                                                       OnClick="@(() => RemoveImportAsync(file))" />
-                                    </MudTooltip>
-                                </td>
-                            </tr>
-                        }
-                    </tbody>
-                </MudSimpleTable>
-            </MudExpansionPanel>
+            <p class="lead muted">Noch keine Folie. Füge oben die erste hinzu.</p>
         }
-    </MudExpansionPanels>
+        else
+        {
+            var index = _slides.FindIndex(s => s.Id == _selected.Id);
+            <div class="werkbank">
+                <SlideStrip Slides="_slides" Current="index" OnPick="i => SelectAsync(_slides[i])" OnMove="m => MoveAsync(_slides[m.From].Id, m.To)" />
 
-    <MudGrid>
-        <MudItem xs="12" md="3">
-            <MudPaper Class="pa-2" Elevation="1">
-                <MudMenu Label="Folie hinzufügen" StartIcon="@Icons.Material.Filled.Add" Variant="Variant.Outlined"
-                         Color="Color.Primary" FullWidth="true" Class="mb-2" Disabled="_busy">
-                    @foreach (var layout in PresentationDisplay.EditableLayouts)
+                <section class="vorn-folie" aria-label="Folie" data-einfuegen-zone="1">
+                    <div class="praesentation-buehne"><SlideView Slide="Preview" Number="@(index + 1)" Total="_slides.Count" Chapter="@PreviewChapter(index)" Living="true" /></div>
+                    <div class="blaettern">
+                        <span role="status">Folie @(index + 1) von @_slides.Count</span>
+                        <button class="leise" type="button" title="Alt und Pfeil hoch" disabled="@(_busy || index <= 0)" @onclick="() => MoveAsync(_selected.Id, index - 1)">Nach vorne</button>
+                        <button class="leise" type="button" title="Alt und Pfeil runter" disabled="@(_busy || index >= _slides.Count - 1)" @onclick="() => MoveAsync(_selected.Id, index + 1)">Nach hinten</button>
+                        <button class="leise" type="button" disabled="@_busy" @onclick="DuplicateAsync">Duplizieren</button>
+                        <button class="leise" type="button" disabled="@_busy" @onclick="DeleteSlideAsync">Löschen</button>
+                    </div>
+                    @if (_selected.Layout != SlideLayout.PdfPage && PresentationDisplay.HasImage(_slideInput.Layout))
                     {
-                        <MudMenuItem Icon="@PresentationDisplay.Icon(layout)" OnClick="@(() => AddSlideAsync(layout))">
-                            @PresentationDisplay.Name(layout)
-                        </MudMenuItem>
-                    }
-                    <MudDivider />
-                    <MudMenuItem Icon="@Icons.Material.Filled.CloudDownload" OnClick="ImportSlidesAsync">Aus Google Slides einfügen</MudMenuItem>
-                </MudMenu>
-                <div class="praesentation-leiste">
-                    @for (var i = 0; i < _slides.Count; i++)
-                    {
-                        var slide = _slides[i];
-                        var selected = slide.Id == _selected?.Id;
-                        <div class="@($"praesentation-leiste-eintrag{(selected ? " ausgewaehlt" : "")}")" @onclick="@(() => SelectAsync(slide))">
-                            <SlideView Slide="slide" Number="@(i + 1)" />
+                        <div class="taten">
+                            <MudFileUpload T="IBrowserFile" Accept=".png,.jpg,.jpeg,.webp,.gif" FilesChanged="UploadImageAsync">
+                                <CustomContent>
+                                    <button type="button" class="knopf zwei" disabled="@_busy" @onclick="context.OpenFilePickerAsync">@(_selected.ImageId is null ? "Bild wählen" : "Bild ersetzen")</button>
+                                </CustomContent>
+                                <SelectedTemplate />
+                            </MudFileUpload>
+                            <PasteImageButton OnPasted="@(p => UploadImageAsync(p.ToBrowserFile()))" MaxBytes="ImageStorage.MaxBytes"
+                                              IsAllowedType="ImageStorage.IsAllowedType" Disabled="_busy" NeedsClick="true" />
+                            @if (_selected.ImageId is not null)
+                            {
+                                <button type="button" class="leise" disabled="@_busy" @onclick="RemoveImageAsync">Bild entfernen</button>
+                            }
+                            <span class="muted">JPG, PNG, WebP oder GIF bis @(ImageStorage.MaxBytes / 1024 / 1024) MB</span>
                         </div>
                     }
-                </div>
-            </MudPaper>
-        </MudItem>
+                </section>
 
-        <MudItem xs="12" md="9">
-            @if (_selected is null)
-            {
-                <MudAlert Severity="Severity.Info" Variant="Variant.Outlined">Noch keine Folie. Lege links eine an.</MudAlert>
-            }
-            else
-            {
-                var index = _slides.FindIndex(s => s.Id == _selected.Id);
-                <MudPaper Class="pa-4" Elevation="1">
-                    <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="1" Class="mb-3 flex-wrap">
-                        <MudText Typo="Typo.subtitle1"><b>Folie @(index + 1) von @_slides.Count</b></MudText>
-                        <MudSpacer />
-                        @* four tool buttons: below 600px they move into a ⋮ menu beside Speichern *@
-                        <div class="d-contents noose-mobil-aus">
-                            <MudTooltip Text="Nach vorne">
-                                <MudIconButton Icon="@Icons.Material.Filled.ArrowUpward" Size="Size.Small"
-                                               Disabled="@(_busy || index <= 0)" OnClick="@(() => MoveAsync(index - 1))" />
-                            </MudTooltip>
-                            <MudTooltip Text="Nach hinten">
-                                <MudIconButton Icon="@Icons.Material.Filled.ArrowDownward" Size="Size.Small"
-                                               Disabled="@(_busy || index >= _slides.Count - 1)" OnClick="@(() => MoveAsync(index + 1))" />
-                            </MudTooltip>
-                            <MudTooltip Text="Duplizieren">
-                                <MudIconButton Icon="@Icons.Material.Filled.ContentCopy" Size="Size.Small" Disabled="_busy" OnClick="DuplicateAsync" />
-                            </MudTooltip>
-                            <MudTooltip Text="Folie löschen">
-                                <MudIconButton Icon="@Icons.Material.Filled.Delete" Size="Size.Small" Color="Color.Error"
-                                               Disabled="_busy" OnClick="DeleteSlideAsync" />
-                            </MudTooltip>
-                        </div>
-                        <HeaderMenu PhoneOnly="true">
-                            <MudMenuItem Icon="@Icons.Material.Filled.ArrowUpward" Disabled="@(_busy || index <= 0)"
-                                         OnClick="@(() => MoveAsync(index - 1))">Nach vorne</MudMenuItem>
-                            <MudMenuItem Icon="@Icons.Material.Filled.ArrowDownward" Disabled="@(_busy || index >= _slides.Count - 1)"
-                                         OnClick="@(() => MoveAsync(index + 1))">Nach hinten</MudMenuItem>
-                            <MudMenuItem Icon="@Icons.Material.Filled.ContentCopy" Disabled="_busy" OnClick="DuplicateAsync">Duplizieren</MudMenuItem>
-                            <MudDivider />
-                            <MudMenuItem Icon="@Icons.Material.Filled.Delete" IconColor="Color.Error" Disabled="_busy"
-                                         OnClick="DeleteSlideAsync">Folie löschen</MudMenuItem>
-                        </HeaderMenu>
-                        <MudButton Variant="Variant.Filled" Color="Color.Primary" Size="Size.Small" Class="ml-2"
-                                   StartIcon="@Icons.Material.Filled.Save" Disabled="_busy" OnClick="@(() => SaveSlideAsync(false))">
-                            Speichern
-                        </MudButton>
-                    </MudStack>
-
-                    <MudGrid>
-                        <MudItem xs="12" lg="7">
-                            @if (_selected.Layout == SlideLayout.PdfPage)
+                <section class="felder" aria-label="Inhalt der Folie">
+                    @if (_selected.Layout == SlideLayout.PdfPage)
+                    {
+                        <p class="muted">Diese Folie kommt aus Google Slides. Ihren Inhalt änderst du dort, hier nur die Notizen.</p>
+                    }
+                    else
+                    {
+                        <label class="zeig" for="f-art">Aufbau</label>
+                        <select class="feld" id="f-art" @bind:get="_slideInput.Layout" @bind:set="ChangeLayoutAsync">
+                            @foreach (var look in PresentationDisplay.EditableLayouts)
                             {
-                                <MudAlert Severity="Severity.Info" Variant="Variant.Outlined" Class="mb-3">
-                                    Diese Folie stammt aus Google Slides. Ihren Inhalt änderst du dort und aktualisierst den Import;
-                                    hier pflegst du nur die Notizen.
-                                </MudAlert>
+                                <option value="@look">@PresentationDisplay.Name(look)</option>
                             }
-                            else
-                            {
-                                <MudSelect T="SlideLayout" Value="_slideInput.Layout" ValueChanged="ChangeLayoutAsync"
-                                           Label="Layout" Variant="Variant.Outlined" Class="mb-3">
-                                    @foreach (var layout in PresentationDisplay.EditableLayouts)
-                                    {
-                                        <MudSelectItem T="SlideLayout" Value="layout">@PresentationDisplay.Name(layout)</MudSelectItem>
-                                    }
-                                </MudSelect>
-                                <MudTextField @bind-Value="_slideInput.Title" Label="@(_slideInput.Layout == SlideLayout.Image ? "Bildunterschrift" : "Titel")"
-                                              Variant="Variant.Outlined" MaxLength="300" Immediate="true" Class="mb-3" />
-                                @if (PresentationDisplay.HasText(_slideInput.Layout))
-                                {
-                                    <MudText Typo="Typo.subtitle2" Class="mb-1">
-                                        @(_slideInput.Layout is SlideLayout.Title or SlideLayout.Section ? "Untertitel" : "Text")
-                                    </MudText>
-                                    <RichTextEditor @key="@($"{_selected.Id}:{_editorRevision}")" @ref="_editor" Value="@_bodySeed" MinHeight="220px"
-                                                    DraftKey='@($"folie:{_selected.Id}:text")' />
-                                }
-                            }
-                            <TextDraft @key="@($"{_selected.Id}:notizen")" @ref="_notesDraft" DraftKey='@($"folie:{_selected.Id}:notizen")'
-                                       OnRestore="@(t => _slideInput.Notes = t)">
-                                <MudTextField @bind-Value="_slideInput.Notes" Label="Sprechernotizen" Lines="3" Variant="Variant.Outlined"
-                                              Immediate="true" Class="mt-3"
-                                              HelperText="Siehst nur du beim Vortrag, nicht die Zuschauer." />
-                            </TextDraft>
-                        </MudItem>
-                        <MudItem xs="12" lg="5" data-einfuegen-zone="1">
-                            <MudText Typo="Typo.caption" Class="mud-text-secondary">Vorschau (Text nach dem Speichern)</MudText>
-                            <SlideView Slide="Preview" />
-                            @if (_selected.Layout != SlideLayout.PdfPage && PresentationDisplay.HasImage(_slideInput.Layout))
-                            {
-                                <MudStack Row="true" Spacing="2" Class="mt-2 flex-wrap">
-                                    <PasteImageButton OnPasted="@(p => UploadImageAsync(p.ToBrowserFile()))" MaxBytes="ImageStorage.MaxBytes"
-                                                      IsAllowedType="ImageStorage.IsAllowedType" Disabled="_busy" Size="Size.Small" NeedsClick="true" />
-                                    <MudFileUpload T="IBrowserFile" Accept=".png,.jpg,.jpeg,.webp,.gif" FilesChanged="UploadImageAsync">
-                                        <CustomContent>
-                                            <MudButton Variant="Variant.Outlined" Size="Size.Small" Disabled="_busy"
-                                                       StartIcon="@Icons.Material.Filled.Image" OnClick="@context.OpenFilePickerAsync">
-                                                @(_selected.ImageId is null ? "Bild wählen" : "Bild ersetzen")
-                                            </MudButton>
-                                        </CustomContent>
-                                        <SelectedTemplate />
-                                    </MudFileUpload>
-                                    @if (_selected.ImageId is not null)
-                                    {
-                                        <MudButton Variant="Variant.Text" Size="Size.Small" Color="Color.Error" Disabled="_busy"
-                                                   StartIcon="@Icons.Material.Filled.HideImage" OnClick="RemoveImageAsync">Bild entfernen</MudButton>
-                                    }
-                                </MudStack>
-                                <MudText Typo="Typo.caption" Class="mud-text-secondary">
-                                    JPG, PNG, WebP oder GIF bis @(ImageStorage.MaxBytes / 1024 / 1024) MB.
-                                </MudText>
-                            }
-                        </MudItem>
-                    </MudGrid>
-                </MudPaper>
-            }
-        </MudItem>
-    </MudGrid>
+                        </select>
+                        <label class="zeig" for="f-titel">@PresentationDisplay.Fields(_slideInput.Layout).Title</label>
+                        <input class="feld" id="f-titel" autocomplete="off" maxlength="300" @bind="_slideInput.Title" @bind:event="oninput" />
+                        @if (PresentationDisplay.HasText(_slideInput.Layout))
+                        {
+                            <p class="zeig">@PresentationDisplay.Fields(_slideInput.Layout).Text</p>
+                            <RichTextEditor @key="@($"{_selected.Id}:{_editorRevision}")" @ref="_editor" Value="@_bodySeed" MinHeight="120px"
+                                            DraftKey='@($"folie:{_selected.Id}:text")' />
+                        }
+                    }
+                    <TextDraft @key="@($"{_selected.Id}:notizen")" @ref="_notesDraft" DraftKey='@($"folie:{_selected.Id}:notizen")'
+                               OnRestore="@(t => _slideInput.Notes = t)">
+                        <label class="zeig" for="f-notiz">Notizen, nur für dich</label>
+                        <textarea class="feld" id="f-notiz" rows="3" @bind="_slideInput.Notes" @bind:event="oninput"></textarea>
+                    </TextDraft>
+                    <div class="taten">
+                        <button class="knopf zwei" type="button" disabled="@_busy" @onclick="() => SaveSlideAsync(false)">Folie speichern</button>
+                    </div>
+                </section>
+            </div>
+        }
+    </div>
 }
 
 @code {
     [Parameter] public string? Id { get; set; }
+    [SupplyParameterFromQuery(Name = "tab")] public string? Tab { get; set; }
     [CascadingParameter] private Task<AuthenticationState> AuthStateTask { get; set; } = default!;
 
     private ClaimsPrincipal _user = new();
@@ -251,13 +189,34 @@ else
     private RichTextEditor? _editor;
     private int _editorRevision;
     private TextDraft? _notesDraft;
+    private string? _problem;
 
     private bool IsNew => string.IsNullOrEmpty(Id);
+
+    private IReadOnlyList<SectionLink> Links => !IsNew && _view is { } view
+        ? PresentationRules.EditSections(Id!, view.Files.Count)
+        : [new(OrgSections.List, "Alle Präsentationen", string.Empty, string.Empty, PresentationRules.Address)];
+
+    private SectionLink Active => !IsNew && _view is not null ? PresentationRules.Find(Links, Tab) : Links[0];
+
+    private Scene Cover => DutyScenes.Cover(_slides.Count == 0 ? null : PresentationRules.CoverOf(_slides[0]), _view!.Presentation.Title, null,
+        PresentationRules.AddressOf(Id!));
+
+    private RenderFragment<int> FileTools => index => __builder =>
+    {
+        var file = _view!.Files[index];
+        <MoreMenu Down="true" Title="Ändern" Label="@($"Import {file.Title} ändern")">
+            <button type="button" disabled="@_busy" @onclick="() => RefreshImportAsync(file)">Aktualisieren</button>
+            <hr />
+            <button type="button" disabled="@_busy" @onclick="() => RemoveImportAsync(file)">Mit allen Folien entfernen</button>
+        </MoreMenu>
+    };
 
     private PresentationSlide? Preview => _selected is null
         ? null
         : new PresentationSlide
         {
+            Id = _selected.Id,
             Layout = _selected.Layout == SlideLayout.PdfPage ? SlideLayout.PdfPage : _slideInput.Layout,
             Title = _slideInput.Title,
             BodyHtml = _bodySeed,
@@ -266,6 +225,10 @@ else
             PdfFile = _selected.PdfFile,
             PageNumber = _selected.PageNumber,
         };
+
+    private int? PreviewChapter(int index) => _slideInput.Layout != SlideLayout.Section
+        ? null
+        : _slides.Take(index).Count(s => s.Layout == SlideLayout.Section) + 1;
 
     protected override async Task OnParametersSetAsync()
     {
@@ -277,6 +240,7 @@ else
         }
         _loadedId = key;
         _loading = true;
+        _problem = null;
         _user = (await AuthStateTask).User;
         _mayCreate = _user.MayWrite() && _user.IsInternalAgent();
         if (IsNew)
@@ -334,12 +298,13 @@ else
     private async Task SaveSettingsAsync()
     {
         _busy = true;
+        _problem = null;
         try
         {
             if (IsNew)
             {
                 var created = await Presentations.CreateAsync(_input, _user);
-                Nav.NavigateTo($"/praesentationen/{created.Id}/bearbeiten");
+                Nav.NavigateTo($"{PresentationRules.AddressOf(created.Id)}/bearbeiten");
                 return;
             }
             await Presentations.UpdateAsync(Id!, _input, _user);
@@ -352,7 +317,7 @@ else
         }
         catch (Exception ex) when (ex is InvalidOperationException or UnauthorizedAccessException)
         {
-            Snackbar.Add(ex.Message, Severity.Error);
+            _problem = ex.Message;
         }
         finally
         {
@@ -437,11 +402,11 @@ else
             return slide.Id;
         });
 
-    private Task MoveAsync(int newIndex)
+    private Task MoveAsync(string slideId, int newIndex)
         => RunAsync(async () =>
         {
-            await Presentations.MoveSlideAsync(_selected!.Id, newIndex, _user);
-            return _selected.Id;
+            await Presentations.MoveSlideAsync(slideId, newIndex, _user);
+            return slideId;
         });
 
     private Task DuplicateAsync()
@@ -497,8 +462,8 @@ else
             if (await SlidesImportDialog.ShowRefreshAsync(DialogService, _user, file) is { } changed)
             {
                 Snackbar.Add(
-                    $"Aktualisiert: {changed.Pages} Seiten" + (changed.Added > 0 ? $", {changed.Added} neue Folien" : "")
-                        + (changed.Removed > 0 ? $", {changed.Removed} Folien entfernt" : "") + ".",
+                    $"Aktualisiert: {NumberWords.Counted(changed.Pages, "Seite", "Seiten")}" + (changed.Added > 0 ? $", {NumberWords.Counted(changed.Added, "neue Folie", "neue Folien")}" : "")
+                        + (changed.Removed > 0 ? $", {NumberWords.Counted(changed.Removed, "Folie", "Folien")} entfernt" : "") + ".",
                     Severity.Success);
             }
             return _selected?.Id;
@@ -507,7 +472,7 @@ else
     private async Task RemoveImportAsync(PresentationFileItem file)
     {
         var ok = await ConfirmDialog.ShowAsync(DialogService, "Import entfernen?",
-            $"„{file.Title}“ wird mit allen {file.SlideCount} Folien daraus aus der Präsentation entfernt.");
+            $"„{file.Title}“ wird mit {(file.SlideCount == 1 ? "der einen Folie" : $"allen {file.SlideCount} Folien")} daraus aus der Präsentation entfernt.");
         if (ok)
         {
             await RunAsync(async () =>

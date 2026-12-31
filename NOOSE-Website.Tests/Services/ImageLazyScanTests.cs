@@ -8,24 +8,13 @@ public sealed partial class ImageLazyScanTests
 {
     private static readonly Dictionary<string, string> Exceptions = new()
     {
-        ["FactionCard.razor"] = "record head above the fold",
-        ["GroupCard.razor"] = "record head above the fold",
-        ["PartyCard.razor"] = "record head above the fold",
-        ["DrugRouteCard.razor"] = "record head above the fold",
-        ["IdentityCard.razor"] = "record head above the fold",
-        ["AgentProfileCard.razor"] = "record head above the fold",
-        ["MyProfil.razor"] = "own profile head above the fold",
-        ["Shares.razor"] = "single pending avatar in a dialog",
-        ["EvidenceItemDetail.razor"] = "record head above the fold",
         ["EvidenceItemEditor.razor"] = "editor preview above the fold",
         ["WantedProfile.razor"] = "public profile head above the fold",
-        ["Landing.razor"] = "public landing above the fold",
         ["WantedPoster.razor"] = "print view",
         ["InvestigationPrint.razor"] = "print view",
         ["ServiceIdPrint.razor"] = "print view",
-        ["SourcesPanel.razor"] = "single attachment preview in a record",
+        ["SlideView.razor"] = "the slide on show loads at once, its small copies stay lazy",
         ["Status.razor"] = "single attachment preview in a portal page",
-        ["BewerbungDetail.razor"] = "single attachment preview in a record",
         ["TipsDetail.razor"] = "single attachment preview in a record",
     };
 
@@ -67,27 +56,12 @@ public sealed partial class ImageLazyScanTests
     }
 
     [Fact]
-    public void Lists_and_galleries_ask_for_variants()
+    public void Pictures_of_agents_ask_for_a_variant()
     {
-        var expected = new Dictionary<string, string>
-        {
-            ["FactionsList.razor"] = "ThumbUrl",
-            ["GroupsList.razor"] = "ThumbUrl",
-            ["PartiesList.razor"] = "ThumbUrl",
-            ["DrugRoutesList.razor"] = "ThumbUrl",
-            ["AgentTile.razor"] = "AgentAvatar.ThumbUrl",
-            ["FactionPhotoGallery.razor"] = "MediumUrl",
-            ["GroupPhotoGallery.razor"] = "MediumUrl",
-            ["PartyPhotoGallery.razor"] = "MediumUrl",
-            ["DrugRouteStationsPanel.razor"] = "MediumUrl",
-            ["PhotoGallery.razor"] = "MediumUrl",
-        };
+        var web = RazorFiles().Select(Path.GetDirectoryName).First(d => d!.Contains("Components", StringComparison.Ordinal))!;
+        var root = web[..web.LastIndexOf("Components", StringComparison.Ordinal)];
 
-        foreach (var (name, marker) in expected)
-        {
-            var text = File.ReadAllText(RazorFiles().Single(f => Path.GetFileName(f) == name));
-            Assert.Contains(marker, text);
-        }
+        Assert.Contains("AgentAvatar.MediumUrl", File.ReadAllText(Path.Combine(root, "Models", "Personnel", "StaffWords.cs")));
     }
 
     [Fact]

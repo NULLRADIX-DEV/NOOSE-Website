@@ -1,205 +1,52 @@
-﻿@* Released monthly situation reports: draft, publish, retract. *@
+@inherits SettingsSection
 @using NOOSE_Website.Models.Public
 @inject IPublicReportService Reports
-@inject IDialogService DialogService
-@inject ISnackbar Snackbar
 
-<MudText Typo="Typo.body2" Class="mud-text-secondary mb-4">
-    Freigegebene Monatstexte unter <code>/berichte</code>. Ein Bericht wird zu einem archivierten Monatsbericht
-    angelegt und übernimmt von dort seinen Zeitraum — der ist zugleich seine öffentliche Adresse. Nach draußen geht
-    <b>nur dieser Text</b>: die Zahlen des internen Monatsberichts bleiben drinnen, sie zählen auch interne Akten und
-    nennen Personen beim Namen. Gespeichert wird immer nur der Entwurf; Titel und Text, die Besucher lesen, ändern
-    sich erst beim Veröffentlichen. Die Berichte erscheinen nur, solange das Modul „Lageberichte" eingeschaltet ist.
-</MudText>
-
-@if (_load)
-{
-    <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
-}
-else if (_edit is not null)
-{
-    <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2" Class="mb-3 noose-kopf-umbruch">
-        <MudIconButton Icon="@Icons.Material.Filled.ArrowBack" OnClick="CloseEditor" aria-label="Zurück zur Liste" />
-        <MudText Typo="Typo.h6" Class="noose-eintrag-titel">@(_isNew ? "Neuer Lagebericht" : _edit.Title)</MudText>
-        <MudSpacer />
-        @* below 960px the same button pins to the foot of the form *@
-        <MudButton OnClick="SaveDraftAsync" Variant="Variant.Filled" Color="Color.Primary" Class="noose-schmal-aus"
-                   StartIcon="@Icons.Material.Filled.Save" Disabled="_save">Entwurf speichern</MudButton>
-    </MudStack>
-
-    <MudPaper Outlined="true" Class="pa-4">
-        <MudStack Spacing="3">
-            @if (_isNew)
-            {
-                <MudSelect T="string" @bind-Value="_edit.SituationReportId" Label="Monatsbericht" Required="true"
-                           Variant="Variant.Outlined" RequiredError="Ein Monatsbericht ist erforderlich"
-                           HelperText="Zeitraum und Adresse kommen von hier. Angeboten werden Monate ohne eigenen öffentlichen Text.">
+<SettingsFrame Of="this" Slug="berichte" Heading="Was war los in der Stadt?" Help="@(_edit is null ? About : [])" Scene="@Picture"
+               Lead="@(_edit is null ? "Ein öffentlicher Text je Monatsbericht. Die Zahlen des internen Berichts bleiben drinnen." : null)">
+    @if (_edit is not null)
+    {
+        <DraftHead All="Alle Lageberichte" Title="@(_isNew ? "Neuer Lagebericht" : _edit.Title)" OnBack="CloseEditor" />
+        @if (_isNew)
+        {
+            <SettingsField Label="Welcher Monat?" For="lb-monat" Hint="@(_anchors.Count == 0 ? "Es gibt keinen abgelegten Monatsbericht ohne öffentlichen Text." : "Der Monat wird zur öffentlichen Adresse. Zur Wahl stehen Monate ohne eigenen Text.")">
+                <select class="feld" id="lb-monat" @bind="_edit.SituationReportId">
+                    <option value="">Bitte wählen</option>
                     @foreach (var anchor in _anchors)
                     {
-                        <MudSelectItem T="string" Value="@anchor.Id">
-                            @ReportPeriod.Label(anchor.Year, anchor.Month) — @anchor.Title
-                        </MudSelectItem>
+                        <option value="@anchor.Id">@($"{ReportPeriod.Label(anchor.Year, anchor.Month)}: {anchor.Title}")</option>
                     }
-                </MudSelect>
-                @if (_anchors.Count == 0)
-                {
-                    <MudAlert Severity="Severity.Info" Variant="Variant.Outlined" Dense="true">
-                        Es gibt keinen archivierten Monatsbericht ohne öffentlichen Text.
-                    </MudAlert>
-                }
-            }
-            <MudTextField @bind-Value="_edit.Title" Label="Titel" Variant="Variant.Outlined" Required="true"
-                          RequiredError="Titel ist erforderlich" MaxLength="@ReportRules.MaxTitle" />
-
-            <MudText Typo="Typo.subtitle2">Entwurf</MudText>
-            @* keyed by row: switching reports must re-initialise Quill instead of keeping the previous content *@
-            <RichTextEditor @ref="_editor" @key="_editorKey" Value="@_draftHtml" MinHeight="360px"
-                            DraftKey='@(_edit is null ? null : $"lagebericht:{_edit.Id}")' />
-            <FormActions Busy="@_save" Class="noose-nur-schmal">
-                <MudButton OnClick="SaveDraftAsync" Variant="Variant.Filled" Color="Color.Primary"
-                           StartIcon="@Icons.Material.Filled.Save" Disabled="_save">Entwurf speichern</MudButton>
-            </FormActions>
-        </MudStack>
-    </MudPaper>
-}
-else
-{
-    <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2" Class="mb-3">
-        <MudSpacer />
+                </select>
+            </SettingsField>
+        }
+        <SettingsText Id="lb-titel" Label="Titel" Value="@_edit.Title" ValueChanged="v => _edit.Title = v ?? string.Empty" Max="@ReportRules.MaxTitle" />
+        @* key resets Quill *@
+        <RichTextEditor @ref="_editor" @key="_editorKey" Value="@_draftHtml" MinHeight="360px"
+                        DraftKey='@(_edit is null ? null : $"lagebericht:{_edit.Id}")' />
+        <SaveBar Verb="Entwurf speichern" Save="SaveDraftAsync" Busy="Busy" />
+    }
+    else
+    {
+        <SettingsRows TItem="PublicReportEdit" Items="_rows" Key="r => r.Id" Row="Line" Tools="Tools" Empty="Noch kein Lagebericht."
+                      OnPick="@(_mayEdit ? EventCallback.Factory.Create<PublicReportEdit>(this, OpenEditorAsync) : default)" />
         @if (_mayEdit)
         {
-            <MudButton OnClick="NewReport" Variant="Variant.Filled" Color="Color.Primary"
-                       StartIcon="@Icons.Material.Filled.Add">Neuer Lagebericht</MudButton>
+            <div class="taten"><button type="button" class="knopf" disabled="@Busy" @onclick="NewReport">Neuer Lagebericht</button></div>
         }
-    </MudStack>
-
-    <MudTable Items="_rows" Hover="true" Breakpoint="Breakpoint.None" Elevation="2" Dense="true">
-        <HeaderContent>
-            <MudTh Class="noose-mobil-aus">Zeitraum</MudTh>
-            <MudTh>Titel</MudTh>
-            <MudTh>Status</MudTh>
-            <MudTh Class="noose-mobil-aus">Veröffentlicht</MudTh>
-            <MudTh Style="text-align:right;">Aktion</MudTh>
-        </HeaderContent>
-        <RowTemplate>
-            <MudTd DataLabel="Zeitraum" Class="noose-mobil-aus">
-                <MudStack Spacing="0">
-                    <MudText Typo="Typo.body2">@ReportPeriod.Label(context.Year, context.Month)</MudText>
-                    <code>@ReportPeriod.Format(context.Year, context.Month)</code>
-                </MudStack>
-            </MudTd>
-            <MudTd DataLabel="Titel">@context.Title</MudTd>
-            <MudTd DataLabel="Status">
-                <MudStack Row="true" Spacing="1" AlignItems="AlignItems.Center" Wrap="Wrap.Wrap">
-                    @if (context.Status == PublicReportStatus.Veroeffentlicht)
-                    {
-                        <MudChip T="string" Size="Size.Small" Color="Color.Success" Variant="Variant.Filled">Veröffentlicht</MudChip>
-                    }
-                    else
-                    {
-                        <MudChip T="string" Size="Size.Small" Color="Color.Default" Variant="Variant.Outlined">Entwurf</MudChip>
-                    }
-                    @* only meaningful next to a published report; on a draft the status chip already says it *@
-                    @if (context.DraftDiffers && context.Status == PublicReportStatus.Veroeffentlicht)
-                    {
-                        <MudChip T="string" Size="Size.Small" Color="Color.Warning" Variant="Variant.Outlined">
-                            Entwurf abweichend
-                        </MudChip>
-                    }
-                    @* the text stands on its own; say so rather than let the missing link look like a fault *@
-                    @if (!context.HasAnchor)
-                    {
-                        <MudChip T="string" Size="Size.Small" Color="Color.Default" Variant="Variant.Outlined">
-                            Monatsbericht gelöscht
-                        </MudChip>
-                    }
-                </MudStack>
-            </MudTd>
-            <MudTd DataLabel="Veröffentlicht" Class="noose-mobil-aus">
-                <MudText Typo="Typo.body2" Class="mud-text-secondary">
-                    @* a draft has no publication date; without the fallback its only timestamp would be invisible *@
-                    @(context.PublishedAt is { } at
-                        ? $"{at.ToLocalTime():dd.MM.yyyy HH:mm}{(context.PublishedByName is { } who ? $" · {who}" : "")}"
-                        : context.ModifiedAt is { } edited
-                            ? $"Entwurf, bearbeitet {edited.ToLocalTime():dd.MM.yyyy HH:mm}"
-                            : "—")
-                </MudText>
-            </MudTd>
-            <MudTd DataLabel="Aktion" Style="text-align:right;">
-                <MudStack Row="true" Spacing="1" Justify="Justify.FlexEnd" AlignItems="AlignItems.Center" Class="noose-mobil-aus">
-                    @if (context.HasAnchor && context.SituationReportId is { Length: > 0 } anchorId)
-                    {
-                        <MudIconButton Icon="@Icons.Material.Filled.Assessment" Size="Size.Small" Color="Color.Default"
-                                       Href="@($"/lageberichte/{anchorId}")"
-                                       aria-label="Internen Monatsbericht öffnen" />
-                    }
-                    @if (context.Status == PublicReportStatus.Veroeffentlicht)
-                    {
-                        <MudIconButton Icon="@Icons.Material.Filled.OpenInNew" Size="Size.Small" Color="Color.Default"
-                                       Href="@($"/berichte/{ReportPeriod.Format(context.Year, context.Month)}")"
-                                       aria-label="Öffentlichen Bericht öffnen" />
-                    }
-                    @if (_mayEdit)
-                    {
-                        <MudIconButton Icon="@Icons.Material.Filled.Edit" Size="Size.Small" Color="Color.Primary"
-                                       OnClick="@(() => OpenEditorAsync(context))" aria-label="Bericht bearbeiten" />
-                        @if (context.Status == PublicReportStatus.Veroeffentlicht)
-                        {
-                            <MudIconButton Icon="@Icons.Material.Filled.CloudOff" Size="Size.Small" Color="Color.Warning"
-                                           OnClick="@(() => RetractAsync(context))" aria-label="Bericht zurückziehen" />
-                        }
-                        @* also next to a published report: publishing again is how a corrected draft goes out *@
-                        <MudIconButton Icon="@Icons.Material.Filled.CloudUpload" Size="Size.Small" Color="Color.Success"
-                                       OnClick="@(() => PublishAsync(context))" aria-label="Bericht veröffentlichen" />
-                        <MudIconButton Icon="@Icons.Material.Filled.Delete" Size="Size.Small" Color="Color.Error"
-                                       OnClick="@(() => DeleteAsync(context))" aria-label="Bericht löschen" />
-                    }
-                </MudStack>
-                @* phones: the same actions under the same conditions in a ⋮ menu, deleting last after a line *@
-                @if (_mayEdit || context.Status == PublicReportStatus.Veroeffentlicht || context.HasAnchor && context.SituationReportId is { Length: > 0 })
-                {
-                    <MudMenu Icon="@Icons.Material.Filled.MoreVert" Size="Size.Small" Dense="true" Class="noose-nur-handy"
-                             AriaLabel="Aktionen" AnchorOrigin="Origin.BottomRight" TransformOrigin="Origin.TopRight">
-                        @if (context.HasAnchor && context.SituationReportId is { Length: > 0 } anchorMenu)
-                        {
-                            <MudMenuItem Icon="@Icons.Material.Filled.Assessment" Href="@($"/lageberichte/{anchorMenu}")">Internen Monatsbericht öffnen</MudMenuItem>
-                        }
-                        @if (context.Status == PublicReportStatus.Veroeffentlicht)
-                        {
-                            <MudMenuItem Icon="@Icons.Material.Filled.OpenInNew" Href="@($"/berichte/{ReportPeriod.Format(context.Year, context.Month)}")">Öffentlichen Bericht öffnen</MudMenuItem>
-                        }
-                        @if (_mayEdit)
-                        {
-                            <MudMenuItem Icon="@Icons.Material.Filled.Edit" OnClick="@(() => OpenEditorAsync(context))">Bearbeiten</MudMenuItem>
-                            @if (context.Status == PublicReportStatus.Veroeffentlicht)
-                            {
-                                <MudMenuItem Icon="@Icons.Material.Filled.CloudOff" IconColor="Color.Warning" OnClick="@(() => RetractAsync(context))">Zurückziehen</MudMenuItem>
-                            }
-                            <MudMenuItem Icon="@Icons.Material.Filled.CloudUpload" IconColor="Color.Success" OnClick="@(() => PublishAsync(context))">Veröffentlichen</MudMenuItem>
-                            <MudDivider Class="my-1" />
-                            <MudMenuItem Icon="@Icons.Material.Filled.Delete" IconColor="Color.Error" OnClick="@(() => DeleteAsync(context))">Löschen</MudMenuItem>
-                        }
-                    </MudMenu>
-                }
-            </MudTd>
-        </RowTemplate>
-        <NoRecordsContent>
-            <MudText Typo="Typo.body2" Class="mud-text-secondary pa-4">Noch keine Lageberichte freigegeben.</MudText>
-        </NoRecordsContent>
-    </MudTable>
-}
+    }
+</SettingsFrame>
 
 @code {
-    [CascadingParameter]
-    private Task<AuthenticationState> AuthStateTask { get; set; } = default!;
+    private static readonly IReadOnlyList<string> About =
+    [
+        "Die Berichte stehen unter /berichte, solange das Modul „Lageberichte“ an ist. Jeder gehört zu einem abgelegten Monatsbericht und übernimmt von dort den Monat, der auch seine öffentliche Adresse ist.",
+        "Nach draußen geht nur dieser Text. Der interne Monatsbericht zählt auch interne Akten und nennt Personen beim Namen, deshalb bleibt er drinnen.",
+        "Gespeichert wird immer nur der Entwurf. Titel und Text ändern sich draußen erst beim Veröffentlichen.",
+    ];
 
-    private ClaimsPrincipal _user = default!;
     private bool _mayEdit;
-    private bool _load = true;
-    private bool _save;
-
-    private IReadOnlyList<PublicReportEdit> _rows = Array.Empty<PublicReportEdit>();
-    private IReadOnlyList<PublicReportAnchor> _anchors = Array.Empty<PublicReportAnchor>();
+    private IReadOnlyList<PublicReportEdit> _rows = [];
+    private IReadOnlyList<PublicReportAnchor> _anchors = [];
 
     private PublicReportInput? _edit;
     private bool _isNew;
@@ -207,78 +54,77 @@ else
     private string _editorKey = "neu";
     private RichTextEditor? _editor;
 
-    protected override async Task OnInitializedAsync()
+    private Scene Picture => _edit is null ? SettingsScenes.Slips(_rows.Count) : Scenes.Paper("Lagebericht", string.IsNullOrWhiteSpace(_edit.Title) ? "Ohne Titel" : _edit.Title, null, RecordEntries.Plain(_draftHtml), false, null);
+
+    protected override Task PrepareAsync()
     {
-        _user = (await AuthStateTask).User;
-        _mayEdit = _user.IsInternalAgent() && _user.MayWrite() && _user.IsLeadership();
-        await LoadAsync();
+        _mayEdit = User.IsInternalAgent() && User.MayWrite() && User.IsLeadership();
+        return Task.CompletedTask;
     }
 
-    private async Task LoadAsync()
-    {
-        _load = true;
-        try
-        {
-            _rows = await Reports.GetAllAsync(_user);
-        }
-        catch (Exception ex)
-        {
-            Snackbar.Add(ex.Message, Severity.Error);
-        }
-        finally
-        {
-            _load = false;
-        }
-    }
+    protected override async Task ReadAsync() => _rows = await Reports.GetAllAsync(User);
 
-    private async Task NewReport()
-    {
-        try
-        {
-            // fetched on demand: the picker only matters while a new report is being created
-            _anchors = await Reports.GetAnchorsAsync(_user);
-        }
-        catch (Exception ex)
-        {
-            Snackbar.Add(ex.Message, Severity.Error);
-            return;
-        }
+    private static EntryView Line(PublicReportEdit row)
+        => new(row.Title, row.Status != PublicReportStatus.Veroeffentlicht ? "Entwurf" : row.DraftDiffers ? "Öffentlich, Entwurf neuer" : "Öffentlich",
+            string.Join(", ", new[]
+            {
+                ReportPeriod.Label(row.Year, row.Month), DraftWords.When(row.PublishedAt, row.PublishedByName, row.ModifiedAt),
+                row.HasAnchor ? null : "Monatsbericht gelöscht",
+            }.Where(t => t is not null)));
 
+    private RenderFragment<PublicReportEdit> Tools => row => __builder =>
+    {
+        var live = row.Status == PublicReportStatus.Veroeffentlicht;
+        var anchor = row.HasAnchor && row.SituationReportId is { Length: > 0 } id ? id : null;
+        @if (_mayEdit || live || anchor is not null)
+        {
+            <MoreMenu Down="true" Label="@($"Mehr zu {row.Title}")">
+                @if (live)
+                {
+                    <a href="@($"/berichte/{ReportPeriod.Format(row.Year, row.Month)}")">Öffentlich ansehen</a>
+                }
+                @if (anchor is not null)
+                {
+                    <a href="@($"/lageberichte/{anchor}")">Internen Monatsbericht öffnen</a>
+                }
+                @if (_mayEdit)
+                {
+                    <button type="button" @onclick="() => OpenEditorAsync(row)">Bearbeiten</button>
+                    @* also republishes corrections *@
+                    <button type="button" @onclick="() => PublishAsync(row)">Veröffentlichen</button>
+                    @if (live)
+                    {
+                        <button type="button" @onclick="() => RetractAsync(row)">Zurückziehen</button>
+                    }
+                    <hr />
+                    <button type="button" @onclick="() => DeleteAsync(row)">Löschen</button>
+                }
+            </MoreMenu>
+        }
+    };
+
+    private Task NewReport() => RunAsync(async () =>
+    {
+        _anchors = await Reports.GetAnchorsAsync(User);
         _isNew = true;
         _draftHtml = null;
         _editorKey = "neu";
         _edit = new PublicReportInput();
-    }
+    }, reload: false);
 
-    private async Task OpenEditorAsync(PublicReportEdit row)
+    private Task OpenEditorAsync(PublicReportEdit row) => RunAsync(async () =>
     {
-        PublicReportDraft? draft;
-        try
+        // list lacks HTML
+        if (await Reports.GetDraftAsync(row.Id, User) is not { } draft)
         {
-            // the list carries no HTML; fetch the one body about to be edited
-            draft = await Reports.GetDraftAsync(row.Id, _user);
-        }
-        catch (Exception ex)
-        {
-            Snackbar.Add(ex.Message, Severity.Error);
-            return;
-        }
-        if (draft is null)
-        {
-            Snackbar.Add("Dieser Lagebericht existiert nicht mehr.", Severity.Error);
             await LoadAsync();
-            return;
+            throw new InvalidOperationException("Dieser Lagebericht existiert nicht mehr.");
         }
-
         _isNew = false;
         _editorKey = row.Id;
         _draftHtml = draft.Html;
-        _edit = new PublicReportInput
-        {
-            Id = row.Id,
-            Title = draft.Title,
-        };
-    }
+        _edit = new PublicReportInput { Id = row.Id, Title = draft.Title };
+    }, reload: false);
 
     private void CloseEditor()
     {
@@ -286,97 +132,41 @@ else
         _editor = null;
     }
 
-    private async Task SaveDraftAsync()
+    private Task SaveDraftAsync() => _edit is null ? Task.CompletedTask : RunAsync(async () =>
     {
-        if (_edit is null)
+        // null keeps draft
+        _edit.DraftHtml = _editor is null ? _draftHtml : await _editor.GetHtmlAsync();
+        await Reports.SaveDraftAsync(_edit, User);
+        if (_editor is not null)
         {
-            return;
+            await _editor.MarkSavedAsync();
         }
-
-        _save = true;
-        try
-        {
-            // null would tell the service to keep the stored draft; only send a body once the editor really answered
-            _edit.DraftHtml = _editor is null ? _draftHtml : await _editor.GetHtmlAsync();
-
-            await Reports.SaveDraftAsync(_edit, _user);
-            if (_editor is not null)
-            {
-                await _editor.MarkSavedAsync();
-            }
-            Snackbar.Add("Entwurf gespeichert.", Severity.Success);
-            await LoadAsync();
-            CloseEditor();
-        }
-        catch (Exception ex)
-        {
-            Snackbar.Add(ex.Message, Severity.Error);
-        }
-        finally
-        {
-            _save = false;
-        }
-    }
+        CloseEditor();
+    }, "Entwurf gespeichert.");
 
     private async Task PublishAsync(PublicReportEdit row)
     {
-        var ok = await ConfirmDialog.ShowAsync(DialogService, "Lagebericht veröffentlichen?",
-            $"„{row.Title}“ ist danach unter /berichte/{ReportPeriod.Format(row.Year, row.Month)} öffentlich lesbar.",
-            "Veröffentlichen", Color.Success);
-        if (!ok)
+        if (await ConfirmDialog.ShowAsync(DialogService, "Lagebericht veröffentlichen?",
+                $"„{row.Title}“ ist danach unter /berichte/{ReportPeriod.Format(row.Year, row.Month)} öffentlich lesbar.", "Veröffentlichen"))
         {
-            return;
-        }
-        try
-        {
-            await Reports.PublishAsync(row.Id, _user);
-            Snackbar.Add("Lagebericht veröffentlicht.", Severity.Success);
-            await LoadAsync();
-        }
-        catch (Exception ex)
-        {
-            Snackbar.Add(ex.Message, Severity.Error);
+            await RunAsync(() => Reports.PublishAsync(row.Id, User), "Lagebericht veröffentlicht.");
         }
     }
 
     private async Task RetractAsync(PublicReportEdit row)
     {
-        var ok = await ConfirmDialog.ShowAsync(DialogService, "Lagebericht zurückziehen?",
-            $"„{row.Title}“ ist danach öffentlich nicht mehr sichtbar. Der Entwurf bleibt erhalten.",
-            "Zurückziehen", Color.Warning);
-        if (!ok)
+        if (await ConfirmDialog.ShowAsync(DialogService, "Lagebericht zurückziehen?",
+                $"„{row.Title}“ ist danach öffentlich nicht mehr sichtbar. Der Entwurf bleibt erhalten.", "Zurückziehen"))
         {
-            return;
-        }
-        try
-        {
-            await Reports.RetractAsync(row.Id, _user);
-            Snackbar.Add("Lagebericht zurückgezogen.", Severity.Info);
-            await LoadAsync();
-        }
-        catch (Exception ex)
-        {
-            Snackbar.Add(ex.Message, Severity.Error);
+            await RunAsync(() => Reports.RetractAsync(row.Id, User), "Lagebericht zurückgezogen.");
         }
     }
 
     private async Task DeleteAsync(PublicReportEdit row)
     {
-        var ok = await ConfirmDialog.ShowAsync(DialogService, "Lagebericht löschen?",
-            $"„{row.Title}“ wird in den Papierkorb verschoben.");
-        if (!ok)
+        if (await ConfirmDialog.ShowAsync(DialogService, "Lagebericht löschen?", $"„{row.Title}“ wird in den Papierkorb verschoben."))
         {
-            return;
-        }
-        try
-        {
-            await Reports.DeleteAsync(row.Id, _user);
-            Snackbar.Add("Lagebericht gelöscht.", Severity.Success);
-            await LoadAsync();
-        }
-        catch (Exception ex)
-        {
-            Snackbar.Add(ex.Message, Severity.Error);
+            await RunAsync(() => Reports.DeleteAsync(row.Id, User), "Lagebericht gelöscht.");
         }
     }
 }

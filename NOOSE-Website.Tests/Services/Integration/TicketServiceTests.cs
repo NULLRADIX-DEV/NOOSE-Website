@@ -287,6 +287,8 @@ public sealed class TicketServiceTests
         Assert.NotNull(detail);
         await host.Service.ReplyAsCitizenAsync(caseNumber, "Ich habe den Kaufvertrag gefunden.", Citizen());
         Assert.Equal(2, (await host.Service.GetOwnDetailAsync(caseNumber, Citizen()))!.Messages.Count);
+        var empty = await Assert.ThrowsAsync<InvalidOperationException>(() => host.Service.ReplyAsCitizenAsync(caseNumber, " ", Citizen()));
+        Assert.Equal("Es fehlt noch ein Text.", empty.Message);
     }
 
     [Fact]
@@ -2102,6 +2104,184 @@ public sealed class TicketServiceTests
             () => host.Service.EditMessageAsync(note.Id, "Anders", Partner()));
         await Assert.ThrowsAsync<UnauthorizedAccessException>(
             () => host.Service.EditMessageAsync(note.Id, "Anders", Citizen()));
+    }
+
+    [Fact]
+    public async Task Every_wording_of_a_line_is_kept_and_read_by_whoever_may_write_there()
+    {
+        using var ctx = await SeededAsync();
+        var host = NewHost(ctx);
+        var id = await IdAsync(host, await OpenAsync(host));
+        await host.Service.AddParticipantAsync(id, "junior", Leader());
+        await host.Service.PostInternalNoteAsync(id, "Eins.", Leader());
+        await host.Service.ReplyToCitizenAsync(id, "<p>Eins.</p>", Leader());
+        var note = Assert.Single(await host.Service.GetMessagesAsync(id, TicketMessageAudience.Intern, Leader()));
+        var answer = (await host.Service.GetMessagesAsync(id, TicketMessageAudience.Buerger, Leader())).Single(m => !m.FromCitizen && m.IsHtml);
+
+        foreach (var text in new[] { "Zwei.", "Drei.", "Drei." })
+        {
+            await host.Service.EditMessageAsync(note.Id, text, Leader());
+            await host.Service.EditMessageAsync(answer.Id, $"<p>{text}</p>", Leader());
+        }
+
+        Assert.Equal(["Drei.", "Zwei.", "Eins."], (await host.Service.GetVersionsAsync(note.Id, Junior())).Select(w => w.Text).ToArray());
+        var outward = await host.Service.GetVersionsAsync(answer.Id, Leader());
+        Assert.Equal(["<p>Drei.</p>", "<p>Zwei.</p>", "<p>Eins.</p>"], outward.Select(w => w.Text).ToArray());
+        Assert.All(outward, w => Assert.True(w.IsHtml));
+        // attached, not answering
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() => host.Service.GetVersionsAsync(answer.Id, Junior()));
+        foreach (var stranger in new[] { Supervision(), Partner(), Citizen() })
+        {
+            await Assert.ThrowsAsync<UnauthorizedAccessException>(() => host.Service.GetVersionsAsync(note.Id, stranger));
+            await Assert.ThrowsAsync<UnauthorizedAccessException>(() => host.Service.GetVersionsAsync(answer.Id, stranger));
+        }
+    }
+
+    [Fact]
+    public async Task A_closed_ticket_takes_no_correction_in_the_letters_from_either_side()
+    {
+        using var ctx = await SeededAsync();
+        var host = NewHost(ctx);
+        var caseNumber = await OpenAsync(host);
+        var id = await IdAsync(host, caseNumber);
+        await host.Service.ReplyToCitizenAsync(id, "Wir prüfen das.", Leader());
+        var lines = await host.Service.GetMessagesAsync(id, TicketMessageAudience.Buerger, Leader());
+        await HandOverAsync(ctx, lines.Single(m => m.FromCitizen).Id, CitizenUserId);
+        await host.Service.SetStatusAsync(id, TicketStatus.Geschlossen, Leader(), TicketAbschlussgrund.Erledigt);
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => host.Service.EditMessageAsync(lines.Single(m => m.IsHtml).Id, "Anders", Leader()));
+        var own = OwnIndex(await host.Service.GetOwnDetailAsync(caseNumber, Citizen()));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => host.Service.EditOwnMessageAsync(caseNumber, own, "Anders", Citizen()));
+        await using var db = ctx.NewContext();
+        Assert.False(await db.MessageVersions.AnyAsync());
+    }
+
+    private static int OwnIndex(CitizenTicketDetail? ticket) => ticket!.Messages.ToList().FindIndex(m => m.FromCitizen);
+
+    /// <summary>The desk hears of it, but nothing rings, moves or changes sides.</summary>
+    [Fact]
+    public async Task A_citizen_corrects_the_own_line_and_moves_nothing()
+    {
+        using var ctx = await SeededAsync();
+        var host = NewHost(ctx);
+        var caseNumber = await OpenAsync(host);
+        var id = await IdAsync(host, caseNumber);
+        await host.Service.ReplyToCitizenAsync(id, "Wir prüfen das.", Leader());
+        await HandOverAsync(ctx, (await host.Service.GetMessagesAsync(id, TicketMessageAudience.Buerger, Leader())).Single(m => m.FromCitizen).Id, CitizenUserId);
+        var before = (await host.Service.GetAsync(id, Leader()))!;
+        var index = OwnIndex(await host.Service.GetOwnDetailAsync(caseNumber, Citizen()));
+        var (thread, lists) = (new List<string>(), new List<string>());
+        host.Broadcaster.Modified += (row, _, _) => thread.Add(row);
+        host.Broadcaster.ListModified += lists.Add;
+        host.Notifications.ClearReceivedCalls();
+
+        await host.Service.EditOwnMessageAsync(caseNumber, index, "  Das Fahrzeug ist seit Mai verkauft.  ", Citizen());
+
+        var line = (await host.Service.GetOwnDetailAsync(caseNumber, Citizen()))!.Messages[index];
+        Assert.Equal("Das Fahrzeug ist seit Mai verkauft.", line.Text);
+        Assert.NotNull(line.EditedAt);
+        var wordings = await host.Service.GetOwnVersionsAsync(caseNumber, index, Citizen());
+        Assert.Equal(2, wordings.Count);
+        Assert.Equal(line.Text, wordings[0].Text);
+        var after = (await host.Service.GetAsync(id, Leader()))!;
+        Assert.Equal((before.Status, before.LastActivityAt), (after.Status, after.LastActivityAt));
+        Assert.Equal([id], thread);
+        Assert.Empty(lists);
+        Assert.Empty(host.Notifications.ReceivedCalls());
+    }
+
+    [Fact]
+    public async Task A_citizen_never_reaches_a_line_of_the_desk_or_of_someone_else()
+    {
+        using var ctx = await SeededAsync();
+        var host = NewHost(ctx);
+        var caseNumber = await OpenAsync(host);
+        var id = await IdAsync(host, caseNumber);
+        await host.Service.ReplyToCitizenAsync(id, "Ihr Nachbar hat Sie gemeldet.", Leader());
+        var lines = await host.Service.GetMessagesAsync(id, TicketMessageAudience.Buerger, Leader());
+        await host.Service.EditMessageAsync(lines.Single(m => m.IsHtml).Id, "Wir prüfen das.", Leader());
+        await HandOverAsync(ctx, lines.Single(m => m.FromCitizen).Id, CitizenUserId);
+        var detail = (await host.Service.GetOwnDetailAsync(caseNumber, Citizen()))!;
+        var (own, foreign) = (OwnIndex(detail), detail.Messages.ToList().FindIndex(m => m.IsHtml));
+
+        // marked, not opened
+        Assert.NotNull(detail.Messages[foreign].EditedAt);
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() => host.Service.GetOwnVersionsAsync(caseNumber, foreign, Citizen()));
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() => host.Service.EditOwnMessageAsync(caseNumber, foreign, "Anders", Citizen()));
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() => host.Service.EditOwnMessageAsync(caseNumber, -1, "Anders", Citizen()));
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() => host.Service.EditOwnMessageAsync(caseNumber, 99, "Anders", Citizen()));
+        Assert.Empty(await host.Service.GetOwnVersionsAsync(caseNumber, own, Citizen(OtherUserId)));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => host.Service.EditOwnMessageAsync(caseNumber, own, "Anders", Citizen(OtherUserId)));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => host.Service.EditOwnMessageAsync(caseNumber, own, MentionParser.Token(nameof(Agent), NamedAgentId), Citizen()));
+    }
+
+    [Fact]
+    public async Task A_blocked_citizen_corrects_nothing()
+    {
+        using var ctx = await SeededAsync();
+        var host = NewHost(ctx);
+        var caseNumber = await OpenAsync(host);
+        await using (var db = ctx.NewContext())
+        {
+            (await db.BuergerProfile.SingleAsync(p => p.Id == ProfileId)).IsBlocked = true;
+            await db.SaveChangesAsync();
+        }
+
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() => host.Service.EditOwnMessageAsync(caseNumber, 0, "Anders", Citizen()));
+    }
+
+    /// <summary>The confirmation is stamped with whoever opened the ticket, and that may be an agent.</summary>
+    [Fact]
+    public async Task The_automatic_confirmation_belongs_to_nobody()
+    {
+        using var ctx = await SeededAsync();
+        var host = NewHost(ctx);
+        var id = await IdAsync(host, await OpenAsync(host));
+        await using (var db = ctx.NewContext())
+        {
+            db.TicketNachrichten.Add(new TicketNachricht
+            {
+                Id = "auto", TicketId = id, Audience = TicketMessageAudience.Buerger, Text = "Ihr Ticket ist eingegangen.", IsAutomatic = true, CreatedById = "lead",
+            });
+            await db.SaveChangesAsync();
+        }
+
+        Assert.False((await host.Service.GetMessagesAsync(id, TicketMessageAudience.Buerger, Leader())).Single(m => m.Id == "auto").Mine);
+        await Assert.ThrowsAsync<InvalidOperationException>(() => host.Service.EditMessageAsync("auto", "Anders", Leader()));
+    }
+
+    [Fact]
+    public async Task An_agent_named_only_by_the_correction_is_attached_and_told_once()
+    {
+        using var ctx = await SeededAsync();
+        await NamedAgentAsync(ctx, NamedAgentId);
+        var host = NewHost(ctx);
+        var id = await IdAsync(host, await OpenAsync(host));
+        await host.Service.PostInternalNoteAsync(id, "Bitte ansehen.", Leader());
+        var note = Assert.Single(await host.Service.GetMessagesAsync(id, TicketMessageAudience.Intern, Leader()));
+        host.Notifications.ClearReceivedCalls();
+
+        await host.Service.EditMessageAsync(note.Id, $"Bitte ansehen, {MentionParser.Token(nameof(Agent), NamedAgentId)}.", Leader());
+        await host.Service.EditMessageAsync(note.Id, $"Bitte heute ansehen, {MentionParser.Token(nameof(Agent), NamedAgentId)}.", Leader());
+
+        await using var db = ctx.NewContext();
+        Assert.True(await db.TicketBeteiligte.AnyAsync(p => p.TicketId == id && p.AgentId == NamedAgentId));
+        await host.Notifications.Received(1).NotifyOnceAsync(NamedAgentId, NotificationType.PublicTicketInternal, Arg.Any<string>(), $"/tickets/{id}", Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task A_ticket_in_the_trash_shows_no_history()
+    {
+        using var ctx = await SeededAsync();
+        var host = NewHost(ctx);
+        var id = await IdAsync(host, await OpenAsync(host));
+        await host.Service.PostInternalNoteAsync(id, "Eins.", Leader());
+        var note = Assert.Single(await host.Service.GetMessagesAsync(id, TicketMessageAudience.Intern, Leader()));
+        await host.Service.EditMessageAsync(note.Id, "Zwei.", Leader());
+
+        await host.Service.DeleteAsync(id, Leader());
+
+        Assert.Empty(await host.Service.GetVersionsAsync(note.Id, Leader()));
     }
 
     // ---- read marks and counters ----

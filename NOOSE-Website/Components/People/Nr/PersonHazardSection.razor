@@ -1,0 +1,104 @@
+@inject IThreatTrendService Trends
+
+<SectionShown Shown="ThreatShown" Hidden="ThreatHidden" />
+<SectionPage Key="@Link.Slug" Name="@Link.Name" Heading="@Link.Question" Notices="Notices" Lead="@Lead"
+             Scene="@Around">
+    <DeathCountdown Status="Person.LifeStatus" DeadUntil="Person.DeadUntil" Visible="true">
+        <ChildContent Context="now">
+            @if (LifeStatusLogic.IsDeadWindow(Person.LifeStatus, Person.DeadUntil, now)
+                 && LifeStatusLogic.RemainingMinutes(Person.DeadUntil, now) is { } minutes)
+            {
+                <p class="lead" role="status">Aktuell „Tot“ (vorübergehend), Respawn in etwa @minutes Minuten. Der Wert zählt den Tod nicht mit.</p>
+            }
+        </ChildContent>
+    </DeathCountdown>
+    @if (!ThreatLoaded)
+    {
+        <BlankLines Count="4" />
+    }
+    else
+    {
+        <EntryList Items="PersonEntries.Hazard(Detail, Person.ThreatScore, Person.ThreatConfidence, _history)"
+                   Empty="Der Wert entsteht, sobald die ersten Gründe eingetragen sind." />
+        @if (Detail is { Excluded: null })
+        {
+            @if (!string.IsNullOrWhiteSpace(Detail.BandHint))
+            {
+                <p class="lead muted">@Detail.BandHint</p>
+            }
+            @if (!string.IsNullOrWhiteSpace(Detail.TriageHint))
+            {
+                <p class="lead @(Detail.TriageFlag ? null : "muted")">@Detail.TriageHint</p>
+            }
+            <p class="fuss">
+                Inhalt @Detail.Content.ToString("0") von 100, Einstufung @Detail.ClassificationName (Band ab @Detail.Base).
+                @if (Detail.CalculatedAtUtc != default)
+                {
+                    <text>Zuletzt berechnet: @Detail.CalculatedAtUtc.ToLocalTime().ToString("g").</text>
+                }
+            </p>
+        }
+    }
+</SectionPage>
+
+@code {
+    [Parameter, EditorRequired] public SectionLink Link { get; set; } = default!;
+
+    [Parameter, EditorRequired] public Person Person { get; set; } = default!;
+
+    /// <summary>Breakdown of the score; null until loaded or never computed.</summary>
+    [Parameter] public ThreatScoreDetail? Detail { get; set; }
+
+    [Parameter] public bool ThreatLoaded { get; set; }
+
+    [Parameter] public EventCallback ThreatShown { get; set; }
+
+    [Parameter] public Action? ThreatHidden { get; set; }
+
+    [Parameter] public RenderFragment? Notices { get; set; }
+
+    private IReadOnlyList<ThreatScorePoint> _history = [];
+    private string? _historyKey;
+
+    // caller gates visibility
+    protected override async Task OnParametersSetAsync()
+    {
+        var key = $"{Person.Id}:{Person.ThreatScore}";
+        if (key == _historyKey)
+        {
+            return;
+        }
+        _historyKey = key;
+        try
+        {
+            _history = await Trends.GetHistoryAsync(nameof(Person), Person.Id, 180);
+        }
+        catch (Exception)
+        {
+            /* best effort */
+            _history = [];
+        }
+    }
+
+    private Scene Around
+        => Person.ThreatScore is { } score
+            ? Scenes.Ring(score, PersonEntries.Shares(Detail), -1)
+            : Scenes.Figure("frage");
+
+    private string? Lead
+    {
+        get
+        {
+            if (Detail?.Excluded is { } reason)
+            {
+                return $"Vom Wert ausgenommen ({reason}).";
+            }
+            if (Person.ThreatScore is not { } score)
+            {
+                return ThreatLoaded ? "Noch nicht berechnet. Der Wert wird beim nächsten Speichern oder im täglichen Lauf gesetzt." : null;
+            }
+            var word = HazardLevelLogic.Name(HazardLevelLogic.From(score));
+            return $"{word}, {score} von 100. {PersonEntries.Trend(_history)}".TrimEnd();
+        }
+    }
+}

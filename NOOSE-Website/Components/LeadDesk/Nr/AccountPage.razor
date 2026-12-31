@@ -1,0 +1,346 @@
+@implements IDisposable
+@inject IAgentManagementService AgentService
+@inject IMentionService Mentions
+@inject IDialogService DialogService
+@inject ISnackbar Snackbar
+@inject NavigationManager Nav
+
+<StaffSide Pages="Pages" />
+
+@if (Account is not { } account)
+{
+    <section class="kapitel start seite">
+        <p class="lead" role="alert">Dieses Konto gibt es nicht mehr.</p>
+        <p class="weiter"><a href="@AccountRows.Address">Alle Konten</a></p>
+    </section>
+}
+else
+{
+    <section class="kapitel start seite konto" id="kapitel-konto" data-k="0" data-szene="@StaffWords.Picture(account).ToAttribute()">
+        <h1 class="anker @(OverviewTopics.Long(StaffWords.Name(account)) ? "lang" : null)">@StaffWords.Name(account)</h1>
+        <p class="kern">@AccountWords.Sentence(account)</p>
+        @if (AccountWords.Ended(account, _reason) is { Length: > 0 } ended)
+        {
+            <p class="lead umbruch">@ended</p>
+        }
+        <FactGrid Facts="AccountRows.Facts(account, _realNames, AccountWords.Clearances(Held))" />
+        <h2 class="klein">Was das Konto darf</h2>
+        <ul class="eintraege knapp lange-liste rechte">
+            @{
+                var rights = AccountWords.Rights(account);
+            }
+            @for (var i = 0; i < rights.Count; i++)
+            {
+                var right = rights[i];
+                <Entry Item="@(new EntryView(right.Answer, right.Matter, Scene: StaffWords.Picture(account)))" Index="i" Still="true">
+                    <Body>
+                        <span class="d">@right.Matter</span>
+                        <span class="t">@right.Answer</span>
+                    </Body>
+                </Entry>
+            }
+        </ul>
+        @if (_rights.DeleteRefused is { } refused)
+        {
+            <p class="muted">@refused</p>
+        }
+        <div class="taten">
+            @if (_rights.Unblock)
+            {
+                <button class="knopf" type="button" disabled="@_busy" @onclick="() => UnblockAsync(account)">Entsperren</button>
+            }
+            else if (_rights.Any && account.Status == AgentStatus.Active)
+            {
+                <button class="knopf" type="button" disabled="@_busy" @onclick="() => ChangeAsync(account)">Rechte ändern</button>
+            }
+            <a class="knopf zwei" href="@StaffPages.File(account.Id)">Personalakte</a>
+            @if (_rights.Names)
+            {
+                <MoreMenu>
+                    <button type="button" disabled="@_busy" @onclick="() => RenameAsync(account)">Namen ändern</button>
+                    @if (_rights.Any && account.Status != AgentStatus.Active)
+                    {
+                        <button type="button" disabled="@_busy" @onclick="() => ChangeAsync(account)">Rechte ändern</button>
+                    }
+                    @if (ClearanceGrantDialog.Offers(User, account))
+                    {
+                        <button type="button" disabled="@_busy" @onclick="() => GrantAsync(account)">Freigabe vergeben</button>
+                    }
+                    @if (_rights.Affiliation)
+                    {
+                        <button type="button" disabled="@_busy" @onclick="() => MoveAsync(account)">Zugehörigkeit ändern</button>
+                    }
+                    @if (_rights.Block)
+                    {
+                        <button type="button" disabled="@_busy" @onclick="() => BlockAsync(account)">Sperren</button>
+                    }
+                    @if (_rights.Delete)
+                    {
+                        <button type="button" disabled="@_busy" @onclick="() => DeleteAsync(account)">Konto endgültig löschen</button>
+                    }
+                </MoreMenu>
+            }
+        </div>
+    </section>
+}
+
+@code {
+    [Parameter, EditorRequired] public Agent? Account { get; set; }
+
+    [Parameter, EditorRequired] public IReadOnlyList<SideLink> Pages { get; set; } = [];
+
+    [Parameter, EditorRequired] public ClaimsPrincipal User { get; set; } = default!;
+
+    [Parameter] public IReadOnlyList<PartnerUnitView> Units { get; set; } = [];
+
+    /// <summary>Single clearances of this account, as the viewer may read them.</summary>
+    [Parameter] public IReadOnlyList<ClearanceHoldingView> Held { get; set; } = [];
+
+    [Parameter, EditorRequired] public IReadOnlySet<string> Blacklisted { get; set; } = default!;
+
+    /// <summary>Reads the accounts again and returns this one as it is now.</summary>
+    [Parameter, EditorRequired] public Func<string, Task<Agent?>> Reload { get; set; } = default!;
+
+    [CascadingParameter] private ShellPageState? Shell { get; set; }
+
+    private IDisposable? _column;
+    private AccountRights _rights = new();
+    private RealNameScope _realNames;
+    private string? _reason;
+    private string? _reasonOf;
+    private bool _busy;
+
+    protected override void OnInitialized() => _column = Shell?.UseColumn(ShellPageState.RecordView);
+
+    protected override async Task OnParametersSetAsync()
+    {
+        _realNames = RealNameScope.For(User);
+        _rights = Account is { } account ? AccountRights.Of(User, account, Blacklisted) : new AccountRights();
+        var stored = Account?.Status switch
+        {
+            AgentStatus.Blocked => Account.BlockedReason,
+            AgentStatus.Terminated => Account.TerminationReason,
+            _ => null,
+        };
+        if (stored != _reasonOf)
+        {
+            _reasonOf = stored;
+            _reason = (await MentionWords.LinesAsync(Mentions, [stored], ViewerScope.From(User)))[0];
+        }
+    }
+
+    private async Task RunAsync(Func<Task> action, string done, Severity severity = Severity.Success)
+    {
+        if (_busy || Account is not { } account)
+        {
+            return;
+        }
+        _busy = true;
+        try
+        {
+            await action();
+            Snackbar.Add(done, severity);
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Error);
+        }
+        finally
+        {
+            _busy = false;
+        }
+        await Reload(account.Id);
+    }
+
+    private async Task ChangeAsync(Agent account)
+    {
+        await AccountSheet.ShowAsync(DialogService, new DialogParameters<AccountSheet>
+        {
+            { x => x.Agent, account },
+            { x => x.Name, StaffWords.Name(account) },
+            { x => x.Rights, _rights },
+            { x => x.Units, Units },
+            { x => x.AdminRefused, !User.IsAdmin() ? "Nur Admins können Admin-Rechte vergeben oder entziehen."
+                : account.Id == User.GetAgentId() ? "Du kannst deine eigenen Admin-Rechte hier nicht ändern." : null },
+            { x => x.Write, draft => WriteAsync(account.Id, draft) },
+        });
+        await Reload(account.Id);
+    }
+
+    /// <summary>Writes one change after the other; stops at the first refusal and says what is already saved.</summary>
+    private async Task<AccountOutcome> WriteAsync(string id, AccountDraft draft)
+    {
+        var account = await Reload(id) ?? throw new InvalidOperationException("Dieses Konto gibt es nicht mehr.");
+        var saved = new List<string>();
+        foreach (var step in draft.Steps(account, Units))
+        {
+            string? problem;
+            try
+            {
+                problem = await WriteStepAsync(account, draft, step.Kind) ? null : "Das hast du abgebrochen.";
+            }
+            catch (Exception ex)
+            {
+                problem = ex.Message;
+            }
+            if (problem is not null)
+            {
+                var fresh = await Reload(id) ?? account;
+                return new AccountOutcome(saved.Count == 0 ? problem : $"Schon gespeichert: {string.Join(" ", saved)} Nicht gespeichert: {problem}", fresh);
+            }
+            saved.Add(step.Text);
+        }
+        Snackbar.Add($"{StaffWords.Name(account)}: {(saved.Count == 1 ? "Änderung" : $"{NumberWords.Start(NumberWords.Of(saved.Count))} Änderungen")} gespeichert.", Severity.Success);
+        return new AccountOutcome(null, await Reload(id) ?? account);
+    }
+
+    /// <summary>One change through its own service call; false when a question was answered with no.</summary>
+    private async Task<bool> WriteStepAsync(Agent account, AccountDraft draft, AccountStepKind kind)
+    {
+        switch (kind)
+        {
+            case AccountStepKind.Rank:
+                var department = draft.Department != account.Department ? draft.Department : null;
+                return await EvaluationOverridePrompt.RunAsync(DialogService, PromotionStanding.Of(User), lift => DivisionLimitConfirm.RunAsync(DialogService,
+                    confirm => AgentService.RankChangeAsync(account.Id, draft.Rank!.Value, confirm, User, department, lift)));
+            case AccountStepKind.Division:
+                return await DivisionLimitConfirm.RunAsync(DialogService, confirm => AgentService.DivisionSetAsync(account.Id, draft.Home, confirm, User));
+            case AccountStepKind.Department:
+                await AgentService.DepartmentSetAsync(account.Id, draft.Department, User);
+                return true;
+            case AccountStepKind.Administration:
+                await AgentService.HrbSetAsync(account.Id, draft.Administration, User);
+                return true;
+            case AccountStepKind.TeamLead:
+                await AgentService.TeamLeadSetAsync(account.Id, draft.TeamLead, User);
+                return true;
+            case AccountStepKind.Admin:
+                await AgentService.AdminSetAsync(account.Id, draft.Admin, User);
+                return true;
+            default:
+                await AgentService.SetPartnerUnitAsync(account.Id, draft.UnitId!, draft.UnitLead, User);
+                return true;
+        }
+    }
+
+    private async Task RenameAsync(Agent account)
+    {
+        var numbers = await AgentService.GetAvailableBadgeNumbersAsync(account.Id);
+        var saved = await AccountNameSheet.ShowAsync(DialogService, new DialogParameters<AccountNameSheet>
+        {
+            { x => x.Codename, account.Codename },
+            { x => x.RealName, account.RealName },
+            { x => x.ShowRealName, _realNames.MaySee(account) },
+            { x => x.Badge, account.BadgeNumber },
+            { x => x.Numbers, numbers },
+            { x => x.Discord, account.DiscordUsername ?? account.DiscordId },
+            { x => x.Write, names => TryAsync(() => AgentService.MasterDataChangeAsync(account.Id, names.RealName, names.Codename, names.Badge, User)) },
+        });
+        if (saved)
+        {
+            Snackbar.Add("Stammdaten gespeichert.", Severity.Success);
+            await Reload(account.Id);
+        }
+    }
+
+    private static async Task<string?> TryAsync(Func<Task> action)
+    {
+        try
+        {
+            await action();
+            return null;
+        }
+        catch (Exception ex)
+        {
+            return ex.Message;
+        }
+    }
+
+    private async Task GrantAsync(Agent account)
+    {
+        if (await ClearanceGrantDialog.ShowAsync(DialogService, account, Held, User))
+        {
+            await Reload(account.Id);
+        }
+    }
+
+    private async Task MoveAsync(Agent account)
+    {
+        var name = StaffWords.Name(account);
+        var moved = await AffiliationSheet.ShowAsync(DialogService, new DialogParameters<AffiliationSheet>
+        {
+            { x => x.Agent, account },
+            { x => x.Name, name },
+            { x => x.User, User },
+            { x => x.Units, Units },
+            { x => x.Move, choice => MoveAsync(account, name, choice) },
+        });
+        if (moved)
+        {
+            await Reload(account.Id);
+        }
+    }
+
+    private async Task<string?> MoveAsync(Agent account, string name, AffiliationSheet.Affiliation choice)
+    {
+        try
+        {
+            if (choice.UnitId is { } unitId)
+            {
+                await AgentService.ConvertToPartnerAsync(account.Id, unitId, choice.UnitLead, User);
+                var unit = Units.FirstOrDefault(u => u.Id == unitId);
+                Snackbar.Add($"{name}: Zugehörigkeit auf {(unit is null ? "Partner" : $"{PartnerAgencyDisplay.Name(unit.Agency)}, {unit.Name}")} gesetzt.", Severity.Success);
+                return null;
+            }
+            if (!await DivisionLimitConfirm.RunAsync(DialogService,
+                    confirm => AgentService.ConvertToInternalAsync(account.Id, choice.Rank, confirm, User, choice.Department)))
+            {
+                return "Noch nicht geändert: Die Abteilung ist voll.";
+            }
+            Snackbar.Add($"{name}: Zugehörigkeit auf interner FIB-Agent ({RankDisplay.Name(choice.Rank)}) gesetzt.", Severity.Success);
+            return null;
+        }
+        catch (Exception ex)
+        {
+            return ex.Message;
+        }
+    }
+
+    private async Task BlockAsync(Agent account)
+    {
+        var name = StaffWords.Name(account);
+        var reason = await ReasonDialog.ShowAsync(DialogService, $"{name} sperren?",
+            "Die Sperre beendet alle laufenden Sitzungen des Agents sofort (Kill-Switch).",
+            confirmText: "Sperren", label: "Begründung (optional)");
+        if (reason is not null)
+        {
+            await RunAsync(() => AgentService.BlockAsync(account.Id, string.IsNullOrWhiteSpace(reason) ? "Notfall-Sperre durch Führung/Admin" : reason, User),
+                $"{name} gesperrt, alle Sitzungen werden beendet.", Severity.Warning);
+        }
+    }
+
+    private Task UnblockAsync(Agent account)
+        => RunAsync(() => AgentService.UnblockAsync(account.Id, User), $"{StaffWords.Name(account)} entsperrt.");
+
+    private async Task DeleteAsync(Agent account)
+    {
+        var name = StaffWords.Name(account);
+        if (!await ConfirmTypedDialog.ShowAsync(DialogService, $"{name} löschen?",
+                "Der Account wird unwiderruflich gelöscht. Die Discord-Verknüpfung wird getrennt; bei einem "
+                + "erneuten Login entsteht ein frischer, ausstehender Account. Erstellte Inhalte (Personen, "
+                + "Dokumente, Notizen) bleiben erhalten.", confirmPhrase: name))
+        {
+            return;
+        }
+        if (await TryAsync(() => AgentService.DeleteAccountAsync(account.Id, User)) is { } problem)
+        {
+            Snackbar.Add(problem, Severity.Error);
+            await Reload(account.Id);
+            return;
+        }
+        Snackbar.Add($"{name} wurde vollständig gelöscht.", Severity.Success);
+        Nav.NavigateTo(AccountRows.Address);
+    }
+
+    public void Dispose() => _column?.Dispose();
+}

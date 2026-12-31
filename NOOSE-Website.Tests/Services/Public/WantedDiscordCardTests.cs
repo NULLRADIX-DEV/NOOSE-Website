@@ -124,14 +124,14 @@ public class WantedDiscordCardTests
     {
         Assert.Null(WantedCardText.Field(Published(Card(), null), "Kopfgeld"));
         Assert.Null(WantedCardText.Field(Published(Card(), new PublicBounty(0m, false)), "Kopfgeld"));
-        Assert.Equal("250.000 $", WantedCardText.Field(Published(Card(), new PublicBounty(250_000m, false)), "Kopfgeld"));
+        Assert.Equal("$250.000", WantedCardText.Field(Published(Card(), new PublicBounty(250_000m, false)), "Kopfgeld"));
     }
 
     [Fact]
     public void ACapBounty_SaysBis()
     {
-        Assert.Equal("bis 250.000 $", WantedCardText.Field(Published(Card(), new PublicBounty(250_000m, true)), "Kopfgeld"));
-        Assert.Equal("bis 250.000 $", WantedCardText.Field(Raised(Card(), cap: true), "Neues Kopfgeld"));
+        Assert.Equal("bis $250.000", WantedCardText.Field(Published(Card(), new PublicBounty(250_000m, true)), "Kopfgeld"));
+        Assert.Equal("bis $250.000", WantedCardText.Field(Raised(Card(), cap: true), "Neues Kopfgeld"));
     }
 
     [Fact]
@@ -189,7 +189,7 @@ public class WantedDiscordCardTests
 
         Assert.Equal(["Neues Kopfgeld", "Aktenzeichen", "Gefahrenstufe", "Auch bekannt als", "Warnhinweise"],
             card.Fields.Select(f => f.Name));
-        Assert.Equal("250.000 $", WantedCardText.Field(card, "Neues Kopfgeld"));
+        Assert.Equal("$250.000", WantedCardText.Field(card, "Neues Kopfgeld"));
         Assert.Equal(Case, WantedCardText.Field(card, "Aktenzeichen"));
     }
 

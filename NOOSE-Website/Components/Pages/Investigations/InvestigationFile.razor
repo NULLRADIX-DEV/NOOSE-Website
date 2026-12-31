@@ -1,161 +1,66 @@
 @page "/ermittlungen/{Id}"
-@* open to partners: InvestigationAccess decides per tab and per entry, the page only shows what the service returns *@
+@* partners read too *@
+@using NOOSE_Website.Components.Investigations.Nr
+@using NOOSE_Website.Components.Records.Nr
+@using NOOSE_Website.Models.Records
 @inject IInvestigationService Investigations
 @inject IDialogService DialogService
 @inject ISnackbar Snackbar
 @inject NavigationManager Nav
 @implements IDisposable
 
+@{
+    IReadOnlyList<SectionLink> links = _detail is null ? [] : InvestigationSections.For(_detail);
+    var active = _detail is null ? null : InvestigationSections.Find(links, Tab ?? _highlightTab);
+}
+
 <PageTitle>@(_detail?.CaseNumber ?? "Ermittlung") · FIB</PageTitle>
+
+<RecordSide Links="links" Active="@(active?.Slug ?? string.Empty)"
+            Counts="@(_detail is null ? null : InvestigationRecord.Counts(_detail, links))" />
+<SectionScroll Shown="@(active?.Slug ?? string.Empty)" />
 
 @if (_load)
 {
-    <RecordHeadSkeleton />
+    <section class="kapitel start seite" aria-busy="true">
+        <h1 class="anker">&nbsp;</h1>
+        <BlankLines Count="4" />
+    </section>
 }
-else if (_detail is null)
+else if (_detail is null || active is null)
 {
-    <MudAlert Severity="Severity.Warning" Variant="Variant.Outlined">
-        Ermittlung nicht gefunden oder du bist nicht beteiligt.
-    </MudAlert>
+    <section class="kapitel start seite">
+        <p class="lead" role="alert">Ermittlung nicht gefunden oder keine Beteiligung.</p>
+    </section>
+}
+else if (active.Slug == InvestigationSections.Overview)
+{
+    var d = _detail;
+    var partner = _user.IsPartner();
+    var course = InvestigationRecord.Course(_history, links);
+    var chapters = InvestigationRecord.Chapters(d, links, partner, DateTime.UtcNow);
+    <FileOverview @key="@($"{d.Id}:ueberblick")" Name="@d.Title" View="Shown(d, partner)"
+                  Chapters="@(course is null ? chapters : [course, .. chapters])" Loaded="@(course is null || _history is not null)"
+                  Urgent="InvestigationRecord.Urgent(d, DateTime.UtcNow)" Notices="Notices" Actions="Actions" />
+}
+else if (active.Slug == InvestigationSections.Search)
+{
+    var d = _detail;
+    <RecordSearchView @key="@($"{d.Id}:suche")" Heading="@active.Question" Scene="@InvestigationRecord.Picture(d, _user.IsPartner())"
+                      Sections="() => InvestigationRecord.BySection(d, links, _user.IsPartner(), DateTime.UtcNow)"
+                      Unsearched="Unsearched(links)" />
 }
 else
 {
-    var d = _detail;
-    var a = d.Access;
-    <PageHeader Icon="@Icons.Material.Filled.Gavel" Title="@($"{d.CaseNumber} · {d.Title}")"
-                BackHref="@($"/ermittlungen{InvestigationKindQuery.Suffix(d.Kind)}")">
-        <SubtitleContent>
-            <MudStack Row="true" Spacing="2" AlignItems="AlignItems.Center" Wrap="Wrap.Wrap">
-                @if (d.Kind == InvestigationKind.Infiltration)
-                {
-                    <span class="noose-pille"><MudIcon Icon="@Icons.Material.Filled.TheaterComedy" Size="Size.Small" />Infiltration</span>
-                }
-                <InvestigationStatusChip Status="d.Status" />
-                @if (!string.IsNullOrWhiteSpace(d.SidCaseNumber))
-                {
-                    <MudText Typo="Typo.caption" Class="mud-text-secondary">Az. SID @d.SidCaseNumber</MudText>
-                }
-                @if (d.Prosecutors.Count > 0)
-                {
-                    <MudText Typo="Typo.caption" Class="mud-text-secondary">StA @string.Join(", ", d.Prosecutors)</MudText>
-                }
-            </MudStack>
-        </SubtitleContent>
-        @* as on the other files: print and delete keep their places from 960px up and move into the ⋮ menu below *@
-        <Actions>
-            <div class="d-contents noose-schmal-aus">
-                <MudTooltip Text="Druckansicht im Aktenlayout">
-                    <MudIconButton Icon="@Icons.Material.Filled.Print" Href="@($"/ermittlungen/{d.Id}/druck")" Target="_blank" aria-label="Druckansicht öffnen" />
-                </MudTooltip>
-            </div>
-            @if (a.CanEdit(InvestigationTabs.Overview))
-            {
-                <MudButton Href="@($"/ermittlungen/{d.Id}/bearbeiten")" Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.Edit">Deckblatt</MudButton>
-            }
-            @if (a.FullAccess)
-            {
-                <div class="d-contents noose-schmal-aus">
-                    <MudButton Color="Color.Error" Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.Delete" OnClick="DeleteAsync">Löschen</MudButton>
-                </div>
-            }
-            <HeaderMenu>
-                <MudMenuItem Icon="@Icons.Material.Filled.Print" Href="@($"/ermittlungen/{d.Id}/druck")" Target="_blank">Druckansicht</MudMenuItem>
-                @if (a.FullAccess)
-                {
-                    <MudDivider Class="my-1" />
-                    <MudMenuItem Icon="@Icons.Material.Filled.Delete" IconColor="Color.Error" OnClick="DeleteAsync">Löschen</MudMenuItem>
-                }
-            </HeaderMenu>
-        </Actions>
-    </PageHeader>
-
-    @if (!a.MayWrite && (a.FullAccess || InvestigationTabs.Slugs.Any(s => a.Level(s) == InvestigationAccessLevel.Edit)))
-    {
-        <MudAlert Severity="Severity.Info" Dense="true" Variant="Variant.Outlined" Class="mb-3">Du liest diese Ermittlung nur.</MudAlert>
-    }
-
-    <RecordSectionRail>
-        <RecordSection Slug="@InvestigationTabs.Overview" Label="Übersicht" Icon="@Icons.Material.Outlined.Summarize">
-            <InvestigationOverviewPanel Detail="d" User="_user" />
-        </RecordSection>
-        @if (a.CanRead(InvestigationTabs.Charges))
-        {
-            <RecordSection Slug="@InvestigationTabs.Charges" Label="Tatvorwurf" Icon="@Icons.Material.Outlined.Gavel" Badge="@d.Charges.Count">
-                <InvestigationChargesPanel Detail="d" User="_user" Changed="ReloadAsync" Highlight="@_highlight" />
-                <InvestigationEntryScroll Target="@ScrollFor(InvestigationTabs.Charges)" Done="@(() => _scrollPending = false)" />
-            </RecordSection>
-        }
-        @if (a.CanRead(InvestigationTabs.Narrative))
-        {
-            <RecordSection Slug="@InvestigationTabs.Narrative" Label="Tathergang" Icon="@Icons.Material.Outlined.Article">
-                <InvestigationNarrativePanel Detail="d" User="_user" Changed="ReloadAsync" />
-            </RecordSection>
-        }
-        @if (a.CanRead(InvestigationTabs.People))
-        {
-            <RecordSection Slug="@InvestigationTabs.People" Label="Zeugen & Beschuldigte" Icon="@Icons.Material.Outlined.Groups" Badge="@d.People.Count">
-                <InvestigationPeoplePanel Detail="d" User="_user" Changed="ReloadAsync" Highlight="@_highlight" />
-                <InvestigationEntryScroll Target="@ScrollFor(InvestigationTabs.People)" Done="@(() => _scrollPending = false)" />
-            </RecordSection>
-        }
-        @if (a.CanRead(InvestigationTabs.Evidence))
-        {
-            <RecordSection Slug="@InvestigationTabs.Evidence" Label="Beweismittel" Icon="@Icons.Material.Outlined.Inventory2" Badge="@d.Evidence.Count">
-                <InvestigationEvidencePanel Detail="d" User="_user" Changed="ReloadAsync" Highlight="@_highlight" />
-                <InvestigationEntryScroll Target="@ScrollFor(InvestigationTabs.Evidence)" Done="@(() => _scrollPending = false)" />
-            </RecordSection>
-        }
-        @if (a.CanRead(InvestigationTabs.Interrogations))
-        {
-            <RecordSection Slug="@InvestigationTabs.Interrogations" Label="Vernehmungen" Icon="@Icons.Material.Outlined.RecordVoiceOver" Badge="@d.Interrogations.Count">
-                <InvestigationInterrogationsPanel Detail="d" User="_user" Changed="ReloadAsync" Highlight="@_highlight" HighlightRound="@_highlightRound" />
-                <InvestigationEntryScroll Target="@ScrollFor(InvestigationTabs.Interrogations)" Done="@(() => _scrollPending = false)" />
-            </RecordSection>
-        }
-        @if (a.CanRead(InvestigationTabs.Tasks))
-        {
-            <RecordSection Slug="@InvestigationTabs.Tasks" Label="To-Do" Icon="@Icons.Material.Outlined.Checklist" Badge="@d.Tasks.Count(t => !t.Done)">
-                <InvestigationTasksPanel Detail="d" User="_user" Changed="ReloadAsync" Highlight="@_highlight" />
-                <InvestigationEntryScroll Target="@ScrollFor(InvestigationTabs.Tasks)" Done="@(() => _scrollPending = false)" />
-            </RecordSection>
-        }
-        @if (a.CanRead(InvestigationTabs.Notes))
-        {
-            <RecordSection Slug="@InvestigationTabs.Notes" Label="Notizen" Icon="@Icons.Material.Outlined.StickyNote2" Badge="@d.Notes.Count">
-                <InvestigationNotesPanel Detail="d" User="_user" Changed="ReloadAsync" Highlight="@_highlight" />
-                <InvestigationEntryScroll Target="@ScrollFor(InvestigationTabs.Notes)" Done="@(() => _scrollPending = false)" />
-            </RecordSection>
-        }
-        @if (a.CanRead(InvestigationTabs.Warrants))
-        {
-            <RecordSection Slug="@InvestigationTabs.Warrants" Label="Anordnungen" Icon="@Icons.Material.Outlined.Policy">
-                <InvestigationWarrantsPanel Detail="d" User="_user" />
-            </RecordSection>
-        }
-        @* no rights tab of its own: whoever reads the cover sheet sees the links, each one filtered by its other end *@
-        @if (a.CanRead(InvestigationTabs.Overview))
-        {
-            <RecordSection Slug="@InvestigationService.LinksSlug" Label="@InvestigationService.LinksSection" Icon="@Icons.Material.Filled.AccountTree">
-                <InvestigationLinksPanel Detail="d" User="_user" />
-            </RecordSection>
-        }
-        @if (a.CanRead(InvestigationTabs.Participants))
-        {
-            <RecordSection Slug="@InvestigationTabs.Participants" Label="Beteiligte & Zugriff" Icon="@Icons.Material.Outlined.AdminPanelSettings" Badge="@d.Participants.Count">
-                <InvestigationAccessPanel Detail="d" User="_user" Changed="ReloadAsync" />
-            </RecordSection>
-        }
-        @if (a.CanRead(InvestigationTabs.History))
-        {
-            <RecordSection Slug="@InvestigationTabs.History" Label="Verlauf" Icon="@Icons.Material.Outlined.History">
-                <InvestigationHistoryPanel InvestigationId="@d.Id" User="_user" />
-            </RecordSection>
-        }
-    </RecordSectionRail>
+    <div @key="@($"{_detail.Id}:{active.Slug}")">
+        @Section(active, _detail)
+    </div>
+    <InvestigationEntryScroll Target="@ScrollFor(active.Slug)" Done="@(() => _scrollPending = false)" />
 }
 
 @code {
     [Parameter] public string Id { get; set; } = default!;
+    [SupplyParameterFromQuery(Name = "tab")] public string? Tab { get; set; }
     [CascadingParameter] private Task<AuthenticationState> AuthStateTask { get; set; } = default!;
 
     private ClaimsPrincipal _user = default!;
@@ -163,7 +68,9 @@ else
     private string? _loadedId;
     private InvestigationDetail? _detail;
 
-    // ?eintrag= of a reference: the row to highlight, kept only when the viewer's own detail holds it
+    private List<InvestigationHistoryEntry>? _history;
+
+    // viewer's own only
     private string? _highlight;
     private string? _highlightTab;
     private bool _scrollPending;
@@ -187,9 +94,11 @@ else
         // circuit only
         if (!RendererInfo.IsInteractive || _loadedId == Id)
         {
+            await CourseLoadAsync();
             return;
         }
         _loadedId = Id;
+        _history = null;
         _load = true;
         _detail = null;
         var id = Id;
@@ -210,9 +119,26 @@ else
         _detail = detail;
         ReadHighlight(scroll: true);
         _load = false;
+        await CourseLoadAsync();
     }
 
-    // a reference into the same file changes only the query, which reaches no parameter of this page
+    private async Task CourseLoadAsync()
+    {
+        if (_detail is not { } detail || _history is not null)
+        {
+            return;
+        }
+        var links = InvestigationSections.For(detail);
+        if (InvestigationSections.Find(links, Tab ?? _highlightTab)?.Slug != InvestigationSections.Overview
+            || links.All(l => l.Slug != InvestigationTabs.History))
+        {
+            return;
+        }
+        StateHasChanged();
+        await _phases.RunLatestAsync("history", _run, RecordPart.BestEffort("history", new HashSet<string>(StringComparer.Ordinal),
+            c => Investigations.GetHistoryAsync(detail.Id, _user, c), rows => _history = rows, () => _history = []));
+    }
+
     private void OnLocationChanged(object? sender, LocationChangedEventArgs e)
         => _ = InvokeAsync(() =>
         {
@@ -226,7 +152,7 @@ else
         _phases.Dispose();
     }
 
-    /// <summary>Reads the entry to highlight; an id that is hidden, deleted or made up does nothing and says nothing.</summary>
+    /// <summary>Reads the entry to mark; an id that is hidden, deleted or made up does nothing and says nothing.</summary>
     private void ReadHighlight(bool scroll)
     {
         var wanted = QueryState.Read(Nav, "eintrag");
@@ -248,15 +174,102 @@ else
         await _phases.RunLatestAsync("reload", _run, RecordPart.Of(c => Investigations.GetAsync(id, _user, c), detail =>
         {
             _detail = detail;
+            _history = null;
             // keep mark
             ReadHighlight(scroll: false);
         }));
     }
 
+    private static FileView Shown(InvestigationDetail d, bool partner)
+        => new(InvestigationRecord.Picture(d, partner), $"{InvestigationDisplay.Name(d.Kind)}, {d.CaseNumber}",
+            InvestigationRecord.Sentence(d), InvestigationRecord.Facts(d));
+
+    private static IReadOnlyList<string> Unsearched(IReadOnlyList<SectionLink> links)
+        => links.Where(l => InvestigationSections.NeverSearched.Contains(l.Slug)).Select(l => l.Name).ToList();
+
+    private RenderFragment Notices => __builder =>
+    {
+        if (_detail is not null && InvestigationSections.ReadsOnly(_detail.Access))
+        {
+            <p class="lead">Nur Lesezugriff auf diese Ermittlung.</p>
+        }
+    };
+
+    private RenderFragment Actions => __builder =>
+    {
+        if (_detail is not { } d)
+        {
+            return;
+        }
+        <div class="taten">
+            @if (d.Access.CanEdit(InvestigationTabs.Overview))
+            {
+                <a class="knopf" href="@($"{InvestigationSections.Address(d.Id)}/bearbeiten")">Deckblatt bearbeiten</a>
+            }
+            <MoreMenu>
+                <span>Aktenzeichen @d.CaseNumber</span>
+                <a href="@($"{InvestigationSections.Address(d.Id)}/druck")" target="_blank">Drucken</a>
+                @if (d.Access.FullAccess)
+                {
+                    <hr />
+                    <button type="button" @onclick="DeleteAsync">Löschen</button>
+                }
+            </MoreMenu>
+        </div>
+    };
+
+    private RenderFragment Section(SectionLink link, InvestigationDetail d) => __builder =>
+    {
+        switch (link.Slug)
+        {
+            case InvestigationTabs.Overview:
+                <InvestigationCoverSection Link="link" Detail="d" User="_user" Notices="Notices" />
+                break;
+            case InvestigationTabs.Charges:
+                <InvestigationChargesSection Link="link" Detail="d" User="_user" Changed="ReloadAsync" Notices="Notices" Highlight="@_highlight" />
+                break;
+            case InvestigationTabs.Narrative:
+                <InvestigationNarrativeSection Link="link" Detail="d" User="_user" Changed="ReloadAsync" Notices="Notices" />
+                break;
+            case InvestigationTabs.People:
+                <InvestigationPeopleSection Link="link" Detail="d" User="_user" Changed="ReloadAsync" Notices="Notices" Highlight="@_highlight" />
+                break;
+            case InvestigationTabs.Evidence:
+                <InvestigationEvidenceSection Link="link" Detail="d" User="_user" Changed="ReloadAsync" Notices="Notices" Highlight="@_highlight" />
+                break;
+            case InvestigationTabs.Interrogations:
+                <InvestigationInterrogationsSection Link="link" Detail="d" User="_user" Changed="ReloadAsync" Notices="Notices"
+                                                    Highlight="@_highlight" HighlightRound="_highlightRound" />
+                break;
+            case InvestigationTabs.Tasks:
+                <InvestigationTasksSection Link="link" Detail="d" User="_user" Changed="ReloadAsync" Notices="Notices" Highlight="@_highlight" />
+                break;
+            case InvestigationTabs.Notes:
+                <InvestigationNotesSection Link="link" Detail="d" User="_user" Changed="ReloadAsync" Notices="Notices" Highlight="@_highlight" />
+                break;
+            case InvestigationTabs.Warrants:
+                <InvestigationWarrantsSection Link="link" Detail="d" User="_user" Notices="Notices" />
+                break;
+            case InvestigationService.LinksSlug:
+                <InvestigationLinksSection Link="link" Detail="d" User="_user" Notices="Notices" />
+                break;
+            case InvestigationTabs.Participants:
+                <InvestigationAccessSection Link="link" Detail="d" User="_user" Changed="ReloadAsync" Notices="Notices" />
+                break;
+            case InvestigationTabs.History:
+                <InvestigationHistorySection Link="link" Detail="d" User="_user" Notices="Notices" />
+                break;
+        }
+    };
+
     private async Task DeleteAsync()
     {
-        var ok = await DialogService.ShowMessageBoxAsync($"{InvestigationDisplay.Name(_detail!.Kind)} löschen",
-            $"{_detail!.CaseNumber} kommt in den Papierkorb; wiederherstellen kann die Führung.", yesText: "Löschen", cancelText: "Abbrechen");
+        if (_detail is not { } d)
+        {
+            return;
+        }
+        var ok = await DialogService.ShowMessageBoxAsync($"{InvestigationDisplay.Name(d.Kind)} löschen",
+            $"{d.CaseNumber} kommt in den Papierkorb; wiederherstellen kann die Führung.", yesText: "Löschen", cancelText: "Abbrechen");
         if (ok != true)
         {
             return;
@@ -264,10 +277,10 @@ else
         try
         {
             await Investigations.DeleteAsync(Id, _user);
-            Snackbar.Add($"{InvestigationDisplay.Name(_detail!.Kind)} gelöscht.", Severity.Success);
-            Nav.NavigateTo($"/ermittlungen{InvestigationKindQuery.Suffix(_detail.Kind)}");
+            Snackbar.Add($"{InvestigationDisplay.Name(d.Kind)} gelöscht.", Severity.Success);
+            Nav.NavigateTo($"{InvestigationSections.ListAddress}{InvestigationKindQuery.Suffix(d.Kind)}");
         }
-        catch (Exception ex) when (ex is UnauthorizedAccessException or KeyNotFoundException)
+        catch (Exception ex) when (ex is UnauthorizedAccessException or KeyNotFoundException or InvalidOperationException)
         {
             Snackbar.Add(ex.Message, Severity.Error);
         }

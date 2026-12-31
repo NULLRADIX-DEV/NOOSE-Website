@@ -1,0 +1,208 @@
+@typeparam TRow
+@typeparam TFilter where TFilter : class, IEquatable<TFilter>
+@typeparam TExtras where TExtras : class
+@using NOOSE_Website.Models.Lists
+@using NOOSE_Website.Services.Lists
+@using NOOSE_Website.Services.Prefetch
+@using NOOSE_Website.Navigation.Shell
+@inject PrefetchCache Prefetch
+@inject NavigationManager Nav
+@inject IJSRuntime JS
+@inject ILogger<RecordListPage<TRow, TFilter, TExtras>> Logger
+
+<ListHead Title="@Title" Placeholder="@Placeholder" Search="@_search" SearchChanged="SearchAsync">
+    <Actions>
+        @Actions(new RecordListHandle<TRow>(FilterState, ApplyViewAsync, ExportRowsAsync))
+    </Actions>
+</ListHead>
+
+@if (Lead is not null)
+{
+    <p class="stand">@Lead</p>
+}
+
+<ListFilters Pages="Pages" Blocks="Blocks" Presets="Presets" Preset="@Preset" PresetChanged="PickPresetAsync" Orders="Kind.Orders" Order="@_order"
+             OrderChanged="OrderAsync" OpenDetailed="Detailed" Details="Kind.FilterPairs(_filter).Except(Kind.FilterPairs(Kind.Everything))" />
+
+<RecordRows TRow="TRow" Load="LoadAsync" View="ToView" Search="@_search" Sorts="Kind.Sorts(_order)"
+            QueryKey="@($"{_filter}|{Version}")" EmptyTitle="@EmptyTitle" EmptyText="@EmptyText" Beside="Beside" NewTab="NewTab" />
+
+@code {
+    [Parameter, EditorRequired] public IRecordListKind<TRow, TFilter, TExtras> Kind { get; set; } = default!;
+
+    /// <summary>The question the page answers.</summary>
+    [Parameter, EditorRequired] public string Title { get; set; } = string.Empty;
+
+    [Parameter, EditorRequired] public string Placeholder { get; set; } = string.Empty;
+
+    /// <summary>Line of the empty list for who may create.</summary>
+    [Parameter, EditorRequired] public string FirstText { get; set; } = string.Empty;
+
+    /// <summary>Sibling lists above the filters.</summary>
+    [Parameter] public IReadOnlyList<SideLink> Pages { get; set; } = [];
+
+    /// <summary>The sibling lists under their groups, in place of <see cref="Pages"/>.</summary>
+    [Parameter] public IReadOnlyList<SideBlock> Blocks { get; set; } = [];
+
+    /// <summary>A new value draws the rows again.</summary>
+    [Parameter] public string? Version { get; set; }
+
+    /// <summary>What one can do with a row, beside or below it.</summary>
+    [Parameter] public RenderFragment<TRow>? Beside { get; set; }
+
+    /// <summary>Rows open in a new tab, for files.</summary>
+    [Parameter] public bool NewTab { get; set; }
+
+    /// <summary>A sentence about the whole list, below the search.</summary>
+    [Parameter] public RenderFragment? Lead { get; set; }
+
+    /// <summary>Buttons beside the search field.</summary>
+    [Parameter, EditorRequired] public RenderFragment<RecordListHandle<TRow>> Actions { get; set; } = default!;
+
+    [CascadingParameter] private Task<AuthenticationState> AuthStateTask { get; set; } = default!;
+
+    private readonly Dictionary<string, TExtras> _extras = new(StringComparer.Ordinal);
+    private IReadOnlyDictionary<string, int> _counts = new Dictionary<string, int>();
+    private TFilter _filter = default!;
+    private string _search = string.Empty;
+    private string _order = string.Empty;
+    private ClaimsPrincipal _user = new();
+    private bool _partner;
+    // prefetch once only
+    private bool _fresh = true;
+    private (string? Version, bool Counted) _numbers;
+
+    private IReadOnlyList<ListPreset> Presets => FilterPresets.Choices(Kind.PresetsFor(_partner), _counts);
+
+    private EventCallback Detailed => Kind.HasDetailedFilter ? EventCallback.Factory.Create(this, FilterAsync) : default;
+
+    private string Preset => FilterPresets.KeyOf(Kind.PresetsFor(_partner), _filter) ?? ListFilters.CustomKey;
+
+    private bool Filtered => !string.IsNullOrWhiteSpace(_search) || !_filter.Equals(Kind.Everything);
+
+    private string EmptyTitle => Kind.NothingAtAll(_partner)?.Title
+        ?? (Filtered ? Kind.NoneFound : _partner ? "Noch nichts freigegeben" : $"Noch keine {Kind.Plural}");
+
+    private string EmptyText => Kind.NothingAtAll(_partner)?.Text ?? (Filtered, _partner) switch
+    {
+        (true, true) => $"Prüfen Sie die Schreibweise oder zeigen Sie alle {Kind.Plural} an.",
+        (true, false) => $"Prüfe die Schreibweise oder zeig alle {Kind.Plural} an.",
+        (false, true) => Kind.NoneReleased,
+        _ => FirstText,
+    };
+
+    private (string Name, string? Value)[] FilterState =>
+    [
+        ("q", _search),
+        .. Kind.FilterPairs(_filter),
+        ("ordnung", _order == Kind.KnownOrder(null) ? null : _order),
+    ];
+
+    // user still loading
+    protected override void OnInitialized()
+    {
+        _filter = Kind.Everything;
+        _order = Kind.KnownOrder(null);
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        _user = (await AuthStateTask).User;
+        _partner = _user.IsPartner();
+        ReadFilters(new Uri(Nav.Uri).Query);
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender || (_numbers.Counted && _numbers.Version != Version))
+        {
+            _numbers = (Version, true);
+            await CountAsync();
+            StateHasChanged();
+        }
+    }
+
+    private async Task CountAsync()
+    {
+        try
+        {
+            _counts = await Kind.GetPresetCountsAsync(ViewerScope.From(_user));
+        }
+        catch (Exception ex)
+        {
+            Logger.LogWarning(ex, "Zahlen der Liste {Type} ließen sich nicht laden.", Kind.EntityType);
+        }
+    }
+
+    private void ReadFilters(string query)
+    {
+        _search = QueryState.Read(query, "q") ?? string.Empty;
+        _order = Kind.KnownOrder(QueryState.Read(query, "ordnung"));
+        _filter = Kind.ReadFilter(query, _user);
+    }
+
+    // instance is reused
+    private async Task ApplyViewAsync(string query)
+    {
+        ReadFilters(query);
+        await InvokeAsync(StateHasChanged);
+    }
+
+    private async Task<ListPage<TRow>> LoadAsync(ListRequest request, CancellationToken cancellationToken)
+    {
+        var scope = ViewerScope.From(_user);
+        var filter = _filter;
+        var key = _fresh ? Kind.PrefetchKey(filter, request) : null;
+        _fresh = false;
+        var page = await Prefetch.TakeOrLoadAsync(key, scope, c => Kind.GetPageAsync(filter, request, scope, c), cancellationToken);
+        var extras = await Kind.GetExtrasAsync(page.Items.Select(Kind.IdOf).ToList(), scope, cancellationToken);
+        foreach (var (id, row) in extras)
+        {
+            _extras[id] = row;
+        }
+        return page;
+    }
+
+    private RowView ToView(TRow row) => Kind.ToView(row, _extras.GetValueOrDefault(Kind.IdOf(row)), _partner);
+
+    private Task SearchAsync(string value)
+    {
+        _search = value;
+        return PersistAsync();
+    }
+
+    private Task PickPresetAsync(string key)
+    {
+        if (Kind.PresetsFor(_partner).FirstOrDefault(p => p.Key == key) is not { } preset)
+        {
+            return Task.CompletedTask;
+        }
+        _filter = preset.Filter;
+        _search = string.Empty;
+        return PersistAsync();
+    }
+
+    private Task OrderAsync(string key)
+    {
+        _order = Kind.KnownOrder(key);
+        return PersistAsync();
+    }
+
+    private async Task FilterAsync()
+    {
+        if (await Kind.PickAsync(_filter, _user) is not { } picked)
+        {
+            return;
+        }
+        _filter = picked;
+        await PersistAsync();
+    }
+
+    private Task PersistAsync() => QueryState.WriteAsync(JS, Nav, FilterState);
+
+    private async Task<IEnumerable<TRow>> ExportRowsAsync()
+    {
+        var request = new ListRequest(0, ListRequest.MaxPageSize, Kind.Sorts(_order), _search);
+        return await Kind.GetExportAsync(_filter, request, ViewerScope.From(_user));
+    }
+}

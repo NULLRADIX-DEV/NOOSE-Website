@@ -198,35 +198,6 @@ public class ModelMapsTests
     }
 
     // ---------------------------------------------------------------
-    // CalendarDisplay.Colour — colour per source + fallback
-    // ---------------------------------------------------------------
-
-    [Theory]
-    [InlineData(CalendarSource.Appointment, "#3FB950")]
-    [InlineData(CalendarSource.Operation, "#F0883E")]
-    [InlineData(CalendarSource.Observation, "#B27923")]
-    [InlineData(CalendarSource.Job, "#9A9488")]
-    [InlineData(CalendarSource.Followup, "#D29922")]
-    [InlineData(CalendarSource.FactionActivity, "#83A412")]
-    [InlineData(CalendarSource.PersonDoc, "#A371F7")]
-    [InlineData(CalendarSource.Meeting, "#8A7650")]
-    [InlineData(CalendarSource.Absence, "#DB61A2")]
-    [InlineData(CalendarSource.TeamAbsence, "#B07C9E")]
-    public void Colour_knownSource_returnsMappedHex(CalendarSource source, string expected)
-    {
-        Assert.Equal(expected, CalendarDisplay.Colour(source));
-    }
-
-    [Theory]
-    [InlineData(99)]
-    [InlineData(-1)]
-    [InlineData(1000)]
-    public void Colour_undefinedSource_fallsBackToGrey(int rawValue)
-    {
-        Assert.Equal("#9A9488", CalendarDisplay.Colour((CalendarSource)rawValue));
-    }
-
-    // ---------------------------------------------------------------
     // CalendarDisplay.Name — German legend label per source + fallback
     // ---------------------------------------------------------------
 
@@ -235,7 +206,7 @@ public class ModelMapsTests
     [InlineData(CalendarSource.Operation, "Operationen")]
     [InlineData(CalendarSource.Observation, "Observationen")]
     [InlineData(CalendarSource.Job, "Aufgaben (fällig)")]
-    [InlineData(CalendarSource.Followup, "Wiedervorlagen")]
+    [InlineData(CalendarSource.Followup, "Reminder")]
     [InlineData(CalendarSource.FactionActivity, "Fraktions-Aktivitäten")]
     [InlineData(CalendarSource.PersonDoc, "Personen-Doks")]
     [InlineData(CalendarSource.Meeting, "Besprechungen")]

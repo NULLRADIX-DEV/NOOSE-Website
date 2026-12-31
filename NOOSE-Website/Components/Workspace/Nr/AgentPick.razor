@@ -1,0 +1,29 @@
+@inject IAgentManagementService AgentService
+
+<label class="zeig" for="@_id">@Label</label>
+<PickNames Id="@_id" Choices="Offered" Picked="_picked" Max="1" Changed="() => PickedChanged.InvokeAsync(_picked.FirstOrDefault())" />
+
+@code {
+    [Parameter, EditorRequired] public string Label { get; set; } = string.Empty;
+
+    /// <summary>The id of the picked agent, null once it is taken out again.</summary>
+    [Parameter] public EventCallback<string?> PickedChanged { get; set; }
+
+    /// <summary>Somebody who is not offered.</summary>
+    [Parameter] public string? Except { get; set; }
+
+    /// <summary>Also offers agents who left, marked as such; for paperwork about leavers.</summary>
+    [Parameter] public bool Left { get; set; }
+
+    private readonly string _id = $"agent-{Guid.NewGuid():N}";
+    private readonly List<string> _picked = [];
+    private IReadOnlyList<NameChoice> _all = [];
+
+    private IReadOnlyList<NameChoice> Offered => Except is null ? _all : _all.Where(c => c.Key != Except).ToList();
+
+    protected override async Task OnInitializedAsync()
+        => _all = (Left ? await AgentService.GetSelectableOrLeftAsync() : await AgentService.GetSelectableAsync())
+            .OrderBy(a => a.Codename, StringComparer.OrdinalIgnoreCase)
+            .Select(a => new NameChoice(a.Id, StaffWords.Name(a), a.Status == AgentStatus.Terminated ? "gekündigt" : StaffWords.Rank(a)))
+            .ToList();
+}

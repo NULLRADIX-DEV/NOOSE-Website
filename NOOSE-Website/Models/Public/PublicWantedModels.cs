@@ -121,7 +121,7 @@ public sealed record PublicWantedBoard(
     /// <remarks>
     /// Ranks off <see cref="BountyByCaseNumber"/>, so a board whose bounty module is off keeps publication order
     /// instead of leaking the ranking the hidden amounts would give away. A ceiling loses a tie against a fixed
-    /// sum: "bis 5.000 $" promises less than 5.000 $.
+    /// sum: "bis $5.000" promises less than $5.000.
     /// </remarks>
     public IReadOnlyList<PublicWantedCard> RankedByBounty(IEnumerable<PublicWantedCard> cards)
         => cards
@@ -198,7 +198,10 @@ public sealed record PublicWantedEdit(
     DateTime? ModifiedAt,
     int ViewCount,
     /// <summary>Advertised bounty; filled after the projection, so a zero means "none", never "not loaded".</summary>
-    decimal Bounty);
+    decimal Bounty)
+{
+    public string? PublishedById { get; init; }
+}
 
 /// <summary>The one notice an author is editing, HTML included.</summary>
 public sealed record PublicWantedDraft(

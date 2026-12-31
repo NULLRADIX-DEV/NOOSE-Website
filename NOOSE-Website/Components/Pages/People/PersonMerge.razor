@@ -1,0 +1,161 @@
+@page "/personen/zusammenfuehren"
+@attribute [Authorize(Policy = Policies.LeadershipWrite)]
+@inject IPersonService PersonService
+@inject IPersonMergeService MergeService
+@inject IDialogService DialogService
+@inject ISnackbar Snackbar
+@inject NavigationManager Nav
+
+<PageTitle>Akten zusammenführen · FIB</PageTitle>
+
+<RecordSide Links="Pages" Active="@PeoplePages.Merge" />
+
+<SectionPage Key="@PeoplePages.Merge" Name="Zusammenführen" Heading="Welche Akten sind dieselbe Person?"
+             Lead="Alles aus der ersten Akte wandert in die zweite." Scene="Picture">
+    <FieldRow Index="0" Scene="Picture" Label="Diese Akte wird aufgelöst" For="m-von" Error="@_sourceError">
+        <MudAutocomplete @ref="_sourceField" T="Person" InputId="m-von" Value="_source" ValueChanged="@((Person? p) => Choose(p, _target))"
+                         SearchFunc="Search" ToStringFunc="@(p => Display(p))" Variant="Variant.Outlined" Clearable="true" MinCharacters="1" />
+    </FieldRow>
+    <FieldRow Index="1" Scene="Picture" Label="Diese Akte bleibt" For="m-nach" Error="@_targetError">
+        <MudAutocomplete @ref="_targetField" T="Person" InputId="m-nach" Value="_target" ValueChanged="@((Person? p) => Choose(_source, p))"
+                         SearchFunc="Search" ToStringFunc="@(p => Display(p))" Variant="Variant.Outlined" Clearable="true" MinCharacters="1" />
+    </FieldRow>
+    <p class="lead" role="status">
+        @if (_source is null || _target is null)
+        {
+            @MergeWording.Choose
+        }
+        else if (_source.Id == _target.Id)
+        {
+            <span class="alarm">@MergeWording.Same</span>
+        }
+        else
+        {
+            @MergeWording.Happens(_source.Name, _target.Name)
+        }
+    </p>
+    <p class="muted">@MergeWording.Moves</p>
+    @if (_error is not null)
+    {
+        <p class="lead" role="alert" tabindex="-1" @ref="_errorLine">@_error</p>
+    }
+    <SaveBar Verb="Zusammenführen" Save="MergeAsync" Busy="_busy">
+        <button type="button" class="leise" disabled="@_busy" @onclick="Swap">Seiten tauschen</button>
+    </SaveBar>
+</SectionPage>
+
+@code {
+    [CascadingParameter] private Task<AuthenticationState> AuthStateTask { get; set; } = default!;
+
+    /// <summary>Preselected duplicate, e.g. from the lead feed.</summary>
+    [Parameter, SupplyParameterFromQuery(Name = "von")] public string? From { get; set; }
+
+    /// <summary>Preselected record that stays.</summary>
+    [Parameter, SupplyParameterFromQuery(Name = "nach")] public string? Into { get; set; }
+
+    private static readonly IReadOnlyList<SectionLink> Pages = PeoplePages.For(leadership: true, mayMerge: true);
+
+    private ClaimsPrincipal _user = new();
+    private Person? _source;
+    private Person? _target;
+    private (string?, string?)? _asked;
+    private string? _sourceError;
+    private string? _targetError;
+    private string? _error;
+    private bool _busy;
+    private MudAutocomplete<Person>? _sourceField;
+    private MudAutocomplete<Person>? _targetField;
+    private ElementReference _errorLine;
+    private Func<Task>? _focus;
+
+    private Scene Picture => Scenes.Pair(PersonLook.Parse(_source?.Look), PersonLook.Parse(_target?.Look));
+
+    private static string Display(Person? p) => p is null ? string.Empty : $"{p.Name} ({p.CaseNumber})";
+
+    protected override async Task OnInitializedAsync() => _user = (await AuthStateTask).User;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (_asked == (From, Into))
+        {
+            return;
+        }
+        _asked = (From, Into);
+        var scope = ViewerScope.From(_user);
+        var source = string.IsNullOrWhiteSpace(From) ? null : await PersonService.GetDetailAsync(From, scope);
+        var target = string.IsNullOrWhiteSpace(Into) ? null : await PersonService.GetDetailAsync(Into, scope);
+        Choose(source, target);
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (_focus is not { } focus)
+        {
+            return;
+        }
+        _focus = null;
+        try
+        {
+            await focus();
+        }
+        catch (Exception ex) when (ex is JSException or JSDisconnectedException or InvalidOperationException)
+        {
+            /* works without focus */
+        }
+    }
+
+    private void Choose(Person? source, Person? target)
+    {
+        _source = source;
+        _target = target;
+        _sourceError = _targetError = _error = null;
+    }
+
+    private void Swap() => Choose(_target, _source);
+
+    private async Task<IEnumerable<Person>> Search(string value, CancellationToken token)
+        => await PersonService.SearchAsync(value, ViewerScope.From(_user), 15, token);
+
+    private async Task MergeAsync()
+    {
+        if (_busy)
+        {
+            return;
+        }
+        _error = null;
+        _sourceError = _source is null ? "Wähle eine Akte." : null;
+        _targetError = _target is null ? "Wähle eine Akte." : null;
+        if (_source is not { } source)
+        {
+            _focus = () => _sourceField?.FocusAsync().AsTask() ?? Task.CompletedTask;
+            return;
+        }
+        if (_target is not { } target || source.Id == target.Id)
+        {
+            _focus = () => _targetField?.FocusAsync().AsTask() ?? Task.CompletedTask;
+            return;
+        }
+        _busy = true;
+        try
+        {
+            if (!await ConfirmDialog.ShowAsync(DialogService, "Akten zusammenführen?",
+                    $"{source.Name} ({source.CaseNumber}) wird in {target.Name} ({target.CaseNumber}) überführt und landet im Papierkorb. Trennen lassen sich die Inhalte danach nicht mehr.",
+                    confirmText: "Zusammenführen"))
+            {
+                return;
+            }
+            await MergeService.MergeAsync(source.Id, target.Id, _user);
+            Snackbar.Add($"Akte „{source.Name}“ wurde in „{target.Name}“ überführt.", Severity.Success);
+            Nav.NavigateTo($"/personen/{target.Id}");
+        }
+        catch (Exception ex)
+        {
+            _error = ex.Message;
+            _focus = () => _errorLine.FocusAsync().AsTask();
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+}

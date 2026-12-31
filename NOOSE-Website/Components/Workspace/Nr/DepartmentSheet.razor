@@ -1,0 +1,41 @@
+<FormSheet Title="@($"Wohin gehört {Codename}?")" Hint="Ab Special Agent gehört jeder Agent unterhalb des Boards zu einem Department." Verb="Festlegen" Save="SaveAsync">
+    <ChoiceChips Label="Department" Choices="Departments" Value="@_picked?.ToString()" ValueChanged="key => _picked = Enum.Parse<Department>(key)" />
+    @if (_problem is not null)
+    {
+        <p class="lead" role="alert">@_problem</p>
+    }
+</FormSheet>
+
+@code {
+    [Parameter, EditorRequired] public string Codename { get; set; } = string.Empty;
+
+    /// <summary>Receives the choice before the sheet closes.</summary>
+    [Parameter, EditorRequired] public Action<Department> Given { get; set; } = default!;
+
+    private static readonly IReadOnlyList<(string Key, string Label)> Departments = DepartmentDisplay.All.Select(d => (d.ToString(), DepartmentDisplay.Name(d))).ToList();
+
+    private Department? _picked;
+    private string? _problem;
+
+    private Task<bool> SaveAsync()
+    {
+        if (_picked is not { } department)
+        {
+            _problem = "Wähle ein Department.";
+            StateHasChanged();
+            return Task.FromResult(false);
+        }
+        Given(department);
+        return Task.FromResult(true);
+    }
+
+    /// <summary>Shows the sheet; null on cancel.</summary>
+    public static async Task<Department?> ShowAsync(IDialogService dialog, string codename)
+    {
+        Department? picked = null;
+        Action<Department> take = d => picked = d;
+        var parameters = new DialogParameters<DepartmentSheet> { { x => x.Codename, codename }, { x => x.Given, take } };
+        var reference = await dialog.ShowAsync<DepartmentSheet>(null, parameters, FormSheet.Options);
+        return await reference.Result is { Canceled: false } ? picked : null;
+    }
+}

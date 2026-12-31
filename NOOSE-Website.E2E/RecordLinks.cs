@@ -5,6 +5,18 @@ namespace NOOSE_Website.E2E;
 /// <summary>Opening a route and finding the first record a list leads to, shared by the browser tests.</summary>
 public static class RecordLinks
 {
+    /// <summary>The page of the shell the tests empty and fill with their own elements.</summary>
+    public const string PlainPage = "/leitung";
+
+    private const string EmptyScript = """
+        () => {
+          const main = document.getElementById('inhalt');
+          for (const box of main.querySelectorAll('.kapitel')) box.classList.remove('kapitel');
+          for (const drawn of main.querySelectorAll('[data-szene]')) drawn.removeAttribute('data-szene');
+          for (const part of main.children) part.style.display = 'none';
+        }
+        """;
+
     /// <summary>Opens a route and waits until the page has settled (network idle plus 1.5 s for the circuit).</summary>
     public static async Task OpenAsync(IPage page, string route)
     {
@@ -12,11 +24,32 @@ public static class RecordLinks
         await page.WaitForTimeoutAsync(1500);
     }
 
-    // Clickable things in the page content that are no link or control: table rows and cards/list items with an
-    // @onclick (cursor:pointer). Marked with data-e2e-candidate so the test can click them one by one.
+    /// <summary>Opens a live page of the shell and removes its own content.</summary>
+    public static async Task OpenEmptyAsync(IPage page)
+    {
+        await OpenAsync(page, PlainPage);
+        await page.EvaluateAsync(EmptyScript);
+    }
+
+    /// <summary>Waits until the address is the wanted one.</summary>
+    /// <remarks>WaitForURLAsync misses a replaceState right after its first look and times out.</remarks>
+    public static async Task AddressAsync(IPage page, Func<string, bool> wanted, int timeout = 15_000)
+    {
+        var until = Environment.TickCount64 + timeout;
+        while (!wanted(page.Url))
+        {
+            if (Environment.TickCount64 > until)
+            {
+                throw new TimeoutException($"Die Adresse blieb nach {timeout} ms bei {page.Url}.");
+            }
+            await page.WaitForTimeoutAsync(50);
+        }
+    }
+
+    // clickable non-controls
     private const string MarkCandidatesScript = """
         () => {
-          const root = document.querySelector('.mud-main-content') || document.body;
+          const root = document.querySelector('#inhalt, .mud-main-content') || document.body;
           const skip = 'a, button, input, select, textarea, label, [role=button], [role=tab], [role=menuitem], .mud-input-control, .mud-chip, nav, header, .mud-table-head, .mud-table-pagination';
           const found = [];
           for (const el of root.querySelectorAll('tbody tr.mud-table-row, [style*="cursor"], .cursor-pointer, .mud-list-item-clickable')) {
@@ -43,7 +76,8 @@ public static class RecordLinks
         for (var attempt = 0; attempt < 10; attempt++)
         {
             var hrefs = await page.EvaluateAsync<string[]>(
-                "() => [...document.querySelectorAll('a[href]')].map(a => a.pathname)");
+                // skip shell links
+                "() => [...(document.querySelector('#inhalt') || document).querySelectorAll('a[href]')].map(a => a.pathname)");
             var hit = hrefs.FirstOrDefault(h => RouteCatalog.IsDetailPath(h, prefix));
             if (hit is not null)
                 return hit;
@@ -64,7 +98,7 @@ public static class RecordLinks
             try
             {
                 await page.Locator($"[data-e2e-candidate='{i}']").ClickAsync(new LocatorClickOptions { Timeout = 5_000 });
-                await page.WaitForURLAsync(u => new Uri(u).AbsolutePath != before, new PageWaitForURLOptions { Timeout = 5_000 });
+                await AddressAsync(page, u => new Uri(u).AbsolutePath != before, 5_000);
             }
             catch (Exception e) when (e is TimeoutException or PlaywrightException)
             {

@@ -1,254 +1,175 @@
 @page "/einsatzalarme/{Id}"
 @attribute [Authorize(Policy = Policies.InternalAgent)]
-@implements IAsyncDisposable
+@implements IDisposable
+@using NOOSE_Website.Components.Operations.Nr
+@using AlarmDetail = NOOSE_Website.Models.Operations.EmergencyAlarmDetail
 @inject IEmergencyAlarmService AlarmService
+@inject IOperationService OperationService
 @inject EmergencyAlarmBroadcaster Broadcaster
 @inject IDialogService DialogService
 @inject ISnackbar Snackbar
 @inject NavigationManager Nav
-@using AlarmDetail = NOOSE_Website.Models.Operations.EmergencyAlarmDetail
 
 <PageTitle>@(_alarm is null ? "Einsatzalarm" : EmergencyAlarmDisplay.Kind(_alarm.Summary.Kind)) · FIB</PageTitle>
 
+<RecordSide Links="Back" />
+
 @if (_load)
 {
-    <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
+    <BlankLines />
 }
 else if (_alarm is null)
 {
-    <PageHeader Icon="@Icons.Material.Filled.NotificationsActive" Title="Einsatzalarm" BackHref="/einsatzalarme" />
-    <MudAlert Severity="Severity.Warning" Variant="Variant.Outlined">Diesen Einsatzalarm gibt es nicht.</MudAlert>
+    <p class="lead" role="alert">Diesen Einsatzalarm gibt es nicht.</p>
 }
 else
 {
     var s = _alarm.Summary;
-    <PageHeader Icon="@(s.Kind == EmergencyAlarmKind.Ping ? Icons.Material.Filled.EventAvailable : Icons.Material.Filled.NotificationsActive)"
-                IconColour="@(s.IsOpen ? Color.Error : Color.Default)"
-                Title="@EmergencyAlarmDisplay.Kind(s.Kind)" BackHref="/einsatzalarme">
-        <Actions>
-            @if (s.IsClassified)
-            {
-                <MudChip T="string" Color="Color.Warning" Variant="Variant.Outlined" Icon="@Icons.Material.Filled.Lock">VS</MudChip>
-            }
-            @if (s.IsOpen)
-            {
-                <MudChip T="string" Color="Color.Error" Variant="Variant.Filled">Läuft · noch @Remaining</MudChip>
-            }
-            else
-            {
-                <MudChip T="string" Variant="Variant.Outlined">Beendet</MudChip>
-            }
-        </Actions>
-    </PageHeader>
+    var ping = s.Kind == EmergencyAlarmKind.Ping;
+    <SectionPage Key="alarm" Name="@EmergencyAlarmDisplay.Kind(s.Kind)" Heading="@s.Situation" Scene="Ring">
+        @if (!string.IsNullOrWhiteSpace(_alarm.Reason))
+        {
+            <p class="kern">@_alarm.Reason</p>
+        }
+        <FactGrid Facts="Facts(s)" Contents="s.IsOpen ? Ticking(ping) : null" />
 
-    <MudGrid Spacing="3">
-        <MudItem xs="12" md="5">
-            <MudPaper Outlined="true" Class="pa-4">
-                <MudStack Spacing="3">
-                    <div>
-                        <MudText Typo="Typo.caption" Class="mud-text-secondary">@(s.Kind == EmergencyAlarmKind.Ping ? "Worum es geht" : "Lage")</MudText>
-                        <MudText Typo="Typo.h6" Style="white-space:pre-line;">@s.Situation</MudText>
-                    </div>
-                    @if (s.ScheduledAt is { } scheduled)
-                    {
-                        <div>
-                            <MudText Typo="Typo.caption" Class="mud-text-secondary">Termin</MudText>
-                            <MudText Typo="Typo.body1">@scheduled.ToLocalTime().ToString("dddd, dd.MM.yyyy 'um' HH:mm 'Uhr'")</MudText>
-                        </div>
-                    }
-                    @if (!string.IsNullOrWhiteSpace(_alarm.Location))
-                    {
-                        <div>
-                            <MudText Typo="Typo.caption" Class="mud-text-secondary">Ort</MudText>
-                            <MudText Typo="Typo.body1">@_alarm.Location</MudText>
-                        </div>
-                    }
-                    <div>
-                        <MudText Typo="Typo.caption" Class="mud-text-secondary">Ziel</MudText>
-                        <MudText Typo="Typo.body1">@(s.IsClassified ? EmergencyAlarmDisplay.Target(s.Target, true) : s.Target is { } d ? DivisionDisplay.Name(d) : EmergencyAlarmDisplay.Target(null))</MudText>
-                    </div>
-                    <div>
-                        <MudText Typo="Typo.caption" Class="mud-text-secondary">@(s.Kind == EmergencyAlarmKind.Ping ? "Gesendet" : "Ausgelöst")</MudText>
-                        <MudText Typo="Typo.body1">
-                            @s.TriggeredByName · @s.TriggeredAt.ToLocalTime().ToString("dd.MM.yyyy HH:mm")
-                            @if (s.IsEmergency)
-                            {
-                                <MudChip T="string" Size="Size.Small" Color="Color.Warning" Variant="Variant.Outlined" Class="ml-1">Gefahr im Verzug</MudChip>
-                            }
-                        </MudText>
-                    </div>
-                    @if (s.IsOpen)
-                    {
-                        <div>
-                            <MudText Typo="Typo.caption" Class="mud-text-secondary">Restzeit</MudText>
-                            <MudText Typo="Typo.body1">noch @Remaining (bis @_alarm.Expiry.ToLocalTime().ToString(s.Kind == EmergencyAlarmKind.Ping ? "dd.MM. HH:mm" : "HH:mm") Uhr)</MudText>
-                        </div>
-                    }
-                    @if (!string.IsNullOrWhiteSpace(_alarm.Reason))
-                    {
-                        <div>
-                            <MudText Typo="Typo.caption" Class="mud-text-secondary">Begründung (Gefahr im Verzug)</MudText>
-                            <MudText Typo="Typo.body2" Style="white-space:pre-line;">@_alarm.Reason</MudText>
-                        </div>
-                    }
-                    @if (s.OperationId is { } operationId)
-                    {
-                        <MudButton Href="@($"/operationen/{operationId}")" Variant="Variant.Outlined" Color="Color.Primary"
-                                   StartIcon="@Icons.Material.Filled.Radar">Zur Operation</MudButton>
-                    }
-                </MudStack>
-            </MudPaper>
-
-            @if (_alarm.MayAnswer || _alarm.MayReping || _alarm.MayEnd || _alarm.MayConvert)
-            {
-                <MudPaper Outlined="true" Class="pa-4 mt-3">
-                    <MudStack Spacing="2">
-                        @if (_alarm.MayAnswer)
-                        {
-                            <MudText Typo="Typo.subtitle2">
-                                Deine Antwort: @EmergencyAlarmDisplay.Answer(_alarm.MyAnswer)
-                            </MudText>
-                            <MudStack Row="true" Spacing="2" Wrap="Wrap.Wrap">
-                                <MudButton Color="Color.Success" StartIcon="@Icons.Material.Filled.CheckCircle"
-                                           Variant="@(_alarm.MyAnswer == EmergencyAlarmAnswer.Coming ? Variant.Filled : Variant.Outlined)"
-                                           OnClick="@(() => RespondAsync(EmergencyAlarmAnswer.Coming))" Disabled="_busy">Komme</MudButton>
-                                <MudButton Color="Color.Error" StartIcon="@Icons.Material.Filled.Cancel"
-                                           Variant="@(_alarm.MyAnswer == EmergencyAlarmAnswer.NotComing ? Variant.Filled : Variant.Outlined)"
-                                           OnClick="@(() => RespondAsync(EmergencyAlarmAnswer.NotComing))" Disabled="_busy">Komme nicht</MudButton>
-                            </MudStack>
-                        }
-                        @if (_alarm.MayReping || _alarm.MayEnd)
-                        {
-                            <MudStack Row="true" Spacing="2" Wrap="Wrap.Wrap">
-                                @if (_alarm.MayReping)
-                                {
-                                    <MudButton Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.NotificationAdd"
-                                               OnClick="RepingAsync" Disabled="@(_busy || s.Open == 0)">Offene nachpingen</MudButton>
-                                }
-                                @if (_alarm.MayEnd)
-                                {
-                                    <MudButton Variant="Variant.Outlined" Color="Color.Error" StartIcon="@Icons.Material.Filled.Stop"
-                                               OnClick="EndAsync" Disabled="_busy">Beenden</MudButton>
-                                }
-                            </MudStack>
-                        }
-                        @if (_alarm.MayConvert)
-                        {
-                            <MudText Typo="Typo.body2" Class="mud-text-secondary">
-                                Alle mit „Komme“ werden in der Operation als Beteiligte eingetragen.
-                            </MudText>
-                            <MudStack Row="true" Spacing="2" Wrap="Wrap.Wrap">
-                                @if (_alarm.MayCreateOperation)
-                                {
-                                    <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Radar"
-                                               OnClick="ConvertAsync" Disabled="_busy">Operation anlegen</MudButton>
-                                }
-                                <MudButton Variant="Variant.Outlined" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Link"
-                                           OnClick="@(() => _attachOpen = !_attachOpen)" Disabled="_busy">An Operation hängen</MudButton>
-                            </MudStack>
-                            @if (_attachOpen)
-                            {
-                                <QuickRecordPicker Allowed="OperationOnly" @bind-Value="_operation" Label="Operation"
-                                                   Placeholder="Titel oder Aktenzeichen" Disabled="_busy" AutoFocus="true" />
-                                <MudStack Row="true" Justify="Justify.FlexEnd">
-                                    <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="AttachAsync"
-                                               Disabled="@(_busy || _operation is null)">Anhängen</MudButton>
-                                </MudStack>
-                            }
-                        }
-                    </MudStack>
-                </MudPaper>
-            }
-        </MudItem>
-
-        <MudItem xs="12" md="7">
-            <MudGrid Spacing="2">
-                @foreach (var group in Groups)
+        @if (_alarm.MayAnswer)
+        {
+            <p class="muted" role="status">@MyAnswer(_alarm.MyAnswer)</p>
+        }
+        @if (_alarm.MayAnswer || _alarm.MayReping || _alarm.MayEnd)
+        {
+            var declined = _alarm.MyAnswer == EmergencyAlarmAnswer.NotComing;
+            <div class="taten">
+                @if (_alarm.MayAnswer)
                 {
-                    <MudItem xs="12" sm="4">
-                        <MudPaper Outlined="true" Class="pa-3" Style="height:100%;">
-                            <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="1" Class="mb-2">
-                                <MudIcon Icon="@group.Icon" Color="@group.Colour" Size="Size.Small" />
-                                <MudText Typo="Typo.subtitle2">@group.Title</MudText>
-                                <MudSpacer />
-                                <MudChip T="string" Size="Size.Small" Color="@group.Colour" Variant="Variant.Outlined">@group.Rows.Count</MudChip>
-                            </MudStack>
-                            @if (group.Rows.Count == 0)
-                            {
-                                <MudText Typo="Typo.body2" Class="mud-text-secondary">Niemand.</MudText>
-                            }
-                            else
-                            {
-                                @foreach (var row in group.Rows)
-                                {
-                                    <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="1">
-                                        <MudText Typo="Typo.body2">@row.Codename</MudText>
-                                        <MudSpacer />
-                                        @if (row.AnsweredAt is { } at)
-                                        {
-                                            <MudText Typo="Typo.caption" Class="mud-text-secondary">@at.ToLocalTime().ToString("HH:mm")</MudText>
-                                        }
-                                    </MudStack>
-                                }
-                            }
-                        </MudPaper>
-                    </MudItem>
+                    <button class="@(declined ? "knopf zwei" : "knopf")" type="button" disabled="@_busy"
+                            aria-pressed="@Pressed(_alarm.MyAnswer == EmergencyAlarmAnswer.Coming)"
+                            @onclick="@(() => RespondAsync(EmergencyAlarmAnswer.Coming))">Ich komme</button>
+                    <button class="@(declined ? "knopf" : "knopf zwei")" type="button" disabled="@_busy"
+                            aria-pressed="@Pressed(declined)"
+                            @onclick="@(() => RespondAsync(EmergencyAlarmAnswer.NotComing))">Ich komme nicht</button>
                 }
-            </MudGrid>
-        </MudItem>
-    </MudGrid>
+                @if (_alarm.MayReping)
+                {
+                    <button class="leise" type="button" disabled="@(_busy || s.Open == 0)" @onclick="RepingAsync">Offene nochmal rufen</button>
+                }
+                @if (_alarm.MayEnd)
+                {
+                    <button class="leise" type="button" disabled="@_busy" @onclick="EndAsync">Beenden</button>
+                }
+            </div>
+        }
+
+        <h2 class="klein">Antworten</h2>
+        <AlarmAnswers Rows="_alarm.Rows" From="1" Scene="Ring" Waiting="s.IsOpen" />
+
+        @if (s.OperationId is { } operationId)
+        {
+            <p class="weiter"><a href="@($"/operationen/{operationId}")">@(_operationTitle is null ? "Zur Operation" : $"Zur Operation {_operationTitle}")</a></p>
+        }
+        else if (_alarm.MayConvert)
+        {
+            <p class="muted">Alle mit „Komme“ werden in der Operation als Beteiligte eingetragen.</p>
+            <p class="weiter">
+                @if (_alarm.MayCreateOperation)
+                {
+                    <button class="leise" type="button" disabled="@_busy" @onclick="ConvertAsync">Operation daraus machen</button>
+                }
+                <button class="leise" type="button" disabled="@_busy" aria-expanded="@Pressed(_attachOpen)"
+                        @onclick="@(() => _attachOpen = !_attachOpen)">An Operation hängen</button>
+            </p>
+            @if (_attachOpen)
+            {
+                <QuickRecordPicker Allowed="OperationOnly" @bind-Value="_operation" Label="Operation"
+                                   Placeholder="Titel oder Aktenzeichen" Disabled="_busy" AutoFocus="true" />
+                <div class="taten">
+                    <button class="knopf zwei" type="button" disabled="@(_busy || _operation is null)" @onclick="AttachAsync">Anhängen</button>
+                </div>
+            }
+        }
+    </SectionPage>
 }
 
 @code {
     [Parameter] public string Id { get; set; } = string.Empty;
     [CascadingParameter] private Task<AuthenticationState> AuthStateTask { get; set; } = default!;
 
+    private const string RemainingLabel = "Restzeit";
+
     private static readonly IReadOnlySet<string> OperationOnly = new HashSet<string> { nameof(Operation) };
+
+    private static readonly IReadOnlyList<SectionLink> Back = [new("alarme", "Alle Alarme", "", "", "/einsatzalarme")];
 
     private ClaimsPrincipal _user = new();
     private string? _loadedId;
+    private string? _operationTitle;
     private bool _load = true;
     private bool _busy;
     private bool _attachOpen;
-    private bool _expiryReloaded;
     private QuickHit? _operation;
     private AlarmDetail? _alarm;
-    private System.Threading.Timer? _clock;
 
-    private sealed record Group(string Title, string Icon, Color Colour, List<EmergencyAlarmRow> Rows);
-
-    private IEnumerable<Group> Groups
+    private Scene Ring
     {
         get
         {
-            var rows = _alarm?.Rows ?? [];
-            yield return new Group("Komme", Icons.Material.Filled.CheckCircle, Color.Success,
-                rows.Where(r => r.Answer == EmergencyAlarmAnswer.Coming).ToList());
-            yield return new Group("Komme nicht", Icons.Material.Filled.Cancel, Color.Error,
-                rows.Where(r => r.Answer == EmergencyAlarmAnswer.NotComing).ToList());
-            yield return new Group("Offen", Icons.Material.Filled.HourglassEmpty, Color.Default,
-                rows.Where(r => r.Answer is null).ToList());
+            var s = _alarm!.Summary;
+            var called = AlarmListRules.Called(s);
+            return Scenes.Ring(AlarmListRules.Percent(s.Coming, called), [100], -1, $"{s.Coming}/{called}");
         }
     }
 
-    private string Remaining
+    private static string Target(EmergencyAlarmSummary s)
+        => s.IsClassified ? EmergencyAlarmDisplay.Target(s.Target, true)
+            : s.Target is { } division ? DivisionDisplay.Name(division)
+            : EmergencyAlarmDisplay.Target(null);
+
+    private IReadOnlyList<FactView> Facts(EmergencyAlarmSummary s)
     {
-        get
-        {
-            var left = (_alarm?.Expiry ?? DateTime.UtcNow) - DateTime.UtcNow;
-            return left <= TimeSpan.Zero ? "0:00"
-                // pings span days
-                : left.TotalHours >= 24 ? $"{(int)left.TotalDays} Tage {left.Hours} Std."
-                : left.TotalMinutes >= 120 ? $"{(int)left.TotalHours}:{left.Minutes:00} Std."
-                : $"{(int)left.TotalMinutes}:{left.Seconds:00}";
-        }
+        var ping = s.Kind == EmergencyAlarmKind.Ping;
+        var place = _alarm!.Location;
+        var pin = place is null ? null : MapPlaces.Find(place);
+        return
+        [
+            new("Ort", place, Scene: pin is null ? null : Scenes.Map([pin], 0)),
+            new("Gerufen", Target(s)),
+            new(ping ? "Gesendet" : "Ausgelöst", $"{AlarmWording.Sent(s.TriggeredAt, DateTime.UtcNow)}, {s.TriggeredByName}") { Agents = NamedAgent.Of(s.TriggeredById, s.TriggeredByName) },
+            new("Termin", s.ScheduledAt?.ToLocalTime().ToString("dddd, dd.MM.yyyy 'um' HH:mm 'Uhr'")),
+            new(RemainingLabel, s.IsOpen ? AlarmWording.Countdown(_alarm.Expiry - DateTime.UtcNow) : "Beendet"),
+            new("Kommen", $"{s.Coming}"),
+            new("Kommen nicht", $"{s.NotComing}"),
+            new("Ohne Antwort", $"{s.Open}"),
+            new("Dringlichkeit", s.IsEmergency ? "Gefahr im Verzug" : null),
+            new("Einstufung", s.IsClassified ? "Verschlusssache" : null),
+            new("Art", ping ? "Ping" : null),
+        ];
     }
+
+    private Dictionary<string, RenderFragment> Ticking(bool ping) => new()
+    {
+        [RemainingLabel] = Remaining(ping),
+    };
+
+    private RenderFragment Remaining(bool ping) => __builder =>
+    {
+        <RemainingTime Expiry="_alarm!.Expiry" Elapsed="ReloadAsync" />
+        <span class="muted"> bis @_alarm!.Expiry.ToLocalTime().ToString(ping ? "dd.MM. HH:mm" : "HH:mm") Uhr</span>
+    };
+
+    private static string MyAnswer(EmergencyAlarmAnswer? answer) => answer switch
+    {
+        EmergencyAlarmAnswer.Coming => "Du kommst.",
+        EmergencyAlarmAnswer.NotComing => "Du hast abgesagt.",
+        _ => "Du hast noch nicht geantwortet.",
+    };
+
+    private static string Pressed(bool on) => on ? "true" : "false";
 
     protected override async Task OnInitializedAsync()
     {
         _user = (await AuthStateTask).User;
         Broadcaster.Modified += OnModified;
-        _clock = new System.Threading.Timer(_ => Tick(), null, TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(1));
     }
 
     // same component serves every alarm id
@@ -265,12 +186,30 @@ else
         await LoadAsync();
     }
 
+    // drop stale answers
     private async Task LoadAsync()
     {
-        _alarm = await AlarmService.GetDetailAsync(Id, _user);
-        _expiryReloaded = false;
+        var id = Id;
+        var alarm = await AlarmService.GetDetailAsync(id, _user);
+        if (id != Id)
+        {
+            return;
+        }
+        // visible titles only
+        var title = alarm?.Summary.OperationId is { } linked
+            ? (await OperationService.GetHeadAsync(linked, ViewerScope.From(_user)))?.Title
+            : null;
+        if (id != Id)
+        {
+            return;
+        }
+        _operationTitle = title;
+        _alarm = alarm;
         _load = false;
     }
+
+    // before the sweep
+    private Task ReloadAsync() => LoadAsync();
 
     private Task RespondAsync(EmergencyAlarmAnswer answer)
         => RunAsync(() => AlarmService.RespondAsync(Id, answer, _user));
@@ -352,39 +291,6 @@ else
         }
     }
 
-    private void Tick()
-    {
-        if (_alarm is not { Summary.IsOpen: true })
-        {
-            return;
-        }
-        var expired = DateTime.UtcNow >= _alarm.Expiry && !_expiryReloaded;
-        try
-        {
-            _ = InvokeAsync(async () =>
-            {
-                try
-                {
-                    // answers close at expiry, before the worker's sweep
-                    if (expired)
-                    {
-                        _expiryReloaded = true;
-                        await LoadAsync();
-                    }
-                    StateHasChanged();
-                }
-                catch (Exception)
-                {
-                    /* next tick */
-                }
-            });
-        }
-        catch (InvalidOperationException)
-        {
-            /* circuit gone */
-        }
-    }
-
     // marshal cross-circuit signal into own circuit, reload
     private void OnModified(string alarmId)
     {
@@ -413,12 +319,5 @@ else
         }
     }
 
-    public async ValueTask DisposeAsync()
-    {
-        Broadcaster.Modified -= OnModified;
-        if (_clock is not null)
-        {
-            await _clock.DisposeAsync();
-        }
-    }
+    public void Dispose() => Broadcaster.Modified -= OnModified;
 }

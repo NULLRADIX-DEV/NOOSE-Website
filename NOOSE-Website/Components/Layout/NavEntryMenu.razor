@@ -1,4 +1,3 @@
-@* The catalog entries of one app bar menu area as menu items, gated and personalised like the drawer. *@
 @implements IDisposable
 @using NOOSE_Website.Navigation
 @using NOOSE_Website.Models.Navigation
@@ -8,12 +7,14 @@
 
 @foreach (var entry in _entries)
 {
-    <MudMenuItem Icon="@entry.Icon" Href="@entry.Route" Class="@ItemClass">
-        <span class="d-inline-flex align-center">
-            @entry.Label
-            <NavBadgeChip BadgeKey="@entry.BadgeKey" Count="@Badges.Count(entry.BadgeKey)" />
-        </span>
-    </MudMenuItem>
+    var count = Badges.Count(entry.BadgeKey);
+    <a href="@entry.Route">
+        @entry.Label
+        @if (count > 0)
+        {
+            <b data-fluid-zahl="true">@count</b>
+        }
+    </a>
 }
 
 @code {
@@ -22,8 +23,8 @@
     /// <summary>One of <see cref="NavAreaCatalog.MenuAreas"/>.</summary>
     [Parameter, EditorRequired] public NavArea Area { get; set; }
 
-    /// <summary>Classes on every item, e.g. a helper class that shows them on phones only.</summary>
-    [Parameter] public string? ItemClass { get; set; }
+    /// <summary>Only the entries of this heading.</summary>
+    [Parameter] public string? Group { get; set; }
 
     private IReadOnlyList<NavEntry> _entries = [];
 
@@ -41,7 +42,7 @@
             }
         }
         _entries = NavPersonalization.Apply(
-            NavAreaCatalog.ListedEntries(Area).Where(e => allowed[NavSectionPolicy.For(e.Section)]), prefs);
+            NavAreaCatalog.ListedEntries(Area).Where(e => (Group is null || e.Group == Group) && allowed[NavSectionPolicy.For(e.Section)]), prefs);
         Badges.Changed += OnBadgesChanged;
     }
 

@@ -38,24 +38,19 @@ public sealed class DesktopBaselineTests(E2EFixture fixture)
         // the threat score comes from a background job, so whether it has run before the screenshot depends on timing;
         // the Gefährdung column (sixth) is masked. Aliases (third) come in key order, random per database, as on the record.
         ["/personen"] = new("/personen", SortBy: "Aktenzeichen", Masks: ["tbody td:nth-child(3)", "tbody td:nth-child(6)"]),
-        // aliases, phones, vehicles, weapons and relations have no order of their own: they come in key order, and
-        // the keys are random per database, so the chip rows (ProfileList) and those print cells are masked
+        // random key order
         ["/personen/{id}"] = new(SeedList: "/personen", SeedPrefix: "/personen/", SortBy: "Aktenzeichen",
             Masks: [".d-flex.flex-wrap > .d-flex.flex-wrap:has(> .mud-chip-container)"]),
-        // the threat score and its trend come from the same background job as on /personen: the sixth column is masked
-        ["/fraktionen"] = new("/fraktionen", SortBy: "Aktenzeichen", Masks: ["tbody td:nth-child(6)"]),
         ["/einstellungen"] = new("/einstellungen"),
         ["/aufgaben"] = new("/aufgaben"),
         ["/kasse"] = new("/kasse"),
         ["/"] = new("/"),
         ["/gesucht"] = new("/gesucht"),
         ["/portal"] = new("/portal"),
-        // print views with print media emulation (Review Focus 5)
-        ["/personen/{id}/druck"] = new(SeedList: "/personen", SeedPrefix: "/personen/", Suffix: "/druck", Print: true,
-            SortBy: "Aktenzeichen",
+        ["/personen/{id}/druck"] = new(SeedList: "/personen?q=Carlos%20Rodriguez", SeedPrefix: "/personen/", Suffix: "/druck", Print: true,
             Masks: ["section:has(> h2:has-text('Steckbrief')) td", "section:has(> h2:has-text('Beziehungen')) tbody td"]),
         // awards in rail
-        ["/urkunden/ehrung/{id}"] = new(SeedList: "/profil?tab=leistung", SeedPrefix: "/urkunden/ehrung/", Print: true),
+        ["/urkunden/ehrung/{id}"] = new(SeedList: "/profil?tab=leistung&thema=ehrungen", SeedPrefix: "/urkunden/ehrung/", Print: true),
     };
 
     public static TheoryData<string> Cases()
@@ -100,19 +95,13 @@ public sealed class DesktopBaselineTests(E2EFixture fixture)
     private const string HiddenSinceMaster = "";
 
     /// <summary>Redesigned pages, skipped until merged.</summary>
-    private static readonly Dictionary<string, string> RedesignedSinceMaster = new(StringComparer.Ordinal)
-    {
-        ["/einstellungen"] = "section rail redesigned, the page scrolls as a whole",
-        ["/kasse"] = "section rail redesigned, the page scrolls as a whole",
-        ["/personen/{id}"] = "section rail and record card redesigned; secondary actions in a drop menu; quick create button for writers",
-        ["/dashboard"] = "card grid and onboarding progress redesigned",
-        ["/personen"] = "icon-only buttons with tooltips; secondary actions in a drop menu; quick create button for writers",
-        ["/fraktionen"] = "icon-only buttons with tooltips; secondary actions in a drop menu; quick create button for writers",
-        ["/aufgaben"] = "icon-only buttons with tooltips",
-        ["/"] = "grouped public tab bar",
-        ["/gesucht"] = "grouped public tab bar",
-        ["/portal"] = "grouped public tab bar",
-    };
+    private static readonly Dictionary<string, string> RedesignedSinceMaster = _targets.Keys
+        .Where(RouteCatalog.IsInternal)
+        .Select(route => (Route: route, Reason: "internal area rebuilt in the Nullradix design"))
+        .Append((Route: "/", Reason: "public site rebuilt in the Nullradix design"))
+        .Append((Route: "/portal", Reason: "leads to the career page of the rebuilt public site"))
+        .Append((Route: "/gesucht", Reason: "public site rebuilt in the Nullradix design"))
+        .ToDictionary(page => page.Route, page => page.Reason, StringComparer.Ordinal);
 
     /// <summary>Regions still English on master, masked until merged.</summary>
     private static readonly string[] MaskedSinceMaster = [".mud-table-pagination"];
@@ -145,8 +134,10 @@ public sealed class DesktopBaselineTests(E2EFixture fixture)
             await RecordLinks.OpenAsync(page, path);
             await WaitForGridIdleAsync(page);
             if (path == "/dashboard")
-                await page.Locator(".dashboard-seite:not([data-geladen='false'])").WaitForAsync(new LocatorWaitForOptions { Timeout = 15_000 });
-            // before any click: hiding chrome moves the content, and the mouse would rest on another column per side
+                // either page version
+                await page.Locator(".dashboard-seite:not([data-geladen='false']), [data-bestand][data-geladen='true']")
+                    .WaitForAsync(new LocatorWaitForOptions { State = WaitForSelectorState.Attached, Timeout = 15_000 });
+            // mouse stays put
             if (HiddenSinceMaster.Length > 0)
                 await page.AddStyleTagAsync(new PageAddStyleTagOptions { Content = HiddenSinceMaster });
             if (target.SortBy is not null && target.Route is not null)
@@ -179,9 +170,9 @@ public sealed class DesktopBaselineTests(E2EFixture fixture)
         await WaitForRestAsync(page);
     }
 
-    /// <summary>Wait until only the shimmer runs; the photo shows the rest state.</summary>
+    /// <summary>Wait until nothing moves; the photo shows the rest state.</summary>
     private static Task<IJSHandle> WaitForRestAsync(IPage page) =>
-        page.WaitForFunctionAsync("document.getAnimations().every(a => a.animationName === 'noose-schimmer')", null, new PageWaitForFunctionOptions { Timeout = 15_000 });
+        page.WaitForFunctionAsync("document.getAnimations().length === 0", null, new PageWaitForFunctionOptions { Timeout = 15_000 });
 
     /// <summary>Wait until grids show rows, nothing loads and no record placeholder remains.</summary>
     private static Task<IJSHandle> WaitForGridIdleAsync(IPage page) =>
@@ -189,7 +180,7 @@ public sealed class DesktopBaselineTests(E2EFixture fixture)
             () => {
               const loading = '.mud-table-loading, .mud-table-loading-progress, .mud-table-loading-row, .mud-main-content .mud-progress-linear';
               if (document.querySelector(loading)) return false;
-              if (document.querySelector('.noose-aktenkopf[aria-busy="true"], .mud-main-content .mud-skeleton')) return false;
+              if (document.querySelector('.mud-main-content .mud-skeleton')) return false;
               return [...document.querySelectorAll('.mud-data-grid')].every(g => g.querySelector('tbody tr'));
             }
             """, null, new PageWaitForFunctionOptions { Timeout = 15_000 });

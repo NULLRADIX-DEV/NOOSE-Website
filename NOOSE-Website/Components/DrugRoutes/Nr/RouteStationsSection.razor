@@ -1,0 +1,309 @@
+@using NOOSE_Website.Models.DrugRoutes
+@using NOOSE_Website.Models.Organisations
+@inject IDrugRouteService RouteService
+@inject IDrugRoutePhotoStorageService PhotoStorage
+@inject IDialogService DialogService
+@inject ISnackbar Snackbar
+@inject IPartnerShareService PartnerShareService
+
+<SectionPage Key="@Link.Slug" Name="@Link.Name" Heading="@Link.Question" Notices="Notices" Scene="@RouteScenes.Way(_names)">
+    @if (_load)
+    {
+        <BlankLines Count="4" />
+    }
+    else
+    {
+        @if (_stations.Count == 0 && _loose.Count == 0)
+        {
+            <p class="lead muted">Noch keine Station erfasst. Lege die Route Schritt für Schritt an, z. B. Sammeln, Verarbeiten, Verkauf, und hänge die Beweisbilder an die Station.</p>
+        }
+        @foreach (var s in _stations)
+        {
+            var at = _stations.IndexOf(s);
+            var photos = PhotosOf(s);
+            <div @key="s.Id" data-einfuegen-zone="1">
+                <ul class="eintraege">
+                    <Entry Item="@(_entries[at] with { More = null })" Index="at" Still="true" Tools="@(_mayWrite ? StationTools(s, at) : null)" Below="Words(s.Description)" />
+                </ul>
+                @if (photos.Count > 0)
+                {
+                    <EntryList Items="OrgEntries.Photos(photos, nameof(DrugRoute))" From="From(s)"
+                               Tools="@(MayManage ? PhotoTools(photos) : null)" />
+                }
+                @if (_mayWrite)
+                {
+                    <p class="weiter">
+                        <button type="button" class="leise" disabled="@_busy" @onclick="() => SightingAsync(s)">Sichtung eintragen</button>
+                    </p>
+                    <div class="taten">
+                        <PasteImageButton OnPasted="@(p => UploadAsync(s, [p.ToBrowserFile()]))" MaxBytes="PhotoStorage.MaxBytes"
+                                          IsAllowedType="PhotoStorage.IsAllowedType" Disabled="_busy" NeedsClick="true" />
+                        <MudFileUpload T="IReadOnlyList<IBrowserFile>" FilesChanged="@(files => UploadAsync(s, files))" Accept="image/*" MaximumFileCount="10">
+                            <CustomContent>
+                                <button type="button" class="leise" disabled="@_busy" @onclick="context.OpenFilePickerAsync">Beweisbild zur Station</button>
+                            </CustomContent>
+                            <SelectedTemplate />
+                        </MudFileUpload>
+                    </div>
+                }
+            </div>
+        }
+        @if (_loose.Count > 0)
+        {
+            <h2 class="klein">Ohne Station</h2>
+            <EntryList Items="OrgEntries.Photos(_loose, nameof(DrugRoute))" From="From(null)" Tools="@(MayManage ? PhotoTools(_loose) : null)" />
+        }
+        @if (_photos.Count > 0)
+        {
+            <p class="weiter"><button class="leise" type="button" data-do="gross">Bild ganz ansehen</button></p>
+        }
+        @if (_busy)
+        {
+            <p class="lead muted" role="status">Lädt hoch …</p>
+        }
+        @if (_mayWrite)
+        {
+            <div class="taten">
+                <button class="knopf" type="button" @onclick="AddAsync">Station hinzufügen</button>
+            </div>
+        }
+    }
+</SectionPage>
+
+@code {
+    [Parameter, EditorRequired] public SectionLink Link { get; set; } = default!;
+
+    [Parameter, EditorRequired] public string RouteId { get; set; } = string.Empty;
+
+    [Parameter, EditorRequired] public ClaimsPrincipal User { get; set; } = default!;
+
+    /// <summary>Reloads the record.</summary>
+    [Parameter] public EventCallback Changed { get; set; }
+
+    [Parameter] public RenderFragment? Notices { get; set; }
+
+    private bool _load = true;
+    private bool _busy;
+    private bool _mayWrite;
+    private bool _canShareChildren;
+    private List<DrugRouteStation> _stations = [];
+    private List<string> _names = [];
+    private List<EntryView> _entries = [];
+    private Dictionary<string, List<OrgPhoto>> _byStation = new(StringComparer.Ordinal);
+    private List<OrgPhoto> _loose = [];
+    private Dictionary<string, DrugRoutePhoto> _photos = new(StringComparer.Ordinal);
+
+    private bool MayManage => _mayWrite || _canShareChildren;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _mayWrite = User.MayWrite();
+        // needs shell release
+        if (User.IsLeadership())
+        {
+            _canShareChildren = (await PartnerShareService.GetForRecordAsync(nameof(DrugRoute), RouteId))
+                .Any(s => s.Released && !s.IncludesChildren);
+        }
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        var scope = ViewerScope.From(User);
+        _stations = await RouteService.GetStationsAsync(RouteId, scope);
+        var photos = await RouteService.GetPhotosAsync(RouteId, scope);
+        _names = _stations.Select(s => s.Location).ToList();
+        _entries = RouteEntries.Stations(_stations);
+        _photos = photos.ToDictionary(p => p.Id, StringComparer.Ordinal);
+        var known = _stations.Select(s => s.Id).ToHashSet();
+        _byStation = photos.Where(p => p.StationId is { } id && known.Contains(id))
+            .GroupBy(p => p.StationId!)
+            .ToDictionary(g => g.Key, g => g.Select(Shown).ToList(), StringComparer.Ordinal);
+        _loose = photos.Where(p => p.StationId is not { } id || !known.Contains(id)).Select(Shown).ToList();
+        _load = false;
+
+        static OrgPhoto Shown(DrugRoutePhoto p) => new(p.Id, p.Caption ?? p.OriginalName, p.CreatedAt, p.IsTitleImage);
+    }
+
+    private List<OrgPhoto> PhotosOf(DrugRouteStation station) => _byStation.GetValueOrDefault(station.Id) ?? [];
+
+    private int From(DrugRouteStation? station)
+    {
+        var from = _stations.Count;
+        foreach (var other in _stations)
+        {
+            if (station is not null && other.Id == station.Id)
+            {
+                break;
+            }
+            from += PhotosOf(other).Count;
+        }
+        return from;
+    }
+
+    private static RenderFragment? Words(string? text) => string.IsNullOrWhiteSpace(text) ? null : @<p class="muted umbruch">@text</p>;
+
+    private RenderFragment StationTools(DrugRouteStation station, int at) => __builder =>
+    {
+        <MoreMenu Down="true" Label="@($"Mehr zu {station.Location}")">
+            <button type="button" disabled="@(at == 0 || _busy)" @onclick="() => MoveAsync(station, -1)">Station nach oben</button>
+            <button type="button" disabled="@(at == _stations.Count - 1 || _busy)" @onclick="() => MoveAsync(station, 1)">Station nach unten</button>
+            <button type="button" @onclick="() => EditAsync(station)">Station bearbeiten</button>
+            <hr />
+            <button type="button" @onclick="() => RemoveAsync(station)">Station entfernen</button>
+        </MoreMenu>
+    };
+
+    private RenderFragment<int> PhotoTools(List<OrgPhoto> shown) => index => __builder =>
+    {
+        var photo = shown[index];
+        <MoreMenu Down="true" Label="@($"Mehr zu {photo.Name}")">
+            @if (_mayWrite)
+            {
+                <button type="button" disabled="@_busy" @onclick="() => CaptionAsync(photo.Id)">Bildunterschrift bearbeiten</button>
+                @if (!photo.IsTitle)
+                {
+                    <button type="button" disabled="@_busy" @onclick="() => TitleAsync(photo.Id)">Als Titelbild setzen</button>
+                }
+            }
+            <PartnerChildShareButton Show="_canShareChildren" ChildType="@nameof(DrugRoutePhoto)" ChildId="@photo.Id" />
+            @if (_mayWrite)
+            {
+                <hr />
+                <button type="button" disabled="@_busy" @onclick="() => PhotoRemoveAsync(photo.Id)">Beweisbild löschen</button>
+            }
+        </MoreMenu>
+    };
+
+    private async Task ChangedAsync()
+    {
+        await LoadAsync();
+        await Changed.InvokeAsync();
+    }
+
+    private Task AddAsync() => StationSheetAsync(null, input => RouteService.StationAddAsync(RouteId, input, User), "Station hinzugefügt.");
+
+    private Task EditAsync(DrugRouteStation s)
+        => StationSheetAsync(new DrugRouteStationInput { Kind = s.Kind, Location = s.Location, Description = s.Description },
+            input => RouteService.StationChangeAsync(s.Id, input, User), "Station aktualisiert.");
+
+    private async Task StationSheetAsync(DrugRouteStationInput? initial, Func<DrugRouteStationInput, Task> store, string done)
+    {
+        var parameters = new DialogParameters<RouteStationSheet>
+        {
+            { x => x.Initial, initial },
+            { x => x.Store, store },
+        };
+        var reference = await DialogService.ShowAsync<RouteStationSheet>(null, parameters, FormSheet.Options);
+        if (await reference.Result is not { Canceled: false })
+        {
+            return;
+        }
+        Snackbar.Add(done, Severity.Success);
+        await ChangedAsync();
+    }
+
+    private async Task SightingAsync(DrugRouteStation s)
+    {
+        if (await RouteSightingSheet.ShowAsync(DialogService, _stations,
+                input => RouteService.SightingAddAsync(RouteId, input, User), s.Id))
+        {
+            Snackbar.Add("Sichtung eingetragen.", Severity.Success);
+            await Changed.InvokeAsync();
+        }
+    }
+
+    private async Task MoveAsync(DrugRouteStation s, int direction)
+    {
+        _busy = true;
+        await RunAsync(() => RouteService.StationMoveAsync(s.Id, direction, User), null);
+        _busy = false;
+    }
+
+    private async Task RemoveAsync(DrugRouteStation s)
+    {
+        if (await ConfirmDialog.ShowAsync(DialogService, "Station entfernen?",
+                $"„{s.Location}“ wird von der Route entfernt. Die Beweisbilder der Station bleiben unter „Ohne Station“ erhalten.", "Entfernen"))
+        {
+            await RunAsync(() => RouteService.StationRemoveAsync(s.Id, User), "Station entfernt.");
+        }
+    }
+
+    private async Task UploadAsync(DrugRouteStation s, IReadOnlyList<IBrowserFile> files)
+    {
+        _busy = true;
+        try
+        {
+            var uploaded = 0;
+            foreach (var file in files)
+            {
+                if (!PhotoStorage.IsAllowedType(file.ContentType))
+                {
+                    Snackbar.Add($"'{file.Name}': Dateityp nicht erlaubt (nur Bilder).", Severity.Warning);
+                    continue;
+                }
+                if (file.Size > PhotoStorage.MaxBytes)
+                {
+                    Snackbar.Add($"'{file.Name}': zu groß (max. {PhotoStorage.MaxBytes / (1024 * 1024)} MB).", Severity.Warning);
+                    continue;
+                }
+                await using var stream = file.OpenReadStream(PhotoStorage.MaxBytes);
+                await RouteService.PhotoAddAsync(RouteId, s.Id, null, stream, file.Name, file.ContentType, file.Size, User);
+                uploaded++;
+            }
+
+            if (uploaded > 0)
+            {
+                Snackbar.Add(uploaded == 1 ? "Beweisbild hochgeladen." : $"{uploaded} Beweisbilder hochgeladen.", Severity.Success);
+                await ChangedAsync();
+            }
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Upload fehlgeschlagen: {ex.Message}", Severity.Error);
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private async Task CaptionAsync(string photoId)
+    {
+        var caption = await ReasonDialog.ShowAsync(DialogService, "Bildunterschrift", null, confirmText: "Speichern",
+            label: "Bildunterschrift", preset: _photos.GetValueOrDefault(photoId)?.Caption, lines: 1, maxLength: 300);
+        if (caption is not null)
+        {
+            await RunAsync(() => RouteService.PhotoCaptionSetAsync(photoId, caption, User), "Bildunterschrift gespeichert.");
+        }
+    }
+
+    private Task TitleAsync(string photoId)
+        => RunAsync(() => RouteService.AsTitleImageSetAsync(photoId, User), "Als Titelbild gesetzt.");
+
+    private async Task PhotoRemoveAsync(string photoId)
+    {
+        if (await ConfirmDialog.ShowAsync(DialogService, "Beweisbild löschen?",
+                $"'{_photos.GetValueOrDefault(photoId)?.OriginalName}' wird dauerhaft gelöscht."))
+        {
+            await RunAsync(() => RouteService.PhotoRemoveAsync(photoId, User), "Beweisbild gelöscht.");
+        }
+    }
+
+    private async Task RunAsync(Func<Task> action, string? done)
+    {
+        try
+        {
+            await action();
+            if (done is not null)
+            {
+                Snackbar.Add(done, Severity.Success);
+            }
+            await ChangedAsync();
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Error);
+        }
+    }
+}

@@ -1,0 +1,27 @@
+<div class="taten">
+    @if (MaySave)
+    {
+        <button type="button" class="knopf" disabled="@Busy" @onclick="Save">@Verb</button>
+    }
+    @ChildContent
+    @if (CancelHref is not null)
+    {
+        <a class="leise" href="@CancelHref">Abbrechen</a>
+    }
+</div>
+
+@code {
+    /// <summary>Label of the main button, a verb.</summary>
+    [Parameter, EditorRequired] public string Verb { get; set; } = string.Empty;
+
+    [Parameter, EditorRequired] public EventCallback Save { get; set; }
+
+    [Parameter] public bool MaySave { get; set; } = true;
+
+    [Parameter] public bool Busy { get; set; }
+
+    /// <summary>Where "Abbrechen" leads; without it there is none.</summary>
+    [Parameter] public string? CancelHref { get; set; }
+
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+}

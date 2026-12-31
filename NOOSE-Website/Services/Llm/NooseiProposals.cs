@@ -37,6 +37,11 @@ public sealed record NooseiProposalArgs
 
     public DateOnly? Due { get; init; }
 
+    /// <summary>Berlin clock of a reminder; null is the whole day.</summary>
+    public TimeOnly? Time { get; init; }
+
+    public ReminderLead Lead { get; init; }
+
     /// <summary>Followup note, job description or link label.</summary>
     public string? Text { get; init; }
 
@@ -76,6 +81,10 @@ public sealed record NooseiProposalDraft(NooseiProposalKind Kind)
     /// <summary>yyyy-MM-dd; the model has no clock, so <see cref="InDays"/> is the usual way.</summary>
     public string? DueDate { get; init; }
     public int? InDays { get; init; }
+
+    /// <summary>HH:mm of a reminder.</summary>
+    public string? Time { get; init; }
+    public int? LeadMinutes { get; init; }
 
     public string? Text { get; init; }
     public string? Title { get; init; }

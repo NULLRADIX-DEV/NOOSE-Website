@@ -1,35 +1,16 @@
 @* Marks a notice captured and takes the reward figure its public total is to show. *@
 
-<MudDialog>
-    <DialogContent>
-        <MudStack Spacing="3" Style="min-width:380px;max-width:480px;" Class="noose-min-breite-frei">
-            @if (!Correction)
-            {
-                <MudText Typo="Typo.body2">
-                    Die Ausschreibung verschwindet damit vom öffentlichen Board.
-                </MudText>
-            }
-
-            <MudNumericField T="decimal?" @bind-Value="_amount" Label="Öffentlich als ausgezahlt anzeigen ($)"
-                             Variant="Variant.Outlined" Min="0" Step="10000" Clearable="true"
-                             HelperText="Erscheint nur in der Gesamtsumme auf der Startseite. Leer lassen, wenn nichts angezeigt werden soll." />
-
-            <MudAlert Severity="Severity.Info" Variant="Variant.Outlined" Dense="true">
-                Reine Anzeigezahl: keine Kassenbuchung, kein Beleg, kein belohnter Hinweis. Das echte Kopfgeld zahlst
-                du getrennt über die Belohnung aus.
-            </MudAlert>
-        </MudStack>
-    </DialogContent>
-    <DialogActions>
-        <MudButton OnClick="Cancel">Abbrechen</MudButton>
-        <MudButton Color="Color.Success" Variant="Variant.Filled" OnClick="Apply">
-            @(Correction ? "Übernehmen" : "Als gefasst markieren")
-        </MudButton>
-    </DialogActions>
-</MudDialog>
+<FormSheet Title="@Title" Verb="@(Correction ? "Übernehmen" : "Als gefasst markieren")" Save="@(() => Task.FromResult(true))"
+           Result="@(() => new WantedCaptureDialogResult(_amount))"
+           Hint="@(Correction ? null : "Die Ausschreibung verschwindet damit vom öffentlichen Board.")">
+    <label class="zeig" for="gefasst-betrag">Öffentlich als ausgezahlt anzeigen ($)</label>
+    <NumberInput Id="gefasst-betrag" Min="0" Step="10000" @bind-Value="_amount" />
+    <p class="muted small">Erscheint nur in der Gesamtsumme auf der Startseite. Leer lassen, wenn nichts angezeigt werden soll.</p>
+    <p>Reine Anzeigezahl: keine Kassenbuchung, kein Beleg, kein belohnter Hinweis. Das echte Kopfgeld zahlst du getrennt über die Belohnung aus.</p>
+</FormSheet>
 
 @code {
-    [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = default!;
+    [Parameter] public string Title { get; set; } = string.Empty;
 
     /// <summary>Whether an already captured notice is being corrected rather than captured now.</summary>
     [Parameter] public bool Correction { get; set; }
@@ -39,10 +20,6 @@
     private decimal? _amount;
 
     protected override void OnInitialized() => _amount = Amount;
-
-    private void Apply() => MudDialog.Close(DialogResult.Ok(new WantedCaptureDialogResult(_amount)));
-
-    private void Cancel() => MudDialog.Cancel();
 
     /// <summary>What the dialog collected; a null result means the author cancelled, a null amount means "none".</summary>
     public record WantedCaptureDialogResult(decimal? Amount);
@@ -60,10 +37,11 @@
     {
         var parameters = new DialogParameters<WantedCaptureDialog>
         {
+            { x => x.Title, title },
             { x => x.Correction, correction },
             { x => x.Amount, amount },
         };
-        var reference = await dialog.ShowAsync<WantedCaptureDialog>(title, parameters);
+        var reference = await dialog.ShowAsync<WantedCaptureDialog>(null, parameters, FormSheet.Options);
         var result = await reference.Result;
         return result is { Canceled: false, Data: WantedCaptureDialogResult data } ? data : null;
     }

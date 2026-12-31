@@ -20,10 +20,4 @@ public static class EvidenceDisplay
             ? $"{head} … (+{entry.Lines.Count - SummaryMax} weitere)"
             : head;
     }
-
-    /// <summary>Every position, for the tooltip behind the truncated summary.</summary>
-    public static string ItemsFull(EvidenceEntryDisplay entry)
-        => entry.Lines.Count == 0
-            ? "—"
-            : string.Join(", ", entry.Lines.Select(l => $"{l.Quantity}× {l.ItemName}"));
 }

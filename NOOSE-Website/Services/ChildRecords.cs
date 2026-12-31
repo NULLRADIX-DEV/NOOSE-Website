@@ -117,7 +117,7 @@ internal static class ChildRecords
         "AgentActivityLink", "AnnouncementAcknowledgment", "ClassificationHistory", "EmergencyAlarm",
         "EmergencyAlarmRecipient", "FinancingBudgetPeriod", "FinancingRequestLine", "FoodRequestLine",
         "MeetingAttendance", "MeetingSignOff", "PresentationFile", "PresentationInvite", "RegulationAcknowledgment",
-        "RegulationParagraphVersion", "TaskforcePartnerAgency", "ThreatScoreHistory", "TicketNachricht", "TicketParticipant",
+        "RegulationParagraphVersion", "TaskforceMessageVersion", "MessageVersion", "TaskforcePartnerAgency", "ThreatScoreHistory", "TicketNachricht", "TicketParticipant",
         "HinweisNachricht", "HinweisBelohnung",
         // ---- partner releases ----
         "PartnerAgencyProfile", "PartnerReleaseRule", "PartnerShare", "PartnerUnit", "PartnerUnitReleaseRule", "PartnerUnitShare",
@@ -128,8 +128,8 @@ internal static class ChildRecords
         "OeffentlichesModul", "Pressemitteilung", "Warnhinweis",
         // ---- catalogues, settings, indexes ----
         "ActivityTemplate", "CaseNumberCounter", "ChangelogEntry", "ChangelogRelease", "CustomFieldDefinition", "Decoration",
-        "DocTemplate", "DocumentTemplate", "EnumLabelOverride", "FinancingItem", "FoodItem", "GlossaryTerm", "HandbookArticle",
-        "HandbookChapter", "HandbookStep", "KassenBuchungVorlage", "LawBook", "RadioChannel", "RecencyThreshold",
+        "DocTemplate", "DocumentTemplate", "DrugRouteCategory", "EnumLabelOverride", "FinancingItem", "FoodItem", "GlossaryTerm", "HandbookArticle",
+        "HandbookChapter", "HandbookStep", "JobPosting", "KassenBuchungVorlage", "LawBook", "RadioChannel", "RecencyThreshold",
         "RegulationSection", "SearchPhoneticKey", "SearchStemToken", "SystemSetting", "Tag", "ThreatScoreConfig",
     };
 

@@ -1,0 +1,343 @@
+@inject ITipService Tips
+@inject IPublicTemplateService Templates
+@inject ICitizenAssistService Assist
+@inject TipsBroadcaster Broadcaster
+@inject IDialogService DialogService
+@inject ISnackbar Snackbar
+@implements IDisposable
+
+@* citizens see authorless *@
+@if (!CanWrite || Closed)
+{
+    <p class="muted">@_reader.Text</p>
+}
+
+<Talk Lines="_lines" Kind="@(IsInternal ? TalkKind.Notes : TalkKind.Outside)" Label="@(IsInternal ? "Interne Notizen" : "Schriftwechsel")"
+      Empty="@(IsInternal ? "Noch keine Notiz." : "Noch keine Nachricht.")" Editing="@_editingId" OnHistory="HistoryAsync"
+      FirstNew="@(IsInternal || Closed || _lines is null ? null : TalkRuns.Unanswered(_lines))" NewWord="Noch ohne Antwort">
+    <Body Context="line">
+        @if (Message(line) is { IsHtml: true } letter)
+        {
+            @* sanitized on save *@
+            <div class="dokument-html buerger-nachricht-html">@((MarkupString)letter.Text)</div>
+        }
+        else
+        {
+            <span class="brief">@line.Text</span>
+        }
+    </Body>
+    <Tools Context="line">
+        <button class="leise" type="button" aria-label="@($"Deine Zeile vom {MonthWords.Moment(line.At)} bearbeiten")" @onclick="() => BeginEdit(line)">Bearbeiten</button>
+    </Tools>
+    <Editor Context="line">
+        @if (IsInternal)
+        {
+            <label class="visually-hidden" for="t-neu">Notiz</label>
+            <textarea class="feld" id="t-neu" maxlength="@TipRules.MaxMessageLength" @bind="_editText" @bind:event="oninput"></textarea>
+        }
+        else
+        {
+            @* no draft here *@
+            <div class="buerger-antwort-editor">
+                <RichTextEditor @key="line.Id" Value="@_editText" Compact="true" ValueChanged="@(v => _editText = v)" />
+            </div>
+        }
+        <EditActions Save="SaveEditAsync" Cancel="CancelEdit" Blocked="@(_editSaving || string.IsNullOrWhiteSpace(_editText))" EscapeCancels="true" />
+    </Editor>
+</Talk>
+
+@if (CanWrite && !Closed)
+{
+    <div class="antwortfeld @(IsInternal ? "im-haus" : null)">
+    <p class="leser"><b>@_reader.Mark</b><span>@_reader.Text</span></p>
+    @if (IsInternal)
+    {
+        <label class="visually-hidden" for="t-notiz">Notiz</label>
+        <TextDraft @ref="_replyDraft" DraftKey="@ComposerDraftKey" OnRestore="@(t => _draft = t)">
+            <textarea class="feld" id="t-notiz" maxlength="@TipRules.MaxMessageLength" @bind="_draft" @bind:event="oninput"></textarea>
+        </TextDraft>
+    }
+    else
+    {
+        <div class="buerger-antwort-editor">
+            <RichTextEditor @ref="_replyEditor" Compact="true" DraftKey="@ComposerDraftKey" ValueChanged="@(v => _draft = v)" />
+        </div>
+    }
+    @if (_suggestCost is { } cost)
+    {
+        <p class="muted">@($"FIBI-Entwurf: {cost:N0} Token" + (_suggestQuota is { } quota ? $", Restkontingent: {quota.Remaining:N0}" : ""))</p>
+    }
+    <div class="taten">
+        <button class="knopf" type="button" disabled="@_busy" @onclick="SendAsync">@(IsInternal ? "Notiz speichern" : "Senden")</button>
+        @* agent still sends *@
+        @if (!IsInternal && Assist.IsAvailable)
+        {
+            <button class="knopf zwei" type="button" disabled="@_busy" @onclick="SuggestAsync">FIBI-Entwurf</button>
+        }
+        @* never auto-sends *@
+        @if (_templates.Count > 0)
+        {
+            <MoreMenu Title="Vorlage">
+                @foreach (var template in _templates)
+                {
+                    <button type="button" @onclick="() => Apply(template)">@PublicTemplateKindDisplay.Name(template.Kind): @template.Title</button>
+                }
+            </MoreMenu>
+        }
+    </div>
+    </div>
+}
+
+@code {
+    [Parameter]
+    [EditorRequired]
+    public string TipId { get; set; } = string.Empty;
+
+    [Parameter]
+    [EditorRequired]
+    public ClaimsPrincipal User { get; set; } = default!;
+
+    [Parameter]
+    [EditorRequired]
+    public TipMessageAudience Audience { get; set; }
+
+    [Parameter]
+    public bool CanWrite { get; set; }
+
+    /// <summary>Nothing is written or corrected here any more; notes stay open.</summary>
+    [Parameter]
+    public bool Closed { get; set; }
+
+    /// <summary>Fills the AKTENZEICHEN token of a picked template.</summary>
+    [Parameter]
+    public string? CaseNumber { get; set; }
+
+    /// <summary>Fills the BUERGER token; null falls back.</summary>
+    [Parameter]
+    public string? CitizenName { get; set; }
+
+    private IReadOnlyList<TipMessageRow> _messages = Array.Empty<TipMessageRow>();
+    // null until loaded
+    private IReadOnlyList<TalkLine>? _lines;
+    private IReadOnlyList<PublicTemplateRow> _templates = Array.Empty<PublicTemplateRow>();
+    private bool _templatesLoaded;
+    private string _draft = string.Empty;
+    private TextDraft? _replyDraft;
+    private RichTextEditor? _replyEditor;
+
+    // one draft each
+    private string ComposerDraftKey => $"hinweis:{TipId}:{(IsInternal ? "notiz" : "nachricht")}";
+    private long? _suggestCost;
+    private LlmQuotaStatus? _suggestQuota;
+    private bool _busy;
+    private string? _loadedId;
+    private string? _editingId;
+    private string _editText = string.Empty;
+    private bool _editSaving;
+
+    private bool IsInternal => Audience == TipMessageAudience.Intern;
+
+    protected override void OnInitialized() => Broadcaster.Modified += OnModified;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        // before id guard
+        await LoadTemplatesAsync();
+        if (_loadedId == TipId)
+        {
+            return;
+        }
+        _loadedId = TipId;
+        _lines = null;
+        await LoadAsync();
+    }
+
+    private async Task LoadTemplatesAsync()
+    {
+        if (_templatesLoaded || IsInternal || !CanWrite || Closed)
+        {
+            return;
+        }
+        _templatesLoaded = true;
+        try
+        {
+            var follow = await Templates.GetActiveAsync(PublicTemplateKind.HinweisRueckfrage);
+            var refuse = await Templates.GetActiveAsync(PublicTemplateKind.HinweisAblehnung);
+            _templates = follow.Concat(refuse).ToList();
+        }
+        catch { /* ignore */ }
+    }
+
+    private Task Apply(PublicTemplateRow template)
+        => SetReplyAsync(PublicTemplateRenderer.Render(template.Text, new PublicTemplateContext(CitizenName, CaseNumber)));
+
+    // plain-text sources
+    private async Task SetReplyAsync(string plain)
+    {
+        _draft = CitizenMessageFormat.FromPlain(plain);
+        if (_replyEditor is not null)
+        {
+            await _replyEditor.SetHtmlAsync(_draft);
+        }
+    }
+
+    private async Task LoadAsync()
+    {
+        try
+        {
+            _messages = await Tips.GetMessagesAsync(TipId, Audience, User);
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Error);
+        }
+        finally
+        {
+            _lines = _messages.Select(Line).ToList();
+        }
+    }
+
+    private TalkLine Line(TipMessageRow message)
+        => new(message.Id, Author(message), IsInternal ? message.Mine : !message.FromCitizen, message.CreatedAt,
+            message.IsHtml ? HtmlCleanup.PlainText(message.Text) : message.Text)
+        {
+            EditedAt = message.EditedAt,
+            History = CanWrite,
+            Tools = CanEdit(message),
+        };
+
+    private TipMessageRow? Message(TalkLine line) => _messages.FirstOrDefault(m => m.Id == line.Id);
+
+    private (string Mark, string Text) _reader => IsInternal
+        ? ("Bleibt im Haus", "Nur für Agenten sichtbar.")
+        : ("Geht nach draußen", "Der Hinweisgeber sieht diese Zeilen als Nachricht von „FIB“, nie mit Codename.");
+
+    /// <summary>Fills the composer with a NOOSEI draft; sending it stays the agent's own act.</summary>
+    private async Task SuggestAsync()
+    {
+        _busy = true;
+        // clear stale quota
+        _suggestCost = null;
+        _suggestQuota = null;
+        try
+        {
+            var suggestion = await Assist.SuggestTipReplyAsync(TipId, User);
+            await SetReplyAsync(suggestion.Text);
+            _suggestCost = suggestion.QuotaTokens;
+            _suggestQuota = suggestion.Quota;
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Error);
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private async Task SendAsync()
+    {
+        _busy = true;
+        try
+        {
+            if (IsInternal)
+            {
+                await Tips.PostInternalNoteAsync(TipId, _draft, User);
+            }
+            else
+            {
+                var html = _replyEditor is not null ? await _replyEditor.GetHtmlAsync() : _draft;
+                await Tips.AskCitizenAsync(TipId, html, User);
+            }
+            if (_replyDraft is not null)
+            {
+                await _replyDraft.MarkSavedAsync();
+            }
+            if (_replyEditor is not null)
+            {
+                await _replyEditor.SetHtmlAsync(string.Empty);
+                await _replyEditor.MarkSavedAsync();
+            }
+            _draft = string.Empty;
+            _suggestCost = null;
+            _suggestQuota = null;
+            await LoadAsync();
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Error);
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    // author only
+    private bool CanEdit(TipMessageRow message)
+        => CanWrite && !Closed && message.Mine && !message.FromCitizen;
+
+    private Task HistoryAsync(TalkLine line) => MessageHistorySheet.ShowAsync(DialogService,
+        $"{(IsInternal ? "Notiz" : "Nachricht")} von {line.Who} vom {MonthWords.Moment(line.At)}.", () => Tips.GetVersionsAsync(line.Id, User));
+
+    private void BeginEdit(TalkLine line)
+    {
+        if (Message(line) is not { } message || !CanEdit(message))
+        {
+            return;
+        }
+        _editingId = message.Id;
+        _editText = IsInternal ? message.Text : CitizenMessageFormat.ToEditor(message.Text, message.IsHtml);
+    }
+
+    private void CancelEdit()
+    {
+        _editingId = null;
+        _editText = string.Empty;
+    }
+
+    private async Task SaveEditAsync()
+    {
+        if (_editSaving || _editingId is null || string.IsNullOrWhiteSpace(_editText))
+        {
+            return;
+        }
+        _editSaving = true;
+        try
+        {
+            await Tips.EditMessageAsync(_editingId, _editText, User);
+            CancelEdit();
+            await LoadAsync();
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Error);
+        }
+        finally
+        {
+            _editSaving = false;
+        }
+    }
+
+    private string Author(TipMessageRow message)
+    {
+        if (message.FromCitizen)
+        {
+            return CitizenName ?? "Hinweisgeber";
+        }
+        return IsInternal ? message.AuthorCodename ?? "FIB" : "FIB";
+    }
+
+    private void OnModified(string tipId, string caseNumber, TipMessageAudience? audience)
+    {
+        // other thread
+        if (tipId != TipId || (audience is { } only && only != Audience))
+        {
+            return;
+        }
+        InvokeAsync(async () => { await LoadAsync(); StateHasChanged(); });
+    }
+
+    public void Dispose() => Broadcaster.Modified -= OnModified;
+}

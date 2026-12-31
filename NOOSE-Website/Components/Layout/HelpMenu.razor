@@ -1,48 +1,29 @@
-@* App bar "?" menu: handbook, changelog, law book, service regulation and the other reference pages. *@
-@implements IDisposable
+@using NOOSE_Website.Components.Pages.Legal
 @using NOOSE_Website.Navigation
-@inject NavBadgeState Badges
 
-<MudMenu AnchorOrigin="Origin.BottomRight" TransformOrigin="Origin.TopRight" Class="@Class">
-    <ActivatorContent>
-        <MudBadge Content="@Open" Visible="@(Open > 0)" Color="Color.Warning" Overlap="true" Bordered="true">
-            <MudIconButton Icon="@Icons.Material.Filled.HelpOutline" Color="Color.Inherit" OnClick="@context.ToggleAsync"
-                           aria-label="Hilfe und Nachschlagen" title="Hilfe und Nachschlagen" />
-        </MudBadge>
-    </ActivatorContent>
-    <ChildContent>
-        <MudText Typo="Typo.overline" Class="d-block px-4 pt-1 mud-text-secondary">@NavAreaCatalog.Name(NavArea.Hilfe)</MudText>
-        <NavEntryMenu Area="NavArea.Hilfe" />
+@inject IDialogService Dialogs
+
+<MoreMenu PanelId="hilfe" Title="Hilfe">
+    <MenuGroup Title="@NavAreaCatalog.AboutTheApp">
+        <AuthorizeView Policy="@Policies.InternalAgent" Context="app">
+            <NavEntryMenu Area="NavArea.Hilfe" Group="@NavAreaCatalog.AboutTheApp" />
+            <button type="button" data-werk="intro" @onclick="() => IntroVideoDialog.ShowAsync(Dialogs)">Intro ansehen</button>
+        </AuthorizeView>
         @if (OnShortcuts.HasDelegate)
         {
-            <MudDivider Class="my-1" />
-            <MudMenuItem Icon="@Icons.Material.Filled.Keyboard" OnClick="OnShortcuts">
-                <span class="d-inline-flex align-center">Tastenkürzel <kbd class="ml-2 noose-kbd">?</kbd></span>
-            </MudMenuItem>
+            <AuthorizeView Policy="@Policies.ActiveAgent" Context="kuerzel">
+                <button type="button" data-werk="kuerzel" @onclick="OnShortcuts">Tastenkürzel</button>
+            </AuthorizeView>
         }
-    </ChildContent>
-</MudMenu>
+    </MenuGroup>
+    <MenuGroup Title="Rechtliches">
+        <a href="@LegalData.ImprintUrl" target="_blank" rel="noopener noreferrer">Impressum</a>
+        <a href="/datenschutz">Datenschutz</a>
+        <a href="/nutzungsbedingungen">Nutzungsbedingungen</a>
+    </MenuGroup>
+</MoreMenu>
 
 @code {
-    /// <summary>Classes on the menu root, e.g. a helper class that hides it on phones.</summary>
-    [Parameter] public string? Class { get; set; }
-
     /// <summary>Opens the keyboard shortcut overview; the entry only shows when the layout wires it up.</summary>
     [Parameter] public EventCallback OnShortcuts { get; set; }
-
-    // unread directive sections are the only open item behind this menu
-    private int Open => Badges.Count("regulation");
-
-    [CascadingParameter] private Task<AuthenticationState> AuthStateTask { get; set; } = default!;
-
-    // the drawer usually loads the counts first; asking again is free
-    protected override async Task OnInitializedAsync()
-    {
-        Badges.Changed += OnBadgesChanged;
-        await Badges.InitializeAsync((await AuthStateTask).User, RendererInfo.IsInteractive);
-    }
-
-    private void OnBadgesChanged() => _ = InvokeAsync(StateHasChanged);
-
-    public void Dispose() => Badges.Changed -= OnBadgesChanged;
 }

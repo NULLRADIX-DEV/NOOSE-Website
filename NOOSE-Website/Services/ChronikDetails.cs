@@ -11,6 +11,7 @@ using NOOSE_Website.Data.Entities.Parties;
 using NOOSE_Website.Data.Entities.People;
 using NOOSE_Website.Data.Entities.Taskforces;
 using NOOSE_Website.Models.Enums;
+using NOOSE_Website.Models.Nr;
 
 namespace NOOSE_Website.Services;
 
@@ -64,12 +65,12 @@ public static class ChronikDetails
         if (followupIds.Count > 0)
         {
             foreach (var x in await db.Followups.IgnoreQueryFilters().Where(w => followupIds.Contains(w.Id))
-                .Select(w => new { w.Id, w.DueAt, w.Note, w.Done }).ToListAsync(cancellationToken))
+                .Select(w => new { w.Id, w.DueAt, w.HasTime, w.Note, w.Done }).ToListAsync(cancellationToken))
             {
-                var due = $"fällig am {x.DueAt.ToLocalTime():dd.MM.yyyy HH:mm}";
-                var state = x.Done ? "erledigt · " : string.Empty;
+                var stamp = ReminderTimes.Stamp(x.DueAt, x.HasTime);
+                var due = x.Done ? $"Erledigt, fällig am {stamp}" : $"Fällig am {stamp}";
                 map[(nameof(Followup), x.Id)] = new Detail(
-                    string.IsNullOrWhiteSpace(x.Note) ? state + due : $"{state}{due} · {TimelineDisplay.Truncate(x.Note)}");
+                    string.IsNullOrWhiteSpace(x.Note) ? due : $"{due}: {TimelineDisplay.Truncate(x.Note)}");
             }
         }
 
@@ -81,7 +82,7 @@ public static class ChronikDetails
             {
                 var outcome = $"Ausgang: {MeasureOutcomeDisplay.Name(x.Outcome)}";
                 map[(nameof(PersonDoc), x.Id)] = new Detail(
-                    string.IsNullOrWhiteSpace(x.Reason) ? outcome : $"{outcome} · {TimelineDisplay.Truncate(x.Reason)}");
+                    string.IsNullOrWhiteSpace(x.Reason) ? outcome : OverviewTopics.Sentences(outcome, TimelineDisplay.Truncate(x.Reason)));
             }
         }
 
@@ -93,7 +94,7 @@ public static class ChronikDetails
             {
                 var text = string.IsNullOrWhiteSpace(x.Location)
                     ? TimelineDisplay.Truncate(x.Sighting)
-                    : $"{x.Location}{(string.IsNullOrWhiteSpace(x.Sighting) ? "" : $" · {TimelineDisplay.Truncate(x.Sighting)}")}";
+                    : string.IsNullOrWhiteSpace(x.Sighting) ? x.Location : PageText.Then(x.Location, TimelineDisplay.Truncate(x.Sighting) ?? string.Empty);
                 map[(nameof(Observation), x.Id)] = new Detail(text);
             }
         }
@@ -139,7 +140,7 @@ public static class ChronikDetails
                 .Select(p => new { p.Id, p.Number, p.PersonId }).ToListAsync(cancellationToken))
             {
                 map[(nameof(OperationEvidenceProtocol), x.Id)] = x.PersonId is { } personId
-                    ? new Detail(null, (nameof(Person), personId), $"Nr. {x.Number} · ")
+                    ? new Detail(null, (nameof(Person), personId), $"Nr. {x.Number}, ")
                     : new Detail($"Nr. {x.Number}");
             }
         }
@@ -150,7 +151,7 @@ public static class ChronikDetails
             foreach (var x in await db.PersonRelations.IgnoreQueryFilters().Where(b => relationIds.Contains(b.Id))
                 .Select(b => new { b.Id, b.PersonBId, b.Type, b.Note }).ToListAsync(cancellationToken))
             {
-                var suffix = string.IsNullOrWhiteSpace(x.Note) ? null : $" · {TimelineDisplay.Truncate(x.Note)}";
+                var suffix = string.IsNullOrWhiteSpace(x.Note) ? null : $", {TimelineDisplay.Truncate(x.Note)}";
                 map[(nameof(PersonRelation), x.Id)] = new Detail(null, (nameof(Person), x.PersonBId),
                     $"{RelationTypeDisplay.Name(x.Type)}: ", suffix);
             }
@@ -162,7 +163,7 @@ public static class ChronikDetails
             foreach (var x in await db.Links.IgnoreQueryFilters().Where(v => linkIds.Contains(v.Id))
                 .Select(v => new { v.Id, v.TargetType, v.TargetId, v.Label }).ToListAsync(cancellationToken))
             {
-                var suffix = string.IsNullOrWhiteSpace(x.Label) ? null : $" · {x.Label}";
+                var suffix = string.IsNullOrWhiteSpace(x.Label) ? null : $", {x.Label}";
                 map[(nameof(Link), x.Id)] = new Detail(null, (x.TargetType, x.TargetId), "mit ", suffix);
             }
         }
@@ -217,7 +218,7 @@ public static class ChronikDetails
             }
             foreach (var row in await query(ids).ToListAsync(cancellationToken))
             {
-                var suffix = string.IsNullOrWhiteSpace(row.Label) ? null : $" · {row.Label}";
+                var suffix = string.IsNullOrWhiteSpace(row.Label) ? null : $", {row.Label}";
                 map[(type, row.Id)] = new Detail(null, (nameof(Person), row.RefId), null, suffix);
             }
         }

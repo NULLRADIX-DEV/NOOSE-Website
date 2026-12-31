@@ -1,0 +1,46 @@
+<FormSheet Title="@Title" Verb="Übernehmen" Hint="Gespeichert wird erst mit „Speichern“ auf der Seite." Save="SaveAsync"
+           Dirty="@(_value != Current)">
+    @if (AsList)
+    {
+        <label class="zeig" for="w-wahl">Vorlage</label>
+        <select class="feld" id="w-wahl" @bind="_value">
+            @if (Choices.All(c => c.Key != _value))
+            {
+                <option value="@_value">Keine gewählt</option>
+            }
+            @foreach (var choice in Choices)
+            {
+                <option value="@choice.Key">@choice.Label</option>
+            }
+        </select>
+    }
+    else
+    {
+        <ChoiceChips Label="Wahl" Choices="Choices" Value="@_value" ValueChanged="v => _value = v" />
+    }
+</FormSheet>
+
+@code {
+    [Parameter, EditorRequired] public string Title { get; set; } = string.Empty;
+
+    [Parameter, EditorRequired] public IReadOnlyList<(string Key, string Label)> Choices { get; set; } = [];
+
+    [Parameter] public string? Current { get; set; }
+
+    [Parameter] public bool AsList { get; set; }
+
+    [Parameter, EditorRequired] public Action<string> Apply { get; set; } = default!;
+
+    private string? _value;
+
+    protected override void OnInitialized() => _value = Current;
+
+    private Task<bool> SaveAsync()
+    {
+        if (_value is not null)
+        {
+            Apply(_value);
+        }
+        return Task.FromResult(true);
+    }
+}

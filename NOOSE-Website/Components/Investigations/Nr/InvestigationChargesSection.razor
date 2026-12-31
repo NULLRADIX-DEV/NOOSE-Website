@@ -1,0 +1,107 @@
+@inject IInvestigationService Investigations
+@inject IDialogService DialogService
+@inject ISnackbar Snackbar
+
+<SectionPage Key="@Link.Slug" Name="@Link.Name" Heading="@Link.Question" Notices="Notices"
+             Scene="@(_entries.Count > 0 ? _entries[0].Scene : Scenes.Figure("schrift"))">
+    @if (_entries.Count == 0)
+    {
+        <p class="lead muted">Noch kein Tatvorwurf.</p>
+    }
+    else
+    {
+        <ul class="eintraege">
+            @for (var i = 0; i < Detail.Charges.Count; i++)
+            {
+                var charge = Detail.Charges[i];
+                <Entry @key="charge.Id" Item="_entries[i]" Index="i" Still="true" Anchor="@InvestigationTexts.Anchor(charge.Id)"
+                       Current="charge.Id == Highlight" Tools="@(MayEdit || Detail.Access.MayManage ? Tools(charge) : null)" />
+            }
+        </ul>
+    }
+    @if (MayEdit)
+    {
+        <div class="taten">
+            <button class="knopf" type="button" @onclick="() => EditAsync(null)">Tatvorwurf hinzufügen</button>
+        </div>
+    }
+</SectionPage>
+
+@code {
+    [Parameter, EditorRequired] public SectionLink Link { get; set; } = default!;
+
+    [Parameter, EditorRequired] public InvestigationDetail Detail { get; set; } = default!;
+
+    [Parameter, EditorRequired] public ClaimsPrincipal User { get; set; } = default!;
+
+    [Parameter] public EventCallback Changed { get; set; }
+
+    [Parameter] public RenderFragment? Notices { get; set; }
+
+    /// <summary>Entry a reference points at.</summary>
+    [Parameter] public string? Highlight { get; set; }
+
+    private List<EntryView> _entries = [];
+
+    private bool MayEdit => Detail.Access.CanEdit(InvestigationTabs.Charges);
+
+    protected override void OnParametersSet()
+        => _entries = InvestigationEntries.Charges(Detail)
+            .Select((e, i) => e with { Href = null, More = InvestigationEntries.LimitNote(Detail, Detail.Charges[i].Id) })
+            .ToList();
+
+    private RenderFragment Tools(InvestigationChargeView charge) => __builder =>
+    {
+        <InvestigationEntryMenu Detail="Detail" ItemType="@nameof(InvestigationCharge)" ItemId="@charge.Id"
+                                Name="@InvestigationEntries.Designation(charge)" User="User" Changed="Changed" MayEdit="MayEdit"
+                                OnEdit="() => EditAsync(charge)" OnDelete="() => DeleteAsync(charge.Id)">
+            @if (MayEdit)
+            {
+                @foreach (var check in InvestigationDisplay.Checks.Where(c => c != charge.Check))
+                {
+                    <button type="button" @onclick="() => SetCheckAsync(charge, check)">Prüfung: @InvestigationDisplay.Name(check)</button>
+                }
+            }
+        </InvestigationEntryMenu>
+    };
+
+    private async Task EditAsync(InvestigationChargeView? charge)
+    {
+        Func<InvestigationChargeInput, Task> store = input => Investigations.SaveChargeAsync(Detail.Id, input, User);
+        if (await InvestigationChargeSheet.ShowAsync(DialogService, charge, store))
+        {
+            await Changed.InvokeAsync();
+        }
+    }
+
+    private async Task SetCheckAsync(InvestigationChargeView c, InvestigationChargeCheck check)
+    {
+        try
+        {
+            await Investigations.SaveChargeAsync(Detail.Id,
+                new InvestigationChargeInput(c.Id, c.LawId, c.Paragraph, c.LawBook, c.Description, check), User);
+            await Changed.InvokeAsync();
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or UnauthorizedAccessException or KeyNotFoundException)
+        {
+            Snackbar.Add(ex.Message, Severity.Error);
+        }
+    }
+
+    private async Task DeleteAsync(string id)
+    {
+        if (await DialogService.ShowMessageBoxAsync("Tatvorwurf löschen", "Der Tatvorwurf wird aus der Akte entfernt.", yesText: "Löschen", cancelText: "Abbrechen") != true)
+        {
+            return;
+        }
+        try
+        {
+            await Investigations.DeleteEntryAsync(Detail.Id, nameof(InvestigationCharge), id, User);
+            await Changed.InvokeAsync();
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or UnauthorizedAccessException or KeyNotFoundException)
+        {
+            Snackbar.Add(ex.Message, Severity.Error);
+        }
+    }
+}

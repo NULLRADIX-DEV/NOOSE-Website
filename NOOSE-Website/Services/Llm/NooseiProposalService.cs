@@ -48,7 +48,12 @@ public sealed class NooseiProposalService(IDbContextFactory<AppDbContext> dbFact
         }
         if (Due(draft, out var dueError) is not { } due)
         {
-            return Refuse(dueError ?? "Gib an, wann die Wiedervorlage fällig ist (in_tagen oder faellig_am).");
+            return Refuse(dueError ?? "Gib an, wann der Reminder fällig ist (in_tagen oder faellig_am).");
+        }
+        var (time, lead) = Time(draft, out var timeError);
+        if (timeError is not null)
+        {
+            return Refuse(timeError);
         }
         var note = Trim(draft.Text);
         if (note is { Length: > MaxNote })
@@ -62,25 +67,31 @@ public sealed class NooseiProposalService(IDbContextFactory<AppDbContext> dbFact
         }
         if (agents.Count > 1)
         {
-            return Refuse("Eine Wiedervorlage hat genau einen Zuständigen.");
+            return Refuse("Ein Reminder hat genau einen Zuständigen.");
         }
 
         var lines = new List<NooseiProposalLine>
         {
             new("Akte", target.Label),
-            new("Fällig am", Day(due)),
+            new("Fällig am", ReminderTimes.Stamp(Instant(due, time), time is not null)),
             new("Zuständig", agents.Count == 1 ? Codename(agents[0], context) : "du selbst"),
         };
+        if (time is not null)
+        {
+            lines.Add(new("Meldung", ReminderLeadDisplay.Name(lead)));
+        }
         if (note is not null)
         {
             lines.Add(new("Notiz", note));
         }
-        return Offer(NooseiProposalKind.Followup, "Wiedervorlage setzen", lines,
+        return Offer(NooseiProposalKind.Followup, "Reminder setzen", lines,
             new NooseiProposalArgs
             {
                 EntityType = target.Type,
                 EntityId = target.Id,
                 Due = due,
+                Time = time,
+                Lead = lead,
                 Text = note,
                 AgentIds = agents.Select(a => a.Id).ToList(),
             },

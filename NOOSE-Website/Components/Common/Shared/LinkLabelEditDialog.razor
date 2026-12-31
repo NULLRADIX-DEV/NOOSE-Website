@@ -1,34 +1,25 @@
 @* Dialog for editing the label/role of an existing link. *@
 @inject ILinkService LinkService
-@inject ISnackbar Snackbar
 
-<MudDialog>
-    <DialogContent>
-        <MudStack Spacing="3">
-            <MudText Typo="Typo.subtitle1">@OtherDesignation</MudText>
-            @if (WithRoleSuggestions)
-            {
-                <MudAutocomplete T="string" @bind-Value="_label" Label="@RoleCaption"
-                                 SearchFunc="@RoleSearch" Variant="Variant.Outlined"
-                                 CoerceText="false" CoerceValue="true" ResetValueOnEmptyText="false"
-                                 MinCharacters="0" Immediate="true" MaxItems="20" Clearable="true"
-                                 Placeholder="z. B. Zeuge, Beschuldigter …" />
-            }
-            else
-            {
-                <MudTextField @bind-Value="_label" Label="Bezeichnung (optional)" Variant="Variant.Outlined"
-                              Placeholder="z. B. siehe auch / Quelle für" />
-            }
-        </MudStack>
-    </DialogContent>
-    <DialogActions>
-        <MudButton OnClick="@(() => MudDialog.Cancel())">Abbrechen</MudButton>
-        <MudButton Variant="Variant.Filled" Color="Color.Primary" Disabled="_saving" OnClick="SaveAsync">Speichern</MudButton>
-    </DialogActions>
-</MudDialog>
+<FormSheet Title="@(SourceType == nameof(Operation) ? (WithRoleSuggestions ? "Rolle ändern" : "Notiz ändern") : "Bezeichnung bearbeiten")"
+           Hint="@OtherDesignation" Verb="Speichern" Save="SaveAsync" Dirty="@(_label != InitialLabel)">
+    @if (WithRoleSuggestions)
+    {
+        <MudAutocomplete T="string" @bind-Value="_label" Label="@RoleCaption"
+                         SearchFunc="@RoleSearch" Variant="Variant.Outlined"
+                         CoerceText="false" CoerceValue="true" ResetValueOnEmptyText="false"
+                         MinCharacters="0" Immediate="true" MaxItems="20" Clearable="true"
+                         Placeholder="z. B. Zeuge, Beschuldigter …" />
+    }
+    else
+    {
+        <label class="zeig" for="v-bezeichnung">Bezeichnung (freiwillig)</label>
+        <input class="feld" id="v-bezeichnung" autocomplete="off" placeholder="z. B. siehe auch / Quelle für"
+               @bind="_label" @bind:event="oninput" />
+    }
+</FormSheet>
 
 @code {
-    [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = default!;
     [CascadingParameter] private Task<AuthenticationState> AuthStateTask { get; set; } = default!;
 
     [Parameter, EditorRequired] public string LinkId { get; set; } = default!;
@@ -43,7 +34,6 @@
     private string RoleCaption => SourceType == nameof(Operation) ? "Rolle im Einsatz (optional)" : "Rolle im Vorgang (optional)";
 
     private string? _label;
-    private bool _saving;
     private ClaimsPrincipal _user = default!;
 
     protected override async Task OnInitializedAsync()
@@ -60,22 +50,10 @@
         return Task.FromResult(hit);
     }
 
-    private async Task SaveAsync()
+    private async Task<bool> SaveAsync()
     {
-        _saving = true;
-        try
-        {
-            await LinkService.UpdateLabelAsync(LinkId, _label, _user);
-            MudDialog.Close();
-        }
-        catch (Exception ex)
-        {
-            Snackbar.Add(ex.Message, Severity.Error);
-        }
-        finally
-        {
-            _saving = false;
-        }
+        await LinkService.UpdateLabelAsync(LinkId, _label, _user);
+        return true;
     }
 
     public static async Task<bool> ShowAsync(IDialogService dialog, LinkDisplay link, bool withRoleSuggestions,
@@ -85,12 +63,11 @@
         {
             { x => x.SourceType, sourceType },
             { x => x.LinkId, link.LinkId },
-            { x => x.OtherDesignation, link.OtherDesignation },
+            { x => x.OtherDesignation, link.Shown },
             { x => x.InitialLabel, link.Label },
             { x => x.WithRoleSuggestions, withRoleSuggestions },
         };
-        var reference = await dialog.ShowAsync<LinkLabelEditDialog>("Bezeichnung bearbeiten", parameters,
-            new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true });
+        var reference = await dialog.ShowAsync<LinkLabelEditDialog>(null, parameters, FormSheet.Options);
         var result = await reference.Result;
         return result is { Canceled: false };
     }

@@ -1,0 +1,20 @@
+<FormSheet Title="@(Name is null ? "Neue Kategorie" : "Kategorie umbenennen")" Verb="@(Name is null ? "Hinzufügen" : "Umbenennen")"
+           Save="SaveAsync" Dirty="@(_name != (Name ?? string.Empty))">
+    <label class="zeig" for="kategorie-name">Name</label>
+    <input class="feld" id="kategorie-name" autocomplete="off" maxlength="@DrugRouteCategoryRules.MaxNameLength"
+           @bind="_name" @bind:event="oninput" />
+</FormSheet>
+
+@code {
+    /// <summary>Null for a new category.</summary>
+    [Parameter] public string? Name { get; set; }
+
+    /// <summary>Saves; true closes the sheet.</summary>
+    [Parameter, EditorRequired] public Func<string, Task<bool>> Run { get; set; } = default!;
+
+    private string _name = string.Empty;
+
+    protected override void OnInitialized() => _name = Name ?? string.Empty;
+
+    private Task<bool> SaveAsync() => Run(_name);
+}

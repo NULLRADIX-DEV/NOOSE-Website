@@ -243,17 +243,21 @@ public class ThreatScoreService(
         _ => "Unbekannt",
     };
 
+    private static string Counted(int count, string one, string many) => $"{count} {(count == 1 ? one : many)}";
+
+    private static string Ago(int days) => days switch { 0 => "heute", 1 => "vor einem Tag", _ => $"vor {days} Tagen" };
+
     private static IReadOnlyList<string> S1Driver(ThreatScoreInput e, int docCount, DateTime nowUtc)
     {
         var t = new List<string>();
         if (e.Activities.Count > 0)
         {
             var days = (int)Math.Max(0, (nowUtc - e.Activities.Max(a => a.Timestamp)).TotalDays);
-            t.Add($"{e.Activities.Count} Aktivität(en) und Einsätze, jüngste vor {days} Tagen");
+            t.Add($"{Counted(e.Activities.Count, "Aktivität", "Aktivitäten")} und Einsätze, jüngste {Ago(days)}");
         }
         if (docCount > 0)
         {
-            t.Add($"{docCount} {ThreatDetailRedaction.FactionDocLine} (im Mitgliedschaftszeitraum)");
+            t.Add($"{Counted(docCount, "Maßnahme von Mitgliedern", ThreatDetailRedaction.FactionDocLine)} (im Mitgliedschaftszeitraum)");
         }
         if (t.Count == 0)
         {
@@ -265,27 +269,27 @@ public class ThreatScoreService(
     private static IReadOnlyList<string> S2Driver(ThreatScoreInput e, double size)
     {
         var t = new List<string> { $"~{size:0} Mitglieder" };
-        if (e.RanksCount > 0) { t.Add($"{e.RanksCount} Ränge"); }
+        if (e.RanksCount > 0) { t.Add(Counted(e.RanksCount, "Rang", "Ränge")); }
         if (e.HasActiveLead) { t.Add("Leitung erfasst"); }
         if (e.HasEstate) { t.Add("Anwesen erfasst"); }
-        if (e.DistinctWeaponsCount > 0) { t.Add($"{e.DistinctWeaponsCount} Waffenarten"); }
-        if (e.DrugRoutesCount > 0 || e.InventoryCount > 0) { t.Add($"{e.DrugRoutesCount} Routen / {e.InventoryCount} Lager"); }
+        if (e.DistinctWeaponsCount > 0) { t.Add(Counted(e.DistinctWeaponsCount, "Waffenart", "Waffenarten")); }
+        if (e.DrugRoutesCount > 0 || e.InventoryCount > 0) { t.Add($"{Counted(e.DrugRoutesCount, "Route", "Routen")}, {e.InventoryCount} Lager"); }
         return t;
     }
 
     private static IReadOnlyList<string> S3Driver(ThreatScoreInput e)
     {
         var t = new List<string>();
-        if (e.ConflictCount > 0) { t.Add($"{e.ConflictCount} aktive(r) Konflikt(e)"); }
-        if (e.AllianceCount > 0) { t.Add($"{e.AllianceCount} Bündnis(se)"); }
-        if (e.AbductionCount > 0) { t.Add($"{e.AbductionCount} Agenten-Entführung(en)"); }
+        if (e.ConflictCount > 0) { t.Add(Counted(e.ConflictCount, "aktiver Konflikt", "aktive Konflikte")); }
+        if (e.AllianceCount > 0) { t.Add(Counted(e.AllianceCount, "Bündnis", "Bündnisse")); }
+        if (e.AbductionCount > 0) { t.Add(Counted(e.AbductionCount, "Agenten-Entführung", "Agenten-Entführungen")); }
         if (t.Count == 0) { t.Add("keine Konflikte/Bündnisse"); }
         return t;
     }
 
     private static IReadOnlyList<string> S4Driver(ThreatScoreInput e)
         => e.DefaultEdgesDegree > 0
-            ? new[] { $"{e.DefaultEdgesDegree} sonstige Verknüpfung(en) im Netzwerk" }
+            ? new[] { Counted(e.DefaultEdgesDegree, "sonstige Verknüpfung", "sonstige Verknüpfungen") + " im Netzwerk" }
             : new[] { "nicht vernetzt (keine sonstigen Verknüpfungen)" };
 
     private static IReadOnlyList<string> P1DriverPerson(PersonThreatScoreInput e, DateTime nowUtc)
@@ -295,13 +299,13 @@ public class ThreatScoreService(
             return new[] { "keine Maßnahmen erfasst" };
         }
         var days = (int)Math.Max(0, (nowUtc - e.Docs.Max(d => d.Timestamp)).TotalDays);
-        return new[] { $"{e.Docs.Count} Maßnahme(n), jüngste vor {days} Tagen" };
+        return new[] { $"{Counted(e.Docs.Count, "Maßnahme", "Maßnahmen")}, jüngste {Ago(days)}" };
     }
 
     private static IReadOnlyList<string> P2DriverPerson(PersonThreatScoreInput e, LifeStatus effective)
     {
         var t = new List<string>();
-        if (e.DistinctWeaponsCount > 0) { t.Add($"{e.DistinctWeaponsCount} Waffe(n)"); }
+        if (e.DistinctWeaponsCount > 0) { t.Add(Counted(e.DistinctWeaponsCount, "Waffe", "Waffen")); }
         if (effective == LifeStatus.Fugitive) { t.Add("flüchtig (gesucht)"); }
         if (t.Count == 0) { t.Add("unbewaffnet, nicht flüchtig"); }
         return t;
@@ -314,24 +318,24 @@ public class ThreatScoreService(
             return new[] { "keine Observationen" };
         }
         var running = e.Observations.Count(o => o.End is null);
-        return new[] { $"{e.Observations.Count} Observation(en){(running > 0 ? $", {running} laufend" : "")}" };
+        return new[] { $"{Counted(e.Observations.Count, "Observation", "Observationen")}{(running > 0 ? $", {running} laufend" : "")}" };
     }
 
     private static IReadOnlyList<string> P4DriverPerson(PersonThreatScoreInput e)
     {
         var t = new List<string>();
-        if (e.EnemyCount > 0) { t.Add($"{e.EnemyCount} Feind(e)"); }
-        if (e.AllyCount > 0) { t.Add($"{e.AllyCount} Verbündete(r)"); }
+        if (e.EnemyCount > 0) { t.Add(Counted(e.EnemyCount, "Feind", "Feinde")); }
+        if (e.AllyCount > 0) { t.Add(Counted(e.AllyCount, "Verbündeter", "Verbündete")); }
         if (e.BusinessPartnerCount > 0) { t.Add($"{e.BusinessPartnerCount} Geschäftspartner"); }
-        if (e.LeadershipRolesCount > 0) { t.Add($"{e.LeadershipRolesCount} Leitungsrolle(n)"); }
-        if (e.AbductionCount > 0) { t.Add($"{e.AbductionCount} Agenten-Entführung(en)"); }
+        if (e.LeadershipRolesCount > 0) { t.Add(Counted(e.LeadershipRolesCount, "Leitungsrolle", "Leitungsrollen")); }
+        if (e.AbductionCount > 0) { t.Add(Counted(e.AbductionCount, "Agenten-Entführung", "Agenten-Entführungen")); }
         if (t.Count == 0) { t.Add("keine relevanten Beziehungen/Leitung"); }
         return t;
     }
 
     private static IReadOnlyList<string> P5DriverPerson(PersonThreatScoreInput e)
         => e.DefaultEdgesDegree > 0
-            ? new[] { $"{e.DefaultEdgesDegree} sonstige Verknüpfung(en) im Netzwerk" }
+            ? new[] { Counted(e.DefaultEdgesDegree, "sonstige Verknüpfung", "sonstige Verknüpfungen") + " im Netzwerk" }
             : new[] { "nicht vernetzt (keine sonstigen Verknüpfungen)" };
 
     public async Task NewCalculateAsync(string factionId, CancellationToken cancellationToken = default)

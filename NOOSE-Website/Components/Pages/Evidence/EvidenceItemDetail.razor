@@ -1,139 +1,98 @@
 @page "/asservatenkammer/item/{Id}"
 @attribute [Authorize(Policy = Policies.InternalAgent)]
+@using NOOSE_Website.Components.Records.Nr
+@using NOOSE_Website.Models.Organisations
+@using NOOSE_Website.Models.Records
+@using NOOSE_Website.Models.Timeline
 @inject IEvidenceService Evidence
+@inject ICommentService CommentService
+@inject ITimelineService TimelineService
 @inject IDialogService DialogService
 @inject ISnackbar Snackbar
 @inject NavigationManager Nav
 @implements IDisposable
 
-<PageTitle>@(_display?.Item.Name ?? "Item") · FIB</PageTitle>
+@{
+    IReadOnlyList<SectionLink> links = _display is null ? [] : EvidenceRoomSections.ForItem(_display.Item.Id);
+    var active = links.Count == 0 ? null : EvidenceRoomSections.Find(links, Tab);
+}
+
+<PageTitle>@(_display?.Item.Name ?? "Gegenstand") · FIB</PageTitle>
+
+<RecordSide Links="links" Active="@(active?.Slug ?? string.Empty)" Counts="Counts()" />
+<SectionScroll Shown="@(Tab ?? string.Empty)" />
 
 @if (_load)
 {
-    <RecordHeadSkeleton />
+    <section class="kapitel start seite" aria-busy="true">
+        <h1 class="anker">&nbsp;</h1>
+        <BlankLines Count="4" />
+    </section>
 }
-else if (_display is null)
+else if (_display is null || active is null)
 {
-    <MudAlert Severity="Severity.Warning" Variant="Variant.Outlined">Item nicht gefunden.</MudAlert>
+    <section class="kapitel start seite">
+        <p class="lead" role="alert">Gegenstand nicht gefunden.</p>
+    </section>
+}
+else if (active.Slug == OrgSections.Overview)
+{
+    var shown = _display;
+    <FileOverview @key="@($"{shown.Item.Id}:ueberblick")" Name="@shown.Item.Name" View="Shown(shown)"
+                  Chapters="Chapters(shown, links)" Loaded="@(_moves is not null && _comments is not null && _course is not null)"
+                  Notices="Notices" Actions="Actions" />
 }
 else
 {
-    var item = _display.Item;
-
-    @* Record toolbar: from 960px up exactly the row it always was. Below 960px it wraps, "Bearbeiten" stays, delete
-       moves into the ⋮ menu (HeaderMenu) behind the same check as its button. *@
-    <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2" Class="mb-4 noose-kopf-umbruch">
-        <MudIconButton Icon="@Icons.Material.Filled.ArrowBack" Href="/asservatenkammer" aria-label="Zurück" />
-        <MudText Typo="Typo.h5">@item.Name</MudText>
-        <MudChip T="string" Size="Size.Small"
-                 Color="@(_display.OnHand < 0 ? Color.Error : _display.OnHand == 0 ? Color.Default : Color.Success)">
-            Bestand: @_display.OnHand
-        </MudChip>
-        @if (!string.IsNullOrWhiteSpace(item.Category))
+    var shown = _display;
+    <div @key="@($"{shown.Item.Id}:{active.Slug}")">
+        @if (active.Slug == EvidenceRoomSections.Moves)
         {
-            <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Color="Color.Default"
-                     Icon="@Icons.Material.Filled.Category">
-                @item.Category
-            </MudChip>
-        }
-        <MudSpacer />
-        <AuthorizeView Policy="@Policies.Leadership" Context="edit">
-            <MudButton Href="@($"/asservatenkammer/item/{item.Id}/bearbeiten")" Variant="Variant.Filled" Color="Color.Primary"
-                       StartIcon="@Icons.Material.Filled.Edit">Bearbeiten</MudButton>
-            <div class="d-contents noose-schmal-aus">
-                <MudButton Color="Color.Error" Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.Delete"
-                           OnClick="DeleteAsync">Löschen</MudButton>
-            </div>
-            <HeaderMenu>
-                <MudMenuItem Icon="@Icons.Material.Filled.Delete" IconColor="Color.Error" OnClick="DeleteAsync">Löschen</MudMenuItem>
-            </HeaderMenu>
-        </AuthorizeView>
-    </MudStack>
-
-    <MudPaper Class="pa-4 mb-4" Elevation="1">
-        @* noose-eintrag: below 600px the description wraps under the picture instead of squeezing beside it *@
-        <MudStack Row="true" Spacing="4" AlignItems="AlignItems.Center" Class="noose-eintrag">
-            @if (_display.HasImage)
-            {
-                <MudImage Src="@($"/dateien/asservate/{item.Id}")" Alt="@item.Name" Height="160" Width="200"
-                          ObjectFit="ObjectFit.Contain" Class="rounded" />
-            }
-            else
-            {
-                <div class="d-flex align-center justify-center rounded"
-                     style="height:160px;width:200px;background:var(--mud-palette-background-gray)">
-                    <MudIcon Icon="@Icons.Material.Filled.Inventory2" Size="Size.Large" Color="Color.Default" />
-                </div>
-            }
-            <div>
-                @if (!string.IsNullOrWhiteSpace(item.Description))
+            <SectionPage Key="@active.Slug" Name="@active.Name" Heading="@active.Question" Scene="EvidenceRecords.Picture(shown)">
+                @if (_moves is null)
                 {
-                    <MudText Typo="Typo.body1">@item.Description</MudText>
+                    <BlankLines Count="3" />
                 }
                 else
                 {
-                    <MudText Typo="Typo.body2" Class="mud-text-secondary">Keine Beschreibung.</MudText>
+                    <EntryList Items="EvidenceRecords.Moves(_moves, shown.Item.Id)"
+                               Empty="Noch keine Ein- oder Auslagerungen für diesen Gegenstand." />
                 }
-            </div>
-        </MudStack>
-    </MudPaper>
-
-    <RecordSectionRail>
-        <RecordSection Slug="eintraege" Label="Bewegungen" Icon="@Icons.Material.Filled.ReceiptLong">
-            @if (!_entriesLoaded)
-            {
-                <MudSkeleton SkeletonType="SkeletonType.Rectangle" Animation="Animation.False" Class="noose-schimmer" Width="100%" Height="8rem" />
-            }
-            else if (_entries.Count == 0)
-            {
-                <MudText Typo="Typo.body2" Class="mud-text-secondary">Noch keine Ein- oder Auslagerungen für dieses Item.</MudText>
-            }
-            else
-            {
-                <MudSimpleTable Dense="true" Hover="true" Striped="true">
-                    <thead>
-                        <tr><th>Aktenzeichen</th><th>Art</th><th>Menge</th><th class="noose-mobil-aus">Besitzer</th><th class="noose-mobil-aus">Bearbeiter</th><th class="noose-mobil-aus">Datum</th></tr>
-                    </thead>
-                    <tbody>
-                        @foreach (var e in _entries)
-                        {
-                            <tr style="cursor:pointer" @onclick="@(() => Nav.NavigateTo($"/asservatenkammer/eintrag/{e.Entry.Id}"))">
-                                <td>@e.Entry.CaseNumber</td>
-                                <td>
-                                    <MudChip T="string" Size="Size.Small" Color="@EvidenceEntryTypeDisplay.ChipColor(e.Entry.Type)">
-                                        @EvidenceEntryTypeDisplay.Name(e.Entry.Type)
-                                    </MudChip>
-                                </td>
-                                <td>@(e.Lines.Where(l => l.ItemId == item.Id).Sum(l => l.Quantity))</td>
-                                <td class="noose-mobil-aus">@e.OwnerDisplay</td>
-                                <td class="noose-mobil-aus">@e.HandlerCodename</td>
-                                <td class="noose-mobil-aus">@e.Entry.Timestamp.ToLocalTime().ToString("dd.MM.yyyy HH:mm")</td>
-                            </tr>
-                        }
-                    </tbody>
-                </MudSimpleTable>
-            }
-        </RecordSection>
-        <RecordSection Slug="kommentare" Label="Notizen" Icon="@Icons.Material.Filled.StickyNote2">
-            <CommentPanel EntityType="@nameof(EvidenceItem)" EntityId="@item.Id" User="_user" />
-        </RecordSection>
-        <RecordSection Slug="historie" Label="Zeitstrahl" Icon="@Icons.Material.Filled.Timeline">
-            <TimelinePanel EntityType="@nameof(EvidenceItem)" EntityId="@item.Id" User="_user" />
-        </RecordSection>
-    </RecordSectionRail>
+                @if (shown.Item.Description?.Length > DescriptionShown)
+                {
+                    <h2 class="klein">Beschreibung</h2>
+                    <p class="lead">@shown.Item.Description</p>
+                }
+            </SectionPage>
+        }
+        else if (active.Slug == EvidenceRoomSections.Notes)
+        {
+            <CommentPanel Section="active" EntityType="@nameof(EvidenceItem)" EntityId="@shown.Item.Id" User="_user"
+                          Changed="NotesChangedAsync" />
+        }
+        else
+        {
+            <TimelinePanel Section="active" EntityType="@nameof(EvidenceItem)" EntityId="@shown.Item.Id" User="_user" />
+        }
+    </div>
 }
 
 @code {
+    private const int DescriptionShown = 200;
+
     [Parameter] public string Id { get; set; } = default!;
+    [SupplyParameterFromQuery(Name = "tab")] public string? Tab { get; set; }
     [CascadingParameter] private Task<AuthenticationState> AuthStateTask { get; set; } = default!;
 
     private bool _load = true;
     private EvidenceItemDisplay? _display;
-    private List<EvidenceEntryDisplay> _entries = new();
-    private bool _entriesLoaded;
+    private List<EvidenceEntryDisplay>? _moves;
+    private IReadOnlyList<Comment>? _comments;
+    private IReadOnlyList<TimelineEntry>? _course;
     private ClaimsPrincipal _user = default!;
     private string? _loadedId;
     private RecordPhases _phases = default!;
+    private CancellationToken _run;
 
     protected override void OnInitialized() => _phases = new RecordPhases(() => InvokeAsync(StateHasChanged));
 
@@ -149,10 +108,11 @@ else
         _loadedId = Id;
         _load = true;
         _display = null;
-        _entries = new();
-        _entriesLoaded = false;
+        _moves = null;
+        _comments = null;
+        _course = null;
         var id = Id;
-        var run = _phases.Begin();
+        var run = _run = _phases.Begin();
         EvidenceItemDisplay? display;
         try
         {
@@ -173,14 +133,91 @@ else
             return;
         }
         StateHasChanged();
-        await _phases.RunAsync(run, RecordPart.Of(c => Evidence.GetEntriesForItemAsync(id, ViewerScope.From(_user), c), entries =>
-        {
-            _entries = entries;
-            _entriesLoaded = true;
-        }));
+        await _phases.RunAsync(run,
+            RecordPart.Of(c => Evidence.GetEntriesForItemAsync(id, ViewerScope.From(_user), c), moves => _moves = moves),
+            NotesPart(id),
+            CoursePart(id));
     }
 
+    private RecordPart NotesPart(string id)
+        => RecordPart.Of(c => CommentService.GetForRecordAsync(nameof(EvidenceItem), id, ViewerScope.From(_user), c),
+            comments => _comments = comments).Keyed("notes");
+
+    private RecordPart CoursePart(string id)
+        => RecordPart.Of(c => TimelineService.GetNewestAsync(nameof(EvidenceItem), id, _user, EvidenceRecords.OverviewLimit, c),
+            course => _course = course).Keyed("course");
+
+    // loaded lists only
+    private Task NotesChangedAsync()
+        => _comments is null
+            ? Task.CompletedTask
+            : Task.WhenAll(_phases.RunLatestAsync("notes", _run, NotesPart(Id)), _phases.RunLatestAsync("course", _run, CoursePart(Id)));
+
     public void Dispose() => _phases.Dispose();
+
+    private Dictionary<string, int> Counts()
+    {
+        var counts = new Dictionary<string, int>(StringComparer.Ordinal);
+        if (_moves is { } moves)
+        {
+            counts[EvidenceRoomSections.Moves] = moves.Count;
+        }
+        if (_comments is { } comments)
+        {
+            counts[EvidenceRoomSections.Notes] = comments.Count;
+        }
+        return counts;
+    }
+
+    private FileView Shown(EvidenceItemDisplay item)
+        => new(EvidenceRecords.Picture(item), "Gegenstand in der Kammer", EvidenceRecords.Sentence(item, _moves),
+            EvidenceRecords.Facts(item, _moves));
+
+    private IReadOnlyList<FileChapter> Chapters(EvidenceItemDisplay item, IReadOnlyList<SectionLink> links)
+    {
+        List<SectionLink> To(string slug, string name) => links.Where(l => l.Slug == slug).Select(l => l with { Name = name }).ToList();
+        var moves = _moves is { } all ? EvidenceRecords.Moves(all, item.Item.Id, EvidenceRecords.OverviewLimit) : null;
+        var notes = _comments is { } comments
+            ? RecordEntries.Comments(comments.Take(EvidenceRecords.OverviewLimit).ToList())
+            : null;
+        var course = _course is { } events ? RecordEntries.Recent(events) : null;
+        return
+        [
+            new("verlauf", "Zuletzt passiert", "Was ist zuletzt passiert?", moves?.FirstOrDefault()?.Scene ?? Scenes.Figure("kiste"),
+                moves, "Noch nichts ein- oder ausgelagert.",
+                To(EvidenceRoomSections.Moves, _moves?.Count > EvidenceRecords.OverviewLimit
+                    ? $"Alle {_moves.Count} Bewegungen"
+                    : "Bewegungen")),
+            new("notizen", "Notizen", "Was sollten Kollegen wissen?", Scenes.Figure("schrift"), notes, "Noch keine Notizen.",
+                To(EvidenceRoomSections.Notes, "Alle Notizen")),
+            new("aenderungen", "Änderungen", "Was wurde geändert?", Scenes.Figure("schrift"), course, "Noch nichts geändert.",
+                To(EvidenceRoomSections.History, "Ganzer Zeitstrahl")),
+        ];
+    }
+
+    private RenderFragment Notices => __builder =>
+    {
+        if (RecordEntries.Plain(_display?.Item.Description, DescriptionShown) is { } description)
+        {
+            <p class="lead muted">@description</p>
+        }
+    };
+
+    private RenderFragment Actions => __builder =>
+    {
+        if (_display is not { } shown)
+        {
+            return;
+        }
+        <AuthorizeView Policy="@Policies.Leadership" Context="aendern">
+            <div class="taten">
+                <a class="knopf" href="@($"{EvidenceRoomSections.ItemAddress(shown.Item.Id)}/bearbeiten")">Bearbeiten</a>
+                <MoreMenu>
+                    <button type="button" @onclick="DeleteAsync">Löschen</button>
+                </MoreMenu>
+            </div>
+        </AuthorizeView>
+    };
 
     private async Task DeleteAsync()
     {
@@ -188,8 +225,8 @@ else
         {
             return;
         }
-        var ok = await ConfirmDialog.ShowAsync(DialogService, "Item löschen?",
-            "Das Item wird in den Papierkorb verschoben und kann von der Führung wiederhergestellt werden. Vorhandene Buchungen bleiben erhalten.");
+        var ok = await ConfirmDialog.ShowAsync(DialogService, "Gegenstand löschen?",
+            "Der Gegenstand wird in den Papierkorb verschoben und kann von der Führung wiederhergestellt werden. Vorhandene Buchungen bleiben erhalten.");
         if (!ok)
         {
             return;
@@ -197,8 +234,8 @@ else
         try
         {
             await Evidence.DeleteItemAsync(_display.Item.Id, _user);
-            Snackbar.Add("Item in den Papierkorb verschoben.", Severity.Success);
-            Nav.NavigateTo("/asservatenkammer");
+            Snackbar.Add("Gegenstand in den Papierkorb verschoben.", Severity.Success);
+            Nav.NavigateTo(EvidenceRoomSections.Address);
         }
         catch (Exception ex) when (ex is InvalidOperationException or UnauthorizedAccessException)
         {

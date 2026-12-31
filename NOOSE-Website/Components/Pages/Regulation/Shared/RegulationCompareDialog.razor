@@ -1,77 +1,65 @@
 @* Word comparison of two versions of a regulation paragraph; the text shows the newer one with the changes marked. *@
 @inject IRegulationService RegulationService
 
-<MudDialog Class="noose-dialog-lang">
+<MudDialog Class="noose-dialog-lang" AriaLabelledBy="blatt-vergleich">
     <DialogContent>
-        <MudStack Spacing="3">
-            <MudGrid Spacing="2">
-                <MudItem xs="12" sm="6">
-                    <MudSelect T="int" Value="_from" ValueChanged="FromChangedAsync" Label="Von Fassung" Variant="Variant.Outlined">
+        <div class="nr">
+            <h2 id="blatt-vergleich">Was hat sich geändert?</h2>
+            <p class="muted">@Label</p>
+            <div class="paar">
+                <div>
+                    <label class="zeig" for="v-von">Von</label>
+                    <select class="feld" id="v-von" value="@_from" @onchange="FromChangedAsync">
                         @foreach (var version in Versions)
                         {
-                            <MudSelectItem T="int" Value="@version.Version">@Describe(version)</MudSelectItem>
+                            <option value="@version.Version">@Describe(version)</option>
                         }
-                    </MudSelect>
-                </MudItem>
-                <MudItem xs="12" sm="6">
-                    <MudSelect T="int" Value="_to" ValueChanged="ToChangedAsync" Label="Bis Fassung" Variant="Variant.Outlined">
+                    </select>
+                </div>
+                <div>
+                    <label class="zeig" for="v-bis">Bis</label>
+                    <select class="feld" id="v-bis" value="@_to" @onchange="ToChangedAsync">
                         @foreach (var version in Versions)
                         {
-                            <MudSelectItem T="int" Value="@version.Version">@Describe(version)</MudSelectItem>
+                            <option value="@version.Version">@Describe(version)</option>
                         }
-                    </MudSelect>
-                </MudItem>
-            </MudGrid>
+                    </select>
+                </div>
+            </div>
 
-            @if (_load)
-            {
-                <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
-            }
-            else if (_comparison is not { } cmp)
-            {
-                <MudAlert Severity="Severity.Warning" Variant="Variant.Outlined" Dense="true">
-                    Der Vergleich ist nicht möglich: Der Absatz oder eine der Fassungen ist nicht zugänglich.
-                </MudAlert>
-            }
-            else
-            {
-                @if (cmp.Diff.StructureChanged)
+            <div class="vergleich" aria-busy="@(_load ? "true" : null)">
+                @if (_load)
                 {
-                    <MudAlert Severity="Severity.Info" Variant="Variant.Outlined" Dense="true">
-                        Auch Reihenfolge oder Gliederung haben sich geändert. Der Wortvergleich zeigt nur den Text.
-                    </MudAlert>
+                    <BlankLines Count="4" />
                 }
-                @if (cmp.Diff.Degraded)
+                else if (_comparison is not { } cmp)
                 {
-                    <MudAlert Severity="Severity.Info" Variant="Variant.Outlined" Dense="true">
-                        Zu viele Änderungen für einen Wortvergleich. Der geänderte Teil steht als ein Block da.
-                    </MudAlert>
-                }
-                @if (cmp.Diff.Unchanged)
-                {
-                    <MudAlert Severity="Severity.Success" Variant="Variant.Outlined" Dense="true">
-                        Der Text ist in beiden Fassungen gleich.
-                    </MudAlert>
+                    <p role="alert">Der Vergleich ist nicht möglich: Der Absatz oder eine der Fassungen ist nicht zugänglich.</p>
                 }
                 else
                 {
-                    <MudText Typo="Typo.caption" Class="mud-text-secondary">
-                        Fassung @cmp.FromVersion gegen Fassung @cmp.ToVersion
-                    </MudText>
-                    <div class="d-flex align-center" style="gap:16px;flex-wrap:wrap;">
-                        <MudText Typo="Typo.caption" Class="mud-text-secondary">
-                            <span class="noosei-legende noosei-legende-neu"></span> hinzugefügt
-                            <span class="noosei-legende noosei-legende-weg ml-3"></span> entfernt
-                        </MudText>
-                    </div>
-                    <div class="dokument-html noosei-diff">@((MarkupString)cmp.Diff.Html)</div>
+                    @if (cmp.Diff.StructureChanged)
+                    {
+                        <p class="muted">Auch Reihenfolge oder Gliederung haben sich geändert. Hier steht nur der Text.</p>
+                    }
+                    @if (cmp.Diff.Degraded)
+                    {
+                        <p class="muted">Zu viele Änderungen für einen Vergleich Wort für Wort. Der geänderte Teil steht als ein Block da.</p>
+                    }
+                    @if (cmp.Diff.Unchanged)
+                    {
+                        <p>Der Text ist in beiden Fassungen gleich.</p>
+                    }
+                    else
+                    {
+                        <p class="muted">Fassung @cmp.FromVersion gegen Fassung @cmp.ToVersion: <ins>neu</ins> und <del>weg</del>.</p>
+                        <div class="dokument-html noosei-diff">@((MarkupString)cmp.Diff.Html)</div>
+                    }
                 }
-            }
-        </MudStack>
+            </div>
+            <div class="taten"><button type="button" class="knopf" @onclick="Close">Schließen</button></div>
+        </div>
     </DialogContent>
-    <DialogActions>
-        <MudButton OnClick="Close">Schließen</MudButton>
-    </DialogActions>
 </MudDialog>
 
 @code {
@@ -84,6 +72,9 @@
 
     [Parameter, EditorRequired] public ClaimsPrincipal User { get; set; } = default!;
 
+    /// <summary>Heading of the paragraph.</summary>
+    [Parameter, EditorRequired] public string Label { get; set; } = string.Empty;
+
     private int _from;
     private int _to;
     private bool _load = true;
@@ -92,7 +83,7 @@
     private int _generation;
 
     private static string Describe(RegulationVersionView version)
-        => $"Fassung {version.Version} · gültig ab {version.ValidFrom:dd.MM.yyyy}";
+        => $"Fassung {version.Version}, ab {version.ValidFrom:dd.MM.yyyy}";
 
     protected override async Task OnInitializedAsync()
     {
@@ -102,17 +93,19 @@
         await CompareAsync();
     }
 
-    private async Task FromChangedAsync(int version)
+    private async Task FromChangedAsync(ChangeEventArgs e)
     {
-        _from = version;
+        _from = Chosen(e, _from);
         await CompareAsync();
     }
 
-    private async Task ToChangedAsync(int version)
+    private async Task ToChangedAsync(ChangeEventArgs e)
     {
-        _to = version;
+        _to = Chosen(e, _to);
         await CompareAsync();
     }
+
+    private static int Chosen(ChangeEventArgs e, int old) => int.TryParse(e.Value as string, out var version) ? version : old;
 
     private async Task CompareAsync()
     {
@@ -138,9 +131,10 @@
             { x => x.ParagraphId, paragraphId },
             { x => x.Versions, versions },
             { x => x.User, user },
+            { x => x.Label, label },
         };
-        var options = new DialogOptions { MaxWidth = MaxWidth.Large, FullWidth = true, CloseOnEscapeKey = true };
-        var reference = await dialog.ShowAsync<RegulationCompareDialog>($"{label}: Fassungen vergleichen", parameters, options);
+        var options = new DialogOptions { NoHeader = true, MaxWidth = MaxWidth.Medium, FullWidth = true, CloseOnEscapeKey = true };
+        var reference = await dialog.ShowAsync<RegulationCompareDialog>(null, parameters, options);
         await reference.Result;
     }
 }

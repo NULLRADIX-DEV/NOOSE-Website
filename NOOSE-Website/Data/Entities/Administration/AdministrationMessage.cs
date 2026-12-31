@@ -6,7 +6,7 @@ namespace NOOSE_Website.Data.Entities.Administration;
 
 /// <summary>One message in the Administration chat.</summary>
 [Table("AdministrationNachrichten")]
-public class AdministrationMessage : IAuditable, ISoftDelete
+public class AdministrationMessage : IEditableMessage, ISoftDelete
 {
     public string Id { get; set; } = Guid.NewGuid().ToString();
 

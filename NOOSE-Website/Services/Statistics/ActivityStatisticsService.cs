@@ -106,27 +106,6 @@ public class ActivityStatisticsService(
         }) ?? [];
     }
 
-    public async Task<ChartGrid> GetByRecordTypeAsync(ClaimsPrincipal actor, StatisticsScope scope,
-        CancellationToken cancellationToken = default)
-    {
-        Permission.RequireLeadership(actor);
-        return await cache.GetOrCreateAsync($"stats:activity:bytype:v1:{scope.CacheToken}", async entry =>
-        {
-            entry.AbsoluteExpirationRelativeToNow = CacheTtl;
-            var matrix = await LoadTypeByBucketAsync(scope, cancellationToken);
-
-            var buckets = StatisticsBuckets.Starts(scope, DateTime.UtcNow);
-            var series = matrix.Rows
-                .Select((label, i) => new ChartSeriesData(label,
-                    matrix.Cells[i].Select(c => (double)c).ToList()))
-                .Where(s => s.Values.Any(v => v > 0))
-                .ToList();
-
-            // an all-cold type would only add a dead legend entry
-            return new ChartGrid(buckets.Select(b => StatisticsBuckets.Label(b, scope)).ToList(), series);
-        }) ?? ChartGrid.Empty;
-    }
-
     public async Task<ChartMatrix> GetCaptureGapsAsync(ClaimsPrincipal actor, StatisticsScope scope,
         CancellationToken cancellationToken = default)
     {

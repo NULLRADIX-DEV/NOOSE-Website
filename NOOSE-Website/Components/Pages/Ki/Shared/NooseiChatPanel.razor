@@ -1,250 +1,213 @@
-@implements IDisposable
-@using System.Security.Claims
-@using NOOSE_Website.Authorization
-@using NOOSE_Website.Models.Llm
+@implements IAsyncDisposable
+@using NOOSE_Website.Models.Analysis
+@using NOOSE_Website.Models.Lists
+@using NOOSE_Website.Services.Lists
 @inject INooseiChatService Chat
 @inject INooseiProposalExecutor Proposals
+@inject IPersonListInsightService People
 @inject ILogger<NooseiChatPanel> Logger
 @inject ILlmQuotaService Quota
 @inject IClaudeGiftService Gift
 @inject IDialogService DialogService
 @inject ISnackbar Snackbar
+@inject IJSRuntime JS
 
-@if (!Chat.IsConfigured)
-{
-    <EmptyState Icon="@Icons.Material.Filled.SmartToy"
-                Text="FIBI ist nicht konfiguriert. Ein Admin muss Endpoint, Modell und Schlüssel hinterlegen." />
-}
-else
-{
-    <div class="noosei-chat">
-        <div class="noosei-chat-liste">
-            <MudButton FullWidth="true" Variant="Variant.Outlined" Color="Color.Primary"
-                       OnClick="StartNew" Disabled="_busy">
-                Neue Unterhaltung
-            </MudButton>
-            <div class="noosei-chat-liste-scroll mt-2">
-                <MudList T="string" Dense="true">
-                    @foreach (var row in _conversations)
-                    {
-                        <MudListItem T="string" OnClick="() => OpenAsync(row.Id)"
-                                     Class="@(row.Id == _conversationId ? "noosei-offen" : null)">
-                            <div class="d-flex align-center" style="gap:4px;">
-                                <div class="flex-grow-1" style="min-width:0;">
-                                    <span class="noosei-titel" title="@row.Title">@row.Title</span>
-                                    <MudText Typo="Typo.caption" Class="mud-text-secondary">
-                                        @row.LastMessageAt.ToLocalTime().ToString("dd.MM.yyyy HH:mm")
-                                    </MudText>
-                                </div>
-                                @* without stopPropagation the list item opens the conversation behind the menu *@
-                                <div @onclick:stopPropagation="true">
-                                    <MudMenu Icon="@Icons.Material.Filled.MoreVert" Size="Size.Small" Dense="true"
-                                             AnchorOrigin="Origin.BottomRight" TransformOrigin="Origin.TopRight">
-                                        <MudMenuItem Icon="@Icons.Material.Filled.DriveFileRenameOutline"
-                                                     OnClick="() => RenameAsync(row)">Umbenennen</MudMenuItem>
-                                        <MudMenuItem Icon="@Icons.Material.Filled.DeleteForever" IconColor="Color.Error"
-                                                     OnClick="() => DeleteAsync(row)">Endgültig löschen</MudMenuItem>
-                                    </MudMenu>
-                                </div>
-                            </div>
-                        </MudListItem>
-                    }
-                </MudList>
-                @if (_conversations.Count == 0)
+<ConversationSide Conversations="_conversations" Current="@_conversationId" Busy="_busy" OnNew="StartNew" OnOpen="OpenAsync" />
+
+<section class="kapitel seite fibi" data-k="0" data-szene="@Picture.ToAttribute()">
+    <div class="kopfzeile">
+        <h1 class="mittel">@(_isPartner ? "Was möchten Sie nachschlagen?" : "Was willst du wissen?")</h1>
+        @if (Current is { } open)
+        {
+            <MoreMenu Down="true" Label="Mehr zu dieser Unterhaltung">
+                <button type="button" disabled="@_busy" @onclick="StartNew">Neue Unterhaltung</button>
+                @if (_mayKeep)
                 {
-                    <MudText Typo="Typo.caption" Class="mud-text-secondary pa-2">
-                        Noch keine Unterhaltungen. Was du hier fragst, siehst nur du.
-                    </MudText>
+                    <button type="button" @onclick="() => RenameAsync(open)">Umbenennen</button>
+                    <hr />
+                    <button type="button" @onclick="() => DeleteAsync(open)">Endgültig löschen</button>
                 }
-            </div>
-        </div>
+            </MoreMenu>
+        }
+    </div>
 
-        <div class="noosei-chat-haupt">
-            @if (_quota is { } quota)
+    @* newest stays visible *@
+    <div class="verlauf">
+        <div class="gespraech" @ref="_talk">
+            @if (_messages.Count == 0)
             {
-                @* tokens only, never money *@
-                <div class="noosei-stand">
-                    <MudText Typo="Typo.body2" Color="@QuotaColour(quota)">
-                        @quota.Remaining.ToString("N0") Token übrig in @quota.PeriodLabel
-                    </MudText>
-                    @if (_gifted && !Locked)
-                    {
-                        <MudText Typo="Typo.body2">Gerade geschenkt: Fragen kosten dich nichts, und FIBI läuft auf einem stärkeren Modell.</MudText>
-                    }
-                    @if (_lastGifted)
-                    {
-                        <MudText Typo="Typo.body2" Class="mud-text-secondary">Letzte Antwort: geschenkt</MudText>
-                    }
-                    else if (_lastCost is { } cost)
-                    {
-                        <MudText Typo="Typo.body2" Class="mud-text-secondary">Letzte Antwort: @cost.ToString("N0") Token</MudText>
-                    }
-                </div>
-            }
-
-            @if (_quota?.IsBlocked == true)
-            {
-                <MudAlert Severity="Severity.Error" Dense="true" Class="mb-2">
-                    Dein FIBI-Kontingent ist aufgebraucht.
-                    @if (_quota.NextResetLocal is { } reset)
-                    {
-                        <text> Neues Kontingent ab @reset.ToString("dd.MM.yyyy HH:mm") Uhr.</text>
-                    }
-                </MudAlert>
-            }
-            else if (_quota?.IsDayBlocked == true)
-            {
-                @* a different state entirely: the week is fine, only today is spent *@
-                <MudAlert Severity="Severity.Warning" Dense="true" Class="mb-2">
-                    Du hast heute @_quota.ConsumedToday.ToString("N0") von @_quota.DailyLimit.ToString("N0") Token
-                    verbraucht. Die Tagesgrenze schützt dein Wochenkontingent, ab morgen früh geht es weiter.
-                    Diese Woche bleiben dir @_quota.Remaining.ToString("N0") Token.
-                </MudAlert>
-            }
-
-            @* newest stays visible *@
-            <div class="noosei-chat-verlauf">
-                <div class="noosei-protokoll">
-                @if (_messages.Count == 0)
+                <p class="lead">
+                    @(_isPartner
+                        ? "FIBI sucht die passenden Paragrafen und nennt sie in der Antwort."
+                        : "FIBI liest die Akten, die du selbst öffnen darfst, und nennt sie unter der Antwort.")
+                </p>
+                @if (Closed is null)
                 {
-                    <div class="noosei-beginn">
-                        <MudText Typo="Typo.h6">@(_isPartner ? "Frag nach den Gesetzbüchern" : "Frag nach der Aktenlage")</MudText>
-                        <MudText Typo="Typo.body2" Class="mud-text-secondary mb-3">
-                            @(_isPartner
-                                ? "FIBI sucht die passenden Paragrafen und nennt sie in der Antwort."
-                                : "FIBI liest dafür die Akten, die du selbst öffnen darfst, und nennt sie unter der Antwort.")
-                        </MudText>
-                        @foreach (var start in _isPartner ? LegalStarterQuestions : StarterQuestions)
+                    <ul class="eintraege" aria-label="Zum Anfangen">
+                        @foreach (var start in _isPartner ? FibiWords.LegalOpeners : FibiWords.Openers)
                         {
-                            <button type="button" class="noosei-frage" @onclick="() => Suggest(start)">@start</button>
+                            <li><button type="button" class="eintrag" @onclick="() => SuggestAsync(start)"><span class="t">@start</span></button></li>
                         }
-                    </div>
+                    </ul>
                 }
-                @foreach (var m in _messages)
+            }
+            @foreach (var (m, from) in Placed())
+            {
+                @if (m.FromUser)
                 {
-                    <article class="noosei-beitrag">
-                        <div class="noosei-wer">
-                            <span>@(m.FromUser ? "Du" : "FIBI")</span>
-                            @if (!m.FromUser)
-                            {
-                                <span class="noosei-ungeprueft">ungeprüft</span>
-                            }
-                        </div>
-                        <div class="@(m.FromUser ? "noosei-text noosei-text-frage" : "noosei-text")">
-                            @if (m.Html is { } html)
-                            {
-                                <div class="dokument-html noosei-antwort">@((MarkupString)html)</div>
-                            }
-                            else
-                            {
-                                @* own wording stays verbatim *@
-                                <MudText Typo="Typo.body2"><MentionDisplay Text="@m.Text" /></MudText>
-                            }
-                            @if (m.Truncated || m.Degraded)
-                            {
-                                <MudText Typo="Typo.body2" Color="Color.Warning" Class="mt-2">@Caveat(m)</MudText>
-                            }
-                            @if (m.UnsupportedNote is { Length: > 0 } note)
-                            {
-                                @* unproven, not nonexistent *@
-                                <MudText Typo="Typo.body2" Color="Color.Warning" Class="mt-2">@note</MudText>
-                            }
-                            @if (m.Proposals is { Count: > 0 } cards)
-                            {
-                                @* nothing is written before the click *@
-                                @foreach (var proposal in cards)
+                    @* verbatim on purpose *@
+                    <p class="frage" @key="m.Id" data-zeile="@m.Id"><span class="visually-hidden">@(_isPartner ? "Sie: " : "Du: ")</span><MentionDisplay Text="@m.Text" /></p>
+                }
+                else
+                {
+                    <article class="beitrag" @key="m.Id" data-zeile="@m.Id" aria-label="Antwort von FIBI">
+                        @if (m.Html is { } html)
+                        {
+                            <div class="antwort fibi-text">@((MarkupString)html)</div>
+                        }
+                        else
+                        {
+                            <div class="antwort"><MentionDisplay Text="@m.Text" /></div>
+                        }
+                        @foreach (var caveat in FibiWords.Caveats(m))
+                        {
+                            <p class="vorbehalt">@caveat</p>
+                        }
+                        @if (m.Sources.Count > 0)
+                        {
+                            @* what was read *@
+                            <ul class="eintraege knapp lange-liste" aria-label="Gelesene Akten">
+                                @for (var i = 0; i < Shown(m); i++)
                                 {
-                                    <NooseiProposalCard Proposal="proposal" Busy="_deciding.Contains(proposal.Id)"
-                                                        OnExecute="() => DecideAsync(m.Id, proposal, execute: true)"
-                                                        OnDismiss="() => DecideAsync(m.Id, proposal, execute: false)" />
+                                    var source = m.Sources[i];
+                                    <Entry @key="@($"{source.Type}:{source.Id}")" Index="@(from + i)" Item="ToEntry(source)" Body="@Line(source)" />
                                 }
-                            }
-                            @if (m.Sources.Count > 0)
+                            </ul>
+                        }
+                        @if (m.Proposals is { Count: > 0 } cards)
+                        {
+                            @foreach (var proposal in cards)
                             {
-                                @* what was read *@
-                                <div class="noosei-quellen">
-                                    <span>Gelesen:</span>
-                                    @foreach (var source in m.Sources)
-                                    {
-                                        <a href="@SearchNavigation.For(source.Type, source.Id)">@source.Name</a>
-                                    }
-                                </div>
+                                <NooseiProposalCard @key="proposal.Id" Proposal="proposal" MayDecide="_mayKeep" Busy="_deciding.Contains(proposal.Id)"
+                                                    OnExecute="() => DecideAsync(m.Id, proposal, execute: true)"
+                                                    OnDismiss="() => DecideAsync(m.Id, proposal, execute: false)" />
                             }
-                            @if (m.Tools.Count > 0)
+                        }
+                        <div class="antwort-fuss">
+                            @if (Shown(m) < m.Sources.Count)
                             {
-                                <button type="button" class="noosei-schritte" aria-expanded="@(_openTraces.Contains(m.Id) ? "true" : "false")"
-                                        @onclick="() => ToggleTrace(m.Id)">
-                                    @(_openTraces.Contains(m.Id) ? "Schritte ausblenden" : $"{ToolCount(m)} {(ToolCount(m) == 1 ? "Schritt" : "Schritte")} anzeigen")
-                                </button>
-                                @if (_openTraces.Contains(m.Id))
+                                <button type="button" class="leise" @onclick="() => _allSources.Add(m.Id)">@($"{m.Sources.Count - Shown(m)} weitere Akten")</button>
+                            }
+                            <button type="button" class="leise" @onclick="() => CopyAsync(m)">Kopieren</button>
+                            @if (FibiWords.Effort(m, m.Id == _giftedId) is { } effort)
+                            {
+                                if (m.Tools.Count > 0)
                                 {
-                                    <ul class="noosei-schrittliste">
-                                        @foreach (var tool in m.Tools)
-                                        {
-                                            <li>@tool.Label@(tool.Count > 1 ? $" ({tool.Count}-mal)" : string.Empty)</li>
-                                        }
-                                    </ul>
+                                    <details class="schrittfolge">
+                                        <summary>@effort</summary>
+                                        <ul>
+                                            @foreach (var tool in m.Tools)
+                                            {
+                                                <li>@FibiWords.Step(tool)</li>
+                                            }
+                                        </ul>
+                                    </details>
+                                }
+                                else
+                                {
+                                    <span class="muted">@effort</span>
                                 }
                             }
                         </div>
                     </article>
                 }
-                @if (!_busy && FollowUps() is { Count: > 0 } followUps)
-                {
-                    <div class="noosei-beitrag">
-                        <div class="noosei-wer"><span>Weiter</span></div>
-                        <div class="noosei-text">
-                            @foreach (var followUp in followUps)
-                            {
-                                <button type="button" class="noosei-frage" @onclick="() => Suggest(followUp)">@followUp</button>
-                            }
-                        </div>
-                    </div>
-                }
-                @if (_busy)
-                {
-                    <div class="noosei-beitrag" role="status">
-                        <div class="noosei-wer"><span>FIBI</span><span class="noosei-ungeprueft">@_elapsed s</span></div>
-                        <div class="noosei-text">
+            }
+            @if (_busy)
+            {
+                <div class="beitrag" data-zeile="denkt">
+                    <p class="visually-hidden" role="status">@_steps[^1]</p>
+                    <details class="schrittfolge">
+                        <summary>@($"{_steps[^1]} {_elapsed} s")</summary>
+                        <ul>
                             @foreach (var step in _steps)
                             {
-                                <MudText Typo="Typo.body2" Class="mud-text-secondary">@step</MudText>
+                                <li>@step</li>
                             }
-                            <MudProgressLinear Indeterminate="true" Color="Color.Primary" Class="mt-2" />
-                        </div>
-                    </div>
-                }
+                        </ul>
+                    </details>
                 </div>
-            </div>
+            }
+            else if (_trouble is not null)
+            {
+                <div class="beitrag" data-zeile="stockt">
+                    <p class="vorbehalt" role="alert">@_trouble</p>
+                    @if (_unanswered is not null && Closed is null)
+                    {
+                        <div class="taten"><button type="button" class="knopf zwei" @onclick="RetryAsync">Noch einmal fragen</button></div>
+                    }
+                </div>
+            }
+            else if (_note is not null)
+            {
+                <p class="vorbehalt" role="status">@_note</p>
+            }
+            @if (!_busy && _trouble is null && Closed is null && FibiWords.FollowUps(_messages.LastOrDefault(), _isPartner) is { Count: > 0 } next)
+            {
+                <div class="nachfragen">
+                    <h2 class="klein">@(_isPartner ? "Fragen Sie weiter" : "Frag weiter")</h2>
+                    @foreach (var question in next)
+                    {
+                        <button type="button" class="leise" @onclick="() => SuggestAsync(question)">@question</button>
+                    }
+                </div>
+            }
+        </div>
+    </div>
 
-            <div class="noosei-eingabe">
-                @* picker stays inside *@
-                <div class="noosei-eingabe-feld">
-                    <MentionInput @bind-Text="_input" Placeholder="Frage stellen" Lines="2" AutoGrow="true" MaxLines="10"
-                                  MentionSource="MentionSource.Assistant" OnSubmit="SendAsync"
-                                  Disabled="@(_busy || Locked)" />
+    <div class="frageleiste">
+        @if (Closed is { } closed)
+        {
+            <p class="kern" role="status">@closed</p>
+        }
+        else
+        {
+            <div class="schreiben">
+                <div>
+                    <MentionInput InputId="@FieldId" @bind-Text="_input" Lines="1" AutoGrow="true" MaxLines="8" MentionSource="MentionSource.Assistant"
+                                  Placeholder="@(_isPartner ? "Fragen Sie nach einem Gesetz oder einer Strafe" : "Frag nach Personen, Orten oder Vorgängen")"
+                                  OnSubmit="SendAsync" Disabled="_busy" />
                 </div>
                 @if (_busy)
                 {
-                    <MudButton Variant="Variant.Outlined" Color="Color.Default" OnClick="Cancel">Abbrechen</MudButton>
+                    <button type="button" class="knopf zwei" @onclick="Cancel">Abbrechen</button>
                 }
                 else
                 {
-                    <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="SendAsync"
-                               Disabled="@(string.IsNullOrWhiteSpace(_input) || Locked)">Senden</MudButton>
+                    <button type="button" class="knopf" disabled="@string.IsNullOrWhiteSpace(_input)" @onclick="SendAsync">Fragen</button>
                 }
             </div>
-            <MudText Typo="Typo.caption" Class="mud-text-secondary mt-1 d-block">
-                Strg+Enter sendet. @(_isPartner
-                    ? "FIBI beantwortet hier nur Rechtsfragen zu den Gesetzbüchern."
-                    : $"{MentionInput.Hint} FIBI sieht nur, was du sehen darfst.")
-            </MudText>
-        </div>
+        }
+        @if (Hint is { } hint)
+        {
+            <p class="muted">
+                @($"{hint} ")
+                @if (Closed is null)
+                {
+                    <span class="tasten">@("Strg+Enter sendet. ")</span>
+                    @if (_quota is { } quota && !_gifted)
+                    {
+                        <a href="@($"{FibiWords.Address}?tab={FibiWords.QuotaTab}")">@FibiWords.Left(quota)</a>
+                    }
+                }
+            </p>
+        }
     </div>
-}
+</section>
 
 @code {
     [CascadingParameter] private Task<AuthenticationState> AuthStateTask { get; set; } = default!;
+
+    [CascadingParameter] private ShellPageState? Shell { get; set; }
 
     /// <summary>Record the chat was opened from, as <c>Typ:Id</c>; only used when a new conversation starts.</summary>
     [Parameter] public string? Anchor { get; set; }
@@ -253,96 +216,86 @@ else
     /// because a stray Enter would spend quota.</summary>
     [Parameter] public string? Draft { get; set; }
 
-    /// <summary>Openers in the empty state. Deliberately answerable whatever is in the database, so a first-time
-    /// agent gets a real answer rather than "dazu finde ich nichts".</summary>
-    private static readonly string[] StarterQuestions =
-    [
-        "Was steht diese Woche an?",
-        "Wer ist zur Fahndung ausgeschrieben?",
-        "Was hat sich in den letzten 7 Tagen geändert?",
-        "Wie lege ich eine Fahndung an?",
-    ];
+    private const string FieldId = "fibi-frage";
 
-    /// <summary>Openers of the law chat a partner agency sees.</summary>
-    private static readonly string[] LegalStarterQuestions =
-    [
-        "Welche Gesetzbücher gibt es?",
-        "Was gilt bei Körperverletzung?",
-        "Welche Strafe steht auf Geiselnahme?",
-    ];
+    /// <summary>Records under an answer before the rest is asked for.</summary>
+    private const int FirstSources = 5;
 
-    // partners get the law chat
+    private const int Beat = 4;
+
+    // partners: law chat
     private bool _isPartner;
+    private bool _mayAsk = true;
+    private bool _mayKeep;
 
     private ClaimsPrincipal? _user;
+    private IDisposable? _column;
     private IReadOnlyList<NooseiConversationRow> _conversations = [];
     private readonly List<NooseiChatMessage> _messages = new();
     private readonly List<string> _steps = new();
-    private readonly HashSet<string> _openTraces = new(StringComparer.Ordinal);
+    private readonly HashSet<string> _allSources = new(StringComparer.Ordinal);
     private readonly HashSet<string> _deciding = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, PersonLook?> _looks = new(StringComparer.Ordinal);
     private string? _conversationId;
     private string? _input;
     private string? _lastDraft;
     private bool _busy;
     private bool _loaded;
     private int _elapsed;
+    private int _stepAt;
     private CancellationTokenSource? _cts;
     private LlmQuotaStatus? _quota;
-    private long? _lastCost;
     private bool _gifted;
-    private bool _lastGifted;
+    private string? _giftedId;
+    private string? _trouble;
+    private string? _note;
+    private string? _unanswered;
 
-    private static Color QuotaColour(LlmQuotaStatus quota)
-        => quota.IsBlocked || quota.UsedShare >= 0.9 ? Color.Error
-            : quota.IsDayBlocked || quota.UsedShare >= 0.7 ? Color.Warning
-            : Color.Default;
+    private ElementReference _talk;
+    private IJSObjectReference? _module;
+    private IJSObjectReference? _handle;
+    private bool _gone;
 
-    /// <summary>Either ceiling stops a question; the alert above says which one.</summary>
-    private bool Locked => _quota is { } quota && (quota.IsBlocked || quota.IsDayBlocked);
+    private NooseiConversationRow? Current => _conversationId is null ? null : _conversations.FirstOrDefault(c => c.Id == _conversationId);
 
-    private static int ToolCount(NooseiChatMessage message) => message.Tools.Sum(t => t.Count);
+    private string? Closed => _user is null ? null : FibiWords.Closed(_mayAsk, Chat.IsConfigured, _quota, _isPartner);
 
-    private static string Caveat(NooseiChatMessage message)
-        => string.Join(" ", new[]
-        {
-            message.Truncated ? "Die Antwort wurde gekürzt." : null,
-            message.Degraded ? "FIBI hatte dabei keinen Zugriff auf die Akten." : null,
-        }.Where(s => s is not null));
+    private string? Hint => Closed is not null ? (_messages.Count > 0 ? _isPartner ? "FIBI kann sich irren." : "FIBI kann sich irren, prüf die Quellen." : null)
+        : _gifted ? $"Gerade geschenkt: Fragen kosten {(_isPartner ? "Sie" : "dich")} nichts, und FIBI läuft auf einem stärkeren Modell."
+        : _isPartner ? "FIBI beantwortet hier nur Rechtsfragen und kann sich irren."
+        : "FIBI kann sich irren, prüf die Quellen. Mit @ nennst du eine Akte.";
 
-    private void ToggleTrace(string messageId)
+    private Scene Picture => _busy ? SearchScenes.Working(FibiWords.Phase(_steps[^1], _elapsed - _stepAt), _elapsed / Beat, FibiWords.Read(_steps))
+        : _messages.LastOrDefault() is { FromUser: false, Sources.Count: > 1 } last
+            ? Scenes.Web(last.Sources.Take(RecordEntries.DrawnLimit).Select(s => (s.Name, SearchNavigation.For(s.Type, s.Id))).ToList(), -1)
+            : Scenes.Figure("schrift");
+
+    private IEnumerable<(NooseiChatMessage Message, int From)> Placed()
     {
-        if (!_openTraces.Add(messageId))
+        var from = 0;
+        foreach (var message in _messages)
         {
-            _openTraces.Remove(messageId);
+            yield return (message, from);
+            from += message.Sources.Count;
         }
     }
 
-    /// <summary>Fills the box instead of sending. A suggestion is a shortcut to a question, not a decision to spend
-    /// quota — the same reason a question carried in from the command palette is only ever pre-filled.</summary>
-    private void Suggest(string question) => _input = question;
+    private int Shown(NooseiChatMessage message)
+        => _allSources.Contains(message.Id) || message.Sources.Count <= FirstSources + 1 ? message.Sources.Count : FirstSources;
 
-    /// <summary>Two or three next questions, read off the records the last answer touched. No model call: the names
-    /// are already in hand, and asking a model what to ask next would cost as much as the answer did.</summary>
-    private List<string> FollowUps()
+    private EntryView ToEntry(NooseiSource source)
     {
-        var last = _messages.Count > 0 && !_messages[^1].FromUser ? _messages[^1] : null;
-        if (last is null || last.Sources.Count == 0)
-        {
-            return [];
-        }
-        var questions = new List<string>();
-        foreach (var source in last.Sources.Take(2))
-        {
-            if (_isPartner)
-            {
-                questions.Add($"Wie hängt {source.Name} mit anderen Paragrafen zusammen?");
-                continue;
-            }
-            questions.Add($"Welche Verbindungen hat {source.Name}?");
-            questions.Add($"Was ist bei {source.Name} zuletzt passiert?");
-        }
-        return questions.Take(3).ToList();
+        var href = SearchNavigation.For(source.Type, source.Id);
+        return new EntryView(source.Name, Href: href, Scene: SearchScenes.Of(source.Type, source.Name, href: href, look: _looks.GetValueOrDefault(source.Id)));
     }
+
+    private static RenderFragment Line(NooseiSource source) => __builder =>
+    {
+        <span class="d">@RecordTypeDisplay.Name(source.Type)</span>
+        <span class="t">@source.Name</span>
+    };
+
+    protected override void OnInitialized() => _column = Shell?.UseColumn(ShellPageState.RecordView);
 
     protected override async Task OnInitializedAsync()
     {
@@ -351,14 +304,16 @@ else
             return;
         }
         _loaded = true;
-        _user = (await AuthStateTask).User;
-        _isPartner = _user.IsPartner();
-        if (!Chat.IsConfigured)
+        var user = (await AuthStateTask).User;
+        _isPartner = user.IsPartner();
+        _mayAsk = Permission.MayUseLlm(user, _isPartner ? LlmFeature.LegalChat : LlmFeature.Chat);
+        _mayKeep = user.MayWrite() || (_isPartner && _mayAsk);
+        _user = user;
+        if (Chat.IsConfigured && _mayAsk)
         {
-            return;
+            await ReloadQuotaAsync();
+            await ReloadGiftAsync();
         }
-        await ReloadQuotaAsync();
-        await ReloadGiftAsync();
         await ReloadConversationsAsync();
     }
 
@@ -389,8 +344,28 @@ else
         }
     }
 
-    /// <summary>Without this the counter and the block only appear after the first answer — which is exactly
-    /// the request an agent with an exhausted quota is not allowed to send.</summary>
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender)
+        {
+            return;
+        }
+        try
+        {
+            _module = await JS.InvokeAsync<IJSObjectReference>("import", ModuleImports.Gespraech);
+            _handle = await _module.InvokeAsync<IJSObjectReference>("attach", _talk);
+            if (_gone)
+            {
+                await ReleaseAsync();
+            }
+        }
+        catch (Exception ex) when (ex is JSDisconnectedException or JSException or InvalidOperationException)
+        {
+            /* browser keeps place */
+        }
+    }
+
+    /// <summary>Before the first answer, else a used-up quota would only show after a refused question.</summary>
     private async Task ReloadQuotaAsync()
     {
         if (_user?.GetAgentId() is not { Length: > 0 } agentId)
@@ -419,11 +394,58 @@ else
         }
     }
 
+    private async Task LoadHeadsAsync()
+    {
+        if (_isPartner || _user is null)
+        {
+            return;
+        }
+        var ids = _messages.SelectMany(m => m.Sources).Where(s => s.Type == nameof(Person)).Select(s => s.Id)
+            .Distinct().Where(id => !_looks.ContainsKey(id)).ToList();
+        if (ids.Count == 0)
+        {
+            return;
+        }
+        try
+        {
+            var found = await People.GetExtrasAsync(ids, ViewerScope.From(_user));
+            foreach (var id in ids)
+            {
+                _looks[id] = found.GetValueOrDefault(id)?.Look;
+            }
+        }
+        catch (Exception ex)
+        {
+            Logger.LogWarning(ex, "Personen einer FIBI-Antwort ließen sich nicht laden.");
+        }
+    }
+
+    /// <summary>Prefills the input with a suggested question and never spends quota by itself.</summary>
+    private async Task SuggestAsync(string question)
+    {
+        _input = question;
+        if (_handle is not null)
+        {
+            try { await _handle.InvokeVoidAsync("schreiben", FieldId); }
+            catch (Exception ex) when (ex is JSDisconnectedException or JSException) { /* ignore */ }
+        }
+    }
+
     private void StartNew()
     {
+        if (_busy)
+        {
+            return;
+        }
         _conversationId = null;
+        Clear();
+    }
+
+    private void Clear()
+    {
         _messages.Clear();
-        _openTraces.Clear();
+        _allSources.Clear();
+        (_trouble, _unanswered, _note) = (null, null, null);
     }
 
     private async Task RenameAsync(NooseiConversationRow row)
@@ -461,7 +483,8 @@ else
             await Chat.DeleteAsync(row.Id, _user!);
             if (row.Id == _conversationId)
             {
-                StartNew();
+                _conversationId = null;
+                Clear();
             }
             await ReloadConversationsAsync();
             Snackbar.Add("Unterhaltung gelöscht.", Severity.Success);
@@ -480,10 +503,11 @@ else
         }
         try
         {
-            _messages.Clear();
-            _openTraces.Clear();
-            _messages.AddRange(await Chat.GetMessagesAsync(id, _user!));
+            var read = await Chat.GetMessagesAsync(id, _user!);
+            Clear();
+            _messages.AddRange(read);
             _conversationId = id;
+            await LoadHeadsAsync();
         }
         catch (Exception ex)
         {
@@ -491,28 +515,49 @@ else
         }
     }
 
-    private async Task SendAsync()
+    private async Task CopyAsync(NooseiChatMessage message)
     {
-        if (string.IsNullOrWhiteSpace(_input) || _busy || Locked || _user is null)
+        try
         {
-            return;
+            await JS.InvokeVoidAsync("navigator.clipboard.writeText", message.Text);
+            Snackbar.Add("Antwort kopiert.", Severity.Success);
+        }
+        catch (Exception ex) when (ex is JSDisconnectedException or JSException)
+        {
+            Snackbar.Add(_isPartner ? "Der Browser lässt das Kopieren nicht zu. Bitte den Text markieren und von Hand kopieren." : "Der Browser lässt das Kopieren nicht zu. Markier den Text und kopier ihn von Hand.", Severity.Warning);
+        }
+    }
+
+    private Task SendAsync()
+    {
+        if (string.IsNullOrWhiteSpace(_input) || _busy || Closed is not null || _user is null)
+        {
+            return Task.CompletedTask;
         }
         var question = _input!.Trim();
         _messages.Add(NooseiChatMessage.FromAgent(question));
         _input = string.Empty;
+        return AskAsync(question, _user);
+    }
+
+    private Task RetryAsync()
+        => _unanswered is { } question && !_busy && Closed is null && _user is not null ? AskAsync(question, _user) : Task.CompletedTask;
+
+    private async Task AskAsync(string question, ClaimsPrincipal user)
+    {
         _busy = true;
-        _lastCost = null;
-        _lastGifted = false;
-        _elapsed = 0;
+        (_trouble, _unanswered, _note) = (null, null, null);
+        (_elapsed, _stepAt) = (0, 0);
         _steps.Clear();
         _steps.Add("FIBI arbeitet …");
 
-        // every step is kept: the trace is what a 60-second answer has to show instead of a bare spinner
+        // trace while waiting
         var progress = new Progress<string>(step =>
         {
             if (_steps.Count == 0 || !string.Equals(_steps[^1], step, StringComparison.Ordinal))
             {
                 _steps.Add(step);
+                _stepAt = _elapsed;
                 InvokeAsync(StateHasChanged);
             }
         });
@@ -522,34 +567,30 @@ else
         try
         {
             var anchor = _conversationId is null ? NooseiAnchor.Parse(Anchor) : null;
-            var turn = await Chat.AskAsync(_conversationId, question, _user, progress, anchor, _cts.Token);
+            var turn = await Chat.AskAsync(_conversationId, question, user, progress, anchor, _cts.Token);
             _conversationId = turn.ConversationId;
             _messages.Add(turn.Answer);
             _quota = turn.Quota;
-            _lastCost = turn.QuotaTokens;
-            _lastGifted = turn.Gifted;
-            if (turn.Degraded)
-            {
-                Snackbar.Add("FIBI konnte diesmal nicht auf die Aktendatenbank zugreifen.", Severity.Warning);
-            }
+            _giftedId = turn.Gifted ? turn.Answer.Id : null;
             if (turn.ScopeChanged)
             {
-                // otherwise it just looks as if NOOSEI forgot what it had read a minute ago
-                Snackbar.Add("Deine Rechte haben sich geändert. Frühere Werkzeug-Ergebnisse dieser Unterhaltung "
-                    + "wurden verworfen; FIBI liest neu.", Severity.Info);
+                // explains the reset
+                _note = $"{(_isPartner ? "Ihre" : "Deine")} Rechte haben sich geändert. Was FIBI in dieser Unterhaltung vorher gelesen hatte, zählt nicht mehr, sie liest neu.";
             }
+            await LoadHeadsAsync();
             await ReloadGiftAsync();
             await ReloadConversationsAsync();
         }
-        catch (OperationCanceledException)
+        catch (OperationCanceledException) when (_cts?.IsCancellationRequested == true)
         {
             // the gateway still books what was burned, so say so rather than implying it was free
-            Snackbar.Add("Anfrage abgebrochen. Bereits verbrauchte Token wurden abgerechnet.", Severity.Info);
+            (_trouble, _unanswered) = ("Abgebrochen. Bereits verbrauchte Token wurden abgerechnet.", question);
             await ReloadQuotaAsync();
         }
         catch (Exception ex)
         {
-            Snackbar.Add(NooseiErrors.Describe(ex), Severity.Error);
+            (_trouble, _unanswered) = (NooseiErrors.Describe(ex), question);
+            await ReloadQuotaAsync();
         }
         finally
         {
@@ -578,7 +619,7 @@ else
             Replace(messageId, decided);
             if (execute)
             {
-                Snackbar.Add($"{proposal.Title}: ausgeführt.", Severity.Success);
+                Snackbar.Add($"{proposal.Title}: übernommen.", Severity.Success);
             }
         }
         catch (Exception ex) when (ex is UnauthorizedAccessException or InvalidOperationException)
@@ -649,11 +690,36 @@ else
         catch (ObjectDisposedException) { /* circuit gone */ }
     }
 
-    public void Dispose()
+    public async ValueTask DisposeAsync()
     {
         // a torn-down circuit must not leave the ticker running
+        _gone = true;
         _cts?.Cancel();
         _cts?.Dispose();
         _cts = null;
+        _column?.Dispose();
+        await ReleaseAsync();
+    }
+
+    private async Task ReleaseAsync()
+    {
+        var (handle, module) = (_handle, _module);
+        (_handle, _module) = (null, null);
+        try
+        {
+            if (handle is not null)
+            {
+                await handle.InvokeVoidAsync("dispose");
+                await handle.DisposeAsync();
+            }
+            if (module is not null)
+            {
+                await module.DisposeAsync();
+            }
+        }
+        catch (Exception ex) when (ex is JSDisconnectedException or JSException or OperationCanceledException)
+        {
+            /* circuit already gone */
+        }
     }
 }

@@ -1,0 +1,67 @@
+@using NOOSE_Website.Models.Lists
+@using NOOSE_Website.Models.WantedDesk
+@using NOOSE_Website.Navigation.Shell
+@inject IPublicFactionProfileService Profiles
+
+@if (_rows is null || _kind is null)
+{
+    <ListLoading />
+}
+else
+{
+    <RecordListPage TRow="PublicFactionProfileEdit" TFilter="ProfileFilter" TExtras="PublicFactionProfileEdit" Kind="_kind"
+                    Title="Welche Gruppen zeigen wir?" Placeholder="Organisation oder Aktenzeichen" Pages="Pages"
+                    FirstText="Noch kein Profil. Angelegt wird es in der Fraktionsakte unter „Öffentliches Profil“.">
+        <Lead>
+            Jede Zeile ist der veröffentlichte Stand. <a href="/organisationen" target="_blank">So sehen es Bürger</a>.
+        </Lead>
+        <Actions Context="list"></Actions>
+    </RecordListPage>
+}
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<SideLink> Pages { get; set; } = [];
+    [Parameter, EditorRequired] public ClaimsPrincipal User { get; set; } = default!;
+
+    private IReadOnlyList<PublicFactionProfileEdit>? _rows;
+    private MemoryListKind<PublicFactionProfileEdit, ProfileFilter>? _kind;
+
+    protected override async Task OnInitializedAsync()
+    {
+        // mirrors Permission.RequirePublicFactionProfileRead
+        var mayList = User.MayHighestClassification() || User.IsOnlyReader();
+        IReadOnlyList<PublicFactionProfileEdit> rows = [];
+        if (mayList)
+        {
+            try
+            {
+                rows = await Profiles.GetAllAsync(User);
+            }
+            catch
+            {
+                /* best effort */
+            }
+        }
+        _rows = rows;
+        _kind = new MemoryListKind<PublicFactionProfileEdit, ProfileFilter>
+        {
+            EntityType = "OeffentlichesFraktionsprofil",
+            Plural = "Profile",
+            NoneFound = "Dazu gibt es kein Profil",
+            Nothing = () => mayList
+                ? null
+                : ("Diese Übersicht sieht Senior Special Agent aufwärts", "Organisationsprofile sieht auch die Aufsicht."),
+            Orders = ProfileListRules.Orders,
+            Everything = new(),
+            Presets = ProfileListRules.Presets,
+            Pairs = filter => [("tab", WantedPages.Profiles), ("status", filter.Status?.ToString())],
+            Read = query => new(QueryState.ReadEnum<PublicProfileStatus>(query, "status")),
+            Source = (filter, search, order, _) => Task.FromResult(ProfileListRules.Ordered(
+                (_rows ?? []).Where(r => ProfileListRules.Matches(r, filter, search)), order)),
+            Counts = () => Task.FromResult<IReadOnlyDictionary<string, int>>(ProfileListRules.Presets.ToDictionary(p => p.Key,
+                p => (_rows ?? []).Count(r => ProfileListRules.Matches(r, p.Filter, null)), StringComparer.Ordinal)),
+            Id = row => row.Id,
+            View = (row, _) => ProfileListRules.View(row),
+        };
+    }
+}

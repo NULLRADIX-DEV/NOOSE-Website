@@ -1,111 +1,73 @@
 @page "/ermittlungshinweise"
-@using NOOSE_Website.Models.Enums
+@implements IDisposable
+@using NOOSE_Website.Models.Analysis
 @using NOOSE_Website.Models.Leads
 @inject ILeadService LeadService
 @inject ILinkService LinkService
 @inject ISnackbar Snackbar
-@inject IDialogService DialogService
+@inject NavigationManager Nav
+@inject IJSRuntime JS
 
 <PageTitle>Ermittlungshinweise · FIB</PageTitle>
 
-<PageHeader Icon="@Icons.Material.Filled.Lightbulb"
-            Title="Ermittlungshinweise"
-            Subtitle="Algorithmisch erzeugte Hinweise – mögliche Verbindungen, neue Konflikte, veraltete Einstufungen, mögliche Dubletten." />
-
-@if (_load)
+@if (_groups is null)
 {
-    <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
-}
-else if (_groups.Count == 0)
-{
-    <EmptyState Icon="@Icons.Material.Filled.Lightbulb" Text="Aktuell keine offenen Hinweise." />
+    <ListLoading />
 }
 else
 {
-    <MudExpansionPanels MultiExpansion="true">
-        @foreach (var group in _groups)
+    var leads = Shown;
+    var page = Math.Clamp(_page, 0, Math.Max(0, (leads.Count - 1) / LeadViews.PageSize));
+    var first = page * LeadViews.PageSize;
+
+    <section class="kapitel seite auswertung" id="kapitel-hinweise" data-k="0"
+             data-szene="@((leads.Count == 0 ? AnalysisScenes.Quiet : LeadViews.Draw(leads[first])).ToAttribute())"
+             data-vorschau="@(leads.Count == 0 ? null : LeadViews.Preview(leads[first]).ToAttribute())">
+        <h1 class="anker mittel">Welcher Spur gehst du nach?</h1>
+        <p class="kern">@LeadViews.Sentence(_groups)</p>
+        @if (leads.Count > 0)
         {
-            <MudExpansionPanel Expanded="true">
-                <TitleContent>
-                    <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2">
-                        <MudIcon Icon="@LeadKindDisplay.Icon(group.Kind)" Color="Color.Primary" />
-                        <MudText>@LeadKindDisplay.Name(group.Kind)</MudText>
-                        <MudChip T="string" Size="Size.Small" Color="Color.Default">@group.Leads.Count</MudChip>
-                    </MudStack>
-                </TitleContent>
-                <ChildContent>
-                    <MudList T="string" Dense="false">
-                        @foreach (var lead in group.Leads)
-                        {
-                            var segments = Segments(lead);
-                            <MudListItem T="string">
-                                <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween" Class="flex-wrap">
-                                    <div>
-                                        <MudText Typo="Typo.body1">
-                                            @foreach (var seg in segments)
-                                            {
-                                                @if (seg.Href is not null)
-                                                {
-                                                    <MudLink Href="@seg.Href" Typo="Typo.body1" Underline="Underline.Hover"><b>@seg.Text</b></MudLink>
-                                                }
-                                                else
-                                                {
-                                                    @seg.Text
-                                                }
-                                            }
-                                        </MudText>
-                                    </div>
-                                    <MudStack Row="true" Spacing="1" AlignItems="AlignItems.Center" Class="noose-eintrag">
-                                        @* fallback button only when the name isn't already a link inside the sentence *@
-                                        @if (!string.IsNullOrWhiteSpace(lead.PrimaryHref) && !segments.Any(s => s.Href == lead.PrimaryHref))
-                                        {
-                                            <MudButton Size="Size.Small" Variant="Variant.Text" Href="@lead.PrimaryHref">@lead.PrimaryName</MudButton>
-                                        }
-                                        @if (!string.IsNullOrWhiteSpace(lead.SecondaryHref) && !segments.Any(s => s.Href == lead.SecondaryHref))
-                                        {
-                                            <MudButton Size="Size.Small" Variant="Variant.Text" Href="@lead.SecondaryHref">@lead.SecondaryName</MudButton>
-                                        }
-                                        @if (lead.Kind == LeadKind.LinkPrediction && _mayWrite && lead.SecondaryId is not null)
-                                        {
-                                            <MudButton Size="Size.Small" Variant="Variant.Filled" Color="Color.Primary"
-                                                       StartIcon="@Icons.Material.Filled.AddLink"
-                                                       OnClick="@(() => LinkAsync(lead))">Verknüpfen</MudButton>
-                                        }
-                                        @if (lead.Kind == LeadKind.Duplicate && _mayMerge && lead.SecondaryId is not null)
-                                        {
-                                            <MudButton Size="Size.Small" Variant="Variant.Filled" Color="Color.Primary"
-                                                       StartIcon="@Icons.Material.Filled.CallMerge"
-                                                       OnClick="@(() => MergeAsync(lead))">Zusammenführen</MudButton>
-                                        }
-                                        @if (_mayWrite)
-                                        {
-                                            <MudTooltip Text="@(lead.Kind == LeadKind.Duplicate ? "Nicht dieselbe Person – ignorieren" : "Hinweis ignorieren")">
-                                                <MudIconButton Icon="@Icons.Material.Filled.NotInterested" Size="Size.Small"
-                                                               OnClick="@(() => IgnoreAsync(lead))" />
-                                            </MudTooltip>
-                                        }
-                                    </MudStack>
-                                </MudStack>
-                            </MudListItem>
-                        }
-                    </MudList>
-                </ChildContent>
-            </MudExpansionPanel>
+            <ul class="eintraege knapp funde" @key="@($"{_kind}:{page}")">
+                @for (var i = first; i < Math.Min(leads.Count, first + LeadViews.PageSize); i++)
+                {
+                    var lead = leads[i];
+                    <Entry @key="lead.Key" Item="@(new EntryView(lead.PrimaryName, Scene: LeadViews.Draw(lead)))" Index="i" Preview="LeadViews.Preview(lead)"
+                           Still="true" Body="@Finding(lead)" Tools="@Steps(lead)" />
+                }
+            </ul>
         }
-    </MudExpansionPanels>
+        <div class="taten">
+            @if (leads.Count > LeadViews.PageSize)
+            {
+                <div class="blaettern" role="group" aria-label="Hinweise">
+                    <button type="button" class="leise" disabled="@(page == 0)" @onclick="() => _page = page - 1">Zurück</button>
+                    <button type="button" class="leise" disabled="@(first + LeadViews.PageSize >= leads.Count)" @onclick="() => _page = page + 1">Weitere</button>
+                </div>
+            }
+        </div>
+    </section>
 }
 
 @code {
     [CascadingParameter] private Task<AuthenticationState> AuthStateTask { get; set; } = default!;
+    [CascadingParameter] private ShellPageState? Shell { get; set; }
 
     private ClaimsPrincipal _user = default!;
     private bool _mayWrite;
     private bool _mayMerge;
-    private bool _load = true;
-    private IReadOnlyList<LeadGroup> _groups = Array.Empty<LeadGroup>();
+    private bool _busy;
+    private IReadOnlyList<LeadGroup>? _groups;
+    private LeadKind? _kind;
+    private int _page;
+    private IDisposable? _column;
+    private IDisposable? _side;
+
+    private List<Lead> Shown => (_groups ?? []).Where(g => _kind is null || g.Kind == _kind).SelectMany(g => g.Leads).ToList();
 
     protected override async Task OnInitializedAsync()
     {
+        _column = Shell?.UseColumn(ShellPageState.RecordView);
+        _kind = QueryState.ReadEnum<LeadKind>(Nav, "art");
         _user = (await AuthStateTask).User;
         _mayWrite = _user.MayWrite();
         // mirrors PersonMergeService: leadership + write access
@@ -115,13 +77,96 @@ else
 
     private async Task ReloadAsync()
     {
-        _load = true;
         _groups = await LeadService.GetFeedAsync(_user);
-        _load = false;
+        if (_side is null)
+        {
+            _side = Shell?.PublishSide(Side);
+        }
+        else
+        {
+            Shell?.Refresh();
+        }
     }
+
+    private async Task PickAsync(LeadKind? kind)
+    {
+        (_kind, _page) = (kind, 0);
+        await QueryState.WriteAsync(JS, Nav, ("art", kind?.ToString()));
+        Shell?.Refresh();
+        StateHasChanged();
+    }
+
+    private RenderFragment Side => __builder =>
+    {
+        var groups = _groups ?? [];
+        <section class="wahl">
+            <h2>Zeigen</h2>
+            <ul>
+                <li>
+                    <button type="button" aria-pressed="@Pressed(_kind is null)" @onclick="() => PickAsync(null)"><span>Alle</span> <b>@groups.Sum(g => g.Leads.Count)</b></button>
+                </li>
+                @foreach (var group in groups)
+                {
+                    <li>
+                        <button type="button" aria-pressed="@Pressed(_kind == group.Kind)" @onclick="() => PickAsync(group.Kind)"><span>@LeadViews.Name(group.Kind)</span> <b>@group.Leads.Count</b></button>
+                    </li>
+                }
+            </ul>
+        </section>
+    };
+
+    private static string Pressed(bool on) => on ? "true" : "false";
+
+    private static RenderFragment Finding(Lead lead) => __builder =>
+    {
+        <span class="t">
+            @Record(LeadViews.Short(lead, lead.PrimaryName), lead.PrimaryHref)
+            @if (!string.IsNullOrWhiteSpace(lead.SecondaryName))
+            {
+                @($" {LeadViews.Between(lead.Kind)} ")
+                @Record(LeadViews.Short(lead, lead.SecondaryName), lead.SecondaryHref)
+            }
+        </span>
+        <span class="s">@LeadViews.Reason(lead)</span>
+    };
+
+    private static RenderFragment Record(string name, string? href) => __builder =>
+    {
+        if (Scene.LocalAddress(href) is { } address)
+        {
+            <a href="@address">@name</a>
+        }
+        else
+        {
+            <text>@name</text>
+        }
+    };
+
+    private RenderFragment Steps(Lead lead) => __builder =>
+    {
+        <div class="handgriff">
+            @if (lead.Kind == LeadKind.LinkPrediction && _mayWrite && lead.SecondaryId is not null)
+            {
+                <button class="knopf zwei" type="button" disabled="@_busy" @onclick="() => LinkAsync(lead)">Verknüpfen</button>
+            }
+            @if (lead.Kind == LeadKind.Duplicate && _mayMerge && lead.SecondaryId is not null)
+            {
+                <a class="knopf zwei" href="@PeoplePages.MergeHref(lead.SecondaryId, lead.PrimaryId)">Zusammenführen</a>
+            }
+            @if (_mayWrite)
+            {
+                <button class="leise" type="button" disabled="@_busy" aria-label="@Dismissal(lead)" @onclick="() => IgnoreAsync(lead)">Ignorieren</button>
+            }
+        </div>
+    };
+
+    private static string Dismissal(Lead lead) => lead.Kind == LeadKind.Duplicate
+        ? $"Ignorieren, {lead.PrimaryName} und {lead.SecondaryName} sind nicht dieselbe Person"
+        : $"Hinweis zu {lead.PrimaryName} ignorieren";
 
     private async Task IgnoreAsync(Lead lead)
     {
+        _busy = true;
         try
         {
             await LeadService.IgnoreAsync(lead.Key, lead.Kind, _user);
@@ -131,6 +176,10 @@ else
         {
             Snackbar.Add(ex.Message, Severity.Error);
         }
+        finally
+        {
+            _busy = false;
+        }
     }
 
     private async Task LinkAsync(Lead lead)
@@ -139,83 +188,32 @@ else
         {
             return;
         }
+        _busy = true;
         try
         {
             await LinkService.CreateAsync(lead.PrimaryType, lead.PrimaryId, lead.SecondaryType, lead.SecondaryId, null, _user);
+            try
+            {
+                // candidates stay cached
+                await LeadService.IgnoreAsync(lead.Key, lead.Kind, _user);
+            }
+            catch (Exception) { /* best effort */ }
+            Snackbar.Add("Verknüpfung angelegt.", Severity.Success);
+            await ReloadAsync();
         }
         catch (Exception ex)
         {
             Snackbar.Add(ex.Message, Severity.Error);
-            return;
         }
-        try
+        finally
         {
-            // linked = resolved: dismiss the lead so it leaves the feed immediately (raw candidates are cached ~5 min)
-            await LeadService.IgnoreAsync(lead.Key, lead.Kind, _user);
+            _busy = false;
         }
-        catch { /* best effort */ }
-        Snackbar.Add("Verknüpfung angelegt.", Severity.Success);
-        await ReloadAsync();
     }
 
-    private async Task MergeAsync(Lead lead)
+    public void Dispose()
     {
-        // primary is the older record, the natural target
-        var targetId = await PersonMergeDialog.ShowAsync(DialogService, lead.SecondaryId, lead.PrimaryId);
-        if (targetId is null)
-        {
-            return;
-        }
-        try
-        {
-            // the raw candidates are cached ~5 min; without this the merged pair would linger
-            await LeadService.IgnoreAsync(lead.Key, lead.Kind, _user);
-        }
-        catch { /* best effort */ }
-        await ReloadAsync();
-    }
-
-    private readonly record struct DetailSegment(string Text, string? Href);
-
-    // turns the record names the sentence already contains into links
-    private static List<DetailSegment> Segments(Lead lead)
-    {
-        var marks = new List<(int Start, int Length, string Href)>();
-        void Mark(string? name, string? href)
-        {
-            if (string.IsNullOrWhiteSpace(name) || string.IsNullOrWhiteSpace(href))
-            {
-                return;
-            }
-            var at = lead.Detail.IndexOf(name, StringComparison.Ordinal);
-            if (at >= 0)
-            {
-                marks.Add((at, name.Length, href));
-            }
-        }
-        Mark(lead.PrimaryName, lead.PrimaryHref);
-        Mark(lead.SecondaryName, lead.SecondaryHref);
-        marks.Sort((x, y) => x.Start.CompareTo(y.Start));
-
-        var segments = new List<DetailSegment>();
-        var pos = 0;
-        foreach (var m in marks)
-        {
-            if (m.Start < pos)
-            {
-                continue; // overlaps an earlier name
-            }
-            if (m.Start > pos)
-            {
-                segments.Add(new DetailSegment(lead.Detail[pos..m.Start], null));
-            }
-            segments.Add(new DetailSegment(lead.Detail.Substring(m.Start, m.Length), m.Href));
-            pos = m.Start + m.Length;
-        }
-        if (pos < lead.Detail.Length)
-        {
-            segments.Add(new DetailSegment(lead.Detail[pos..], null));
-        }
-        return segments;
+        _side?.Dispose();
+        _column?.Dispose();
     }
 }

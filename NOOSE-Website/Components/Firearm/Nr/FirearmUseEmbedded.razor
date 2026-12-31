@@ -1,0 +1,77 @@
+@inject IFirearmUseService FirearmUses
+@inject IDialogService DialogService
+@inject ISnackbar Snackbar
+
+<div class="taten">
+    <button class="knopf zwei" type="button" @onclick="PickAsync">Filtern</button>
+    @if (_filter != new FirearmFilter())
+    {
+        <button class="leise" type="button" @onclick="ResetAsync">Zurücksetzen</button>
+    }
+</div>
+@if (_rows is null)
+{
+    <BlankLines Count="3" />
+}
+else
+{
+    var entries = _rows.Select(FirearmUseViews.Entry).ToList();
+    <EntryList Items="entries" Tools="Tools"
+               Empty="@(_filter == new FirearmFilter() ? "Noch kein Schusswaffengebrauch gemeldet." : "Keine Meldungen für diesen Filter.")" />
+}
+
+@code {
+    [Parameter, EditorRequired] public ClaimsPrincipal User { get; set; } = default!;
+
+    private FirearmFilter _filter = new();
+    private List<FirearmUseRow>? _rows;
+
+    protected override Task OnInitializedAsync() => LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        try
+        {
+            _rows = await FirearmUses.GetListAsync(_filter.Query, User);
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Error);
+            _rows = [];
+        }
+    }
+
+    private async Task PickAsync()
+    {
+        if (await FirearmFilterDialog.ShowAsync(DialogService, _filter) is { } picked)
+        {
+            _filter = picked;
+            await LoadAsync();
+        }
+    }
+
+    private Task ResetAsync()
+    {
+        _filter = new();
+        return LoadAsync();
+    }
+
+    private RenderFragment<int> Tools => index => __builder =>
+    {
+        if (_rows is not { } rows || !rows[index].MayDelete)
+        {
+            return;
+        }
+        <MoreMenu Down="true" Label="@($"Mehr zur Meldung von {rows[index].Codename}")">
+            <button type="button" @onclick="() => DeleteAsync(rows[index])">Löschen</button>
+        </MoreMenu>
+    };
+
+    private async Task DeleteAsync(FirearmUseRow row)
+    {
+        if (await FirearmReportSheet.DeleteReportAsync(DialogService, FirearmUses, Snackbar, row, User))
+        {
+            await LoadAsync();
+        }
+    }
+}

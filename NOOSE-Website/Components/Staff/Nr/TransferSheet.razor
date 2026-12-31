@@ -1,0 +1,58 @@
+@using NOOSE_Website.Models.Administration
+@using NOOSE_Website.Services.Administration
+@using NOOSE_Website.Components.Workspace.Nr
+@inject ITransferService TransferService
+
+<FormSheet Title="Wohin soll es gehen?" Hint="Die Administration hört den Agenten an, bevor entschieden wird." Verb="Antrag stellen" Save="SaveAsync"
+           Dirty="@(!string.IsNullOrWhiteSpace(_reason))">
+    @if (AgentId is null)
+    {
+        <AgentPick Label="Wer soll wechseln?" PickedChanged="id => _picked = id" />
+    }
+    <ChoiceChips Label="Neue Abteilung" Choices="Divisions" Value="@_to.ToString()" ValueChanged="d => _to = Enum.Parse<Division>(d)" />
+    <TextDraft @ref="_draft" DraftKey="@($"versetzung:{AgentId ?? "neu"}:begruendung")" OnRestore="@(t => _reason = t)">
+        <MudTextField @bind-Value="_reason" Label="Begründung" Variant="Variant.Outlined" Lines="4" MaxLength="@TransferRules.MaxTextLength" Immediate="true" />
+    </TextDraft>
+    @if (_problem is not null)
+    {
+        <p class="lead" role="alert">@_problem</p>
+    }
+</FormSheet>
+
+@code {
+    [CascadingParameter] private Task<AuthenticationState> AuthStateTask { get; set; } = default!;
+
+    /// <summary>Whom it is about; without one the sheet asks.</summary>
+    [Parameter] public string? AgentId { get; set; }
+
+    private static readonly IReadOnlyList<(string Key, string Label)> Divisions = DivisionDisplay.All.Select(d => (d.ToString(), DivisionDisplay.Name(d))).ToList();
+
+    private Division _to = Division.Id;
+    private string? _picked;
+    private string? _reason;
+    private string? _problem;
+    private TextDraft? _draft;
+
+    private async Task<bool> SaveAsync()
+    {
+        if ((AgentId ?? _picked) is not { } agentId || string.IsNullOrWhiteSpace(_reason))
+        {
+            _problem = string.IsNullOrWhiteSpace(_reason) ? "Es fehlt die Begründung." : "Wähle einen Agenten.";
+            StateHasChanged();
+            return false;
+        }
+        await TransferService.RequestAsync(new TransferInput { AgentId = agentId, ToDivision = _to, Reason = _reason }, (await AuthStateTask).User);
+        if (_draft is not null)
+        {
+            await _draft.MarkSavedAsync();
+        }
+        return true;
+    }
+
+    /// <summary>Shows the sheet; true once the request is filed.</summary>
+    public static async Task<bool> ShowAsync(IDialogService dialog, string? agentId = null)
+    {
+        var reference = await dialog.ShowAsync<TransferSheet>(null, new DialogParameters<TransferSheet> { { x => x.AgentId, agentId } }, FormSheet.Options);
+        return await reference.Result is { Canceled: false };
+    }
+}

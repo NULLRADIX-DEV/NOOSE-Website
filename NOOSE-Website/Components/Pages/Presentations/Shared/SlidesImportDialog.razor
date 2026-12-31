@@ -5,106 +5,70 @@
 @inject ISlidesImportService SlidesImport
 @inject IPresentationFileStorageService FileStorage
 @inject IOptions<GoogleDriveOptions> DriveOptions
-@inject ISnackbar Snackbar
 @inject ILogger<SlidesImportDialog> Logger
 
-<MudDialog>
-    <DialogContent>
-        <MudStack Spacing="3">
-            @if (Sources.Count == 1)
+<FormSheet Title="@Heading" Verb="@(IsRefresh ? "Aktualisieren" : "Importieren")" Save="RunAsync" Dirty="@(_upload is not null || _drive is not null || !string.IsNullOrWhiteSpace(_link))"
+           Class="noose-dialog-lang">
+    @if (Sources.Count > 1)
+    {
+        <ChoiceChips Label="Woher kommt sie?" Choices="Sources.Select(s => (s.ToString(), Name(s))).ToList()" Value="@Chosen.ToString()" ValueChanged="v => _source = Enum.Parse<Source>(v)"
+                     Disabled="_busy" />
+    }
+    @switch (Chosen)
+    {
+        case Source.Link when IsRefresh:
+            <p>Holt die aktuelle Fassung über den gespeicherten Freigabe-Link.</p>
+            break;
+        case Source.Link:
+            <label class="zeig" for="i-link">Link zur Google-Präsentation</label>
+            <input class="feld" id="i-link" autocomplete="off" placeholder="https://docs.google.com/presentation/d/…/edit" @bind="_link" @bind:event="oninput" />
+            <p class="muted">In Google: Teilen, dann „Allgemeiner Zugriff“ auf „Jeder mit dem Link“ stellen.</p>
+            break;
+        case Source.Drive:
+            <p>
+                @(IsRefresh
+                    ? "Melde dich bei Google an und wähle die Präsentation, aus der dieser Import stammt. Das geht auch, wenn sie nicht mehr freigegeben ist."
+                    : "Melde dich bei Google an und wähle die Präsentation. Sie muss nicht freigegeben sein. Das FIB liest nur die Datei, die du wählst.")
+                <a href="/datenschutz#google" target="_blank" rel="noopener noreferrer">Datenschutz</a>
+            </p>
+            <GoogleDrivePicker Kind="GoogleFileKind.Presentation" FileId="@KnownFile" Disabled="_busy" OnPicked="Picked" />
+            @if (_drive is not null)
             {
-                <MudText Typo="Typo.body2">
-                    Diese Präsentation kam als Datei. Lade die aktuelle Fassung hoch:
-                    <i>Datei → Herunterladen → PDF-Dokument (.pdf)</i>.
-                </MudText>
-                @Upload
+                <p role="status">Gewählt: <strong>@_drive.Name</strong></p>
             }
-            else
-            {
-                <MudTabs Elevation="0" @bind-ActivePanelIndex="_sourceTab" Class="mb-1 noose-reiter-handy">
-                    @foreach (var source in Sources)
-                    {
-                        @switch (source)
-                        {
-                            case Source.Link:
-                                <MudTabPanel Text="@(IsRefresh ? "Von Google holen" : "Freigabe-Link")" Icon="@Icons.Material.Filled.Link">
-                                    @if (IsRefresh)
-                                    {
-                                        <MudText Typo="Typo.body2">Holt die aktuelle Fassung über den gespeicherten Freigabe-Link.</MudText>
-                                    }
-                                    else
-                                    {
-                                        <MudTextField @bind-Value="_link" Label="Link zur Google-Präsentation" Variant="Variant.Outlined" Immediate="true"
-                                                      Placeholder="https://docs.google.com/presentation/d/…/edit"
-                                                      HelperText="In Google: Teilen → Allgemeiner Zugriff → „Jeder mit dem Link“ (Betrachter)." />
-                                    }
-                                </MudTabPanel>
-                                break;
-                            case Source.Drive:
-                                <MudTabPanel Text="Google-Anmeldung" Icon="@Icons.Custom.Brands.Google">
-                                    <MudText Typo="Typo.body2" Class="mb-2">
-                                        @if (IsRefresh)
-                                        {
-                                            @:Melde dich bei Google an und wähle die Präsentation, aus der dieser Import stammt. Das
-                                            @:geht auch, wenn sie nicht mehr freigegeben ist.
-                                        }
-                                        else
-                                        {
-                                            @:Melde dich bei Google an und wähle die Präsentation. Geht auch mit Präsentationen, die nicht
-                                            @:freigegeben sind; das FIB darf nur die Datei lesen, die du wählst.
-                                        }
-                                        (<MudLink Href="/datenschutz#google" Target="_blank" rel="noopener noreferrer">Datenschutz</MudLink>)
-                                    </MudText>
-                                    <MudStack Row="true" Spacing="2" AlignItems="AlignItems.Center" Wrap="Wrap.Wrap">
-                                        <GoogleDrivePicker Kind="GoogleFileKind.Presentation" FileId="@KnownFile" Disabled="_busy" OnPicked="Picked" />
-                                        @if (_drive is not null)
-                                        {
-                                            <MudText Typo="Typo.body2">Gewählt: <b>@_drive.Name</b></MudText>
-                                        }
-                                    </MudStack>
-                                </MudTabPanel>
-                                break;
-                            default:
-                                <MudTabPanel Text="Datei hochladen" Icon="@Icons.Material.Filled.Upload">
-                                    <MudText Typo="Typo.body2" Class="mb-2">
-                                        In Google Slides: <i>Datei → Herunterladen → PDF-Dokument (.pdf)</i>. Geht auch mit Präsentationen,
-                                        die nicht freigegeben sind.
-                                    </MudText>
-                                    @Upload
-                                </MudTabPanel>
-                                break;
-                        }
-                    }
-                </MudTabs>
-            }
+            break;
+        default:
+            <p>@(Sources.Count == 1 ? "Diese Präsentation kam als Datei. Lade die aktuelle Fassung hoch: " : null)In Google Slides: Datei, Herunterladen, PDF-Dokument (.pdf).</p>
+            <MudFileUpload T="IBrowserFile" Accept=".pdf" FilesChanged="PickAsync">
+                <CustomContent>
+                    <button type="button" class="knopf zwei" disabled="@_busy" @onclick="@context.OpenFilePickerAsync">@(_fileName ?? "PDF-Datei wählen")</button>
+                </CustomContent>
+                <SelectedTemplate />
+            </MudFileUpload>
+            break;
+    }
 
-            @if (IsRefresh)
-            {
-                <MudAlert Severity="Severity.Info" Variant="Variant.Outlined" Dense="true">
-                    Jede Folie behält Platz und Notizen ihrer Seitennummer. Neue Seiten kommen hinter die letzte Folie dieser
-                    Präsentation; Folien zu Seiten, die es nicht mehr gibt, werden entfernt.
-                </MudAlert>
-            }
-            else if (IsNew)
-            {
-                <PresentationSettingsForm Input="_settings" User="User" TitleOptional="true" />
-            }
-
-            <MudText Typo="Typo.caption" Class="mud-text-secondary">
-                Jede Seite wird eine Folie. Animationen, Übergänge und eingebettete Videos gehen beim PDF-Export verloren,
-                Links in den Folien sind nicht anklickbar. Höchstens @(FileStorage.MaxBytes / 1024 / 1024) MB und
-                @PresentationService.MaxSlides Folien je Präsentation.
-            </MudText>
-        </MudStack>
-    </DialogContent>
-    <DialogActions>
-        <MudButton OnClick="Cancel" Disabled="_busy">Abbrechen</MudButton>
-        <MudButton Color="Color.Primary" Variant="Variant.Filled" OnClick="RunAsync" Disabled="@(_busy || !Ready)"
-                   StartIcon="@(IsRefresh ? Icons.Material.Filled.Sync : Icons.Material.Filled.CloudDownload)">
-            @(_busy ? "Lädt …" : IsRefresh ? "Aktualisieren" : "Importieren")
-        </MudButton>
-    </DialogActions>
-</MudDialog>
+    @if (IsNew)
+    {
+        <PresentationSettingsForm Input="_settings" User="User" TitleOptional="true" />
+    }
+    else if (IsRefresh)
+    {
+        <p>Jede Folie behält Platz und Notizen ihrer Seitennummer. Neue Seiten kommen ans Ende. Folien zu Seiten, die es nicht mehr gibt, werden entfernt.</p>
+    }
+    <p class="muted">
+        Jede Seite wird zur Folie. Animationen, Videos und Links gehen dabei verloren.
+        Höchstens @(FileStorage.MaxBytes / 1024 / 1024) MB und @PresentationService.MaxSlides Folien je Präsentation.
+    </p>
+    @if (_busy)
+    {
+        <p role="status">Einen Moment, die Folien werden geholt.</p>
+    }
+    else if (_problem is not null)
+    {
+        <p role="alert">@_problem</p>
+    }
+</FormSheet>
 
 @code {
     [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = default!;
@@ -118,7 +82,8 @@
 
     private enum Source { Link, Drive, Upload }
 
-    private int _sourceTab;
+    private Source? _source;
+    private string? _problem;
     private string? _link;
     private GoogleDriveChoice? _drive;
     private byte[]? _upload;
@@ -148,33 +113,30 @@
         }
     }
 
-    private Source Chosen => Sources[Math.Clamp(_sourceTab, 0, Sources.Count - 1)];
+    private Source Chosen => _source is { } picked && Sources.Contains(picked) ? picked : Sources[0];
+
+    private string Heading => IsRefresh ? $"„{File!.Title}“ aktualisieren" : IsNew ? "Aus Google Slides importieren" : "Folien aus Google Slides einfügen";
+
+    private string Name(Source source) => source switch
+    {
+        Source.Link => IsRefresh ? "Von Google holen" : "Freigabe-Link",
+        Source.Drive => "Google-Anmeldung",
+        _ => "Datei",
+    };
 
     // a refresh through the sign-in reads the Google file the import came from (the server checks that). The Picker
     // shows only that file for a deck that came through the sign-in; a link deck's id is its share key and stays on
     // the server, the agent picks the deck themselves
     private string? KnownFile => File?.SourceKind is ImportSourceKind.Drive ? File.SourceId : null;
 
-    private bool Ready => Chosen switch
+    private string? Missing => Chosen switch
     {
-        Source.Link => IsRefresh || !string.IsNullOrWhiteSpace(_link),
-        Source.Drive => _drive is not null,
-        _ => _upload is not null,
+        Source.Link => IsRefresh || !string.IsNullOrWhiteSpace(_link) ? null : "Der Link zur Präsentation fehlt noch.",
+        Source.Drive => _drive is not null ? null : "Wähle zuerst eine Präsentation bei Google.",
+        _ => _upload is not null ? null : "Wähle zuerst die PDF-Datei.",
     };
 
     private void Picked(GoogleDriveChoice choice) => _drive = choice;
-
-    private RenderFragment Upload => __builder =>
-    {
-        <MudFileUpload T="IBrowserFile" Accept=".pdf" FilesChanged="PickAsync">
-            <CustomContent>
-                <MudButton Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.PictureAsPdf"
-                           OnClick="@context.OpenFilePickerAsync" Disabled="_busy">
-                    @(_fileName ?? "PDF-Datei wählen")
-                </MudButton>
-            </CustomContent>
-        </MudFileUpload>
-    };
 
     private async Task PickAsync(IBrowserFile? file)
     {
@@ -185,6 +147,7 @@
         // the previous choice goes first: while the new file streams in, importing must not send the old one
         _upload = null;
         _fileName = null;
+        _problem = null;
         _busy = true;
         try
         {
@@ -196,13 +159,13 @@
         }
         catch (IOException)
         {
-            Snackbar.Add($"Die Datei ist zu groß (höchstens {FileStorage.MaxBytes / 1024 / 1024} MB).", Severity.Error);
+            _problem = $"Die Datei ist zu groß (höchstens {FileStorage.MaxBytes / 1024 / 1024} MB).";
         }
         catch (Exception ex)
         {
             // outside the page's error boundary: a file the browser cannot read must not end the circuit
             Logger.LogWarning(ex, "Reading an uploaded PDF failed.");
-            Snackbar.Add("Die Datei ließ sich nicht lesen. Wähle sie noch einmal.", Severity.Error);
+            _problem = "Die Datei ließ sich nicht lesen. Wähle sie noch einmal.";
         }
         finally
         {
@@ -210,8 +173,13 @@
         }
     }
 
-    private async Task RunAsync()
+    private async Task<bool> RunAsync()
     {
+        _problem = _busy ? "Die Datei wird noch gelesen." : Missing;
+        if (_problem is not null)
+        {
+            return false;
+        }
         var source = Chosen;
         var useUpload = source == Source.Upload;
         var drive = source == Source.Drive ? _drive?.Pick : null;
@@ -223,7 +191,7 @@
                 var result = await SlidesImport.RefreshAsync(File!.Id, useUpload ? _upload : null, useUpload ? _fileName : null,
                     drive, User);
                 MudDialog.Close(DialogResult.Ok(result));
-                return;
+                return false;
             }
             var id = await SlidesImport.ImportAsync(new SlidesImportInput
             {
@@ -238,29 +206,24 @@
         }
         catch (Exception ex) when (ex is GoogleExportException or InvalidOperationException or UnauthorizedAccessException)
         {
-            Snackbar.Add(ex.Message, Severity.Error);
+            _problem = ex.Message;
             _busy = false;
         }
         catch (Exception ex)
         {
             // the dialog sits outside the page's error boundary: anything escaping here would end the circuit
             Logger.LogError(ex, "Google Slides import failed.");
-            Snackbar.Add("Der Import ist fehlgeschlagen. Versuche es später erneut.", Severity.Error);
+            _problem = "Der Import ist fehlgeschlagen. Versuche es später noch einmal.";
             _busy = false;
         }
+        return false;
     }
-
-    private void Cancel() => MudDialog.Cancel();
-
-    // no closing beside the dialog while it imports: the import would finish unseen and invite a second one
-    private static DialogOptions Options(MaxWidth width)
-        => new() { MaxWidth = width, FullWidth = true, BackdropClick = false, CloseOnEscapeKey = false };
 
     /// <summary>Imports a deck as a new presentation; returns its id, or null when cancelled.</summary>
     public static async Task<string?> ShowNewAsync(IDialogService dialog, ClaimsPrincipal user)
     {
         var parameters = new DialogParameters<SlidesImportDialog> { { x => x.User, user } };
-        var reference = await dialog.ShowAsync<SlidesImportDialog>("Aus Google Slides importieren", parameters, Options(MaxWidth.Medium));
+        var reference = await dialog.ShowAsync<SlidesImportDialog>(null, parameters, FormSheet.Options);
         var result = await reference.Result;
         return result is { Canceled: false, Data: string id } ? id : null;
     }
@@ -273,7 +236,7 @@
             { x => x.User, user },
             { x => x.PresentationId, presentationId },
         };
-        var reference = await dialog.ShowAsync<SlidesImportDialog>("Folien aus Google Slides einfügen", parameters, Options(MaxWidth.Small));
+        var reference = await dialog.ShowAsync<SlidesImportDialog>(null, parameters, FormSheet.Options);
         var result = await reference.Result;
         return result is { Canceled: false };
     }
@@ -286,7 +249,7 @@
             { x => x.User, user },
             { x => x.File, file },
         };
-        var reference = await dialog.ShowAsync<SlidesImportDialog>($"„{file.Title}“ aktualisieren", parameters, Options(MaxWidth.Small));
+        var reference = await dialog.ShowAsync<SlidesImportDialog>(null, parameters, FormSheet.Options);
         var result = await reference.Result;
         return result is { Canceled: false, Data: SlidesRefreshResult changed } ? changed : null;
     }

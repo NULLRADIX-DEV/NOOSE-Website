@@ -1,0 +1,21 @@
+@foreach (var (label, text) in Written)
+{
+    <h2 class="klein">@label</h2>
+    <p class="lead brief"><MentionDisplay Text="@text" User="User" /></p>
+}
+
+@code {
+    [Parameter] public string? Purpose { get; set; }
+
+    [Parameter] public string? Overrun { get; set; }
+
+    [Parameter] public string? Decision { get; set; }
+
+    [Parameter, EditorRequired] public string OverrunLabel { get; set; } = string.Empty;
+
+    [Parameter, EditorRequired] public ClaimsPrincipal User { get; set; } = default!;
+
+    private IEnumerable<(string Label, string Text)> Written
+        => new (string Label, string? Text)[] { ("Wofür", Purpose), (OverrunLabel, Overrun), ("Notiz zur Entscheidung", Decision) }
+            .Where(t => !string.IsNullOrWhiteSpace(t.Text)).Select(t => (t.Label, t.Text!));
+}

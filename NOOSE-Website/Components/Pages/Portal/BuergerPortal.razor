@@ -1,125 +1,126 @@
-﻿@page "/buerger"
+@page "/buerger"
 @layout BuergerLayout
 @attribute [AllowAnonymous]
-@using NOOSE_Website.Services.Public
 @inject IBuergerService BuergerService
 @inject ITipService Tips
 @inject ITicketService Tickets
-@inject IPublicModuleService Modules
+@inject IObjectionService Objections
+@inject IBewerbungService Applications
+@inject IBewerbungTestService ApplicantTests
 @inject NavigationManager Nav
 
 <PageTitle>Bürgerbereich · FIB</PageTitle>
 
 @if (_ready)
 {
-    <MudPaper Elevation="4" Class="pa-4 pa-sm-8">
-        <MudStack Spacing="4">
-            <MudStack Spacing="2">
-                <MudText Typo="Typo.h4">@(_needsProfile ? "Willkommen" : $"Willkommen, {_name}")</MudText>
-                <MudText Typo="Typo.body1" Class="mud-text-secondary" Style="max-width:640px;">
-                    Über dieses Konto wirst du künftig Hinweise an das FIB übermitteln und den Stand deiner
-                    Meldungen verfolgen können. Die zuständigen Agenten bleiben dabei in jeder Kommunikation anonym.
-                </MudText>
-            </MudStack>
-
-            @if (_needsProfile)
-            {
-                <MudAlert Severity="Severity.Info" Variant="Variant.Outlined">
-                    Zum Ansehen reicht dein Konto. Für eine eigene Einreichung brauchst du Vor- und Nachnamen
-                    unter „Mein Konto".
-                </MudAlert>
-            }
-
-            @if (_blocked)
-            {
-                <MudAlert Severity="Severity.Error" Variant="Variant.Outlined">
-                    Dieses Konto ist für Einreichungen gesperrt. Öffentliche Inhalte kannst du weiterhin einsehen.
-                    @if (!string.IsNullOrWhiteSpace(_blockedReason))
-                    {
-                        <div class="mt-2"><b>Begründung:</b> @_blockedReason</div>
-                    }
-                </MudAlert>
-            }
-
-            <MudDivider />
-
-            @* the tab bar above already links all five sections; only the two that carry a number are worth a
-               tile of their own, and the rest was the same list twice *@
-            <MudStack Row="true" Spacing="3" Wrap="Wrap.Wrap" AlignItems="AlignItems.Stretch">
-                <MudPaper Outlined="true" Class="pa-5" Style="flex:1 1 260px;">
-                    <MudStack Spacing="2">
-                        <MudBadge Content="@_unreadTips" Visible="@(_unreadTips > 0)" Color="Color.Error" Overlap="true">
-                            <MudIcon Icon="@Icons.Material.Filled.TipsAndUpdates" Color="Color.Primary" Size="Size.Large" />
-                        </MudBadge>
-                        <MudText Typo="Typo.h6">Meine Hinweise</MudText>
-                        <MudText Typo="Typo.body2" Class="mud-text-secondary">
-                            Übermittelte Beobachtungen, ihr Bearbeitungsstand und Rückfragen der Behörde.
-                        </MudText>
-                        <MudButton Href="/buerger/hinweise" Variant="Variant.Outlined" Color="Color.Primary"
-                                   StartIcon="@Icons.Material.Filled.TipsAndUpdates" Class="mt-2">Hinweise ansehen</MudButton>
-                    </MudStack>
-                </MudPaper>
-
-                <MudPaper Outlined="true" Class="pa-5" Style="flex:1 1 260px;">
-                    <MudStack Spacing="2">
-                        <MudBadge Content="@_unreadTickets" Visible="@(_unreadTickets > 0)" Color="Color.Error" Overlap="true">
-                            <MudIcon Icon="@Icons.Material.Filled.Forum" Color="Color.Primary" Size="Size.Large" />
-                        </MudBadge>
-                        <MudText Typo="Typo.h6">Meine Tickets</MudText>
-                        <MudText Typo="Typo.body2" Class="mud-text-secondary">
-                            Anliegen an die Führungsebene und ihre Antworten. Die zuständigen Agenten bleiben anonym.
-                        </MudText>
-                        <MudButton Href="/buerger/tickets" Variant="Variant.Outlined" Color="Color.Primary"
-                                   StartIcon="@Icons.Material.Filled.Forum" Class="mt-2">
-                            @(_ticketsOn ? "Tickets ansehen" : "Bestehende Tickets")
-                        </MudButton>
-                    </MudStack>
-                </MudPaper>
-            </MudStack>
-        </MudStack>
-    </MudPaper>
+    <SectionPage Key="buerger" Name="Mein Bereich" Heading="@(_needsProfile ? "Willkommen" : $"Guten Tag, {_name}")" Scene="@Scenes.Figure("umschlag")">
+        @if (_blocked)
+        {
+            <p class="kern">Dieses Konto ist für Einreichungen gesperrt.</p>
+            <p class="lead">@(string.IsNullOrWhiteSpace(_blockedReason) ? null : $"Begründung: {_blockedReason} ")Öffentliche Inhalte können Sie weiterhin ansehen.</p>
+        }
+        <CitizenNews User="_user">
+            <Quiet>
+                @if (CitizenRows.Newest(_tips, _tickets, _objections) is { } newest)
+                {
+                    <section class="wichtig" aria-labelledby="zuletzt-titel">
+                        <h2 id="zuletzt-titel">Zuletzt</h2>
+                        <ul>
+                            <li>
+                                <a href="@newest.Href">
+                                    <i class="@(newest.Waiting ? "ja" : null)" aria-hidden="true"></i>
+                                    <span class="t">@newest.Title</span>
+                                    <span class="s">@($"{newest.Sub}, {PublicRows.Day(newest.At)}")</span>
+                                </a>
+                            </li>
+                        </ul>
+                    </section>
+                }
+                else
+                {
+                    <p class="lead">Hier sehen Sie, was aus Ihren Hinweisen und Anliegen wird. Die zuständigen Agenten bleiben dabei anonym.</p>
+                }
+            </Quiet>
+        </CitizenNews>
+        <EntryList Items="_rows" />
+    </SectionPage>
 }
 
 @code {
     [CascadingParameter]
     private Task<AuthenticationState> AuthStateTask { get; set; } = default!;
 
+    private ClaimsPrincipal _user = default!;
     private bool _ready;
     private string _name = string.Empty;
     private bool _blocked;
     private string? _blockedReason;
     private bool _needsProfile;
-    private int _unreadTips;
-    private int _unreadTickets;
-    private bool _ticketsOn;
+    private IReadOnlyList<CitizenTipRow>? _tips;
+    private IReadOnlyList<CitizenTicketRow>? _tickets;
+    private IReadOnlyList<CitizenObjectionRow>? _objections;
+    private IReadOnlyList<EntryView> _rows = [];
 
     protected override async Task OnInitializedAsync()
     {
-        var user = (await AuthStateTask).User;
-        if (!user.MayUseCitizenPortal())
+        _user = (await AuthStateTask).User;
+        if (!_user.MayUseCitizenPortal())
         {
             Nav.NavigateTo("/", forceLoad: true);
             return;
         }
 
-        var profile = await BuergerService.GetOwnAsync(user);
+        var profile = await BuergerService.GetOwnAsync(_user);
         _name = profile is null ? string.Empty : $"{profile.FirstName} {profile.LastName}".Trim();
         _blocked = profile?.IsBlocked ?? false;
         _blockedReason = profile?.BlockedReason;
         // an agent, partner or applicant may look around without a civilian identity; submissions need one
         _needsProfile = string.IsNullOrWhiteSpace(_name);
 
-        // its own try: an unread counter must never cost the whole page
-        try { _unreadTips = await Tips.GetOwnUnreadCountAsync(user); }
+        try { _tips = await Tips.GetOwnAsync(_user); }
+        catch { /* best effort */ }
+        try { _tickets = await Tickets.GetOwnAsync(_user); }
+        catch { /* best effort */ }
+        try { _objections = await Objections.GetOwnAsync(_user); }
         catch { /* best effort */ }
 
-        // and its own again: the ticket module is switched separately from the tip one
-        try { _unreadTickets = await Tickets.GetOwnUnreadCountAsync(user); }
-        catch { /* best effort */ }
-
-        try { _ticketsOn = (await Modules.GetAsync()).IsEnabled(PublicModules.Tickets); }
-        catch { /* best effort */ }
-
+        List<EntryView> rows = [CitizenRows.Tips(_tips), CitizenRows.Tickets(_tickets), CitizenRows.Objections(_objections)];
+        rows.Add(new("Mein Konto", _needsProfile ? "Name fehlt" : null,
+            _needsProfile ? "Zum Ansehen reicht Ihr Konto. Für eine Einreichung brauchen wir Vor- und Nachnamen." : _name,
+            Href: "/buerger/profil", Scene: Scenes.Figure("schluessel")));
+        if (_user.MayApply())
+        {
+            rows.Add(await ApplicationAsync());
+        }
+        _rows = rows;
         _ready = true;
     }
+
+    private async Task<EntryView> ApplicationAsync()
+    {
+        const string name = "Meine Bewerbung";
+        var scene = Scenes.Figure("schild");
+        try
+        {
+            if (await Applications.GetOwnAsync(_user) is not { } own)
+            {
+                return new(name, null, "Sie haben sich noch nicht beworben.", Href: "/portal", Scene: scene);
+            }
+            var waiting = await TestWaitsAsync(own);
+            return new(name, waiting ? "Test offen" : BewerbungStatusDisplay.ApplicantName(own.Status),
+                $"Aktenzeichen {own.CaseNumber}", Href: "/portal/status", Urgent: waiting, Scene: scene);
+        }
+        catch
+        {
+            /* best effort */
+            return new(name, CitizenRows.Unreadable, "Bitte laden Sie die Seite neu.", Href: "/portal", Scene: scene);
+        }
+    }
+
+    // starts no clock
+    private async Task<bool> TestWaitsAsync(Bewerbung own)
+        => own.Kind == BewerbungKind.Schriftlich
+            && BewerbungStatusDisplay.ApplicantStep(own.Status) == BewerbungStatus.ImTest
+            && (await ApplicantTests.GetTestStatusesForApplicantAsync(_user))
+                .Any(t => !t.Completed && !TestDeadline.IsExpired(t.DeadlineAt, DateTime.UtcNow));
 }

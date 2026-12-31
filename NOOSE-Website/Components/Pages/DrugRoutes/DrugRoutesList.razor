@@ -1,167 +1,40 @@
 @page "/drogenrouten"
-@using NOOSE_Website.Models.Navigation
+@using NOOSE_Website.Components.Organisations.Nr
 @using NOOSE_Website.Models.Lists
+@using NOOSE_Website.Models.DrugRoutes
 @using NOOSE_Website.Services.Lists
+@implements IRecordListKind<DrugRouteListRow, DrugRouteListFilter, FileRowExtras>
+@inject IFileListInsightService Insights
 @inject IDrugRouteService RouteService
-@inject NavigationManager Nav
+@inject IDrugRouteCategoryService Categories
+@inject ILogger<DrugRoutesList> Logger
+@inject IDialogService DialogService
 
 <PageTitle>Routen · FIB</PageTitle>
 
-@* no help button *@
-<PageHeader Icon="@Icons.Material.Filled.Route" Title="Routen" ShowHelp="false"
-            Subtitle="Routen für Drogen, Schwarzgeld, Waffen und andere Ware mit Stationen, Beweisbildern, beteiligten Personen und betreibender Fraktion.">
-    <MoreActions>
-        <ListExportButton T="DrugRouteListRow" RecordType="@nameof(DrugRoute)" ItemsAsync="ExportRowsAsync" Columns="ExportColumns" Disabled="_loader.Loading" />
-        <AuthorizeView Policy="@Policies.Leadership">
-            <MudButton Href="/papierkorb?tab=drogenrouten" Variant="Variant.Text" Color="Color.Default" StartIcon="@Icons.Material.Filled.Delete">Papierkorb</MudButton>
-        </AuthorizeView>
-    </MoreActions>
-    <MoreActionsMenu>
-        <ListExportButton AsMenuItem="true" T="DrugRouteListRow" RecordType="@nameof(DrugRoute)" ItemsAsync="ExportRowsAsync" Columns="ExportColumns" Disabled="_loader.Loading" />
-        <AuthorizeView Policy="@Policies.Leadership">
-            <MudMenuItem Icon="@Icons.Material.Filled.Delete" Href="/papierkorb?tab=drogenrouten">Papierkorb</MudMenuItem>
-        </AuthorizeView>
-    </MoreActionsMenu>
-    <Actions>
+<RecordListPage TRow="DrugRouteListRow" TFilter="DrugRouteListFilter" TExtras="FileRowExtras" Kind="this" Title="Welche Route?"
+                Placeholder="Bezeichnung, Aktenzeichen, Kategorie, Ware oder Fraktion" FirstText="Lege die erste Route mit ihren Stationen an.">
+    <Actions Context="list">
         <AuthorizeView Policy="@Policies.WriteAccess" Context="schreib">
-            <MudButton Href="/drogenrouten/neu" Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add">Neue Route</MudButton>
+            <a class="knopf zwei" href="/drogenrouten/neu">Neue Route</a>
         </AuthorizeView>
+        <MoreMenu Down="true">
+            <ListExportButton T="DrugRouteListRow" RecordType="@nameof(DrugRoute)" ItemsAsync="list.ExportRowsAsync" Columns="ExportColumns" />
+            <AuthorizeView Policy="@Policies.Leadership" Context="fuehrung">
+                <a href="/papierkorb?tab=drogenrouten">Papierkorb</a>
+                <a href="/einstellungen?tab=routen-kategorien">Kategorien verwalten</a>
+            </AuthorizeView>
+        </MoreMenu>
     </Actions>
-</PageHeader>
-
-@if (_loader.Loading)
-{
-    <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
-}
-    <MudDataGrid @ref="_grid" T="DrugRouteListRow" RowsPerPage="ListDefaults.RowsPerPage" ServerData="LoadPageAsync" Hover="true" Filterable="false" SortMode="SortMode.Multiple"
-                 Elevation="2" RowClick="@(args => Open(args.Item))" Dense="true"
-                 Breakpoint="Breakpoint.None" Class="noose-filterleiste" Groupable="true" GroupExpanded="true">
-        <ToolBarContent>
-            <MudTextField Value="_search" ValueChanged="@((string v) => SearchChangedAsync(v))" Placeholder="Suchen (Bezeichnung, Aktenzeichen, Ware, Fraktion)…" Immediate="true" DebounceInterval="300"
-                          Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.Search" IconSize="Size.Medium" Class="mt-0 noose-filter-feld" />
-            <MudSpacer />
-            @* no fold *@
-            <ClearanceFilter Value="_secrecy" ValueChanged="SecrecySelectedAsync" Class="ml-sm-2 noose-filter-feld" />
-            <MudSelect T="ArchiveFilter" Value="_archive" ValueChanged="ArchiveSelectedAsync" Label="Archiv" Dense="true"
-                       Variant="Variant.Outlined" Style="max-width:170px;" Margin="Margin.Dense" Class="ml-sm-2 noose-filter-feld">
-                <MudSelectItem T="ArchiveFilter" Value="ArchiveFilter.Active">Aktiv</MudSelectItem>
-                <MudSelectItem T="ArchiveFilter" Value="ArchiveFilter.Including">Mit Archiv</MudSelectItem>
-                <MudSelectItem T="ArchiveFilter" Value="ArchiveFilter.Only">Nur Archiv</MudSelectItem>
-            </MudSelect>
-            <MobileColumnPicker ListKey="drogenrouten" Columns="PhoneColumns" Defaults="PhoneDefaults"
-                                VisibleChanged="@(v => _phoneColumns = v)" />
-        </ToolBarContent>
-        <Columns>
-            <PropertyColumn Property="x => x.Designation" Sortable="true" Title="Bezeichnung" HeaderClass="@Col("bezeichnung")" CellClass="@Col("bezeichnung")">
-                <CellTemplate>
-                    <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2">
-                        @if (!string.IsNullOrEmpty(context.Item.TitleImagePhotoId))
-                        {
-                            <MudImage Src="@RecordAvatar.ThumbUrl(nameof(DrugRoute), context.Item.TitleImagePhotoId)" Alt="Titelbild"
-                                      Height="28" Width="28" ObjectFit="ObjectFit.Cover" Class="rounded" loading="lazy" decoding="async" />
-                        }
-                        else
-                        {
-                            <MudIcon Icon="@Icons.Material.Filled.Route" Color="Color.Default" Size="Size.Small" />
-                        }
-                        @* real link *@
-                        <MudLink Href="@($"/drogenrouten/{context.Item.Id}")" @onclick:stopPropagation="true">@context.Item.Designation</MudLink>
-                        @if (context.Item.IsArchived)
-                        {
-                            <MudChip T="string" Size="Size.Small" Color="Color.Default" Variant="Variant.Outlined" Class="ml-2">Archiviert</MudChip>
-                        }
-                    </MudStack>
-                </CellTemplate>
-            </PropertyColumn>
-            <PropertyColumn Property="x => x.CaseNumber" Title="Aktenzeichen" HeaderClass="@Col("aktenzeichen")" CellClass="@Col("aktenzeichen")" />
-            @* one folder per substance *@
-            <PropertyColumn Property="x => x.Substance" Title="Ware" HeaderClass="@Col("substanz")" CellClass="@Col("substanz")"
-                            Grouping="true" GroupBy="@(x => x.Group)">
-                <GroupTemplate>
-                    <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2">
-                        <MudIcon Icon="@Icons.Material.Filled.Folder" Size="Size.Small" Color="Color.Primary" />
-                        <MudText Typo="Typo.subtitle2">@context.Grouping.Key</MudText>
-                        <MudText Typo="Typo.caption" Class="mud-text-secondary">
-                            @(context.Grouping.Count() == 1 ? "1 Route" : $"{context.Grouping.Count()} Routen")
-                        </MudText>
-                    </MudStack>
-                </GroupTemplate>
-            </PropertyColumn>
-            <PropertyColumn Property="x => x.FactionName" Sortable="true" Title="Fraktion" HeaderClass="@Col("fraktion")" CellClass="@Col("fraktion")">
-                <CellTemplate>
-                    @if (context.Item.FactionName is { } name)
-                    {
-                        <MudLink Href="@($"/fraktionen/{context.Item.FactionId}")" @onclick:stopPropagation="true">@name</MudLink>
-                    }
-                    else
-                    {
-                        <MudText Typo="Typo.body2" Class="mud-text-secondary">@(context.Item.FactionId is null ? "unbekannt" : "nicht einsehbar")</MudText>
-                    }
-                </CellTemplate>
-            </PropertyColumn>
-            <PropertyColumn Property="x => x.StationCount" Title="Stationen" HeaderClass="@Col("stationen")" CellClass="@Col("stationen")" />
-            <PropertyColumn Property="x => x.Classification" Sortable="true" Title="Einstufung" HeaderClass="@Col("einstufung")" CellClass="@Col("einstufung")">
-                <CellTemplate>
-                    <ClassificationBadge Value="context.Item.Classification" />
-                </CellTemplate>
-            </PropertyColumn>
-            <PropertyColumn Property="x => x.SecrecyLevel" Sortable="true" Title="Freigabe" HeaderClass="@Col("verschluss")" CellClass="@Col("verschluss")">
-                <CellTemplate>
-                    <ClearanceChip Level="context.Item.SecrecyLevel" />
-                </CellTemplate>
-            </PropertyColumn>
-            <PropertyColumn Property="x => x.Reference" Sortable="true" Title="Zuletzt" HeaderClass="@Col("zuletzt")" CellClass="@Col("zuletzt")">
-                <CellTemplate>@context.Item.Reference.ToLocalTime().ToString("dd.MM.yyyy HH:mm")</CellTemplate>
-            </PropertyColumn>
-        </Columns>
-        <NoRecordsContent>
-            @if (_loader.LoadedOnce)
-            {
-                <MudStack AlignItems="AlignItems.Center" Spacing="2" Class="pa-6">
-                    <MudIcon Icon="@Icons.Material.Filled.Route" Color="Color.Default" Size="Size.Large" />
-                    <AuthorizeView Policy="@Policies.PartnerView" Context="partnerEmpty">
-                        <Authorized>
-                            <MudText Typo="Typo.body2" Class="mud-text-secondary">Für Ihre Behörde wurde noch keine Route freigegeben.</MudText>
-                        </Authorized>
-                        <NotAuthorized>
-                            <MudText Typo="Typo.body2" Class="mud-text-secondary">Noch keine Routen – lege die erste an.</MudText>
-                        </NotAuthorized>
-                    </AuthorizeView>
-                    <AuthorizeView Policy="@Policies.WriteAccess" Context="schreib">
-                        <MudButton Href="/drogenrouten/neu" Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add">Neue Route</MudButton>
-                    </AuthorizeView>
-                </MudStack>
-            }
-        </NoRecordsContent>
-        <PagerContent>
-            <MudDataGridPager Class="noose-pager-handy" T="DrugRouteListRow" />
-        </PagerContent>
-    </MudDataGrid>
+</RecordListPage>
 
 @code {
-    [CascadingParameter] private Task<AuthenticationState> AuthStateTask { get; set; } = default!;
-
-    private MudDataGrid<DrugRouteListRow>? _grid;
-
-    // property names
-    private static readonly IReadOnlyDictionary<string, string> SortKeys = new Dictionary<string, string>
-    {
-        [nameof(DrugRouteListRow.Designation)] = "bezeichnung",
-        [nameof(DrugRouteListRow.CaseNumber)] = "aktenzeichen",
-        [nameof(DrugRouteListRow.Substance)] = "substanz",
-        [nameof(DrugRouteListRow.FactionName)] = "fraktion",
-        [nameof(DrugRouteListRow.StationCount)] = "stationen",
-        [nameof(DrugRouteListRow.Classification)] = "einstufung",
-        [nameof(DrugRouteListRow.SecrecyLevel)] = "verschluss",
-        [nameof(DrugRouteListRow.Reference)] = "zuletzt",
-    };
-
-    /// <summary>CSV export columns.</summary>
     private static readonly IReadOnlyList<ExportColumn<DrugRouteListRow>> ExportColumns =
     [
         new("Bezeichnung", r => r.Designation),
         new("Aktenzeichen", r => r.CaseNumber),
         new("Archiviert", r => ExportText.Flag(r.IsArchived)),
+        new("Kategorie", r => r.Category),
         new("Ware", r => r.Substance),
         new("Fraktion", r => r.FactionName ?? (r.FactionId is null ? "unbekannt" : "nicht einsehbar")),
         new("Stationen", r => r.StationCount.ToString()),
@@ -170,76 +43,94 @@
         new("Zuletzt", r => ExportText.Stamp(r.Reference.ToLocalTime())),
     ];
 
-    /// <summary>Phone picker columns, in table order.</summary>
-    private static readonly IReadOnlyList<(string Key, string Label)> PhoneColumns =
+    [CascadingParameter] private Task<AuthenticationState> AuthStateTask { get; set; } = default!;
+
+    private string? _firstSort;
+    private DrugRouteCategoryList _categories = DrugRouteCategoryList.Empty;
+    private Task _loading = Task.CompletedTask;
+
+    protected override Task OnInitializedAsync() => _loading = LoadCategoriesAsync();
+
+    private async Task LoadCategoriesAsync()
+    {
+        try
+        {
+            _categories = await Categories.GetAsync(ViewerScope.From((await AuthStateTask).User));
+        }
+        catch (Exception ex)
+        {
+            Logger.LogWarning(ex, "Die Kategorien der Routen ließen sich nicht laden.");
+        }
+    }
+
+    public string EntityType => nameof(DrugRoute);
+    public string Plural => "Routen";
+    public string NoneFound => "Dazu gibt es keine Route";
+    public string NoneReleased => "Für Ihre Behörde wurde noch keine Route freigegeben.";
+    public IReadOnlyList<ListPreset> Orders => DrugRouteListOrders.All;
+    public string KnownOrder(string? key) => DrugRouteListOrders.Known(key);
+    public IReadOnlyList<ListSort> Sorts(string order) => DrugRouteListOrders.Sorts(order);
+    public DrugRouteListFilter Everything => new();
+    public IReadOnlyList<FilterPreset<DrugRouteListFilter>> PresetsFor(bool partner) => DrugRouteListPresets.For(partner, _categories);
+
+    public IEnumerable<(string Name, string? Value)> FilterPairs(DrugRouteListFilter filter) =>
     [
-        ("bezeichnung", "Bezeichnung"), ("aktenzeichen", "Aktenzeichen"), ("substanz", "Ware"), ("fraktion", "Fraktion"),
-        ("stationen", "Stationen"), ("einstufung", "Einstufung"), ("verschluss", "Freigabe"), ("zuletzt", "Zuletzt"),
+        ("archiv", filter.Archive == ArchiveFilter.Active ? null : filter.Archive.ToString()),
+        ("freigabe", filter.Secrecy?.ToString()),
+        ("kategorie", filter.Category),
     ];
 
-    /// <summary>Phone default columns.</summary>
-    private static readonly IReadOnlyList<string> PhoneDefaults = ["bezeichnung", "einstufung"];
+    public DrugRouteListFilter ReadFilter(string query, ClaimsPrincipal user) => new(
+        QueryState.ReadEnum<ArchiveFilter>(query, "archiv") ?? ArchiveFilter.Active,
+        ClearanceFilter.Readable(QueryState.ReadEnum<DocumentClassification>(query, "freigabe"), user),
+        QueryState.Read(query, "kategorie"));
 
-    // narrow first paint
-    private IReadOnlySet<string> _phoneColumns = MobileColumnSet.Resolve(PhoneColumns.Select(c => c.Key).ToList(), PhoneDefaults, null);
-
-    // phones only
-    private string Col(string key) => MobileColumnSet.ClassFor(_phoneColumns, key);
-
-    private readonly ServerGridLoader<DrugRouteListRow> _loader;
-
-    public DrugRoutesList()
+    public async Task<DrugRouteListFilter?> PickAsync(DrugRouteListFilter current, ClaimsPrincipal user)
     {
-        _loader = new ServerGridLoader<DrugRouteListRow>(() => InvokeAsync(StateHasChanged));
-    }
-
-    private ArchiveFilter _archive = ArchiveFilter.Active;
-    private DocumentClassification? _secrecy;
-    private string _search = string.Empty;
-
-    private DrugRouteListQuery BuildQuery(GridState<DrugRouteListRow>? state)
-    {
-        var request = state is null
-            ? new ListRequest(0, ListRequest.MaxPageSize, _loader.Sorts, _search)
-            : GridRequest.From(state, _search, SortKeys);
-        return new DrugRouteListQuery(request, _archive, Secrecy: _secrecy);
-    }
-
-    private Task<GridData<DrugRouteListRow>> LoadPageAsync(GridState<DrugRouteListRow> state, CancellationToken ct)
-    {
-        var query = BuildQuery(state);
-        return _loader.LoadAsync(async ct =>
+        var draft = new OrgFilterDraft
         {
-            var user = (await AuthStateTask).User;
-            return await RouteService.GetPageAsync(query, ViewerScope.From(user), ct);
-        }, query.Request.Sorts, ct);
+            Archive = current.Archive.ToString(),
+            Secrecy = current.Secrecy?.ToString() ?? string.Empty,
+            Kind = current.Category ?? string.Empty,
+        };
+        (string Key, string Label)[] kinds = _categories.Categories.Count == 0
+            ? []
+            : [("", "Alle"), .. _categories.Categories.Select(c => (c.Id, c.Name)),
+                (DrugRouteCategoryRules.NoneKey, DrugRouteCategoryRules.NoCategory)];
+        var picked = await OrgFilterDialog.ShowAsync(DialogService, draft, ClearanceScope.From(user).ReadableOptions(), kinds);
+        return picked?.ToPartyFilter() is { } chosen
+            ? new DrugRouteListFilter(chosen.Archive, chosen.Secrecy, picked.Kind.TrimToNull())
+            : null;
     }
 
-    private async Task<IEnumerable<DrugRouteListRow>> ExportRowsAsync()
+    public string? PrefetchKey(DrugRouteListFilter filter, ListRequest request) => null;
+
+    public Task<ListPage<DrugRouteListRow>> GetPageAsync(DrugRouteListFilter filter, ListRequest request, ViewerScope scope,
+        CancellationToken cancellationToken)
     {
-        var user = (await AuthStateTask).User;
-        return await RouteService.GetExportAsync(BuildQuery(null), ViewerScope.From(user));
+        _firstSort = request.Sorts.Count > 0 ? request.Sorts[0].Key : null;
+        return RouteService.GetPageAsync(filter.Query(request), scope, cancellationToken);
     }
 
-    private Task ReloadAsync() => _loader.ReloadAsync(_grid);
+    public Task<IReadOnlyList<DrugRouteListRow>> GetExportAsync(DrugRouteListFilter filter, ListRequest request, ViewerScope scope)
+        => RouteService.GetExportAsync(filter.Query(request), scope);
 
-    private Task SearchChangedAsync(string value)
+    public string IdOf(DrugRouteListRow row) => row.Id;
+
+    public Task<IReadOnlyDictionary<string, FileRowExtras>> GetExtrasAsync(IReadOnlyList<string> ids, ViewerScope scope,
+        CancellationToken cancellationToken)
+        => Insights.GetExtrasAsync(EntityType, ids, scope, cancellationToken);
+
+    public async Task<IReadOnlyDictionary<string, int>> GetPresetCountsAsync(ViewerScope scope)
     {
-        _search = value ?? string.Empty;
-        return ReloadAsync();
+        await _loading;
+        var counts = new Dictionary<string, int>(await Insights.GetPresetCountsAsync(EntityType, scope), StringComparer.Ordinal);
+        foreach (var (key, count) in DrugRouteListPresets.Counts(_categories))
+        {
+            counts[key] = count;
+        }
+        return counts;
     }
 
-    private Task SecrecySelectedAsync(DocumentClassification? value)
-    {
-        _secrecy = value;
-        return ReloadAsync();
-    }
-
-    private Task ArchiveSelectedAsync(ArchiveFilter value)
-    {
-        _archive = value;
-        return ReloadAsync();
-    }
-
-    private void Open(DrugRouteListRow r) => Nav.NavigateTo($"/drogenrouten/{r.Id}");
+    public RowView ToView(DrugRouteListRow row, FileRowExtras? extras, bool partner) => RouteRows.View(row, extras, RouteRows.Heading(row, _firstSort));
 }

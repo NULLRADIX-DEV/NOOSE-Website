@@ -6,6 +6,7 @@ using NOOSE_Website.Data.Entities.Notifications;
 using NOOSE_Website.Data.Entities.Watchlist;
 using NOOSE_Website.Models.Common;
 using NOOSE_Website.Models.Enums;
+using NOOSE_Website.Models.Nr;
 using NOOSE_Website.Services.Public;
 
 namespace NOOSE_Website.Services.Search.Providers;
@@ -249,5 +250,5 @@ public sealed class TextSnippetSearchProvider(IDbContextFactory<AppDbContext> db
     }
 
     private static string Preview(string text)
-        => text.Length <= PreviewLength ? text : text[..PreviewLength] + "…";
+        => PageText.Cut(text, PreviewLength);
 }

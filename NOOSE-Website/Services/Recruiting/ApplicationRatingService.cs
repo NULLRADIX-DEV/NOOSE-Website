@@ -21,6 +21,7 @@ public class ApplicationRatingService(
     {
         Permission.RequireStaffing(actor);
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        await OwnApplication.RefuseAsync(db, bewerbungId, actor, cancellationToken);
         var status = await db.Bewerbungen.AsNoTracking()
             .Where(b => b.Id == bewerbungId)
             .Select(b => (BewerbungStatus?)b.Status)
@@ -53,6 +54,7 @@ public class ApplicationRatingService(
         var valid = RatingRules.RequireValid(scores, await categories.GetAsync(cancellationToken));
 
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        await OwnApplication.RefuseAsync(db, bewerbungId, actor, cancellationToken);
         var status = await db.Bewerbungen
             .Where(b => b.Id == bewerbungId)
             .Select(b => (BewerbungStatus?)b.Status)
@@ -81,11 +83,12 @@ public class ApplicationRatingService(
     {
         Permission.RequireStaffing(actor);
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        var me = actor.GetAgentId();
         var rows = await db.Bewertungsboegen.AsNoTracking()
+            .Where(s => s.Bewerbung!.ApplicantUserId != me)
             .Select(s => new { s.BewerbungId, s.RaterId, s.ScoresJson, Status = s.Bewerbung!.Status })
             .ToListAsync(cancellationToken);
         var list = await categories.GetAsync(cancellationToken);
-        var me = actor.GetAgentId();
         var reader = actor.IsOnlyReader();
 
         return rows.GroupBy(r => r.BewerbungId).ToDictionary(g => g.Key, g =>

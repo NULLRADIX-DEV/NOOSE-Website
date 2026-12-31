@@ -10,8 +10,9 @@ public record AbductionStatistics(
     ChartGrid OverTime,
     ChartGrid Outcomes,
     ChartGrid TopPerpetrators,
-    IReadOnlyList<DistributionSegment> Severity)
+    IReadOnlyList<DistributionSegment> Severity,
+    ChartGrid OutcomesOverTime)
 {
     public static AbductionStatistics Empty { get; } =
-        new(0, 0, 0, ChartGrid.Empty, ChartGrid.Empty, ChartGrid.Empty, []);
+        new(0, 0, 0, ChartGrid.Empty, ChartGrid.Empty, ChartGrid.Empty, [], ChartGrid.Empty);
 }

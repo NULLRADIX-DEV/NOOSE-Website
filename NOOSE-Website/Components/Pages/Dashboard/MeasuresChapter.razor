@@ -1,0 +1,30 @@
+@using NOOSE_Website.Models.Dashboard
+
+@if (Failed)
+{
+    <p class="lead muted">Die Maßnahmen ließen sich nicht laden.</p>
+}
+else if (Outcomes is null)
+{
+    <BlankLines Count="4" />
+}
+else if (Outcomes.Sum(o => o.Count) is var total && total == 0)
+{
+    <p class="lead muted">Noch ist keine Maßnahme erfasst.</p>
+}
+else
+{
+    <EntryList Items="Entries(total)" />
+}
+
+@code {
+    /// <summary>Null while loading.</summary>
+    [Parameter] public IReadOnlyList<DistributionSegment>? Outcomes { get; set; }
+
+    [Parameter] public bool Failed { get; set; }
+
+    private IReadOnlyList<EntryView> Entries(int total)
+        => (Outcomes ?? []).Select((o, i) => new EntryView(o.Designation, DashboardWording.Number(o.Count),
+            $"{DashboardWording.Percent(o.Count, total)} aller Maßnahmen",
+            Scene: DashboardScenes.Outcomes(Outcomes!, i))).ToList();
+}

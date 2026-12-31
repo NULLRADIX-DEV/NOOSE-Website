@@ -1,166 +1,90 @@
 @page "/taskforces"
+@using NOOSE_Website.Components.Taskforces.Nr
+@using NOOSE_Website.Models.Lists
+@using NOOSE_Website.Navigation.Shell
+@using NOOSE_Website.Services.Lists
+@implements IRecordListKind<TaskforceListItem, TaskforceListFilter, TaskforceListItem>
 @implements IDisposable
 @inject ITaskforceService TaskforceService
 @inject ITaskforceChatService ChatService
 @inject TaskforceChatBroadcaster Broadcaster
 @inject IRecencyService Recency
-@inject NavigationManager Nav
-@using NOOSE_Website.Models.Navigation
+@inject IDialogService DialogService
 
 <PageTitle>Taskforces · FIB</PageTitle>
 
-@* ShowHelp off: the hand-built title this header replaces had no handbook link, and the desktop stays as it was *@
-<PageHeader Icon="@Icons.Material.Filled.Groups2" Title="Taskforces" ShowHelp="false"
-            Subtitle="Einsatzgruppen mit Leitung (Chefermittler/ID-Lead/HRT-Lead), zugeteilten Agents, Geltungsbereich und Genehmigungsstatus.">
-    <MoreActions>
-        <AuthorizeView Policy="@Policies.Leadership">
-            <MudButton Href="/papierkorb?tab=taskforces" Variant="Variant.Text" Color="Color.Default" StartIcon="@Icons.Material.Filled.Delete">Papierkorb</MudButton>
-        </AuthorizeView>
-    </MoreActions>
-    <MoreActionsMenu>
-        <AuthorizeView Policy="@Policies.Leadership">
-            <MudMenuItem Icon="@Icons.Material.Filled.Delete" Href="/papierkorb?tab=taskforces">Papierkorb</MudMenuItem>
-        </AuthorizeView>
-    </MoreActionsMenu>
-    <Actions>
-        <AuthorizeView Policy="@Policies.WriteAccess" Context="schreib">
-            <MudButton Href="/taskforces/neu" Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add">Neue Taskforce</MudButton>
-        </AuthorizeView>
-    </Actions>
-</PageHeader>
-
-@if (_load)
+@if (_rows is null)
 {
-    <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
+    <section class="kapitel start seite" aria-busy="true">
+        <h1 class="anker">&nbsp;</h1>
+        <BlankLines Count="4" />
+    </section>
 }
 else
 {
-    <MudDataGrid T="TaskforceRow" RowsPerPage="ListDefaults.RowsPerPage" Items="_rows" Hover="true" Filterable="false" SortMode="SortMode.Multiple"
-                 QuickFilter="Filter" Elevation="2" RowClick="@(args => Open(args.Item))" Dense="true"
-                 Breakpoint="Breakpoint.None" Class="noose-filterleiste">
-        <ToolBarContent>
-            <MudTextField @bind-Value="_search" Placeholder="Suchen (Name, Aktenzeichen)…" Immediate="true"
-                          Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.Search" IconSize="Size.Medium" Class="mt-0 noose-filter-feld" />
-            <MudSpacer />
-            @* below 600px the filters fold behind this button; from 600px up it is gone and the selects stand as before *@
-            <MudButton Variant="Variant.Text" Color="Color.Default" StartIcon="@Icons.Material.Filled.FilterList" Class="noose-nur-handy"
-                       OnClick="@(() => _filtersOpen = !_filtersOpen)" aria-expanded="@(_filtersOpen ? "true" : "false")">Filter (@ActiveFilters)</MudButton>
-            <MobileColumnPicker ListKey="taskforces" Columns="PhoneColumns" Defaults="PhoneDefaults"
-                                VisibleChanged="@(v => _phoneColumns = v)" />
-            <div class="@FilterGroupClass">
-            <MudSelect T="TaskforceStatus?" Value="_statusFilter" ValueChanged="StatusSelected" Label="Status" Dense="true"
-                       Clearable="true" Variant="Variant.Outlined" Style="max-width:220px;" Class="noose-filter-feld">
-                <MudSelectItem T="TaskforceStatus?" Value="@((TaskforceStatus?)null)">Alle</MudSelectItem>
-                @foreach (var s in TaskforceStatusDisplay.All)
-                {
-                    <MudSelectItem T="TaskforceStatus?" Value="@s">@TaskforceStatusDisplay.Name(s)</MudSelectItem>
-                }
-            </MudSelect>
-            <MudSelect T="ArchiveFilter" Value="_archive" ValueChanged="ArchiveSelectedAsync" Label="Archiv" Dense="true"
-                       Variant="Variant.Outlined" Style="max-width:170px;" Margin="Margin.Dense" Class="ml-2 noose-filter-feld">
-                <MudSelectItem T="ArchiveFilter" Value="ArchiveFilter.Active">Aktiv</MudSelectItem>
-                <MudSelectItem T="ArchiveFilter" Value="ArchiveFilter.Including">Mit Archiv</MudSelectItem>
-                <MudSelectItem T="ArchiveFilter" Value="ArchiveFilter.Only">Nur Archiv</MudSelectItem>
-            </MudSelect>
-            </div>
-        </ToolBarContent>
-        <Columns>
-            <PropertyColumn Property="x => x.CaseNumber" Title="Aktenzeichen" HeaderClass="@Col("aktenzeichen")" CellClass="@Col("aktenzeichen")" />
-            <TemplateColumn Sortable="true" Title="Name" SortBy="x => x.Name" HeaderClass="@Col("name")" CellClass="@Col("name")">
-                <CellTemplate>
-                    @* Real link so middle/ctrl-click opens in new tab and stays keyboard-reachable *@
-                    <MudLink Href="@($"/taskforces/{context.Item.Id}")" @onclick:stopPropagation="true">@context.Item.Name</MudLink>
-                    @if (context.Item.IsArchived)
-                    {
-                        <MudChip T="string" Size="Size.Small" Color="Color.Default" Variant="Variant.Outlined" Class="ml-2">Archiviert</MudChip>
-                    }
-                    @if (_unread.GetValueOrDefault(context.Item.Id) is > 0 and var n)
-                    {
-                        @* a plain anchor: the row click must not fire as well *@
-                        <a href="@($"/taskforces/{context.Item.Id}?tab=chat")" @onclick:stopPropagation="true" class="ml-2"
-                           aria-label="@(n == 1 ? "1 neue Nachricht im Chat" : $"{n} neue Nachrichten im Chat")">
-                            <MudChip T="string" Size="Size.Small" Color="Color.Primary" Icon="@Icons.Material.Filled.Forum"
-                                     Style="cursor:pointer;">@n neu</MudChip>
-                        </a>
-                    }
-                </CellTemplate>
-            </TemplateColumn>
-            <PropertyColumn Property="x => x.Scope" Title="Geltungsbereich" HeaderClass="@Col("geltungsbereich")" CellClass="@Col("geltungsbereich")" />
-            <TemplateColumn Sortable="true" Title="Status" SortBy="x => x.Status" HeaderClass="@Col("status")" CellClass="@Col("status")">
-                <CellTemplate>
-                    <TaskforceStatusChip Status="context.Item.Status" />
-                </CellTemplate>
-            </TemplateColumn>
-            <TemplateColumn Sortable="true" Title="Verschluss" SortBy="x => x.IsClassified" HeaderClass="@Col("verschluss")" CellClass="@Col("verschluss")">
-                <CellTemplate>
-                    @if (context.Item.IsClassified)
-                    {
-                        <MudIcon Icon="@Icons.Material.Filled.Lock" Color="Color.Warning" Size="Size.Small" Title="Verschlusssache" />
-                    }
-                </CellTemplate>
-            </TemplateColumn>
-            <TemplateColumn Sortable="true" Title="Aktualität" SortBy="x => x.Level" HeaderClass="@Col("aktualitaet")" CellClass="@Col("aktualitaet")">
-                <CellTemplate>
-                    <RecencyIndicator Level="context.Item.Level" ReferenceDateUtc="context.Item.RefreshedUtc" />
-                </CellTemplate>
-            </TemplateColumn>
-            <PropertyColumn Property="x => x.Refreshed" Title="Zuletzt" Format="dd.MM.yyyy HH:mm" HeaderClass="@Col("zuletzt")" CellClass="@Col("zuletzt")" />
-        </Columns>
-        <NoRecordsContent>
-            <MudStack AlignItems="AlignItems.Center" Spacing="2" Class="pa-6">
-                <MudIcon Icon="@Icons.Material.Filled.Groups2" Color="Color.Default" Size="Size.Large" />
-                <MudText Typo="Typo.body2" Class="mud-text-secondary">Noch keine Taskforces – lege die erste an.</MudText>
-                <AuthorizeView Policy="@Policies.WriteAccess" Context="schreib">
-                    <MudButton Href="/taskforces/neu" Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add">Neue Taskforce</MudButton>
-                </AuthorizeView>
-            </MudStack>
-        </NoRecordsContent>
-        <PagerContent>
-            <MudDataGridPager Class="noose-pager-handy" T="TaskforceRow" />
-        </PagerContent>
-    </MudDataGrid>
+    <RecordListPage TRow="TaskforceListItem" TFilter="TaskforceListFilter" TExtras="TaskforceListItem" Kind="this"
+                    Title="Welche Taskforce?" Placeholder="Name oder Aktenzeichen" Pages="Pages" Version="@Version"
+                    FirstText="Lege die erste Taskforce an.">
+        <Actions Context="list">
+            <AuthorizeView Policy="@Policies.WriteAccess" Context="schreib">
+                <a class="knopf zwei" href="/taskforces/neu">Neue Taskforce</a>
+            </AuthorizeView>
+            <AuthorizeView Policy="@Policies.Leadership" Context="fuehrung">
+                <MoreMenu Down="true">
+                    <a href="/papierkorb?tab=taskforces">Papierkorb</a>
+                </MoreMenu>
+            </AuthorizeView>
+        </Actions>
+    </RecordListPage>
 }
 
 @code {
     [CascadingParameter] private Task<AuthenticationState> AuthStateTask { get; set; } = default!;
 
-    /// <summary>The grid's columns for the phone column picker, in table order; keys in lower case without umlauts.</summary>
-    private static readonly IReadOnlyList<(string Key, string Label)> PhoneColumns =
-    [
-        ("aktenzeichen", "Aktenzeichen"), ("name", "Name"), ("geltungsbereich", "Geltungsbereich"), ("status", "Status"),
-        ("verschluss", "Verschluss"), ("aktualitaet", "Aktualität"), ("zuletzt", "Zuletzt"),
-    ];
-
-    /// <summary>What a phone shows until the agent chooses: name and status.</summary>
-    private static readonly IReadOnlyList<string> PhoneDefaults = ["name", "status"];
-
-    // the defaults until the picker reports the stored choice, so even the first paint is narrow on a phone
-    private IReadOnlySet<string> _phoneColumns = MobileColumnSet.Resolve(PhoneColumns.Select(c => c.Key).ToList(), PhoneDefaults, null);
-
-    // below 600px only; from 600px up every column shows, as before
-    private string Col(string key) => MobileColumnSet.ClassFor(_phoneColumns, key);
-
-    // below 600px the filter selects start folded behind "Filter (n)"; the class does nothing from 600px up
-    private bool _filtersOpen;
-
-    private string FilterGroupClass => _filtersOpen ? "d-contents" : "d-contents noose-filter-zu";
-
-    private int ActiveFilters => (_statusFilter is null ? 0 : 1) + (_archive == ArchiveFilter.Active ? 0 : 1);
-
-    private bool _load = true;
-    private ArchiveFilter _archive = ArchiveFilter.Active;
-    private string _search = string.Empty;
-    private TaskforceStatus? _statusFilter;
-    private List<TaskforceRow> _rows = new();
+    private List<TaskforceListItem>? _rows;
     private ClaimsPrincipal _user = new();
     // unread chat messages per taskforce id; only the caller's own memberships
-    private Dictionary<string, int> _unread = new();
+    private Dictionary<string, int> _unread = new(StringComparer.Ordinal);
     private bool _subscribed;
+
+    private string Version => string.Join(',', _unread.OrderBy(u => u.Key, StringComparer.Ordinal).Select(u => $"{u.Key}:{u.Value}"));
+
+    private IReadOnlyList<SideLink> Pages
+    {
+        get
+        {
+            var chats = (_rows ?? [])
+                .Where(r => _unread.GetValueOrDefault(r.Id) > 0)
+                .Select(r => new SideLink($"Chat: {r.Name}",
+                    $"{TaskforceSections.ListAddress}/{Uri.EscapeDataString(r.Id)}?tab={TaskforceSections.Chat}",
+                    _unread[r.Id], false))
+                .ToList();
+            if (chats.Count > 0)
+            {
+                chats.Insert(0, new SideLink("Taskforces", TaskforceSections.ListAddress, null, true));
+            }
+            return chats;
+        }
+    }
 
     protected override async Task OnInitializedAsync()
     {
         _user = (await AuthStateTask).User;
-        await LoadAsync();
+        var partner = _user.IsPartner();
+        var taskforces = await TaskforceService.GetListAsync(_user.MayAllTaskforcesSee(), _user.GetAgentId(), ArchiveFilter.Including,
+            partnerAgency: _user.GetPartnerAgency(), partnerAgentId: _user.GetAgentId());
+        var settings = await Recency.GetSettingsAsync(nameof(Taskforce));
+        var now = DateTime.UtcNow;
+        await UnreadLoadAsync();
+        _rows = taskforces.Select(t =>
+        {
+            var changed = t.ModifiedAt ?? t.CreatedAt;
+            return new TaskforceListItem(t.Id, t.CaseNumber, t.Name, t.Scope, t.Status, t.IsClassified, t.IsArchived,
+                // not for partners
+                partner ? null : t.Purpose, changed,
+                RecencyAssessment.For(settings.AgingDisabled, t.AgingDisabled, t.IsArchived, settings.WarningDays, settings.StaleDays,
+                    changed, now));
+        }).ToList();
     }
 
     protected override void OnAfterRender(bool firstRender)
@@ -173,43 +97,12 @@ else
         }
     }
 
-    // the archive filter is server-side, so switching it reloads rather than filtering in place
-    private async Task LoadAsync()
-    {
-        var user = _user;
-        // Only assigned taskforces; leadership sees all
-        var taskforces = await TaskforceService.GetListAsync(user.MayAllTaskforcesSee(), user.GetAgentId(), _archive,
-            partnerAgency: user.GetPartnerAgency(), partnerAgentId: user.GetAgentId());
-        var settings = await Recency.GetSettingsAsync(nameof(Taskforce));
-        var now = DateTime.UtcNow;
-        _rows = taskforces.Select(t =>
-        {
-            var referenceUtc = t.ModifiedAt ?? t.CreatedAt;
-            return new TaskforceRow
-            {
-                Id = t.Id,
-                CaseNumber = t.CaseNumber,
-                Name = t.Name,
-                Scope = TaskforceScopeDisplay.Name(t.Scope),
-                Status = t.Status,
-                IsClassified = t.IsClassified,
-                RefreshedUtc = referenceUtc,
-                Refreshed = referenceUtc.ToLocalTime(),
-                IsArchived = t.IsArchived,
-                Level = RecencyAssessment.For(settings.AgingDisabled, t.AgingDisabled, t.IsArchived,
-                    settings.WarningDays, settings.StaleDays, referenceUtc, now),
-            };
-        }).ToList();
-        await UnreadLoadAsync();
-        _load = false;
-    }
-
     private async Task UnreadLoadAsync()
     {
         try
         {
             var unread = await ChatService.GetUnreadAsync(_user, includeArchived: true);
-            _unread = unread.ToDictionary(a => a.TaskforceId, a => a.Count);
+            _unread = unread.ToDictionary(a => a.TaskforceId, a => a.Count, StringComparer.Ordinal);
         }
         catch
         {
@@ -220,7 +113,7 @@ else
     // a message elsewhere moves the counter here; marshal into this circuit
     private void OnChatModified(string taskforceId)
     {
-        if (_load || _rows.All(r => r.Id != taskforceId))
+        if (_rows is null || _rows.All(r => r.Id != taskforceId))
         {
             return;
         }
@@ -233,47 +126,62 @@ else
 
     public void Dispose() => Broadcaster.Modified -= OnChatModified;
 
-    private void StatusSelected(TaskforceStatus? status)
+    public string EntityType => nameof(Taskforce);
+    public string Plural => "Taskforces";
+    public string NoneFound => "Dazu gibt es keine Taskforce";
+    public string NoneReleased => "Für Ihre Behörde wurde noch keine Taskforce freigegeben.";
+    public IReadOnlyList<ListPreset> Orders => TaskforceListRules.Orders;
+    public string KnownOrder(string? key) => TaskforceListRules.KnownOrder(key);
+
+    public IReadOnlyList<ListSort> Sorts(string order) => [new ListSort(order, false)];
+
+    public TaskforceListFilter Everything => new();
+
+    public IReadOnlyList<FilterPreset<TaskforceListFilter>> PresetsFor(bool partner) => TaskforceListRules.Presets;
+
+    public IEnumerable<(string Name, string? Value)> FilterPairs(TaskforceListFilter filter) =>
+    [
+        ("status", filter.Status?.ToString()),
+        ("archiv", filter.Archive == ArchiveFilter.Active ? null : filter.Archive.ToString()),
+    ];
+
+    public TaskforceListFilter ReadFilter(string query, ClaimsPrincipal user) => new(
+        QueryState.ReadEnum<TaskforceStatus>(query, "status"),
+        QueryState.ReadEnum<ArchiveFilter>(query, "archiv") ?? ArchiveFilter.Active);
+
+    public async Task<TaskforceListFilter?> PickAsync(TaskforceListFilter current, ClaimsPrincipal user)
+        => (await TaskforceFilterDialog.ShowAsync(DialogService, TaskforceFilterDraft.From(current)))?.ToFilter();
+
+    public string? PrefetchKey(TaskforceListFilter filter, ListRequest request) => null;
+
+    public Task<ListPage<TaskforceListItem>> GetPageAsync(TaskforceListFilter filter, ListRequest request, ViewerScope scope,
+        CancellationToken cancellationToken)
     {
-        _statusFilter = status;
-        StateHasChanged();
+        var all = Filtered(filter, request);
+        return Task.FromResult(new ListPage<TaskforceListItem>(all.Skip(request.Skip).Take(ListRequest.Clamp(request.PageSize)).ToList(),
+            all.Count));
     }
 
-    private bool Filter(TaskforceRow z)
+    public Task<IReadOnlyList<TaskforceListItem>> GetExportAsync(TaskforceListFilter filter, ListRequest request, ViewerScope scope)
+        => Task.FromResult(Filtered(filter, request));
+
+    private IReadOnlyList<TaskforceListItem> Filtered(TaskforceListFilter filter, ListRequest request)
+        => TaskforceListRules.Ordered((_rows ?? []).Where(r => TaskforceListRules.Matches(r, filter, request.Search)),
+            request.Sorts.Count > 0 ? request.Sorts[0].Key : TaskforceListRules.DefaultOrder);
+
+    public string IdOf(TaskforceListItem row) => row.Id;
+
+    public Task<IReadOnlyDictionary<string, TaskforceListItem>> GetExtrasAsync(IReadOnlyList<string> ids, ViewerScope scope,
+        CancellationToken cancellationToken)
+        => Task.FromResult<IReadOnlyDictionary<string, TaskforceListItem>>(new Dictionary<string, TaskforceListItem>());
+
+    public Task<IReadOnlyDictionary<string, int>> GetPresetCountsAsync(ViewerScope scope)
     {
-        if (_statusFilter is not null && z.Status != _statusFilter)
-        {
-            return false;
-        }
-        if (string.IsNullOrWhiteSpace(_search))
-        {
-            return true;
-        }
-        var s = _search.Trim();
-        return z.Name.Contains(s, StringComparison.OrdinalIgnoreCase)
-            || z.CaseNumber.Contains(s, StringComparison.OrdinalIgnoreCase);
+        var counts = TaskforceListRules.Presets
+            .ToDictionary(p => p.Key, p => (_rows ?? []).Count(r => TaskforceListRules.Matches(r, p.Filter, null)), StringComparer.Ordinal);
+        return Task.FromResult<IReadOnlyDictionary<string, int>>(counts);
     }
 
-    private void Open(TaskforceRow z) => Nav.NavigateTo($"/taskforces/{z.Id}");
-
-    private async Task ArchiveSelectedAsync(ArchiveFilter value)
-    {
-        _archive = value;
-        _load = true;
-        await LoadAsync();
-    }
-
-    private sealed class TaskforceRow
-    {
-        public string Id { get; set; } = string.Empty;
-        public string CaseNumber { get; set; } = string.Empty;
-        public string Name { get; set; } = string.Empty;
-        public string Scope { get; set; } = string.Empty;
-        public TaskforceStatus Status { get; set; }
-        public bool IsClassified { get; set; }
-        public DateTime RefreshedUtc { get; set; }
-        public DateTime Refreshed { get; set; }
-        public RecencyLevel Level { get; set; }
-        public bool IsArchived { get; set; }
-    }
+    public RowView ToView(TaskforceListItem row, TaskforceListItem? extras, bool partner)
+        => TaskforceListRules.View(row, _unread.GetValueOrDefault(row.Id));
 }

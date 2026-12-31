@@ -2,37 +2,16 @@
 @inject IBuergerService BuergerService
 @inject NavigationManager Nav
 
-@* Shell for the authenticated citizen area; same header and same tab bar as the public site. *@
-<MudThemeProvider Theme="NooseTheme.Theme" IsDarkMode="true" />
+<MudThemeProvider Theme="NullradixTheme.Theme" IsDarkMode="true" />
 <MudPopoverProvider />
 <MudDialogProvider />
 <MudSnackbarProvider />
 
-<div class="oeffentlich-rahmen" style="min-height:100vh;background:var(--mud-palette-background,#1C1C1C);padding:24px 16px;">
-    <div style="max-width:960px;margin:0 auto;">
-        <PublicHeader HomeHref="/" Subtitle="Bürgerbereich" DisplayName="@_displayName">
-            <Actions>
-                @if (_returnHref is not null)
-                {
-                    <MudButton Href="@_returnHref" Variant="Variant.Text" Color="Color.Default" Size="Size.Small"
-                               StartIcon="@Icons.Material.Filled.ArrowBack">@_returnLabel</MudButton>
-                }
-            </Actions>
-        </PublicHeader>
-
-        <MudDivider Class="mb-2" />
-        @* the same two rows as on the public site: a citizen is never stranded and never loses the way out *@
-        <PublicNav />
-
-        <div class="mt-4 noose-seite-inhalt">
-            <PageErrorBoundary>
-                @Body
-            </PageErrorBoundary>
-        </div>
-
-        <LegalFooter />
-    </div>
-</div>
+<PublicFrame>
+    <PageErrorBoundary>
+        @Body
+    </PageErrorBoundary>
+</PublicFrame>
 
 @code {
     // Profile enforcement lives here, not in the pages: every citizen page inherits this shell, so a new page
@@ -41,11 +20,6 @@
 
     [CascadingParameter]
     private Task<AuthenticationState>? AuthState { get; set; }
-
-    private string? _displayName;
-    private string? _returnHref;
-    private string _returnLabel = string.Empty;
-    private bool _mustComplete;
 
     // OnParametersSet, not OnInitialized: the layout instance survives navigation between citizen pages, so an
     // incomplete profile has to be re-checked on each of them instead of once per shell.
@@ -56,7 +30,7 @@
             return;
         }
 
-        BuergerProfil? profile;
+        bool complete;
         try
         {
             var user = (await AuthState).User;
@@ -65,16 +39,12 @@
                 return;
             }
 
-            // an agent or partner keeps a way back to their own area; an applicant already has the portal tab
-            if (!user.IsCitizen() && !user.IsApplicant())
+            // only citizens must
+            if (!user.IsCitizen())
             {
-                _returnHref = "/dashboard";
-                _returnLabel = "Interner Bereich";
+                return;
             }
-            // only a citizen is pushed into the form: for everyone else the area is readable without a civilian
-            // identity, and whoever wants to submit is sent to it from the ticket page or the tip form
-            _mustComplete = user.IsCitizen();
-            profile = await BuergerService.GetOwnAsync(user);
+            complete = await BuergerService.HasCompleteProfileAsync(user);
         }
         catch
         {
@@ -82,14 +52,9 @@
             return;
         }
 
-        _displayName = profile is null ? null : $"{profile.FirstName} {profile.LastName}".Trim();
-
         // outside the try on purpose: during static rendering NavigateTo signals the redirect by throwing,
         // and catching that would swallow it
-        var incomplete = profile is null
-            || string.IsNullOrWhiteSpace(profile.FirstName)
-            || string.IsNullOrWhiteSpace(profile.LastName);
-        if (_mustComplete && incomplete && !OnProfilePage())
+        if (!complete && !OnProfilePage())
         {
             Nav.NavigateTo(ProfileRoute);
         }

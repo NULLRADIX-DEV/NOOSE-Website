@@ -270,7 +270,7 @@ public sealed class LlmRequestLogService(
         var rounds = rows
             .GroupBy(r => r.ToolRounds)
             .OrderBy(g => g.Key)
-            .Select(g => new LlmCountStat(g.Key == 0 ? "ohne Werkzeuge" : $"{g.Key} Runden", g.Count()))
+            .Select(g => new LlmCountStat(g.Key == 0 ? "ohne Werkzeuge" : g.Key == 1 ? "1 Runde" : $"{g.Key} Runden", g.Count()))
             .ToList();
 
         var finishReasons = Distribution(rows

@@ -8,23 +8,11 @@
                  Label="@Label" Placeholder="@Placeholder" HelperText="@HelperText"
                  Variant="Variant.Outlined" Disabled="Disabled" Clearable="true"
                  CoerceText="false" CoerceValue="false" ResetValueOnEmptyText="true"
-                 MinCharacters="2" Immediate="true" AutoFocus="@AutoFocus"
-                 Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.Search">
+                 MinCharacters="2" Immediate="true" AutoFocus="@AutoFocus" form="kein">
     <ItemTemplate Context="h">
-        <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2" Style="width:100%">
-            <MudIcon Icon="@SearchCatalog.Icon(h.Category)" Size="Size.Small" Color="Color.Info" />
-            <MudText Typo="Typo.body2">@h.Name</MudText>
-            @if (!string.IsNullOrEmpty(h.CaseNumber))
-            {
-                <MudText Typo="Typo.caption" Class="mud-text-secondary">@h.CaseNumber</MudText>
-            }
-            <MudSpacer />
-            <MudChip T="string" Size="Size.Small" Variant="Variant.Text" Class="ma-0">@SearchCatalog.German(h.Category)</MudChip>
-        </MudStack>
+        <span class="namenzeile"><span>@h.Name</span><small>@(string.IsNullOrEmpty(h.CaseNumber) ? SearchCatalog.German(h.Category) : $"{SearchCatalog.German(h.Category)}, {h.CaseNumber}")</small></span>
     </ItemTemplate>
-    <NoItemsTemplate>
-        <MudText Typo="Typo.caption" Class="mud-text-secondary pa-2">Keine Akte gefunden.</MudText>
-    </NoItemsTemplate>
+    <NoItemsTemplate><p class="namenzeile leer">Keine Akte gefunden.</p></NoItemsTemplate>
 </MudAutocomplete>
 
 @code {

@@ -133,6 +133,23 @@ public sealed class MeetingMeasureServiceTests
     }
 
     [Fact]
+    public async Task AFollowupMeasureKeepsItsTimeAndLead()
+    {
+        using var ctx = await SeededAsync();
+        var due = MeetingTime.ToUtc(new DateTime(2026, 11, 3, 18, 30, 0));
+        var input = FollowupMeasure();
+        (input.DueAt, input.HasTime, input.Lead) = (due, true, ReminderLead.OneHour);
+
+        var row = await Build(ctx).CreateAsync(ItemId, input, Leader());
+
+        await using var db = ctx.NewContext();
+        var followup = await db.Followups.SingleAsync();
+        Assert.Equal((due, true, ReminderLead.OneHour), (followup.DueAt, followup.HasTime, followup.Lead));
+        Assert.True(row.HasTime);
+        Assert.Equal(new DateTime(2026, 11, 3, 18, 30, 0), row.DueAt);
+    }
+
+    [Fact]
     public async Task OnlyLeadershipWithWriteAccessTakesMeasures()
     {
         using var ctx = await SeededAsync();

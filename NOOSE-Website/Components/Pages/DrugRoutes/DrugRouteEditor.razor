@@ -1,140 +1,97 @@
 @page "/drogenrouten/neu"
 @page "/drogenrouten/{Id}/bearbeiten"
+@using NOOSE_Website.Models.Organisations
+@implements IRecordEditorKind<DrugRouteInput, DrugRouteField>
 @inject IDrugRouteService RouteService
+@inject IDrugRouteCategoryService Categories
 @inject IFactionService FactionService
-@inject ISapGrantService SapGrants
-@inject IClearanceDefaults ClearanceDefaults
 @inject IDialogService DialogService
-@inject ISnackbar Snackbar
-@inject NavigationManager Nav
-@inject IJSRuntime JS
 
-<PageTitle>@(IsEdit ? "Route bearbeiten" : "Neue Route") · FIB</PageTitle>
+<RecordEditorFrame TInput="DrugRouteInput" TField="DrugRouteField" Kind="this" Id="@Id">
+    <Fields Context="edit">
+        @{
+            var DraftScope = edit.DraftScope;
+        }
+        <FieldRow Index="1" Scene="edit.Scene" Label="Kategorie" For="f-kategorie">
+            <select class="feld" id="f-kategorie" @bind="edit.Input.CategoryId">
+                <option value="">Noch keine</option>
+                @foreach (var category in _categories)
+                {
+                    <option value="@category.Id">@category.Name</option>
+                }
+            </select>
+        </FieldRow>
+        <FieldRow Index="2" Scene="edit.Scene" Label="Ware" For="f-ware">
+            <input class="feld" id="f-ware" autocomplete="off" maxlength="100" placeholder="Kokain, Falschgeld, Sturmgewehre …"
+                   @bind="edit.Input.Substance" />
+        </FieldRow>
+        <FieldRow Index="3" Scene="edit.Scene" Label="Fraktion">
+            <MudAutocomplete T="Faction" Value="FactionOf(edit.Input)" ValueChanged="f => FactionPicked(edit.Input, f)"
+                             SearchFunc="SearchFactions" ToStringFunc="@(f => f?.Name ?? string.Empty)" Variant="Variant.Outlined"
+                             Clearable="true" CoerceText="false" CoerceValue="false" ResetValueOnEmptyText="true" MinCharacters="0"
+                             Immediate="true" aria-label="Fraktion" />
+            <p class="muted">Leer lassen, solange die betreibende Fraktion unbekannt ist.</p>
+        </FieldRow>
 
-@if (_load)
-{
-    <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
-}
-else if (_input is null)
-{
-    <MudAlert Severity="Severity.Warning" Variant="Variant.Outlined">
-        Route nicht gefunden oder nicht zugänglich.
-    </MudAlert>
-}
-else
-{
-    @* no help button *@
-    <PageHeader Compact="true" BackTooltip="false" BackHref="@BackHref" Icon="@(IsEdit ? Icons.Material.Filled.Edit : Icons.Material.Filled.Route)"
-                Title="@(IsEdit ? "Route bearbeiten" : "Neue Route anlegen")" ShowHelp="false" />
+        <h2 class="klein">Akte</h2>
+        <FieldRow Index="4" Scene="edit.Scene" Label="Beschreibung" For="f-description">
+            <MentionInput InputId="f-description" Text="@(edit.Input.Description ?? string.Empty)" TextChanged="@(v => edit.Input.Description = v)"
+                          Lines="3" AutoGrow="true" MaxLines="14" MaxLength="4000" DraftKey='@DraftKeys.In(DraftScope, "description")'
+                          HelperText="@MentionInput.Hint" />
+        </FieldRow>
+        <FieldRow Index="5" Scene="edit.Scene" Label="Erkenntnisse" For="f-findings">
+            <MentionInput InputId="f-findings" Text="@(edit.Input.Findings ?? string.Empty)" TextChanged="@(v => edit.Input.Findings = v)"
+                          Lines="6" AutoGrow="true" MaxLines="18" MaxLength="8000" DraftKey='@DraftKeys.In(DraftScope, "findings")'
+                          HelperText="Was über den Weg der Route bekannt ist, wer sie nutzt und wie sie abgesichert wird." />
+        </FieldRow>
+        <FieldRow Index="6" Scene="edit.Scene" Label="Bemerkungen" For="f-remarks">
+            <MentionInput InputId="f-remarks" Text="@(edit.Input.Remarks ?? string.Empty)" TextChanged="@(v => edit.Input.Remarks = v)"
+                          Lines="3" AutoGrow="true" MaxLines="14" MaxLength="2000" DraftKey='@DraftKeys.In(DraftScope, "remarks")'
+                          HelperText="Interne Vermerke (getrennt von Beschreibung und Erkenntnissen)." />
+        </FieldRow>
+        @if (!edit.IsEdit)
+        {
+            <p class="muted">Stationen mit Beweisbildern und beteiligte Personen ergänzt du in der Akte, sobald die Route angelegt ist.</p>
+        }
 
-    <MudForm @ref="_form">
-        <DrugRouteForm DraftScope="@DraftScope" @key="_loadedId" Input="_input" ShowClassification="@(!IsEdit)" MayHighest="_mayHighest"
-                       Viewer="_viewer" Clearance="_clearance" />
-    </MudForm>
-    @if (IsEdit)
-    {
-        <MudText Typo="Typo.caption" Class="mud-text-secondary mt-2">
-            Hinweis: Die Einstufung wird in der Akte unter „Einstufung" geändert (mit Verlauf und Rang-Prüfung).
-        </MudText>
-    }
-    else
-    {
-        <MudText Typo="Typo.caption" Class="mud-text-secondary mt-2">
-            Stationen mit Beweisbildern und beteiligte Personen ergänzt du in der Akte, sobald die Route angelegt ist.
-        </MudText>
-    }
-
-    @* pinned below 960px *@
-    @if (_conflict is not null)
-    {
-        <MudAlert Severity="Severity.Warning" Variant="Variant.Outlined" Class="mt-4">@_conflict</MudAlert>
-    }
-    <FormActions Busy="@_saves" Justify="Justify.FlexStart" Class="mt-4">
-        <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Save"
-                   OnClick="SaveAsync" Disabled="_saves">@(IsEdit ? "Speichern" : "Anlegen")</MudButton>
-        <MudButton Variant="Variant.Text" Href="@BackHref">Abbrechen</MudButton>
-    </FormActions>
-}
+        <ClassificationField Heading="Einstufung" Index="7" Scene="edit.Scene" Value="edit.Input.Classification"
+                             MayHighest="_mayHighest" ValueChanged="v => edit.Input.Classification = v"
+                             RecordHref="@(edit.IsEdit ? $"/drogenrouten/{Id}?tab=einstufung" : null)" />
+    </Fields>
+</RecordEditorFrame>
 
 @code {
     [Parameter] public string? Id { get; set; }
     [CascadingParameter] private Task<AuthenticationState> AuthStateTask { get; set; } = default!;
+
     /// <summary>Faction to preselect on create.</summary>
     [SupplyParameterFromQuery(Name = "fraktion")] public string? PreFactionId { get; set; }
 
-    // stale Id survives neu
-    private bool IsEdit { get; set; }
-    private string BackHref => IsEdit ? $"/drogenrouten/{Id}"
-        : PreFactionId is { Length: > 0 } f ? $"/fraktionen/{Uri.EscapeDataString(f)}" : "/drogenrouten";
-
-    private MudForm _form = default!;
-    private DrugRouteInput? _input;
-    // state at load
-    private DrugRouteInput? _loaded;
-    private string? _conflict;
-    private ClaimsPrincipal _user = default!;
-
-    // one draft scope
-    private string DraftScope => IsEdit ? $"drogenroute:{Id}" : "drogenroute:neu";
     private bool _mayHighest;
     private ViewerScope _viewer;
-    private bool _load = true;
-    private bool _saves;
-    private string? _loadedId;
-    // level and list
-    private ClearanceDraft _clearance = default!;
-    private string? _loadedFactionId;
-    private string? _loadedFactionName;
+    private Faction? _faction;
+    private IReadOnlyList<DrugRouteCategoryRow> _categories = [];
 
-    protected override async Task OnInitializedAsync()
-    {
-        _user = (await AuthStateTask).User;
-        _mayHighest = _user.MayHighestClassification();
-        _viewer = ViewerScope.From(_user);
-    }
+    public string EntityType => nameof(DrugRoute);
+    public string Noun => "Route";
+    public string ListAddress => RouteSections.ListAddress;
+    public string DraftPrefix => "drogenroute";
+    public IReadOnlyList<SectionDefinition<OrgSectionContext>> Sections => RouteSections.All;
+    public string NameLabel => "Bezeichnung";
+    public Scene Picture => Scenes.Figure("wagen");
+    public string NewKey => PreFactionId ?? string.Empty;
+    public string? NewCancelAddress => PreFactionId is { Length: > 0 } f ? $"/fraktionen/{Uri.EscapeDataString(f)}" : null;
 
-    // instance reused across routes
-    protected override async Task OnParametersSetAsync()
-    {
-        IsEdit = Nav.ToBaseRelativePath(Nav.Uri).Split('?')[0]
-            .EndsWith("/bearbeiten", StringComparison.OrdinalIgnoreCase);
-        var key = IsEdit ? Id ?? string.Empty : $"neu:{PreFactionId}";
-        if (_loadedId == key)
-        {
-            return;
-        }
-        _loadedId = key;
-        _load = true;
-        _input = null;
-        _loaded = null;
-        _conflict = null;
+    public string NameOf(DrugRouteInput input) => input.Designation;
 
-        if (!IsEdit)
-        {
-            _clearance = await ClearanceDefaults.ForNewAsync(nameof(DrugRoute), _user);
-            _input = new DrugRouteInput();
-            await PreselectFactionAsync(_input);
-            _load = false;
-            return;
-        }
+    public void SetName(DrugRouteInput input, string value) => input.Designation = value;
 
-        var r = await RouteService.GetDetailAsync(Id!, ViewerScope.From(_user));
-        if (r is not null)
-        {
-            _input = DrugRouteInput.From(r);
-            _loaded = DrugRouteInput.From(r);
-        }
-        if (_input is not null)
-        {
-            _clearance = await ClearanceDraft.ForRecordAsync(SapGrants, nameof(DrugRoute), Id!, _input.SecrecyLevel.GetValueOrDefault(), _user);
-            _loaded!.SapAgentIds = _clearance.StoredIds;
-        }
-        _loadedFactionId = _input?.FactionId;
-        _loadedFactionName = _input?.FactionName;
-        _load = false;
-    }
+    public string? NameProblem(DrugRouteInput input)
+        => string.IsNullOrWhiteSpace(input.Designation) ? "Ohne Bezeichnung geht es nicht." : null;
 
-    private async Task PreselectFactionAsync(DrugRouteInput input)
+    public DrugRouteInput New() => new();
+
+    public async Task PrepareAsync(DrugRouteInput input, ViewerScope scope)
     {
         if (string.IsNullOrWhiteSpace(PreFactionId))
         {
@@ -142,116 +99,86 @@ else
         }
         try
         {
-            var faction = await FactionService.GetDetailAsync(PreFactionId, ViewerScope.From(_user));
-            if (faction is not null)
+            if (await FactionService.GetDetailAsync(PreFactionId, scope) is { } faction)
             {
                 input.FactionId = faction.Id;
                 input.FactionName = faction.Name;
             }
         }
-        catch
+        catch (Exception)
         {
             /* best effort */
         }
     }
 
-    private async Task SaveAsync()
+    public async Task<(DrugRouteInput Input, DrugRouteInput Loaded)?> LoadAsync(string id, ViewerScope scope)
+        => await RouteService.GetDetailAsync(id, scope) is { } r ? (DrugRouteInput.From(r), DrugRouteInput.From(r)) : null;
+
+    public void Opened(DrugRouteInput input) => _faction = null;
+
+    public bool IsDirty(DrugRouteInput input, DrugRouteInput loaded)
+        => DrugRouteFieldFormat.All.Any(f => DrugRouteFieldFormat.Of(f, input) != DrugRouteFieldFormat.Of(f, loaded))
+            || input.Classification != loaded.Classification;
+
+    public async Task<bool> ConfirmSaveAsync(DrugRouteInput input, DrugRouteInput loaded)
     {
-        if (_input is null)
+        if (loaded.FactionId is null || input.FactionId is null || input.FactionId == loaded.FactionId)
         {
-            return;
+            return true;
         }
-        await _form.ValidateAsync();
-        if (!_form.IsValid)
-        {
-            return;
-        }
-
-        var secrecyReason = await ClearancePrompt.BeforeSaveAsync(DialogService, Snackbar, _clearance, _input.SecrecyLevel);
-        if (secrecyReason is null)
-        {
-            return;
-        }
-        _input.SecrecyReason = secrecyReason;
-        _input.SapAgentIds = _clearance.ListToSend(_input.SecrecyLevel);
-
-        if (IsEdit)
-        {
-            if (_loadedFactionId is not null && _input.FactionId is not null && _input.FactionId != _loadedFactionId)
-            {
-                var handover = await DialogService.ShowMessageBoxAsync("Route übergeben?",
-                    $"Die Route wechselt von „{_loadedFactionName}“ zu „{_input.FactionName}“. Beide Fraktionsakten vermerken den Wechsel.",
-                    yesText: "Übergeben", cancelText: "Abbrechen");
-                if (handover != true)
-                {
-                    return;
-                }
-            }
-        }
-
-        _saves = true;
-        try
-        {
-            if (IsEdit)
-            {
-                var result = await RouteService.RefreshAsync(Id!, _input, _loaded ?? _input, _user);
-                if (!result.Saved)
-                {
-                    await ConflictAsync(result);
-                    return;
-                }
-                await TextDraft.DiscardScopeAsync(JS, _user.GetAgentId(), DraftScope);
-                Snackbar.Add("Änderungen gespeichert.", Severity.Success);
-                Nav.NavigateTo(_clearance.LosesAccess(_input.SecrecyLevel) ? "/drogenrouten" : $"/drogenrouten/{Id}");
-            }
-            else
-            {
-                var route = await RouteService.CreateAsync(_input, _user);
-                await TextDraft.DiscardScopeAsync(JS, _user.GetAgentId(), DraftScope);
-                Snackbar.Add($"Route {route.CaseNumber} angelegt.", Severity.Success);
-                Nav.NavigateTo($"/drogenrouten/{route.Id}");
-            }
-        }
-        catch (DrugRouteDuplicateException dup)
-        {
-            Snackbar.Add(dup.Message, Severity.Error, options =>
-            {
-                options.RequireInteraction = true;
-                if (dup.ExistingId is { } existingId)
-                {
-                    options.Action = "Öffnen";
-                    options.OnClick = _ =>
-                    {
-                        Nav.NavigateTo($"/drogenrouten/{existingId}");
-                        return Task.CompletedTask;
-                    };
-                }
-            });
-            _saves = false;
-        }
-        catch (Exception ex)
-        {
-            Snackbar.Add(ex.Message, Severity.Error);
-            _saves = false;
-        }
+        var handover = await DialogService.ShowMessageBoxAsync("Route übergeben?",
+            $"Die Route wechselt von „{loaded.FactionName}“ zu „{input.FactionName}“. Beide Fraktionsakten vermerken den Wechsel.",
+            yesText: "Übergeben", cancelText: "Abbrechen");
+        return handover == true;
     }
 
-    // keeps the input
-    private async Task ConflictAsync(FieldPatchResult<DrugRouteField> result)
+    public Task<FieldPatchResult<DrugRouteField>> SaveAsync(string id, DrugRouteInput input, DrugRouteInput loaded,
+        ClaimsPrincipal actor)
+        => RouteService.RefreshAsync(id, input, loaded, actor);
+
+    public async Task<(string Id, string CaseNumber)> CreateAsync(DrugRouteInput input, ClaimsPrincipal actor)
     {
-        var fields = string.Join(", ", result.Conflicts.Select(c => DrugRouteFieldDisplay.Label(c.Field)));
-        _conflict = $"Inzwischen von jemand anderem geändert: {fields}. Deine Eingaben sind noch da. Prüfe sie und speichere erneut.";
-        var fresh = await RouteService.GetDetailAsync(Id!, ViewerScope.From(_user));
-        if (fresh is not null && _input is not null)
-        {
-            var now = DrugRouteInput.From(fresh);
-            DrugRouteFieldFormat.Rebase(_input, _loaded ?? now, now);
-            _loaded = now;
-            _loadedFactionId = now.FactionId;
-            _loadedFactionName = now.FactionName;
-            _clearance.Rebase(await ClearanceDraft.ForRecordAsync(SapGrants, nameof(DrugRoute), Id!, fresh.SecrecyLevel, _user));
-            _loaded.SapAgentIds = _clearance.StoredIds;
-        }
-        _saves = false;
+        var route = await RouteService.CreateAsync(input, actor);
+        return (route.Id, route.CaseNumber);
     }
+
+    public string? AddressOf(Exception problem)
+        => problem is DrugRouteDuplicateException { ExistingId: { } id } ? $"{RouteSections.ListAddress}/{id}" : null;
+
+    public string FieldLabel(DrugRouteField field) => DrugRouteFieldDisplay.Label(field);
+
+    public void Rebase(DrugRouteInput input, DrugRouteInput loaded, DrugRouteInput fresh)
+        => DrugRouteFieldFormat.Rebase(input, loaded, fresh);
+
+    protected override async Task OnInitializedAsync()
+    {
+        var user = (await AuthStateTask).User;
+        _mayHighest = user.MayHighestClassification();
+        _viewer = ViewerScope.From(user);
+        _categories = (await Categories.GetAsync(_viewer)).Categories;
+    }
+
+    // stand-in for picker
+    private Faction? FactionOf(DrugRouteInput input)
+    {
+        if (input.FactionId is not { } id)
+        {
+            return null;
+        }
+        if (_faction?.Id != id)
+        {
+            _faction = new Faction { Id = id, Name = input.FactionName ?? string.Empty };
+        }
+        return _faction;
+    }
+
+    private void FactionPicked(DrugRouteInput input, Faction? faction)
+    {
+        _faction = faction;
+        input.FactionId = faction?.Id;
+        input.FactionName = faction?.Name;
+    }
+
+    private async Task<IEnumerable<Faction>> SearchFactions(string value, CancellationToken token)
+        => await FactionService.SearchAsync(value, _viewer, 20, token);
 }

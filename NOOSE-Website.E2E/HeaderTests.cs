@@ -3,7 +3,7 @@ using Microsoft.Playwright;
 
 namespace NOOSE_Website.E2E;
 
-/// <summary>Phone header at 375 px: secondary actions sit in the drop from first paint.</summary>
+/// <summary>Head of a page at 375 px: it fits from the first paint, secondary actions wait behind "Mehr".</summary>
 [Collection(E2ECollection.Name)]
 public sealed class HeaderTests(E2EFixture fixture)
 {
@@ -11,34 +11,24 @@ public sealed class HeaderTests(E2EFixture fixture)
     private const int Height = 812;
 
     // every width
-    private const string DropButton = ".mud-main-content .noose-tropfen-knopf >> visible=true";
-    private const string MenuButton = ".mud-main-content .noose-kopfmenue-knopf button >> visible=true";
-    private static readonly LocatorAssertionsToHaveAttributeOptions Landed = new() { Timeout = 10_000 };
+    private const string More = "#inhalt .taten details.menu > summary";
+    private const string Panel = "#inhalt .taten details.menu[open] > div";
 
-    // The header row and its visible controls, measured against the screen.
     private const string HeaderScript = """
         () => {
-          const row = document.querySelector('.mud-main-content .noose-kopf-umbruch');
-          if (!row) return null;
-          const vv = window.visualViewport;
-          const shown = e => { for (let n = e; n; n = n.parentElement) { if (n.hasAttribute('inert') || getComputedStyle(n).opacity === '0') return false; } return true; };
-          const visible = e => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0 && shown(e); };
-          const controls = [...row.querySelectorAll('button, a, summary')].filter(visible);
+          const head = document.querySelector('#inhalt h1');
+          if (!head) return null;
+          const wide = window.visualViewport ? window.visualViewport.width : window.innerWidth;
+          const shown = e => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0; };
+          const parts = [head, ...document.querySelectorAll('#inhalt .taten :is(button, a, summary)')].filter(shown);
           return {
-            screenWidth: vv ? vv.width : window.innerWidth,
-            rowRight: row.getBoundingClientRect().right,
-            outside: controls
-              .filter(e => e.getBoundingClientRect().right > (vv ? vv.width : window.innerWidth) + 0.5)
-              .map(e => (e.getAttribute('aria-label') || e.textContent || e.tagName).trim()),
-            labels: controls.map(e => (e.getAttribute('aria-label') || e.textContent || '').trim())
+            outside: parts.filter(e => { const r = e.getBoundingClientRect(); return r.right > wide + 0.5 || r.left < -0.5; })
+              .map(e => (e.getAttribute('aria-label') || e.textContent || e.tagName).trim())
           };
         }
         """;
 
-    /// <summary>
-    /// The prerendered page, before any script runs, already has the narrow header: Blazor's script is blocked, so
-    /// what the test sees is exactly the first paint, and nothing may wait for a width check on the circuit.
-    /// </summary>
+    /// <summary>The narrow head is there on first paint, before any script runs.</summary>
     [E2EFact]
     public async Task Header_is_narrow_on_first_paint()
     {
@@ -46,21 +36,16 @@ public sealed class HeaderTests(E2EFixture fixture)
         try
         {
             await page.RouteAsync("**/_framework/blazor.web.js*", route => route.AbortAsync());
-            await page.GotoAsync("/personen", new PageGotoOptions { WaitUntil = WaitUntilState.Commit, Timeout = 60_000 });
+            await page.GotoAsync("/benachrichtigungen", new PageGotoOptions { WaitUntil = WaitUntilState.Commit, Timeout = 60_000 });
             await page.WaitForLoadStateAsync(LoadState.DOMContentLoaded);
+            // wait for CSS
+            await Assertions.Expect(page.Locator("#inhalt h1")).ToBeVisibleAsync(new LocatorAssertionsToBeVisibleOptions { Timeout = 10_000 });
 
             var header = await page.EvaluateAsync<JsonElement>(HeaderScript);
-            Assert.True(header.ValueKind == JsonValueKind.Object, "Seitenkopf (.noose-kopf-umbruch) fehlt in der ersten Auslieferung");
+            Assert.True(header.ValueKind == JsonValueKind.Object, "Seitenkopf fehlt in der ersten Auslieferung");
 
             var outside = header.GetProperty("outside").EnumerateArray().Select(e => e.GetString()).ToList();
             Assert.True(outside.Count == 0, $"Seitenkopf ragt über den Rand: {string.Join(", ", outside)}");
-
-            var labels = header.GetProperty("labels").EnumerateArray().Select(e => e.GetString()).ToList();
-            Assert.DoesNotContain(labels, l => l != null && l.Contains("CSV", StringComparison.Ordinal));
-            // waits for layout: a busy runner checked before the stylesheet applied; Blazor stays blocked meanwhile
-            await Assertions.Expect(page.Locator(DropButton))
-                .ToBeVisibleAsync(new LocatorAssertionsToBeVisibleOptions { Timeout = 10_000 });
-            await Assertions.Expect(page.Locator(".mud-main-content .noose-tropfen-liste").First).ToHaveAttributeAsync("inert", "");
         }
         finally
         {
@@ -68,57 +53,32 @@ public sealed class HeaderTests(E2EFixture fixture)
         }
     }
 
-    [E2EFact]
-    public async Task Header_drop_holds_secondary_actions()
+    [E2ETheory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Secondary_actions_wait_behind_more(bool phone)
     {
-        var page = await fixture.NewPhonePageAsync(Width, Height);
+        var page = phone ? await fixture.NewPhonePageAsync(Width, Height) : await fixture.NewPageAsync(1280, 900);
         try
         {
             await RecordLinks.OpenAsync(page, "/personen");
-            await FluidTests.ReadyDropAsync(page);
+            var record = await RecordLinks.FindDetailPathAsync(page, "/personen/");
+            Assert.False(record is null, "/personen: keine Akte in den Demo-Daten");
+            await RecordLinks.OpenAsync(page, record!);
 
-            var inlineCsv = page.Locator(".mud-main-content .noose-kopf-umbruch button:has-text('CSV')");
-            Assert.False(await inlineCsv.IsVisibleAsync(), "CSV steht bei 375 px noch in der Kopfzeile");
+            var more = page.Locator(More).First;
+            await Assertions.Expect(more).ToBeVisibleAsync(new LocatorAssertionsToBeVisibleOptions { Timeout = 15_000 });
+            await Assertions.Expect(page.Locator(Panel)).ToHaveCountAsync(0);
+            await more.ClickAsync();
+            await Assertions.Expect(page.Locator(Panel)).ToBeVisibleAsync(new LocatorAssertionsToBeVisibleOptions { Timeout = 10_000 });
+            Assert.True(await page.Locator($"{Panel} :is(a, button) >> visible=true").CountAsync() > 1, "Menü ohne Einträge");
 
-            await page.Locator(DropButton).TapAsync();
-            await Assertions.Expect(page.Locator(DropButton)).ToHaveAttributeAsync("aria-expanded", "true", Landed);
-            await Assertions.Expect(Drop(page, "CSV herunterladen")).ToHaveAttributeAsync("data-tropfen-da", "", Landed);
-
-            // same leadership check
-            await Assertions.Expect(Drop(page, "Zusammenführen")).ToHaveAttributeAsync("data-tropfen-da", "", Landed);
-            await Assertions.Expect(Drop(page, "Papierkorb")).ToHaveAttributeAsync("data-tropfen-da", "", Landed);
+            var box = await page.Locator(Panel).BoundingBoxAsync();
+            Assert.True(box!.X >= 0 && box.X + box.Width <= (phone ? Width : 1280), "Menü ragt über den Rand");
         }
         finally
         {
             await page.Context.CloseAsync();
         }
     }
-
-    /// <summary>From 960 px: side actions in the drop, no ⋮ menu.</summary>
-    [E2EFact]
-    public async Task Wide_header_puts_side_actions_in_the_drop()
-    {
-        var page = await fixture.NewPageAsync(1280, 900);
-        try
-        {
-            await RecordLinks.OpenAsync(page, "/personen");
-            await FluidTests.ReadyDropAsync(page);
-
-            var row = page.Locator(".mud-main-content .noose-kopf-umbruch");
-            // demo cannot write
-            await Assertions.Expect(row.Locator("a:has-text('Neue Person')")).ToHaveCountAsync(0);
-            await Assertions.Expect(row.Locator(".noose-tropfen-knopf >> visible=true")).ToBeVisibleAsync();
-            await Assertions.Expect(Drop(page, "CSV herunterladen")).ToHaveCountAsync(1);
-            await Assertions.Expect(Drop(page, "Zusammenführen")).ToHaveCountAsync(1);
-            Assert.False(await row.Locator("button:has-text('CSV')").IsVisibleAsync(), "CSV steht noch als Knopf in der Kopfzeile");
-            Assert.False(await page.Locator(MenuButton).IsVisibleAsync(), "⋮-Menü ist ab 960 px sichtbar");
-        }
-        finally
-        {
-            await page.Context.CloseAsync();
-        }
-    }
-
-    private static ILocator Drop(IPage page, string label)
-        => page.Locator($".mud-main-content .noose-tropfen-eintrag:has([aria-label='{label}'])");
 }

@@ -1,35 +1,36 @@
 @* Who has acknowledged a paragraph and who is still missing; leadership and supervision only, the service decides. *@
 @inject IRegulationService RegulationService
 
-@if (_load)
-{
-    <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
-}
-else if (_quota is null)
-{
-    <MudAlert Severity="Severity.Info" Variant="Variant.Outlined" Dense="true">
-        Die Liste der Kenntnisnahmen ist für dich nicht sichtbar.
-    </MudAlert>
-}
-else
-{
-    <MudStack Spacing="3">
-        <div>
-            <MudText Typo="Typo.subtitle1">
-                @_quota.Acknowledged von @_quota.Total haben Fassung ab @_quota.AcknowledgeFromVersion zur Kenntnis genommen
-            </MudText>
-            <MudProgressLinear Value="@Percent" Color="@(_quota.Missing.Count == 0 ? Color.Success : Color.Primary)" Size="Size.Large"
-                               Class="my-2" aria-label="Anteil der Kenntnisnahmen" />
-            <MudText Typo="Typo.caption" Class="mud-text-secondary">
-                Momentaufnahme: zählt alle Agenten, die heute zur Zielgruppe des Absatzes gehören.
-            </MudText>
-        </div>
-        @AudienceList("Fehlt noch", _quota.Missing, "Alle haben den Absatz zur Kenntnis genommen.")
-        @AudienceList("Zur Kenntnis genommen", _quota.Done, "Noch niemand hat den Absatz zur Kenntnis genommen.")
-    </MudStack>
-}
+<SectionPage Key="@Link.Slug" Name="@Link.Name" Heading="@Link.Question" Scene="@Share">
+    @if (_load)
+    {
+        <BlankLines Count="4" />
+    }
+    else if (_quota is null)
+    {
+        <p class="lead muted">Die Liste der Kenntnisnahmen ist für dich nicht sichtbar.</p>
+    }
+    else
+    {
+        <p class="kern">@(_quota.Missing.Count == 0 ? "Alle haben den Absatz zur Kenntnis genommen." : $"{_quota.Acknowledged} von {_quota.Total} haben ihn zur Kenntnis genommen.")</p>
+        <p class="lead muted">Es zählt Fassung @_quota.AcknowledgeFromVersion oder neuer, bei allen, die heute zur Zielgruppe gehören.</p>
+        @if (_quota.Missing.Count > 0)
+        {
+            <h2 class="klein">Fehlt noch</h2>
+            <EntryList Items="_quota.Missing.Select(RegulationPages.Reader).ToList()" />
+        }
+        @if (_quota.Done.Count > 0)
+        {
+            <h2 class="klein">Zur Kenntnis genommen</h2>
+            <EntryList Items="_quota.Done.Select(RegulationPages.Reader).ToList()" From="@_quota.Missing.Count" />
+        }
+    }
+</SectionPage>
 
 @code {
+    /// <summary>The section this is the page of.</summary>
+    [Parameter, EditorRequired] public SectionLink Link { get; set; } = default!;
+
     [Parameter, EditorRequired] public string ParagraphId { get; set; } = string.Empty;
     [Parameter, EditorRequired] public ClaimsPrincipal User { get; set; } = default!;
 
@@ -40,7 +41,7 @@ else
     private RegulationQuota? _quota;
     private string? _loadedKey;
 
-    private double Percent => _quota is { Total: > 0 } q ? 100.0 * q.Acknowledged / q.Total : 0;
+    private Scene Share => Scenes.Ring(_quota is { Total: > 0 } q ? (int)Math.Floor(100.0 * q.Acknowledged / q.Total) : 0, [], -1);
 
     protected override async Task OnParametersSetAsync()
     {
@@ -53,33 +54,4 @@ else
         _quota = await RegulationService.GetQuotaAsync(ParagraphId, User);
         _load = false;
     }
-
-    private RenderFragment AudienceList(string title, IReadOnlyList<RegulationAudienceRow> rows, string emptyText) => __builder =>
-    {
-        <div>
-            <MudText Typo="Typo.subtitle2" Class="mb-1">@title (@rows.Count)</MudText>
-            @if (rows.Count == 0)
-            {
-                <MudText Typo="Typo.body2" Class="mud-text-secondary">@emptyText</MudText>
-            }
-            else
-            {
-                <MudSimpleTable Dense="true" Hover="true" Striped="true">
-                    <thead>
-                        <tr><th>Codename</th><th>Fassung</th><th>Zeitpunkt</th></tr>
-                    </thead>
-                    <tbody>
-                        @foreach (var row in rows)
-                        {
-                            <tr>
-                                <td>@row.Codename</td>
-                                <td>@(row.AcknowledgedVersion is { } version ? $"Fassung {version}" : "—")</td>
-                                <td>@(row.AcknowledgedAt is { } at ? at.ToLocalTime().ToString("dd.MM.yyyy HH:mm") : "—")</td>
-                            </tr>
-                        }
-                    </tbody>
-                </MudSimpleTable>
-            }
-        </div>
-    };
 }

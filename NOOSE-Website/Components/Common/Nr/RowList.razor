@@ -1,0 +1,39 @@
+@typeparam TRow where TRow : class
+
+<div class="gruppe hoch" data-i="@Index" data-szene="@Scene?.ToAttribute()" role="group" aria-label="@Label">
+    <label>@Label</label>
+    @foreach (var row in Items)
+    {
+        <div class="reihe" @key="row">
+            @Fields(row)
+            <button type="button" class="leise" aria-label="@($"{Noun} entfernen")" @onclick="() => Items.Remove(row)">Entfernen</button>
+            @if (ErrorOf?.Invoke(row) is { } error)
+            {
+                <p class="muted" role="alert">@error</p>
+            }
+        </div>
+    }
+    <button type="button" class="leise" @onclick="() => Items.Add(Create())">@($"{Noun} hinzufügen")</button>
+</div>
+
+@code {
+    /// <summary>Position on the page, unique there.</summary>
+    [Parameter, EditorRequired] public int Index { get; set; }
+
+    /// <summary>Picture while the list is pointed at.</summary>
+    [Parameter] public Scene? Scene { get; set; }
+
+    [Parameter, EditorRequired] public string Label { get; set; } = string.Empty;
+
+    /// <summary>One row in words, for the buttons.</summary>
+    [Parameter, EditorRequired] public string Noun { get; set; } = string.Empty;
+
+    /// <summary>The list that is edited in place.</summary>
+    [Parameter, EditorRequired] public List<TRow> Items { get; set; } = [];
+
+    [Parameter, EditorRequired] public Func<TRow> Create { get; set; } = default!;
+
+    [Parameter, EditorRequired] public RenderFragment<TRow> Fields { get; set; } = default!;
+
+    [Parameter] public Func<TRow, string?>? ErrorOf { get; set; }
+}

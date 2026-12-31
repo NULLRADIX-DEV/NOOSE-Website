@@ -58,7 +58,7 @@ public class AdministrationOverviewTests
         ]);
         Assert.Equal(2, card.Open);
         Assert.Equal(1, card.Urgent);
-        Assert.Equal("2 überfällig · 1 negativ", card.Note);
+        Assert.Equal("2 überfällig, 1 negativ", card.Note);
     }
 
     [Fact]

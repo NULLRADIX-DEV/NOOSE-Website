@@ -1,10 +1,11 @@
 @page "/meine-schicht"
 @attribute [Authorize(Policy = Policies.InternalAgent)]
-@using NOOSE_Website.Data.Entities.Notifications
 @using NOOSE_Website.Models.Notifications
 @using NOOSE_Website.Models.Shift
 @using NOOSE_Website.Models.Timeline
+@implements IDisposable
 @inject IJobService Jobs
+@inject ICalendarService Calendar
 @inject IAgentTestService AgentTests
 @inject IFollowupService Followups
 @inject INotificationService Notifications
@@ -15,380 +16,80 @@
 @inject IGlobalChronikService Chronik
 @inject IWatchlistService Watchlist
 @inject INavPreferencesService NavPrefs
+@inject IMentionService Mentions
+@inject NotificationBroadcaster Broadcaster
 @inject NavigationManager Nav
 @inject ISnackbar Snackbar
 
 <PageTitle>Meine Schicht · FIB</PageTitle>
 
-<PageHeader Icon="@Icons.Material.Filled.WorkHistory" Title="Meine Schicht"
-            Subtitle="Was heute an dir hängt – und was seit deinem letzten Besuch passiert ist.">
-    <Actions>
-        @if (_offerStart)
-        {
-            <MudButton Variant="Variant.Outlined" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Home"
-                       OnClick="MakeStartAsync">Als Startseite</MudButton>
-        }
-    </Actions>
-</PageHeader>
-
-@if (_load)
-{
-    <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
-}
-else
-{
-    <MudGrid Class="mb-4">
-        <MudItem xs="6" sm="4" md="2">
-            <StatTile Icon="@Icons.Material.Filled.AssignmentTurnedIn" Label="Aufgaben" Value="@_jobs.Count.ToString()"
-                      Href="/aufgaben?meine=1" Hint="Offene Aufgaben, die dir zugeteilt sind" />
-        </MudItem>
-        <MudItem xs="6" sm="4" md="2">
-            <StatTile Icon="@Icons.Material.Filled.EventRepeat" Colour="Color.Info" Label="Wiedervorlagen"
-                      Value="@_due.Count.ToString()" Href="@FollowupPlanRules.Route"
-                      Hint="Deine Wiedervorlagen, die heute oder früher fällig sind" />
-        </MudItem>
-        <MudItem xs="6" sm="4" md="2">
-            <StatTile Icon="@Icons.Material.Filled.AlternateEmail" Label="Erwähnungen" Value="@_mentions.Total.ToString()"
-                      Href="@InboxHref(NotificationType.Mention)" Hint="Erwähnungen, die du noch nicht gelesen hast" />
-        </MudItem>
-        <MudItem xs="6" sm="4" md="2">
-            <StatTile Icon="@Icons.Material.Filled.Campaign" Colour="Color.Warning" Label="Zu quittieren"
-                      Value="@_ackRows.Count.ToString()" Href="@AcknowledgmentsHref"
-                      Hint="Brett-Einträge und Absätze der Dienstverordnung, die du noch bestätigen musst" />
-        </MudItem>
-        <MudItem xs="6" sm="4" md="2">
-            <StatTile Icon="@Icons.Material.Filled.Forum" Label="Taskforce-Chat" Value="@_taskforces.Sum(t => t.Count).ToString()"
-                      Href="/taskforces" Hint="Ungelesene Nachrichten anderer in deinen Taskforces" />
-        </MudItem>
-        <MudItem xs="6" sm="4" md="2">
-            <StatTile Icon="@Icons.Material.Filled.Star" Colour="Color.Warning" Label="Beobachtet" Value="@_watchRows.Count.ToString()"
-                      Href="/watchlist" Hint="@WatchedHint" />
-        </MudItem>
-    </MudGrid>
-
-    @if (NothingOpen)
-    {
-        <section class="noose-karte noose-karte-erfolg mb-4">
-            <EmptyState Icon="@Icons.Material.Filled.TaskAlt" Title="Gerade hängt nichts an dir."
-                        Text="Keine offene Aufgabe, keine fällige Wiedervorlage, nichts Ungelesenes und nichts zu quittieren." />
-        </section>
-    }
-
-    <div class="schicht-spalten">
-        <div class="noose-karte-stapel">
-            @* hidden when empty *@
-            @if (_tests.Count > 0)
-            {
-                <section class="noose-karte @Stripe(_tests.Count, _tests.Any(t => t.IsOverdue(_now)))">
-                    @Head(Icons.Material.Filled.Quiz, "Offene Tests", "/tests", "Alle Tests", _tests.Count, _tests.Any(t => t.IsOverdue(_now)))
-                    <div class="noose-zeilen">
-                        @foreach (var t in _tests.Take(ShiftRules.ListCap))
-                        {
-                            var late = t.IsOverdue(_now);
-                            <a class="noose-zeile" href="@($"/tests/{t.AssignmentId}")">
-                                <MudIcon Icon="@Icons.Material.Filled.Quiz" Size="Size.Small" Color="@(late ? Color.Error : Color.Primary)" />
-                                <span class="noose-zeile-text">
-                                    <b>@t.TestTitle</b>
-                                    <span class="noose-zeile-notiz">
-                                        @(t.StartedAt is null ? "noch nicht begonnen" : "begonnen")@(t.DueAt is { } due ? (late ? $" · überfällig seit {due.ToLocalTime():dd.MM.yyyy}" : $" · fällig {due.ToLocalTime():dd.MM.yyyy}") : "")
-                                    </span>
-                                </span>
-                            </a>
-                        }
-                        @More(_tests.Count)
-                    </div>
-                </section>
-            }
-
-            <section class="noose-karte @Stripe(_jobs.Count, _jobs.Any(Overdue))">
-                @Head(Icons.Material.Filled.AssignmentTurnedIn, "Meine Aufgaben", "/aufgaben?meine=1", "Zum Board", _jobs.Count, _jobs.Any(Overdue))
-                @if (_jobs.Count == 0)
-                {
-                    @Clear("Dir ist keine offene Aufgabe zugeteilt.")
-                }
-                else
-                {
-                    <div class="noose-zeilen">
-                        @foreach (var job in _jobs.Take(ShiftRules.ListCap))
-                        {
-                            <a class="noose-zeile" href="@($"/aufgaben/{job.Id}")">
-                                <MudIcon Icon="@JobIcon(job)" Size="Size.Small" Color="@JobColour(job)" />
-                                <span class="noose-zeile-text">
-                                    <b>@job.Title</b>
-                                    <span class="noose-zeile-notiz">
-                                        @job.CaseNumber · @JobStatusDisplay.Name(job.Status) · Priorität @JobPriorityDisplay.Name(job.Priority)@DueText(job)
-                                    </span>
-                                </span>
-                            </a>
-                        }
-                        @More(_jobs.Count)
-                    </div>
-                }
-            </section>
-
-            <section class="noose-karte @Stripe(_due.Count + _upcoming.Count, _due.Count > 0)">
-                @Head(Icons.Material.Filled.EventRepeat, "Wiedervorlagen", FollowupPlanRules.Route, "Planen", _due.Count + _upcoming.Count, _due.Count > 0)
-                @if (_due.Count == 0 && _upcoming.Count == 0)
-                {
-                    @Clear($"Keine Wiedervorlage ist fällig oder steht in den nächsten {(int)ShiftRules.UpcomingFollowups.TotalDays} Tagen an.")
-                }
-                else
-                {
-                    <div class="noose-zeilen">
-                        @foreach (var w in _due.Concat(_upcoming).Take(ShiftRules.ListCap))
-                        {
-                            var due = w.DueAt <= _now;
-                            <a class="noose-zeile" href="@(w.Href ?? FollowupPlanRules.Route)">
-                                <MudIcon Icon="@(due ? Icons.Material.Filled.EventBusy : Icons.Material.Filled.Event)" Size="Size.Small"
-                                         Color="@(due ? Color.Error : Color.Info)" />
-                                <span class="noose-zeile-text">
-                                    <b>@w.Display</b>
-                                    <span class="mud-text-secondary"> · @(due ? "fällig" : "am") @w.DueAt.ToLocalTime().ToString("dd.MM.yyyy")</span>
-                                    @if (!string.IsNullOrWhiteSpace(w.Note))
-                                    {
-                                        <span class="noose-zeile-notiz">@w.Note</span>
-                                    }
-                                </span>
-                            </a>
-                        }
-                        @More(_due.Count + _upcoming.Count)
-                    </div>
-                }
-            </section>
-
-            <section class="noose-karte @Stripe(_ackRows.Count, _ackRows.Any(a => a.DueAt is { } d && AcknowledgmentRules.IsOverdue(d, _now)))">
-                @Head(Icons.Material.Filled.Campaign, "Zu quittieren", AcknowledgmentsHref,
-                    AcknowledgmentsHref == "/brett" ? "Zum Brett" : "Zur Dienstverordnung", _ackRows.Count,
-                    _ackRows.Any(a => a.DueAt is { } d && AcknowledgmentRules.IsOverdue(d, _now)))
-                @if (_ackRows.Count == 0)
-                {
-                    @Clear("Nichts wartet auf deine Bestätigung.")
-                }
-                else
-                {
-                    <div class="noose-zeilen">
-                        @foreach (var a in _ackRows.Take(ShiftRules.ListCap))
-                        {
-                            <a class="noose-zeile" href="@a.Href">
-                                <MudIcon Icon="@AckIcon(a)" Size="Size.Small" Color="@(a.Important && !a.IsRegulation ? Color.Error : Color.Warning)" />
-                                <span class="noose-zeile-text">
-                                    <b>@a.Title</b>
-                                    <span class="noose-zeile-notiz">
-                                        seit @a.Since.ToLocalTime().ToString("dd.MM.yyyy")
-                                        @if (a.DueAt is { } due)
-                                        {
-                                            @if (AcknowledgmentRules.IsOverdue(due, _now))
-                                            {
-                                                <span class="mud-warning-text"> · Frist abgelaufen</span>
-                                            }
-                                            else
-                                            {
-                                                <span> · bis @due.ToLocalTime().ToString("dd.MM.yyyy HH:mm")</span>
-                                            }
-                                        }
-                                    </span>
-                                </span>
-                            </a>
-                        }
-                        @More(_ackRows.Count)
-                    </div>
-                }
-            </section>
-        </div>
-
-        <div class="noose-karte-stapel">
-            <section class="noose-karte @Stripe(_mentions.Total, false)">
-                @Head(Icons.Material.Filled.AlternateEmail, "Ungelesene Erwähnungen", InboxHref(NotificationType.Mention), "Im Posteingang", _mentions.Total, false)
-                @Notices(_mentions, "Niemand hat dich erwähnt, was du noch nicht gelesen hast.")
-            </section>
-
-            <section class="noose-karte @Stripe(_watched.Total, false)">
-                @Head(Icons.Material.Filled.Star, "Beobachtete Akten", "/watchlist", "Alle beobachteten", _watched.Total, false)
-                @if (_watchRows.Count == 0)
-                {
-                    @Clear("Du folgst keiner Akte. Mit dem Stern auf einer Akte bekommst du hier ihre Änderungen.")
-                }
-                else
-                {
-                    <p class="noose-zeile-notiz mb-2">
-                        @(_watched.Total == 0 ? "Keine ungelesene Änderung" : _watched.Total == 1 ? "1 mit ungelesener Änderung" : $"{_watched.Total} mit ungelesener Änderung")
-                    </p>
-                    <div class="noose-zeilen">
-                        @foreach (var w in _watchRows.Take(ShiftRules.ListCap))
-                        {
-                            <button type="button" class="noose-zeile" @onclick="@(() => OpenWatchAsync(w))">
-                                <MudIcon Icon="@w.Icon" Size="Size.Small" Color="@(w.Notice is null ? Color.Default : Color.Warning)" />
-                                <span class="noose-zeile-text">
-                                    @if (w.Notice is not null)
-                                    {
-                                        <b>@w.Display</b>
-                                    }
-                                    else
-                                    {
-                                        @w.Display
-                                    }
-                                    <span class="noose-zeile-notiz">@w.Caption</span>
-                                </span>
-                            </button>
-                        }
-                        @More(_watchRows.Count)
-                    </div>
-                }
-            </section>
-
-            <section class="noose-karte @Stripe(_taskforces.Count, false)">
-                @Head(Icons.Material.Filled.Forum, "Meine Taskforces", "/taskforces", "Alle Taskforces", _taskforces.Sum(t => t.Count), false)
-                @if (_taskforces.Count == 0)
-                {
-                    @Clear("Keine ungelesenen Nachrichten anderer.")
-                }
-                else
-                {
-                    <div class="noose-zeilen">
-                        @foreach (var t in _taskforces.Take(ShiftRules.ListCap))
-                        {
-                            <a class="noose-zeile" href="@($"/taskforces/{t.TaskforceId}?tab=chat")">
-                                <MudIcon Icon="@Icons.Material.Filled.Groups2" Size="Size.Small" Color="Color.Primary" />
-                                <span class="noose-zeile-text">
-                                    <b>@t.Name</b>
-                                    <span class="noose-zeile-notiz">
-                                        zuletzt @t.LastAtUtc.ToLocalTime().ToString("dd.MM. HH:mm")@(string.IsNullOrWhiteSpace(t.LastAuthor) ? null : $" · {t.LastAuthor}")
-                                    </span>
-                                </span>
-                                <span class="noose-pille" title="Ungelesene Nachrichten">@Messages(t.Count)</span>
-                            </a>
-                        }
-                        @More(_taskforces.Count)
-                    </div>
-                }
-            </section>
-
-            @* record keepers only *@
-            @if (_kept.Count > 0)
-            {
-                var due = _kept.Where(k => k.Level != RecencyLevel.Fresh).ToList();
-                <section class="noose-karte @Stripe(due.Count, false)">
-                    @Head(Icons.Material.Filled.FolderShared, "Meine Akten", ShiftRules.KeptRecordsHref, "Meine Personenakten", due.Count, false)
-                    @if (due.Count == 0)
-                    {
-                        @Clear(_kept.Count == 1 ? "Deine Akte ist aktuell." : $"Alle {_kept.Count} Akten, die du führst, sind aktuell.")
-                    }
-                    else
-                    {
-                        <MudText Typo="Typo.caption" Class="mud-text-secondary d-block px-2 mb-1">
-                            @due.Count von @_kept.Count brauchen eine Aktualisierung
-                        </MudText>
-                        <div class="noose-zeilen">
-                            @foreach (var k in due.Take(ShiftRules.ListCap))
-                            {
-                                <a class="noose-zeile" href="@k.Href">
-                                    <MudIcon Icon="@RecordTypeDisplay.Icon(k.RecordType)" Size="Size.Small" Color="@RecencyLevelDisplay.Colour(k.Level)" />
-                                    <span class="noose-zeile-text">
-                                        <b>@k.Name</b>
-                                        <span class="mud-text-secondary"> · @RecencyLevelDisplay.Name(k.Level)</span>
-                                        <span class="noose-zeile-notiz">
-                                            @k.CaseNumber · @k.Role · zuletzt @k.ReferenceUtc.ToLocalTime().ToString("dd.MM.yyyy")
-                                        </span>
-                                    </span>
-                                </a>
-                            }
-                            @More(due.Count)
-                        </div>
-                    }
-                </section>
-            }
-        </div>
-    </div>
-
-    <section class="noose-karte mt-4">
-        @Head(Icons.Material.Filled.History, "Im Haus " + SinceText, "/nachweis?tab=chronik", "Zur Chronik", 0, false)
-        @if (_sinceLoading)
-        {
-            <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
-        }
-        else if (_sinceFailed)
-        {
-            @Clear("Die Chronik ließ sich gerade nicht laden.")
-        }
-        else if (_density is null || _density.Total == 0)
-        {
-            @Clear("Niemand sonst hat an Akten, die du sehen darfst, etwas geändert.")
-        }
-        else
-        {
-            <dl class="noose-kennzahlen mb-2">
-                <div><dt>@(_density.Total == 1 ? "Änderung" : "Änderungen")</dt><dd>@_density.Total.ToString("N0")</dd></div>
-                <div><dt>@(_density.DistinctRecords == 1 ? "Akte" : "Akten")</dt><dd>@_density.DistinctRecords.ToString("N0")</dd></div>
-            </dl>
-            <MudText Typo="Typo.caption" Class="mud-text-secondary d-block mb-2">Deine eigenen nicht mitgezählt. Die neuesten:</MudText>
-            <MudTimeline TimelinePosition="TimelinePosition.Start">
-                @foreach (var x in _events)
-                {
-                    <MudTimelineItem Color="@TimelineCategoryDisplay.Colour(x.Category)" Size="Size.Small">
-                        <MudText Typo="Typo.body2">
-                            <b>@RecordTypeDisplay.Name(x.EntityType)</b>
-                            @if (x.RecordDeleted || string.IsNullOrEmpty(x.Href))
-                            {
-                                <span>»@x.Name«</span>
-                            }
-                            else
-                            {
-                                <MudLink Href="@x.Href">»@x.Name«</MudLink>
-                            }
-                            <span class="mud-text-secondary"> · @x.Title</span>
-                        </MudText>
-                        <MudText Typo="Typo.caption" Class="mud-text-secondary">
-                            @x.Timestamp.ToLocalTime().ToString("dd.MM.yyyy HH:mm") · @(x.ActorName ?? "System")
-                        </MudText>
-                    </MudTimelineItem>
-                }
-            </MudTimeline>
-        }
-    </section>
-}
+<ShiftView Greeting="@_greeting" Name="@_name" Sentence="@(_load ? null : ShiftWording.Sentence(_plan.Things, NewsCount))" Plan="_plan"
+           Topics="_topics" Loaded="@(!_load)" MayWrite="_user.MayWrite()" OfferStart="_offerStart" OnStart="MakeStartAsync"
+           OnNotice="OpenNoticeAsync" OnConfirm="ConfirmAsync" OnFinish="FinishAsync" />
 
 @code {
     [CascadingParameter] private Task<AuthenticationState> AuthStateTask { get; set; } = default!;
 
+    [CascadingParameter] private ShellPageState? Shell { get; set; }
+
     private const int EventCount = 8;
+    private const int WatchNoticePage = 100;
 
     private ClaimsPrincipal _user = new();
     private string? _agentId;
-    private DateTime _now;
+    private string _greeting = "\u00a0";
+    private string _name = "\u00a0";
     private ShiftWindow _window = ShiftRules.WindowFor(null, DateTime.UtcNow);
     private bool _load = true;
     private bool _offerStart;
+    private int _generation;
 
-    private List<JobRow> _jobs = [];
-    private List<AgentTestRow> _tests = [];
-    private List<FollowupDashboardItem> _due = [];
-    private List<FollowupDashboardItem> _upcoming = [];
+    private ShiftPlan _plan = ShiftPlan.Empty;
+    private IReadOnlyList<ShiftTopic> _topics = [];
+    private int _jobs;
+    private int _tests;
+    private int _due;
+    private int _acks;
+    private string _acksHref = "/brett";
     private NotificationInboxPage _mentions = NotificationInboxPage.Empty;
-    private NotificationInboxPage _watched = NotificationInboxPage.Empty;
-    private List<WatchRow> _watchRows = [];
-    private List<OpenAcknowledgment> _acks = [];
-    private List<OpenRegulationParagraph> _regulation = [];
-    private IReadOnlyList<ShiftAcknowledgment> _ackRows = [];
-    private List<TaskforceActivity> _taskforces = [];
+    private int _changes;
+    private List<WatchedRecord> _watched = [];
+    private List<TaskforceActivity> _chats = [];
     private List<KeptRecord> _kept = [];
+    private List<ShiftLine> _today = [];
 
-    private bool _sinceLoading = true;
     private bool _sinceFailed;
     private ChronikDensity? _density;
     private IReadOnlyList<ChronikEvent> _events = [];
+
+    private IDisposable? _column;
+    private IDisposable? _side;
+    private LiveReload? _live;
+    private bool _subscribed;
+    private bool _disposed;
+
+    private int NewsCount => _mentions.Total + _chats.Count + _changes;
+
+    protected override void OnInitialized()
+    {
+        _column = Shell?.UseColumn(ShellPageState.RecordView);
+        _side = Shell?.PublishSide(Lists);
+    }
 
     protected override async Task OnInitializedAsync()
     {
         _user = (await AuthStateTask).User;
         _agentId = _user.GetAgentId();
-        _now = DateTime.UtcNow;
-        _window = ShiftRules.WindowFor(null, _now);
+        var now = DateTime.UtcNow;
+        _greeting = DashboardWording.Greeting(MeetingTime.Local(now).Hour);
+        _name = _user.GetCodename() is { Length: > 0 } codename ? codename : "Unbenannter Agent";
+        _window = ShiftRules.WindowFor(null, now);
 
         if (!string.IsNullOrEmpty(_agentId))
         {
             try
             {
-                _window = await NavPrefs.StampShiftVisitAsync(_agentId, _now);
+                _window = await NavPrefs.StampShiftVisitAsync(_agentId, now);
                 _offerStart = (await NavPrefs.GetAsync(_agentId)).StartRoute != ShiftRules.Route;
             }
             catch
@@ -397,119 +98,175 @@ else
             }
         }
 
-        _jobs = await Jobs.GetMyOpenAsync(_user);
-        // the read-only supervision takes no tests, and the guard would refuse it
-        _tests = _user.MayWrite()
-            ? (await AgentTests.GetMineAsync(_user)).Where(t => t.CompletedAt is null).ToList()
-            : [];
-        var followups = await Followups.GetMineUntilAsync(_user, _now + ShiftRules.UpcomingFollowups);
-        _due = followups.Where(f => f.DueAt <= _now).ToList();
-        _upcoming = followups.Where(f => f.DueAt > _now).ToList();
-        _mentions = await UnreadAsync(NotificationType.Mention);
-        // one notice per record
-        _watched = await UnreadAsync(NotificationType.RecordModified, WatchNoticePage);
-        _watchRows = WatchRows(await Watchlist.GetFollowedResolvedAsync(_user), _watched);
-        _acks = await Announcements.GetOpenAcknowledgmentsAsync(_user);
-        _regulation = await Regulation.GetOpenForMeAsync(_user);
-        _ackRows = ShiftRules.MergeAcknowledgments(_acks, _regulation);
-        _taskforces = await TaskforceChat.GetUnreadAsync(_user);
-        _kept = await Keepers.GetMineAsync(_user);
-        _load = false;
+        await LoadOwnAsync();
         StateHasChanged();
 
         // the chronicle is the heavy part; the own lists come first
         try
         {
             // own changes are not news
-            var query = new ChronikQuery(_window.SinceUtc, _now.AddMinutes(1), MinEvents: EventCount, ExcludeAgentId: _agentId);
-            _density = await Chronik.GetDensityAsync(query, _user);
-            _events = _density.Total == 0 ? [] : (await Chronik.GetEventsAsync(query, _user)).Events.Take(EventCount).ToList();
+            var query = new ChronikQuery(_window.SinceUtc, now.AddMinutes(1), MinEvents: EventCount, ExcludeAgentId: _agentId);
+            var density = await Chronik.GetDensityAsync(query, _user);
+            _events = density.Total == 0 ? [] : (await Chronik.GetEventsAsync(query, _user)).Events.Take(EventCount).ToList();
+            _density = density;
         }
         catch
         {
             /* best effort */
             _sinceFailed = true;
         }
-        _sinceLoading = false;
+        _topics = Topics();
     }
 
-    private Task<NotificationInboxPage> UnreadAsync(NotificationType type, int pageSize = 0)
-        => Notifications.GetInboxAsync(_user,
-            new NotificationInboxQuery([type], null, null, OnlyUnread: true, Page: 1,
-                PageSize: pageSize > 0 ? pageSize : ShiftRules.ListCap));
-
-    private const int WatchNoticePage = 100;
-
-    /// <summary>A followed record or an unread change notice.</summary>
-    private sealed record WatchRow(string Display, string? Href, string Icon, string Caption, Notification? Notice);
-
-    /// <summary>Followed records, unread changes first and bold.</summary>
-    private static List<WatchRow> WatchRows(IReadOnlyList<FollowedRecord> followed, NotificationInboxPage changes)
+    protected override void OnAfterRender(bool firstRender)
     {
-        var byHref = changes.Items
-            .Where(n => !string.IsNullOrWhiteSpace(n.Href))
-            .GroupBy(n => n.Href!, StringComparer.OrdinalIgnoreCase)
-            .ToDictionary(g => g.Key, g => g.OrderByDescending(n => n.CreatedAt).First(), StringComparer.OrdinalIgnoreCase);
-
-        var rows = new List<WatchRow>();
-        var matched = new HashSet<string>();
-        foreach (var f in followed.Where(f => f.Accessible))
+        // prerender would leak
+        if (firstRender && RendererInfo.IsInteractive && !_subscribed && !_disposed)
         {
-            Notification? notice = null;
-            if (f.Href is not null && byHref.TryGetValue(f.Href, out var n))
-            {
-                notice = n;
-                matched.Add(n.Id);
-            }
-            var caption = notice is null
-                ? $"{RecordTypeDisplay.Name(f.Type)} · folgst du seit {f.CreatedAt.ToLocalTime():dd.MM.yyyy}"
-                : $"{RecordTypeDisplay.Name(f.Type)} · geändert am {notice.CreatedAt.ToLocalTime():dd.MM.yyyy HH:mm}";
-            rows.Add(new WatchRow(f.Display, f.Href, RecordTypeDisplay.Icon(f.Type), caption, notice));
+            _live = new LiveReload(TimeSpan.FromSeconds(1), () => InvokeAsync(ReloadAsync));
+            Broadcaster.Received += OnReceived;
+            _subscribed = true;
         }
-        foreach (var n in changes.Items.Where(n => !matched.Contains(n.Id)))
-        {
-            rows.Add(new WatchRow(n.Title, n.Href, NotificationTypeDisplay.Icon(n.Type),
-                $"geändert am {n.CreatedAt.ToLocalTime():dd.MM.yyyy HH:mm}", n));
-        }
-        return rows
-            .OrderByDescending(r => r.Notice is not null)
-            .ThenByDescending(r => r.Notice?.CreatedAt)
-            .ToList();
     }
 
-    private string WatchedHint => _watched.Total == 0
-        ? "Akten, denen du folgst"
-        : $"Akten, denen du folgst – {_watched.Total} mit einer Änderung, die du noch nicht gelesen hast";
-
-    private async Task OpenWatchAsync(WatchRow row)
+    private void OnReceived(string agentId)
     {
-        if (row.Notice is not null)
+        if (agentId == _agentId)
         {
-            await OpenNoticeAsync(row.Notice);
+            _live?.Request();
+        }
+    }
+
+    private async Task ReloadAsync()
+    {
+        if (_disposed)
+        {
             return;
         }
-        if (!string.IsNullOrWhiteSpace(row.Href))
-        {
-            Nav.NavigateTo(row.Href);
-        }
+        await LoadOwnAsync();
+        StateHasChanged();
     }
 
-    private bool NothingOpen => _jobs.Count == 0 && _due.Count == 0 && _mentions.Total == 0 && _watched.Total == 0
-        && _ackRows.Count == 0 && _taskforces.Count == 0 && _tests.Count == 0;
-
-    // the tile and the section head read one rule, so they never lead to different places
-    private string AcknowledgmentsHref => ShiftRules.AcknowledgmentsHref(_acks.Count, _regulation.Count);
-
-    private static string AckIcon(ShiftAcknowledgment a) => a.IsRegulation
-        ? Icons.Material.Filled.Gavel
-        : a.Important ? Icons.Material.Filled.PriorityHigh : Icons.Material.Filled.Campaign;
-
-    private string SinceText => _window.Kind switch
+    private async Task LoadOwnAsync()
     {
-        ShiftWindowKind.FirstVisit => "in den letzten 24 Stunden",
-        ShiftWindowKind.Capped => $"in den letzten {(int)ShiftRules.MaxLookBack.TotalDays} Tagen",
-        _ => $"seit deinem letzten Besuch am {_window.SinceUtc.ToLocalTime():dd.MM.} um {_window.SinceUtc.ToLocalTime():HH:mm} Uhr",
+        // newest answer wins
+        var generation = ++_generation;
+        var now = DateTime.UtcNow;
+        var jobs = await Jobs.GetMyOpenAsync(_user);
+        // guard refuses supervision
+        List<AgentTestRow> tests = _user.MayWrite()
+            ? (await AgentTests.GetMineAsync(_user)).Where(t => t.CompletedAt is null).ToList()
+            : [];
+        var followups = await Followups.GetMineUntilAsync(_user, now + ShiftRules.UpcomingFollowups);
+        var notes = await MentionWords.ReadAsync(Mentions, followups.Select(f => f.Note).ToList(), ViewerScope.From(_user));
+        var mentions = await UnreadAsync(NotificationType.Mention, ShiftRules.ListCap);
+        var changes = await UnreadAsync(NotificationType.RecordModified, WatchNoticePage);
+        var followed = await Watchlist.GetFollowedResolvedAsync(_user);
+        var board = await Announcements.GetOpenAcknowledgmentsAsync(_user);
+        var paragraphs = await Regulation.GetOpenForMeAsync(_user);
+        var chats = await TaskforceChat.GetUnreadAsync(_user);
+        var kept = await Keepers.GetMineAsync(_user);
+        // server local time
+        var clock = DateTime.Now;
+        var today = await Calendar.GetEntriesAsync(clock.Date.ToUniversalTime(), clock.Date.AddDays(1).ToUniversalTime(), _user, CalendarMode.My);
+        if (generation != _generation)
+        {
+            return;
+        }
+
+        var acks = ShiftRules.MergeAcknowledgments(board, paragraphs);
+        _plan = ShiftPlan.Of(jobs, tests, followups, notes, acks, now);
+        (_jobs, _tests, _due, _acks) = (jobs.Count, tests.Count, followups.Count(f => f.DueAt <= now), acks.Count);
+        _acksHref = ShiftRules.AcknowledgmentsHref(board.Count, paragraphs.Count);
+        _mentions = mentions;
+        _changes = changes.Total;
+        _watched = ShiftNews.Watched(followed, changes.Items);
+        _chats = chats;
+        _kept = kept;
+        _today = ShiftNews.Today(today, clock);
+        _topics = Topics();
+        _load = false;
+        Shell?.Refresh();
+    }
+
+    private Task<NotificationInboxPage> UnreadAsync(NotificationType type, int pageSize)
+        => Notifications.GetInboxAsync(_user, new NotificationInboxQuery([type], null, null, OnlyUnread: true, Page: 1, PageSize: pageSize));
+
+    private IReadOnlyList<ShiftTopic> Topics()
+    {
+        var due = _plan.Due;
+        var confirm = _plan.ToConfirm;
+        var news = ShiftNews.Lines(_mentions.Items, _chats, _watched);
+        var records = ShiftNews.Records(_kept, _watched);
+        var events = ShiftNews.Events(_events);
+        return
+        [
+            new(ShiftView.ToDo, "Dran", ShiftTopic.Of(_plan, due), due.Count, due.Count(t => t.Pressing), due.Count,
+                _plan.Next is null ? "Keine offene Aufgabe, kein Reminder und kein Test." : "Danach steht nichts mehr an.",
+                _plan.Path(), ("Meine Aufgaben", "/aufgaben?meine=1")),
+            new("heute", "Heute", _today, _today.Count, 0, _today.Count, "Heute steht nichts in deinem Kalender.",
+                _today.Count > 0 ? _today[0].Entry.Scene! : DutyScenes.Day(DateTime.Now, false), ("Zum Kalender", CalendarPlan.Address)),
+            new("neu", "Neu", news, NewsCount, 0, NewsCount,
+                "Keine Erwähnung, kein Chat und keine Änderung, die du noch nicht kennst.",
+                Scenes.Figure("glocke"), ("Im Posteingang", InboxHref(NotificationType.Mention))),
+            new(ShiftView.Confirm, "Bestätigen", ShiftTopic.Of(_plan, confirm), confirm.Count, confirm.Count(t => t.Pressing), confirm.Count,
+                _plan.Next is { Acknowledgment: true } ? "Danach wartet nichts mehr auf dich." : "Nichts wartet auf deine Bestätigung.",
+                _plan.Path(), (_acksHref == "/brett" ? "Zum Brett" : "Zur Dienstverordnung", _acksHref)),
+            new("akten", "Akten", records, ShiftNews.Aging(_kept).Count, 0, records.Count,
+                "Du folgst keiner Akte. Folge einer, und ihre Änderungen stehen hier.",
+                Scenes.Figure("auge"), _kept.Count > 0 ? ("Meine Personenakten", ShiftRules.KeptRecordsHref) : ("Alle beobachteten", "/watchlist"),
+                ShiftWording.Kept(_kept)),
+            new("haus", "Im Haus", _density is null && !_sinceFailed ? null : events, 0, 0, 0,
+                _sinceFailed ? "Die Chronik ließ sich gerade nicht laden." : "Niemand sonst hat an Akten, die du sehen darfst, etwas geändert.",
+                events.Count > 0 ? events[0].Entry.Scene! : Scenes.Figure("tuer"), ("Zur Chronik", "/nachweis?tab=chronik"),
+                _density is { Total: > 0 } density ? ShiftWording.Since(density, _window) : null),
+        ];
+    }
+
+    private RenderFragment Lists => __builder =>
+    {
+        <section class="seiten">
+            <h2>Deine Listen</h2>
+            <ul>
+                @foreach (var (label, href, count) in Links())
+                {
+                    <li>
+                        <a href="@href">
+                            <span>@label</span>
+                            @if (count is { } number)
+                            {
+                                <b class="@(number == 0 ? "null" : null)">@number</b>
+                            }
+                        </a>
+                    </li>
+                }
+            </ul>
+        </section>
     };
+
+    private List<(string Label, string Href, int? Count)> Links()
+    {
+        int? Known(int count) => _load ? null : count;
+        var links = new List<(string Label, string Href, int? Count)>
+        {
+            ("Meine Aufgaben", "/aufgaben?meine=1", Known(_jobs)),
+            ("Reminder", FollowupPlanRules.Route, Known(_due)),
+        };
+        if (_tests > 0)
+        {
+            links.Add(("Tests", "/tests", _tests));
+        }
+        links.Add(("Zu bestätigen", _acksHref, Known(_acks)));
+        links.Add(("Erwähnungen", InboxHref(NotificationType.Mention), Known(_mentions.Total)));
+        links.Add(("Taskforce-Chat", "/taskforces", Known(_chats.Sum(t => t.Count))));
+        links.Add(("Beobachtete Akten", "/watchlist", Known(_watched.Count)));
+        if (_kept.Count > 0)
+        {
+            links.Add(("Meine Personenakten", ShiftRules.KeptRecordsHref, _kept.Count));
+        }
+        links.Add(("Chronik", "/nachweis?tab=chronik", null));
+        return links;
+    }
 
     private static string InboxHref(NotificationType type)
         => $"/benachrichtigungen?{NotificationInboxUrl.TypesKey}={type}&{NotificationInboxUrl.UnreadKey}=1";
@@ -527,6 +284,28 @@ else
         if (!string.IsNullOrWhiteSpace(notice.Href))
         {
             Nav.NavigateTo(notice.Href);
+            return;
+        }
+        await LoadOwnAsync();
+    }
+
+    private Task ConfirmAsync(ShiftThing thing)
+        => RunAsync(() => Announcements.AcknowledgeAsync(thing.Id, _user), "Kenntnis genommen.");
+
+    private Task FinishAsync(ShiftThing thing)
+        => RunAsync(() => Jobs.StatusSetAsync(thing.Id, JobStatus.Done, _user), "Aufgabe erledigt.");
+
+    private async Task RunAsync(Func<Task> action, string done)
+    {
+        try
+        {
+            await action();
+            Snackbar.Add(done, Severity.Success);
+            await LoadOwnAsync();
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Error);
         }
     }
 
@@ -548,81 +327,15 @@ else
         }
     }
 
-    private bool Overdue(JobRow job) => job.DueDate is { } due && due.Date < _now.ToLocalTime().Date;
-
-    private string JobIcon(JobRow job) => Overdue(job)
-        ? Icons.Material.Filled.AssignmentLate
-        : job.Status == JobStatus.InProcessing ? Icons.Material.Filled.PendingActions : Icons.Material.Filled.Assignment;
-
-    private Color JobColour(JobRow job) => Overdue(job)
-        ? Color.Error
-        : job.Priority == JobPriority.High ? Color.Warning : Color.Default;
-
-    private string DueText(JobRow job) => job.DueDate is not { } due
-        ? string.Empty
-        : Overdue(job) ? $" · überfällig seit {due:dd.MM.yyyy}" : $" · fällig {due:dd.MM.yyyy}";
-
-    private static string Messages(int count) => count == 1 ? "1 Nachricht" : $"{count} Nachrichten";
-
-    private static string Stripe(int count, bool late)
-        => count == 0 ? string.Empty : late ? "noose-karte-fehler" : "noose-karte-akzent";
-
-    private RenderFragment Head(string icon, string title, string? href, string? linkText, int count, bool late) => __builder =>
+    public void Dispose()
     {
-        <SectionHeader Title="@title" Icon="@icon" Class="mb-2">
-            <TitleContent>
-                @if (count > 0)
-                {
-                    <span class="@(late ? "noose-pille noose-pille-fehler" : "noose-pille")">@count</span>
-                }
-            </TitleContent>
-            <Actions>
-                @if (href is not null && linkText is not null)
-                {
-                    <MudButton Href="@href" Variant="Variant.Text" Color="Color.Primary" Size="Size.Small"
-                               EndIcon="@Icons.Material.Filled.ArrowForward">@linkText</MudButton>
-                }
-            </Actions>
-        </SectionHeader>
-    };
-
-    private static RenderFragment Clear(string text) => __builder =>
-    {
-        <div class="noose-zeilen-leer">
-            <MudIcon Icon="@Icons.Material.Filled.CheckCircleOutline" Size="Size.Small" Color="Color.Success" />
-            <span>@text</span>
-        </div>
-    };
-
-    private RenderFragment More(int total) => __builder =>
-    {
-        @if (total > ShiftRules.ListCap)
+        _disposed = true;
+        if (_subscribed)
         {
-            <span class="noose-zeilen-mehr">… und @(total - ShiftRules.ListCap) weitere.</span>
+            Broadcaster.Received -= OnReceived;
         }
-    };
-
-    private RenderFragment Notices(NotificationInboxPage page, string empty) => __builder =>
-    {
-        @if (page.Total == 0)
-        {
-            @Clear(empty)
-        }
-        else
-        {
-            <div class="noose-zeilen">
-                @foreach (var n in page.Items.Take(ShiftRules.ListCap))
-                {
-                    <button type="button" class="noose-zeile" @onclick="@(() => OpenNoticeAsync(n))">
-                        <MudIcon Icon="@NotificationTypeDisplay.Icon(n.Type)" Size="Size.Small" Color="Color.Primary" />
-                        <span class="noose-zeile-text">
-                            @n.Title
-                            <span class="noose-zeile-notiz">@n.CreatedAt.ToLocalTime().ToString("dd.MM.yyyy HH:mm")</span>
-                        </span>
-                    </button>
-                }
-                @More(page.Total)
-            </div>
-        }
-    };
+        _live?.Dispose();
+        _side?.Dispose();
+        _column?.Dispose();
+    }
 }

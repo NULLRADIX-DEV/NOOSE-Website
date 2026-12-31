@@ -28,18 +28,6 @@ public interface INavPreferencesService
     /// <summary>Set the custom landing route; null/empty clears it.</summary>
     Task SetStartRouteAsync(string agentId, string? route, CancellationToken cancellationToken = default);
 
-    /// <summary>Remember the drawer open state.</summary>
-    Task SetDrawerOpenAsync(string agentId, bool open, CancellationToken cancellationToken = default);
-
-    /// <summary>Switch the drawer between the labelled list (null) and the classic icon rail.</summary>
-    Task SetNavStyleAsync(string agentId, string? style, CancellationToken cancellationToken = default);
-
-    /// <summary>Remember that a drawer group stays open beyond the page it belongs to.</summary>
-    Task SetGroupOpenAsync(string agentId, string area, bool open, CancellationToken cancellationToken = default);
-
-    /// <summary>Remember the drawer area the user last looked at.</summary>
-    Task SetLastAreaAsync(string agentId, string? area, CancellationToken cancellationToken = default);
-
     /// <summary>Record a visited page/record (dedupes + caps).</summary>
     Task PushRecentAsync(string agentId, RecentItem item, CancellationToken cancellationToken = default);
 
@@ -48,6 +36,9 @@ public interface INavPreferencesService
 
     /// <summary>Stamp the changelog as seen up to this instant; the hint card appears only for what came after.</summary>
     Task SetNeuerungenLastSeenAsync(string agentId, DateTime seenUtc, CancellationToken cancellationToken = default);
+
+    /// <summary>Remember that the intro film opened by itself; the first time stays.</summary>
+    Task SetIntroSeenAsync(string agentId, DateTime seenUtc, CancellationToken cancellationToken = default);
 
     /// <summary>Stamp one source's findings as seen up to this instant; only ever moves forward.</summary>
     Task SetFindingsSeenAsync(string agentId, FindingSource source, DateTime seenUtc, CancellationToken cancellationToken = default);
@@ -82,12 +73,11 @@ public interface INavPreferencesService
     /// <summary>Deletes one saved list view by its id.</summary>
     Task RemoveViewAsync(string agentId, string viewId, CancellationToken cancellationToken = default);
 
-    /// <summary>Remembers which columns one list shows on phones; an empty choice is refused.</summary>
-    /// <exception cref="ArgumentException">No list key, or no column left after dropping blanks and duplicates.</exception>
-    Task SetMobileColumnsAsync(string agentId, string listKey, IReadOnlyList<string> columns, CancellationToken cancellationToken = default);
-
     /// <summary>Remembers table or board on the personnel page and how the board groups its columns.</summary>
     Task SetPersonnelViewAsync(string agentId, bool asList, PersonnelBoardGrouping grouping, CancellationToken cancellationToken = default);
+
+    /// <summary>Remembers list or room of the evidence store.</summary>
+    Task SetEvidenceViewAsync(string agentId, bool asList, CancellationToken cancellationToken = default);
 
     /// <summary>Records a look at "Meine Schicht" and returns where its "since your last visit" block starts.</summary>
     Task<ShiftWindow> StampShiftVisitAsync(string agentId, DateTime nowUtc, CancellationToken cancellationToken = default);

@@ -38,19 +38,26 @@ public class BewerbungTestService(
         var tests = await db.BewerbungTests.AsNoTracking()
             .OrderBy(t => t.Sorting).ThenBy(t => t.Title)
             .ToListAsync(cancellationToken);
-        var questions = await db.BewerbungTestQuestions.AsNoTracking()
-            .GroupBy(q => q.TestId)
-            .Select(g => new { g.Key, Count = g.Count(), Points = g.Sum(q => q.Points) })
-            .ToDictionaryAsync(g => g.Key, cancellationToken);
-        var draws = await db.BewerbungTestDrawRules.AsNoTracking()
-            .GroupBy(r => r.TestId)
-            .Select(g => new { g.Key, Count = g.Sum(r => r.DrawCount) })
-            .ToDictionaryAsync(g => g.Key, g => g.Count, cancellationToken);
-        return tests.Select(t => new TestCatalogRow(t,
-                questions.GetValueOrDefault(t.Id)?.Count ?? 0,
-                questions.GetValueOrDefault(t.Id)?.Points ?? 0,
-                draws.TryGetValue(t.Id, out var drawn) ? drawn : null))
-            .ToList();
+        var questions = (await db.BewerbungTestQuestions.AsNoTracking()
+                .Select(q => new
+                {
+                    q.TestId, q.Id, q.Category, q.Type, q.CorrectYesNo, q.Points,
+                    Keyed = db.BewerbungTestOptions.Any(o => o.QuestionId == q.Id && o.IsCorrect),
+                })
+                .ToListAsync(cancellationToken))
+            .ToLookup(q => q.TestId, q => (Question: new DrawCandidate(q.Id, q.Category, TestQuestionChecks.Drawable(q.Type, q.Keyed, q.CorrectYesNo)), q.Points),
+                StringComparer.Ordinal);
+        var draws = (await db.BewerbungTestDrawRules.AsNoTracking()
+                .Select(r => new { r.TestId, r.Category, r.DrawCount })
+                .ToListAsync(cancellationToken))
+            .ToLookup(r => r.TestId, r => new DrawRuleSpec(r.Category, r.DrawCount), StringComparer.Ordinal);
+        return tests.Select(t =>
+        {
+            var pool = questions[t.Id].ToList();
+            var rules = draws[t.Id].ToList();
+            var worth = TestQuestionDraw.Worth(pool, rules);
+            return new TestCatalogRow(t, pool.Count, worth.Most, rules.Count == 0 ? null : worth.Count) { LeastPoints = worth.Least };
+        }).ToList();
     }
 
     public async Task<BewerbungTest> CreateTestAsync(string title, string? description, ClaimsPrincipal actor, CancellationToken cancellationToken = default)
@@ -505,6 +512,10 @@ public class BewerbungTestService(
     {
         Permission.RequireStaffing(actor);
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        if (await OwnApplication.IsAsync(db, bewerbungId, actor, cancellationToken))
+        {
+            return [];
+        }
         var rows = await db.BewerbungTestAssignments.AsNoTracking()
             .Where(a => a.BewerbungId == bewerbungId)
             .OrderBy(a => a.CreatedAt).ThenBy(a => a.Id)
@@ -517,7 +528,10 @@ public class BewerbungTestService(
     {
         Permission.RequireStaffing(actor);
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
-        var rows = await db.BewerbungTestAssignments.AsNoTracking().ToListAsync(cancellationToken);
+        var me = actor.GetAgentId();
+        var rows = await db.BewerbungTestAssignments.AsNoTracking()
+            .Where(a => a.Bewerbung == null || a.Bewerbung.ApplicantUserId != me)
+            .ToListAsync(cancellationToken);
         await AttachTestsAsync(db, rows, cancellationToken);
         return rows.GroupBy(a => a.BewerbungId)
             .ToDictionary(g => g.Key, g => g.OrderBy(a => a.CreatedAt).ThenBy(a => a.Id).ToList());
@@ -549,6 +563,7 @@ public class BewerbungTestService(
 
         var bewerbung = await db.Bewerbungen.FirstOrDefaultAsync(b => b.Id == bewerbungId, cancellationToken)
             ?? throw new InvalidOperationException("Bewerbung nicht gefunden.");
+        OwnApplication.Refuse(bewerbung.ApplicantUserId, actor);
         if (await db.BewerbungTestAssignments
                 .AnyAsync(a => a.BewerbungId == bewerbungId && a.TestId == testId, cancellationToken))
         {
@@ -578,7 +593,7 @@ public class BewerbungTestService(
         try
         {
             await notifications.NotifyAsync(bewerbung.ApplicantUserId, NotificationType.Recruiting,
-                "Dir wurde ein Test zugewiesen.", $"/portal/test/{assignment.Id}", cancellationToken);
+                "Ihnen wurde ein Test zugewiesen.", $"/portal/test/{assignment.Id}", cancellationToken);
             await applicantMessages.NotifyAsync(bewerbung.ApplicantUserId, ApplicantDmEvent.TestAssigned, cancellationToken);
         }
         catch { /* best effort */ }
@@ -594,6 +609,7 @@ public class BewerbungTestService(
         // an open attempt has draft answers in those rows: reading them would let HRB watch the applicant type,
         // and would let a grade be frozen mid-attempt
         return assignment is { CompletedAt: not null }
+            && !await OwnApplication.IsAsync(db, assignment.BewerbungId, actor, cancellationToken)
             ? await BuildEvaluationAsync(db, assignment, cancellationToken)
             : null;
     }
@@ -616,6 +632,7 @@ public class BewerbungTestService(
 
         var assignment = await db.BewerbungTestAssignments.FirstOrDefaultAsync(a => a.Id == assignmentId, cancellationToken)
             ?? throw new InvalidOperationException("Testzuweisung nicht gefunden.");
+        await OwnApplication.RefuseAsync(db, assignment.BewerbungId, actor, cancellationToken);
         if (assignment.GradedAt is not null)
         {
             throw new InvalidOperationException("Die Korrektur ist abgeschlossen. Bitte sie zuerst wieder öffnen.");
@@ -660,13 +677,14 @@ public class BewerbungTestService(
         if (evaluation.Report.OpenCount > 0)
         {
             throw new InvalidOperationException(
-                $"Noch {evaluation.Report.OpenCount} Frage(n) ohne Wertung. Bitte zuerst alle bewerten.");
+                $"Noch {evaluation.Report.OpenCount} {(evaluation.Report.OpenCount == 1 ? "Frage" : "Fragen")} ohne Wertung. Bitte zuerst alle bewerten.");
         }
 
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         var assignment = await db.BewerbungTestAssignments
             .FirstOrDefaultAsync(a => a.Id == evaluation.Assignment.Id, cancellationToken)
             ?? throw new InvalidOperationException("Testzuweisung nicht gefunden.");
+        await OwnApplication.RefuseAsync(db, assignment.BewerbungId, actor, cancellationToken);
         assignment.GradedAt = DateTime.UtcNow;
         assignment.GradedByName = actor.GetCodename();
         assignment.FinalPoints = evaluation.Report.TotalPoints;
@@ -698,6 +716,7 @@ public class BewerbungTestService(
         var assignment = await db.BewerbungTestAssignments
             .FirstOrDefaultAsync(a => a.Id == assignmentId, cancellationToken)
             ?? throw new InvalidOperationException("Testzuweisung nicht gefunden.");
+        await OwnApplication.RefuseAsync(db, assignment.BewerbungId, actor, cancellationToken);
         if (assignment.GradedAt is null)
         {
             return;
@@ -718,8 +737,9 @@ public class BewerbungTestService(
         Permission.RequireStaffing(actor);
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
 
+        var me = actor.GetAgentId();
         var rows = await db.BewerbungTestAssignments.AsNoTracking()
-            .Where(a => a.CompletedAt != null && a.GradedAt == null && a.Bewerbung != null)
+            .Where(a => a.CompletedAt != null && a.GradedAt == null && a.Bewerbung != null && a.Bewerbung.ApplicantUserId != me)
             .Select(a => new
             {
                 a.Id,
@@ -742,8 +762,9 @@ public class BewerbungTestService(
     {
         Permission.RequireStaffing(actor);
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        var me = actor.GetAgentId();
         return await db.BewerbungTestAssignments.AsNoTracking()
-            .FirstOrDefaultAsync(a => a.Id == assignmentId, cancellationToken);
+            .FirstOrDefaultAsync(a => a.Id == assignmentId && (a.Bewerbung == null || a.Bewerbung.ApplicantUserId != me), cancellationToken);
     }
 
     /// <summary>Evaluation plus its assignment, for the two grading transitions; the guard is the caller's.</summary>
@@ -931,7 +952,7 @@ public class BewerbungTestService(
         // answers typed for an older attempt must not land in the fresh one
         if (assignment.AttemptCount != attemptNumber)
         {
-            throw new InvalidOperationException("Dieser Test wurde neu freigegeben. Bitte lade die Seite neu.");
+            throw new InvalidOperationException("Dieser Test wurde neu freigegeben. Bitte laden Sie die Seite neu.");
         }
 
         // past the deadline the answers still count - the decision was auto-submit, not discard - and the
@@ -985,6 +1006,7 @@ public class BewerbungTestService(
         var bewerbung = await db.Bewerbungen.AsNoTracking()
             .FirstOrDefaultAsync(b => b.Id == bewerbungId, cancellationToken)
             ?? throw new InvalidOperationException("Bewerbung nicht gefunden.");
+        OwnApplication.Refuse(bewerbung.ApplicantUserId, actor);
         if (BewerbungStatusDisplay.IsTerminal(bewerbung.Status))
         {
             throw new InvalidOperationException("Über diese Bewerbung ist bereits entschieden.");
@@ -1043,7 +1065,7 @@ public class BewerbungTestService(
         try
         {
             await notifications.NotifyAsync(bewerbung.ApplicantUserId, NotificationType.Recruiting,
-                "Deine Bearbeitungszeit wurde verlängert.", $"/portal/test/{assignment.Id}", cancellationToken);
+                "Ihre Bearbeitungszeit wurde verlängert.", $"/portal/test/{assignment.Id}", cancellationToken);
         }
         catch { /* best effort */ }
     }
@@ -1060,6 +1082,7 @@ public class BewerbungTestService(
         var bewerbungId = assignment.BewerbungId;
         var bewerbung = await db.Bewerbungen.FirstOrDefaultAsync(b => b.Id == bewerbungId, cancellationToken)
             ?? throw new InvalidOperationException("Bewerbung nicht gefunden.");
+        OwnApplication.Refuse(bewerbung.ApplicantUserId, actor);
         if (BewerbungStatusDisplay.IsTerminal(bewerbung.Status))
         {
             throw new InvalidOperationException("Über diese Bewerbung ist bereits entschieden.");
@@ -1116,7 +1139,7 @@ public class BewerbungTestService(
         try
         {
             await notifications.NotifyAsync(bewerbung.ApplicantUserId, NotificationType.Recruiting,
-                "Dein Test wurde neu freigegeben.", $"/portal/test/{assignment.Id}", cancellationToken);
+                "Ihr Test wurde neu freigegeben.", $"/portal/test/{assignment.Id}", cancellationToken);
             await applicantMessages.NotifyAsync(bewerbung.ApplicantUserId, ApplicantDmEvent.TestAssigned, cancellationToken);
         }
         catch { /* best effort */ }
@@ -1155,7 +1178,7 @@ public class BewerbungTestService(
             ?? throw new InvalidOperationException("Bewerbung nicht gefunden.");
         if (bewerbung.ApplicantUserId != userId)
         {
-            throw new UnauthorizedAccessException("Das ist nicht dein Test.");
+            throw new UnauthorizedAccessException("Das ist nicht Ihr Test.");
         }
         if (BewerbungStatusDisplay.IsTerminal(bewerbung.Status))
         {
@@ -1216,7 +1239,7 @@ public class BewerbungTestService(
                     $"Testzeit abgelaufen ({bewerbung.CaseNumber})", $"/bewerbungen/{bewerbung.Id}", cancellationToken);
             }
             await notifications.NotifyAsync(bewerbung.ApplicantUserId, NotificationType.Recruiting,
-                "Deine Bearbeitungszeit ist abgelaufen.", "/portal/status", cancellationToken);
+                "Ihre Bearbeitungszeit ist abgelaufen.", "/portal/status", cancellationToken);
             await applicantMessages.NotifyAsync(bewerbung.ApplicantUserId, ApplicantDmEvent.TestExpired, cancellationToken);
         }
         catch { /* best effort */ }

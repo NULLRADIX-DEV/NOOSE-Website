@@ -1,115 +1,38 @@
+@inherits SettingsSection
 @inject IRecencyService RecencyService
-@inject ISnackbar Snackbar
 
-
-<MudText Typo="Typo.body2" Class="mud-text-secondary mb-4">
-    Die Ampel zeigt je Akte, wie lange die letzte Änderung zurückliegt. Lege je Aktentyp fest, ab wie vielen
-    Tagen ohne Änderung eine Akte „gelb" (wird älter) bzw. „rot" (veraltet) wird.
-</MudText>
-
-<MudAlert Severity="Severity.Info" Variant="Variant.Outlined" Dense="true" Class="mb-4">
-    Bei Fraktionen zählen nur <b>Mitglieder</b>, <b>Bestände</b>, <b>Aktivitäten</b> und <b>Doks</b> als
-    Aktualisierung – jeder Abschnitt mit eigenem Stand. Die Ampel richtet sich nach dem ältesten davon;
-    Änderungen an den Stammdaten setzen sie nicht zurück.
-</MudAlert>
-
-<MudPaper Class="pa-3 mb-4" Elevation="1">
-    <MudStack Row="true" Spacing="4" AlignItems="AlignItems.Center" Class="flex-wrap">
-        <MudStack Row="true" Spacing="1" AlignItems="AlignItems.Center">
-            <MudIcon Icon="@Icons.Material.Filled.Circle" Color="Color.Success" Size="Size.Small" /><MudText Typo="Typo.caption">Aktuell</MudText>
-        </MudStack>
-        <MudStack Row="true" Spacing="1" AlignItems="AlignItems.Center">
-            <MudIcon Icon="@Icons.Material.Filled.Circle" Color="Color.Warning" Size="Size.Small" /><MudText Typo="Typo.caption">Wird älter (ab „Gelb")</MudText>
-        </MudStack>
-        <MudStack Row="true" Spacing="1" AlignItems="AlignItems.Center">
-            <MudIcon Icon="@Icons.Material.Filled.Circle" Color="Color.Error" Size="Size.Small" /><MudText Typo="Typo.caption">Veraltet (ab „Rot")</MudText>
-        </MudStack>
-    </MudStack>
-</MudPaper>
-
-@if (_load)
-{
-    <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
-}
-else
-{
-    <MudTable Items="_rows" Hover="true" Breakpoint="Breakpoint.Sm" SortLabel="Sortieren" Elevation="2" Dense="true">
-        <HeaderContent>
-            <MudTh><MudTableSortLabel T="Row" SortBy="@(x => x.Display)">Aktentyp</MudTableSortLabel></MudTh>
-            <MudTh Style="width:160px;"><MudTableSortLabel T="Row" SortBy="@(x => x.WarningDays)">Gelb ab (Tage)</MudTableSortLabel></MudTh>
-            <MudTh Style="width:160px;"><MudTableSortLabel T="Row" SortBy="@(x => x.StaleDays)">Rot ab (Tage)</MudTableSortLabel></MudTh>
-            <MudTh Style="width:160px;">Veralterung</MudTh>
-            <MudTh Style="text-align:right;">Aktion</MudTh>
-        </HeaderContent>
-        <RowTemplate>
-            <MudTd DataLabel="Aktentyp"><b>@context.Display</b></MudTd>
-            <MudTd DataLabel="Gelb ab (Tage)">
-                <MudNumericField @bind-Value="context.WarningDays" Min="0" Max="3650" Variant="Variant.Outlined" Margin="Margin.Dense" />
-            </MudTd>
-            <MudTd DataLabel="Rot ab (Tage)">
-                <MudNumericField @bind-Value="context.StaleDays" Min="0" Max="3650" Variant="Variant.Outlined" Margin="Margin.Dense" />
-            </MudTd>
-            <MudTd DataLabel="Veralterung">
-                <MudSwitch T="bool" @bind-Value="context.AgingDisabled" Color="Color.Info" Label="deaktiviert" />
-            </MudTd>
-            <MudTd DataLabel="Aktion" Style="text-align:right;">
-                <MudButton Variant="Variant.Filled" Color="Color.Primary" Size="Size.Small"
-                           StartIcon="@Icons.Material.Filled.Save" OnClick="@(() => SaveAsync(context))">
-                    Speichern
-                </MudButton>
-            </MudTd>
-        </RowTemplate>
-    </MudTable>
-    <MudText Typo="Typo.caption" Class="mud-text-secondary mt-2">
-        Hinweis: „Rot ab" wird automatisch auf mindestens „Gelb ab" gesetzt.
-    </MudText>
-}
+<SettingsFrame Of="this" Slug="aktualitaet" Heading="Wann ist eine Akte veraltet?" Help="About"
+               Scene="@SettingsScenes.Desk(_rows.Select(r => r.AgingDisabled ? 0 : SettingsScenes.Share(r.StaleDays, 0, 180)).ToList(), [])"
+               Lead="Gezählt werden die Tage seit der letzten Änderung.">
+    <SettingsRows TItem="Row" Items="_rows" Key="r => r.Type" OnPick="@(MayWrite ? EventCallback.Factory.Create<Row>(this, EditAsync) : default)" Drawn="false" Compact="true"
+                  Row="@(r => new EntryView(r.Display, r.AgingDisabled ? "Veraltet nie" : $"Älter ab {r.WarningDays}, veraltet ab {r.StaleDays} Tagen", Scene: Picture(r)))" />
+</SettingsFrame>
 
 @code {
-    [CascadingParameter] private Task<AuthenticationState> AuthStateTask { get; set; } = default!;
+    private static readonly IReadOnlyList<string> About =
+    [
+        "Eine Akte ist erst aktuell, wird dann älter und gilt am Ende als veraltet. Ab wann, legst du je Aktentyp fest.",
+        "Bei Fraktionen zählen nur Mitglieder, Bestände, Aktivitäten und Doks, jeder Abschnitt mit eigenem Stand. Es gilt der älteste davon. Änderungen an den Stammdaten setzen ihn nicht zurück.",
+    ];
 
-    private bool _load = true;
-    private List<Row> _rows = new();
-    private ClaimsPrincipal _user = default!;
+    private sealed record Row(string Type, string Display, int WarningDays, int StaleDays, bool AgingDisabled);
 
-    protected override async Task OnInitializedAsync()
+    private List<Row> _rows = [];
+
+    protected override async Task ReadAsync()
     {
-        _user = (await AuthStateTask).User;
-        await LoadAsync();
-    }
-
-    private async Task LoadAsync()
-    {
-        _load = true;
         var settings = await RecencyService.GetAllSettingsAsync();
         _rows = RecencyService.SupportedTypes.Select(t =>
         {
             var s = settings.TryGetValue(t.Type, out var v) ? v : new RecencySettings(t.DefaultWarningDays, t.DefaultStaleDays, false);
-            return new Row { Type = t.Type, Display = t.Display, WarningDays = s.WarningDays, StaleDays = s.StaleDays, AgingDisabled = s.AgingDisabled };
+            return new Row(t.Type, t.Display, s.WarningDays, s.StaleDays, s.AgingDisabled);
         }).ToList();
-        _load = false;
     }
 
-    private async Task SaveAsync(Row row)
-    {
-        try
-        {
-            await RecencyService.SaveAsync(row.Type, row.WarningDays, row.StaleDays, row.AgingDisabled, _user);
-            Snackbar.Add($"Schwellwerte für „{row.Display}“ gespeichert.", Severity.Success);
-            await LoadAsync();
-        }
-        catch (Exception ex)
-        {
-            Snackbar.Add(ex.Message, Severity.Error);
-        }
-    }
+    private Scene Picture(Row row)
+        => SettingsScenes.Desk(_rows.Select(r => r.AgingDisabled ? 0 : SettingsScenes.Share(r.StaleDays, 0, 180)).ToList(), [], _rows.IndexOf(row));
 
-    private sealed class Row
-    {
-        public string Type { get; set; } = string.Empty;
-        public string Display { get; set; } = string.Empty;
-        public int WarningDays { get; set; }
-        public int StaleDays { get; set; }
-        public bool AgingDisabled { get; set; }
-    }
+    private Task EditAsync(Row row)
+        => RecencySheet.ShowAsync(DialogService, row.Display, new RecencySettings(row.WarningDays, row.StaleDays, row.AgingDisabled),
+            s => RunAsync(() => RecencyService.SaveAsync(row.Type, s.WarningDays, s.StaleDays, s.AgingDisabled, User), $"Schwellen für „{row.Display}“ gespeichert."));
 }

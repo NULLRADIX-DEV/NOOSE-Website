@@ -1,139 +1,42 @@
-@* Catalog of decorations plus who signs and where certificates are issued. *@
+@inherits SettingsSection
 @inject IDecorationService Decorations
-@inject IDialogService DialogService
-@inject ISnackbar Snackbar
 @inject IJSRuntime JS
 
-<MudText Typo="Typo.body2" Class="mud-text-secondary mb-4">
-    Ehrenzeichen verleiht die Führung in der Personalakte eines Agenten, im Reiter <em>Auszeichnungen</em>. Hier legst du
-    fest, welche es gibt. Ein schon verliehenes Ehrenzeichen bleibt im Katalog; schalte es ab, wenn es nicht mehr
-    vergeben werden soll.
-</MudText>
-
-<SectionHeader Title="Katalog" Class="mb-3">
-    <Actions>
-        @if (_mayWrite)
+<SettingsFrame Of="this" Slug="ehrenzeichen" Heading="Womit wird geehrt?" Scene="@StaffScenes.Medals(_catalog.Count(d => d.IsActive))"
+               Lead="Verliehen wird in der Personalakte unter „Ehrenzeichen“. Was schon verliehen ist, bleibt im Katalog, lässt sich aber abschalten.">
+    <SettingsTopics Topics="Topics" Keep="true" Context="topic">
+        @if (topic == "urkunden")
         {
-            <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add" OnClick="NewAsync">
-                Neues Ehrenzeichen
-            </MudButton>
-        }
-    </Actions>
-</SectionHeader>
-
-@if (_load)
-{
-    <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
-}
-else if (_catalog.Count == 0)
-{
-    <EmptyState Icon="@Icons.Material.Filled.MilitaryTech" Title="Noch keine Ehrenzeichen"
-                Text="Lege das erste Ehrenzeichen an, dann kann die Führung es verleihen." />
-}
-else
-{
-    <MudTable Items="_catalog" Hover="true" Breakpoint="Breakpoint.None" Elevation="2" Dense="true">
-        <HeaderContent>
-            <MudTh Class="noose-mobil-aus">#</MudTh>
-            <MudTh>Ehrenzeichen</MudTh>
-            <MudTh Class="noose-mobil-aus">Beschreibung</MudTh>
-            <MudTh Class="noose-mobil-aus">Verliehen</MudTh>
-            <MudTh>Status</MudTh>
-            <MudTh Style="text-align:right;">Aktion</MudTh>
-        </HeaderContent>
-        <RowTemplate>
-            <MudTd DataLabel="#" Class="noose-mobil-aus">@context.Order</MudTd>
-            <MudTd DataLabel="Ehrenzeichen">
-                <MudStack Row="true" Spacing="2" AlignItems="AlignItems.Center">
-                    <DecorationPlaque Name="@context.Name" Symbol="@context.Symbol" Tier="@context.Tier" />
-                    <MudText Typo="Typo.body2"><b>@context.Name</b> · @DecorationTierDisplay.Name(context.Tier)</MudText>
-                </MudStack>
-            </MudTd>
-            <MudTd DataLabel="Beschreibung" Class="noose-mobil-aus">
-                <MudText Typo="Typo.body2" Class="mud-text-secondary">@context.Description</MudText>
-            </MudTd>
-            <MudTd DataLabel="Verliehen" Class="noose-mobil-aus">@context.AwardCount×</MudTd>
-            <MudTd DataLabel="Status">
-                @if (context.IsActive)
-                {
-                    <MudChip T="string" Size="Size.Small" Color="Color.Success" Variant="Variant.Filled">Verleihbar</MudChip>
-                }
-                else
-                {
-                    <MudChip T="string" Size="Size.Small" Color="Color.Default" Variant="Variant.Outlined">Abgeschaltet</MudChip>
-                }
-            </MudTd>
-            <MudTd DataLabel="Aktion" Style="text-align:right;">
-                @if (_mayWrite)
-                {
-                    <MudStack Row="true" Spacing="1" Justify="Justify.FlexEnd" AlignItems="AlignItems.Center">
-                        <MudIconButton Icon="@Icons.Material.Filled.Edit" Size="Size.Small" Color="Color.Primary"
-                                       OnClick="@(() => EditAsync(context))" aria-label="Ehrenzeichen bearbeiten" />
-                        @if (context.AwardCount == 0)
-                        {
-                            <MudIconButton Icon="@Icons.Material.Filled.Delete" Size="Size.Small" Color="Color.Error"
-                                           OnClick="@(() => DeleteAsync(context))" aria-label="Ehrenzeichen löschen" />
-                        }
-                    </MudStack>
-                }
-            </MudTd>
-        </RowTemplate>
-    </MudTable>
-}
-
-<MudText Typo="Typo.h6" Class="mt-8 mb-2">Urkunden</MudText>
-<MudText Typo="Typo.body2" Class="mud-text-secondary mb-3">
-    Wer Urkunden unterschreibt und welcher Ort neben dem Datum steht. Jede Abteilung kann einen eigenen Unterzeichner
-    haben; ohne Eintrag unterschreibt die Behördenleitung. Eine Ehrungs-Urkunde behält die Unterschrift vom Tag der
-    Verleihung; Ernennungs- und Beförderungsurkunden tragen die heutige.
-</MudText>
-@if (!_load)
-{
-    <MudStack Spacing="2" Style="max-width:560px;">
-        <MudSelect T="string" @bind-Value="_signatoryId" Label="Unterschrift der Behördenleitung" Variant="Variant.Outlined"
-                   Clearable="true" Disabled="@(!_mayWrite)" Placeholder="Keine – „Die Behördenleitung“"
-                   HelperText="Aktive Agenten ab Assistant Director sowie Admins.">
-            @foreach (var s in _signatories)
+            <SettingsField Label="Wer unterschreibt für die Behörde?" For="u-leitung" Hint="Aktive Agenten ab Assistant Director und Admins.">
+                @Picker("u-leitung", _signatories, _signatoryId, id => _signatoryId = id, "Die Behördenleitung, ohne Namen")
+            </SettingsField>
+            @foreach (var division in DivisionDisplay.All)
             {
-                <MudSelectItem T="string" Value="@s.Id">
-                    @s.Codename (@RankDisplay.Name(s.Rank))@(s.Eligible ? "" : " – unterschreibt nicht mehr")
-                </MudSelectItem>
+                <SettingsField @key="division" Label="@($"Und für {DivisionDisplay.Short(division)}?")" For="@($"u-{division}")">
+                    @Picker($"u-{division}", _divisionSignatories.GetValueOrDefault(division) ?? [], _divisionSignatoryIds.GetValueOrDefault(division), id => _divisionSignatoryIds[division] = id, "Wie die Behörde")
+                </SettingsField>
             }
-        </MudSelect>
-        @foreach (var division in DivisionDisplay.All)
-        {
-            var picked = division;
-            <MudSelect T="string" Value="DivisionSignatory(picked)" ValueChanged="@(v => _divisionSignatoryIds[picked] = v)"
-                       Label="@($"Unterschrift {DivisionDisplay.Short(picked)}")" Variant="Variant.Outlined"
-                       Clearable="true" Disabled="@(!_mayWrite)" Placeholder="Wie die Behördenleitung"
-                       HelperText="Ab Assistant Director, Admins und Section Chief oder Deputy Section Chief dieser Abteilung.">
-                @foreach (var s in _divisionSignatories.GetValueOrDefault(picked) ?? [])
-                {
-                    <MudSelectItem T="string" Value="@s.Id">
-                        @s.Codename (@RankDisplay.Name(s.Rank))@(s.Eligible ? "" : " – unterschreibt nicht mehr")
-                    </MudSelectItem>
-                }
-            </MudSelect>
+            <SettingsText Id="u-ort" Label="Ort neben dem Datum" @bind-Value="_place" Max="@DecorationRules.MaxPlaceLength" Placeholder="@DecorationRules.DefaultPlace" Disabled="!_mayWrite" />
+            <SettingsBar Of="this" Save="SaveSettingsAsync" MayEdit="_mayWrite" Closed="Ändern kann das nur die Führung." />
+            <p class="muted">In einer Abteilung unterschreiben auch ihr Section Chief und Deputy Section Chief. Eine Ehrung behält die Unterschrift vom Tag der Verleihung, Ernennungen und Beförderungen tragen die heutige.</p>
         }
-        <MudTextField @bind-Value="_place" Label="Ort" Variant="Variant.Outlined" Disabled="@(!_mayWrite)"
-                      MaxLength="@DecorationRules.MaxPlaceLength" Placeholder="@DecorationRules.DefaultPlace" />
-        @if (_mayWrite)
+        else
         {
-            <div>
-                <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Save"
-                           OnClick="SaveSettingsAsync" Disabled="_saving">Speichern</MudButton>
-            </div>
+            <SettingsRows TItem="DecorationView" Items="_catalog" Key="d => d.Id" Drawn="false" OnPick="@(_mayWrite ? EventCallback.Factory.Create<DecorationView>(this, EditAsync) : default)"
+                          Tools="@(_mayWrite ? Tools : null)" Empty="Noch keine Ehrenzeichen. Lege das erste an, dann kann die Führung es verleihen."
+                          Row="@(d => new EntryView(d.Name, d.AwardCount == 0 ? "Nie verliehen" : $"{d.AwardCount} mal verliehen", string.Join(". ", new[] { DecorationTierDisplay.Name(d.Tier), d.IsActive ? null : "Abgeschaltet", d.Description }.Where(t => !string.IsNullOrWhiteSpace(t)))))" />
+            @if (_mayWrite)
+            {
+                <div class="taten"><button type="button" class="knopf" @onclick="NewAsync">Neues Ehrenzeichen</button></div>
+            }
         }
-    </MudStack>
-}
+    </SettingsTopics>
+</SettingsFrame>
 
 @code {
-    [CascadingParameter] private Task<AuthenticationState> AuthStateTask { get; set; } = default!;
+    private static readonly IReadOnlyList<(string Key, string Name)> Topics = [("katalog", "Katalog"), ("urkunden", "Urkunden")];
 
-    private bool _load = true;
-    private bool _saving;
     private bool _mayWrite;
-    private ClaimsPrincipal _user = new();
     private IReadOnlyList<DecorationView> _catalog = [];
     private IReadOnlyList<SignatoryOption> _signatories = [];
     private string? _signatoryId;
@@ -141,118 +44,87 @@ else
     private readonly Dictionary<Division, string?> _divisionSignatoryIds = new();
     private string? _place;
 
-    protected override async Task OnInitializedAsync()
+    protected override string State => Shape(_signatoryId, _place, DivisionPicks());
+
+    protected override Task PrepareAsync()
     {
-        _user = (await AuthStateTask).User;
-        _mayWrite = _user.IsLeadership() && _user.MayWrite();
-        await LoadAsync();
+        _mayWrite = User.IsLeadership() && User.MayWrite();
+        return Task.CompletedTask;
     }
 
-    private async Task LoadAsync()
+    protected override async Task ReadAsync()
     {
-        _load = true;
+        _catalog = await Decorations.GetCatalogAsync(User);
+        _signatories = await Decorations.GetSignatoryOptionsAsync(User);
+        var settings = await Decorations.GetCertificateSettingsAsync();
+        _signatoryId = settings.SignatoryId;
+        foreach (var division in DivisionDisplay.All)
+        {
+            _divisionSignatories[division] = await Decorations.GetSignatoryOptionsAsync(User, division);
+            _divisionSignatoryIds[division] = settings.DivisionSignatoryId(division);
+        }
+        _place = settings.Place == DecorationRules.DefaultPlace ? null : settings.Place;
+    }
+
+    private RenderFragment Picker(string id, IReadOnlyList<SignatoryOption> options, string? value, Action<string?> set, string none) => __builder =>
+    {
+        <select class="feld" id="@id" value="@(value ?? string.Empty)" disabled="@(!_mayWrite)" @onchange="@(e => set(e.Value is string { Length: > 0 } picked ? picked : null))">
+            <option value="">@none</option>
+            @foreach (var s in options)
+            {
+                <option value="@s.Id">@($"{s.Codename} ({RankDisplay.Name(s.Rank)}){(s.Eligible ? string.Empty : ", unterschreibt nicht mehr")}")</option>
+            }
+        </select>
+    };
+
+    private RenderFragment<DecorationView> Tools => row => __builder =>
+    {
+        <MoreMenu Down="true" Label="@($"Mehr zu {row.Name}")">
+            <button type="button" @onclick="() => EditAsync(row)">Bearbeiten</button>
+            @if (row.AwardCount == 0)
+            {
+                <hr />
+                <button type="button" @onclick="() => DeleteAsync(row)">Löschen</button>
+            }
+        </MoreMenu>
+    };
+
+    private Task NewAsync()
+        => DecorationDialog.ShowAsync(DialogService, null, input => SaveAsync(input, DecorationDialog.DraftScopeFor(null)), _catalog.Count == 0 ? 10 : _catalog.Max(d => d.Order) + 10);
+
+    private Task EditAsync(DecorationView row)
+        => DecorationDialog.ShowAsync(DialogService, row, input => SaveAsync(input, DecorationDialog.DraftScopeFor(row.Id)));
+
+    private Task<bool> SaveAsync(DecorationInput input, string draftScope) => RunAsync(async () =>
+    {
+        await Decorations.SaveDecorationAsync(input, User);
         try
         {
-            _catalog = await Decorations.GetCatalogAsync(_user);
-            _signatories = await Decorations.GetSignatoryOptionsAsync(_user);
-            var settings = await Decorations.GetCertificateSettingsAsync();
-            _signatoryId = settings.SignatoryId;
-            foreach (var division in DivisionDisplay.All)
-            {
-                _divisionSignatories[division] = await Decorations.GetSignatoryOptionsAsync(_user, division);
-                _divisionSignatoryIds[division] = settings.DivisionSignatoryId(division);
-            }
-            _place = settings.Place == DecorationRules.DefaultPlace ? null : settings.Place;
+            await TextDraft.DiscardScopeAsync(JS, User.GetAgentId(), draftScope);
         }
-        catch (Exception ex)
+        catch
         {
-            Snackbar.Add($"Ehrenzeichen konnten nicht geladen werden: {ex.Message}", Severity.Error);
+            /* best effort */
         }
-        finally
-        {
-            _load = false;
-        }
-    }
-
-    private async Task NewAsync()
-    {
-        var next = _catalog.Count == 0 ? 10 : _catalog.Max(d => d.Order) + 10;
-        await SaveAsync(await DecorationDialog.ShowAsync(DialogService, null, next), DecorationDialog.DraftScopeFor(null));
-    }
-
-    private async Task EditAsync(DecorationView row)
-        => await SaveAsync(await DecorationDialog.ShowAsync(DialogService, row), DecorationDialog.DraftScopeFor(row.Id));
-
-    private async Task SaveAsync(DecorationInput? input, string draftScope)
-    {
-        if (input is null)
-        {
-            return;
-        }
-        try
-        {
-            await Decorations.SaveDecorationAsync(input, _user);
-            try
-            {
-                await TextDraft.DiscardScopeAsync(JS, _user.GetAgentId(), draftScope);
-            }
-            catch
-            {
-                /* best effort */
-            }
-            Snackbar.Add("Ehrenzeichen gespeichert.", Severity.Success);
-            await LoadAsync();
-        }
-        catch (Exception ex)
-        {
-            Snackbar.Add(ex.Message, Severity.Error);
-        }
-    }
+        // keep typed text
+        _catalog = await Decorations.GetCatalogAsync(User);
+    }, "Ehrenzeichen gespeichert.", reload: false);
 
     private async Task DeleteAsync(DecorationView row)
     {
-        var confirmed = await DialogService.ShowMessageBoxAsync("Ehrenzeichen löschen",
-            $"„{row.Name}“ wird endgültig aus dem Katalog entfernt.", yesText: "Löschen", cancelText: "Abbrechen");
-        if (confirmed != true)
+        if (await ConfirmDialog.ShowAsync(DialogService, "Ehrenzeichen löschen?", $"„{row.Name}“ wird endgültig aus dem Katalog entfernt."))
         {
-            return;
-        }
-        try
-        {
-            await Decorations.DeleteDecorationAsync(row.Id, _user);
-            Snackbar.Add("Ehrenzeichen gelöscht.", Severity.Success);
-            await LoadAsync();
-        }
-        catch (Exception ex)
-        {
-            Snackbar.Add(ex.Message, Severity.Error);
+            await RunAsync(async () =>
+            {
+                await Decorations.DeleteDecorationAsync(row.Id, User);
+                _catalog = await Decorations.GetCatalogAsync(User);
+            }, "Ehrenzeichen gelöscht.", reload: false);
         }
     }
-
-    private string? DivisionSignatory(Division division) => _divisionSignatoryIds.GetValueOrDefault(division);
 
     private Dictionary<Division, string> DivisionPicks()
-        => _divisionSignatoryIds
-            .Where(p => !string.IsNullOrWhiteSpace(p.Value))
-            .ToDictionary(p => p.Key, p => p.Value!);
+        => _divisionSignatoryIds.Where(p => !string.IsNullOrWhiteSpace(p.Value)).ToDictionary(p => p.Key, p => p.Value!);
 
-    private async Task SaveSettingsAsync()
-    {
-        _saving = true;
-        try
-        {
-            await Decorations.SaveCertificateSettingsAsync(
-                new CertificateSettings(_signatoryId, _place ?? string.Empty, DivisionPicks()), _user);
-            Snackbar.Add("Urkunden-Einstellungen gespeichert.", Severity.Success);
-            await LoadAsync();
-        }
-        catch (Exception ex)
-        {
-            Snackbar.Add(ex.Message, Severity.Error);
-        }
-        finally
-        {
-            _saving = false;
-        }
-    }
+    private Task SaveSettingsAsync()
+        => RunAsync(() => Decorations.SaveCertificateSettingsAsync(new CertificateSettings(_signatoryId, _place ?? string.Empty, DivisionPicks()), User), "Urkunden gespeichert.");
 }

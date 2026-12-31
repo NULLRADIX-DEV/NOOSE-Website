@@ -447,13 +447,13 @@ public class DecorationService(
             .Select(a => new
             {
                 a.Id, a.AgentId, a.DecorationId, a.Decoration!.Name, a.Decoration.Symbol, a.Decoration.Tier,
-                a.AwardedOn, a.Citation, a.AwardedByName, a.RevokedAt, a.RevokedByName, a.RevocationReason, a.CreatedAt,
+                a.AwardedOn, a.Citation, a.AwardedByName, a.AwardedById, a.RevokedAt, a.RevokedByName, a.RevocationReason, a.CreatedAt,
             })
             .ToListAsync(cancellationToken);
         return rows
             .OrderByDescending(a => a.AwardedOn).ThenByDescending(a => a.CreatedAt)
             .Select(a => new DecorationAwardView(a.Id, a.AgentId, a.DecorationId, a.Name, a.Symbol, a.Tier,
-                a.AwardedOn, a.Citation, a.AwardedByName, a.RevokedAt, a.RevokedByName, a.RevocationReason))
+                a.AwardedOn, a.Citation, a.AwardedByName, a.RevokedAt, a.RevokedByName, a.RevocationReason, a.AwardedById))
             .ToList();
     }
 

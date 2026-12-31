@@ -5,6 +5,7 @@ using NOOSE_Website.Data;
 using NOOSE_Website.Data.Entities;
 using NOOSE_Website.Data.Entities.Personnel;
 using NOOSE_Website.Models.Enums;
+using NOOSE_Website.Models.Nr;
 using NOOSE_Website.Models.Personnel;
 
 namespace NOOSE_Website.Services;
@@ -67,18 +68,21 @@ public class FirearmUseService(
         return rows[0];
     }
 
-    public async Task<List<(string Id, string Codename)>> GetCoAgentOptionsAsync(ClaimsPrincipal actor,
+    public async Task<List<CoAgentOption>> GetCoAgentOptionsAsync(ClaimsPrincipal actor,
         CancellationToken cancellationToken = default)
     {
         Permission.RequireFirearmUseReport(actor);
         var agentId = actor.GetAgentId()
             ?? throw new UnauthorizedAccessException("Ohne Agenten-Kontext ist keine Meldung möglich.");
 
+        // names stay server-side
+        var names = RealNameScope.For(actor);
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         var options = await CoAgentPool(db, agentId).OrderBy(a => a.Codename)
-            .Select(a => new { a.Id, a.Codename })
+            .Select(a => new { a.Id, a.Codename, a.BadgeNumber, a.Rank, a.Division, a.IsTRU, RealName = names.Regular ? a.RealName : null })
             .ToListAsync(cancellationToken);
-        return options.Select(a => (a.Id, a.Codename)).ToList();
+        return options.Select(a => new CoAgentOption(a.Id, a.Codename, a.BadgeNumber,
+            names.Of(a.Id, a.RealName, a.Rank, a.Division, a.IsTRU))).ToList();
     }
 
     public async Task<List<FirearmUseRow>> GetListAsync(FirearmUseFilter filter, ClaimsPrincipal viewer,
@@ -218,17 +222,20 @@ public class FirearmUseService(
             var unit = DivisionRules.Of(r.Rank, r.Division, r.IsTru, r.Partner is null);
             return new FirearmUseRow(r.Id, r.AgentId, r.Codename, r.Rank, unit.Home, unit.IsBoard, r.Timestamp,
                 r.Reason, FirearmUseRules.MayDelete(viewer, r.AgentId),
-                coAgents.TryGetValue(r.Id, out var names) ? names : Array.Empty<string>());
+                coAgents.TryGetValue(r.Id, out var with) ? with.Select(a => a.Name!).ToList() : [])
+            {
+                With = with ?? [],
+            };
         }).ToList();
     }
 
     /// <summary>Codenames of the other rows of the same report, per row id.</summary>
-    private static async Task<Dictionary<string, IReadOnlyList<string>>> CoAgentsAsync(AppDbContext db,
+    private static async Task<Dictionary<string, IReadOnlyList<NamedAgent>>> CoAgentsAsync(AppDbContext db,
         List<string> ids, CancellationToken cancellationToken)
     {
         if (ids.Count == 0)
         {
-            return new Dictionary<string, IReadOnlyList<string>>();
+            return new Dictionary<string, IReadOnlyList<NamedAgent>>();
         }
 
         // codenames only
@@ -238,13 +245,14 @@ public class FirearmUseService(
                 join o in db.FirearmUses.AsNoTracking()
                     on new { x.CreatedById, x.Timestamp } equals new { o.CreatedById, o.Timestamp }
                 where o.Id != x.Id
-                select new { x.Id, Codename = o.Agent!.Codename })
+                select new { x.Id, o.AgentId, Codename = o.Agent!.Codename })
             .ToListAsync(cancellationToken);
 
         return pairs
             .GroupBy(p => p.Id)
             .ToDictionary(g => g.Key,
-                g => (IReadOnlyList<string>)g.Select(p => p.Codename).Order(StringComparer.CurrentCulture).ToList());
+                g => (IReadOnlyList<NamedAgent>)g.OrderBy(p => p.Codename, StringComparer.CurrentCulture)
+                    .Select(p => new NamedAgent(p.AgentId, p.Codename)).ToList());
     }
 
     /// <summary>Best effort; the reason never goes into the title, the overview carries it.</summary>

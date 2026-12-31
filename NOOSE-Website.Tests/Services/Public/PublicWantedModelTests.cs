@@ -38,6 +38,7 @@ public class PublicWantedModelTests
         // the public shell renders these two as well: the nav tabs and the career page's requirement list
         typeof(PublicModuleState),
         typeof(NOOSE_Website.Models.Recruiting.CareerRequirement),
+        typeof(NOOSE_Website.Models.Recruiting.PublicJobPosting),
         // a citizen reading their own tip is not an agent; the same rules apply
         typeof(CitizenTipRow),
         typeof(CitizenTipDetail),
@@ -48,15 +49,15 @@ public class PublicWantedModelTests
         typeof(CitizenTicketDetail),
         typeof(CitizenTicketMessage),
         typeof(CitizenObjectionRow),
+        typeof(CitizenMatter),
         // the organisation hub and both hazard rankings render these
         typeof(PublicFactionCard),
         typeof(PublicFactionBoard),
-        // the roster on /fuehrung: the one outward surface that names agents — names, and for the leadership
-        // chart the rank wording, phone and photo address
+        // the roster on /fuehrung: the one outward surface that names agents: the leadership with name,
+        // rank wording, phone and photo address
         typeof(PublicRoster),
         typeof(PublicLeadershipTier),
         typeof(PublicLeadershipCard),
-        typeof(PublicRosterMember),
         // the ID check on /ausweis/{Nummer}: validity, the holder's alias and the rank wording, nothing else
         typeof(PublicServiceIdCheck),
         // the warrant check on /anordnung/{Id}: kind, case number, validity and signature, never the person
@@ -369,7 +370,7 @@ public class PublicWantedModelTests
     [Fact]
     public void RankedByBounty_LetsAFixedSumBeatACeilingOfTheSameSize()
     {
-        // "bis 5.000 $" promises less than 5.000 $, so it loses the tie
+        // "bis $5.000" promises less than $5.000, so it loses the tie
         var board = BoardWith(("Deckel", 5_000m, true), ("Fest", 5_000m, false));
         var cards = new[] { Card("Deckel", new DateTime(2026, 6, 1)), Card("Fest", new DateTime(2026, 1, 1)) };
 

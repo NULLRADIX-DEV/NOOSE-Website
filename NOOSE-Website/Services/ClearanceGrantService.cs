@@ -134,7 +134,7 @@ public class ClearanceGrantService(IDbContextFactory<AppDbContext> dbFactory) : 
 
     /// <summary>One single grant with the name of its granter.</summary>
     internal sealed record GrantRow(string Id, string AgentId, ClearanceProgram Program, DateTime GrantedAt,
-        DateTime? ValidUntil, string? Reason, string? GrantedBy);
+        DateTime? ValidUntil, string? Reason, string? GrantedBy, string? GrantedById);
 
     /// <summary>The readable grants of these agents, newest first; a time leaves only those running then.</summary>
     internal static IQueryable<GrantRow> GrantsQuery(AppDbContext db, List<string> ids, ClearanceGrantAudience audience,
@@ -148,7 +148,8 @@ public class ClearanceGrantService(IDbContextFactory<AppDbContext> dbFactory) : 
         return grants.OrderByDescending(g => g.GrantedAt).Select(g => new GrantRow(g.Id, g.AgentId, g.Program, g.GrantedAt,
             g.ValidUntil, g.Reason,
             // supervision never named
-            db.Users.Where(u => u.Id == g.GrantedById && !u.IsTeamLead).Select(u => u.Codename).FirstOrDefault()));
+            db.Users.Where(u => u.Id == g.GrantedById && !u.IsTeamLead).Select(u => u.Codename).FirstOrDefault(),
+            db.Users.Where(u => u.Id == g.GrantedById && !u.IsTeamLead).Select(u => u.Id).FirstOrDefault()));
     }
 
     /// <summary>What an active account holds without a grant, read from the scope its login gets.</summary>
@@ -197,6 +198,7 @@ public class ClearanceGrantService(IDbContextFactory<AppDbContext> dbFactory) : 
             Ended = ended,
             GrantedAt = grant.GrantedAt,
             GrantedBy = grant.GrantedBy,
+            GrantedById = grant.GrantedById,
             Reason = grant.Reason,
         };
     }

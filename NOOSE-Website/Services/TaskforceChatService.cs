@@ -5,6 +5,7 @@ using NOOSE_Website.Data;
 using NOOSE_Website.Data.Entities;
 using NOOSE_Website.Data.Entities.Taskforces;
 using NOOSE_Website.Infrastructure.Chat;
+using NOOSE_Website.Models.Common;
 using NOOSE_Website.Models.Enums;
 using NOOSE_Website.Models.Taskforces;
 
@@ -53,6 +54,13 @@ public class TaskforceChatService(IDbContextFactory<AppDbContext> dbFactory, Tas
             .OrderBy(n => n.CreatedAt).ThenBy(n => n.Id)
             .Take(AfterCap)
             .ToListAsync(cancellationToken);
+    }
+
+    public async Task<TaskforceMessage?> GetMessageAsync(string messageId, ViewerScope scope, CancellationToken cancellationToken = default)
+    {
+        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        var message = await db.TaskforceMessages.AsNoTracking().FirstOrDefaultAsync(n => n.Id == messageId, cancellationToken);
+        return message is not null && await CanReadAsync(db, message.TaskforceId, scope, cancellationToken) ? message : null;
     }
 
     // partner release
@@ -259,6 +267,75 @@ public class TaskforceChatService(IDbContextFactory<AppDbContext> dbFactory, Tas
         await notifications.NotifyManyAsync(recipients, NotificationType.TaskforceChat,
             $"Neue Nachrichten im Taskforce-Chat „{taskforce.Name}“.", Href(message.TaskforceId), authorId,
             cancellationToken);
+    }
+
+    /// <inheritdoc />
+    /// <remarks>
+    /// Author only: leadership may retract a message, never restate it. A partner corrects its own lines like everyone
+    /// who may write here. No bell for a corrected line.
+    /// </remarks>
+    public async Task EditAsync(string messageId, string text, ClaimsPrincipal actor, CancellationToken cancellationToken = default)
+    {
+        if (!actor.MayContribute())
+        {
+            throw new UnauthorizedAccessException("Nur-Lese-Modus: Änderungen sind in dieser Rolle nicht möglich.");
+        }
+        var content = text?.Trim();
+        if (string.IsNullOrEmpty(content))
+        {
+            throw new InvalidOperationException("Die Nachricht darf nicht leer sein.");
+        }
+        if (content.Length > TaskforceChatRules.MaxLength)
+        {
+            throw new InvalidOperationException($"Die Nachricht ist zu lang (höchstens {TaskforceChatRules.MaxLength} Zeichen).");
+        }
+
+        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        var message = await db.TaskforceMessages.FirstOrDefaultAsync(n => n.Id == messageId, cancellationToken)
+            ?? throw new InvalidOperationException("Diese Nachricht gibt es nicht mehr.");
+        if (!await CanReadAsync(db, message.TaskforceId, ViewerScope.From(actor), cancellationToken))
+        {
+            throw new UnauthorizedAccessException("Diese Taskforce ist für dich nicht zugänglich.");
+        }
+        if (message.CreatedById is null || message.CreatedById != actor.GetAgentId())
+        {
+            throw new UnauthorizedAccessException("Nur eigene Nachrichten können bearbeitet werden.");
+        }
+        var before = message.Text;
+        if (before == content)
+        {
+            return;
+        }
+
+        MessageVersions.Keep(db, message);
+        message.Text = content;
+        await db.SaveChangesAsync(cancellationToken);
+
+        broadcaster.ReportEdited(message.TaskforceId, message.Id);
+
+        try
+        {
+            var who = string.IsNullOrWhiteSpace(actor.GetCodename()) ? "Ein Agent" : actor.GetCodename();
+            await notifications.NotifyMentionedDeltaAsync(before, content, $"{who} hat dich im Taskforce-Chat erwähnt.",
+                Href(message.TaskforceId), nameof(Taskforce), message.TaskforceId, actor, cancellationToken);
+        }
+        catch { /* best effort */ }
+    }
+
+    public async Task<IReadOnlyList<MessageWording>> GetVersionsAsync(string messageId, ClaimsPrincipal actor, CancellationToken cancellationToken = default)
+    {
+        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        // filter hides retracted
+        var message = await db.TaskforceMessages.AsNoTracking().FirstOrDefaultAsync(n => n.Id == messageId, cancellationToken);
+        if (message?.CreatedById is null || message.CreatedById != actor.GetAgentId())
+        {
+            Permission.RequireLeadershipNoReader(actor);
+        }
+        if (message is null || !await CanReadAsync(db, message.TaskforceId, ViewerScope.From(actor), cancellationToken))
+        {
+            return [];
+        }
+        return await MessageVersions.ReadAsync(db, message, cancellationToken);
     }
 
     private static string Href(string taskforceId) => $"/taskforces/{taskforceId}";

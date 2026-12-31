@@ -13,17 +13,23 @@ public sealed class MotionCssScanTests
     private const double MinMs = 100;
     private const double MaxMs = 250;
     private const double FluidMaxMs = 900;
-    private const double ShimmerMaxMs = 1500;
 
     private static readonly string[] AllowedProperties =
         ["opacity", "transform", "background-color", "color", "border-color", "outline-color", "grid-template-rows"];
+
+    private const string NrSheet = "nr/nullradix.css";
+    private const string NrCurve = "cubic-bezier(0.2, 1, 0.3, 1)";
+
+    private static readonly double[] NrDurations = [200, 420, 900];
+
+    private static readonly string[] NrProperties = ["font-variation-settings", "font-weight", "width"];
 
     private static readonly string[] AllowedKeyframeProperties = ["opacity", "transform", "grid-template-rows"];
 
     private static readonly string[] FluidProperties = ["filter", "clip-path"];
 
     private static readonly string[] FluidDurationTokens =
-        ["dialog", "menue", "gleiten", "eintritt", "druck", "zeile", "badge", "schimmer"];
+        ["dialog", "menue"];
 
     private sealed record Source(string Name, string Text);
 
@@ -33,37 +39,22 @@ public sealed class MotionCssScanTests
 
     private static readonly Waiver[] PropertyWaivers =
     [
-        new("ReconnectModal.razor.css", "display", "display 0.5s allow-discrete", "Reconnect dialog"),
-        new("ReconnectModal.razor.css", "overlay", "overlay 0.5s allow-discrete", "Reconnect dialog"),
-        new("app.css", "left", "left var(--noose-fluss-gleiten) var(--noose-feder-ruhig)", "MudTabs slider moves by left"),
-        new("app.css", "top", "top var(--noose-fluss-gleiten) var(--noose-feder-ruhig)", "MudTabs slider moves by top"),
     ];
 
     private static readonly Waiver[] DurationWaivers =
     [
-        new("ReconnectModal.razor.css", "", "display 0.5s allow-discrete", "Reconnect dialog"),
-        new("ReconnectModal.razor.css", "", "overlay 0.5s allow-discrete", "Reconnect dialog"),
-        new("ReconnectModal.razor.css", "", "components-reconnect-modal-fadeOutOpacity 0.5s", "Reconnect dialog"),
-        new("ReconnectModal.razor.css", "", "components-reconnect-modal-slideUp 1.5s", "Reconnect dialog"),
         new("ReconnectModal.razor.css", "", "components-reconnect-modal-fadeInOpacity 0.5s", "Reconnect dialog"),
-        new("ReconnectModal.razor.css", "", "components-rejoining-animation 1.5s", "Reconnect dialog"),
-        new("BarChartRace.razor", "", "transform .8s ease", "Chart race"),
-        new("TestQuestionnaire.razor", "", "noose-restzeit-puls 1s ease-in-out infinite", "Restzeit pulse"),
     ];
 
     private static readonly Waiver[] LonghandWaivers =
     [
-        new("ReconnectModal.razor.css", "", "animation-delay: -0.5s", "Reconnect dialog"),
     ];
 
     private static readonly string[] CssWideKeywords = ["inherit", "initial", "unset", "revert", "revert-layer"];
 
     private static readonly (string File, string Name, string Reason)[] KeyframeWaivers =
     [
-        ("ReconnectModal.razor.css", "components-reconnect-modal-slideUp", "Reconnect dialog"),
         ("ReconnectModal.razor.css", "components-reconnect-modal-fadeInOpacity", "Reconnect dialog"),
-        ("ReconnectModal.razor.css", "components-reconnect-modal-fadeOutOpacity", "Reconnect dialog"),
-        ("ReconnectModal.razor.css", "components-rejoining-animation", "Reconnect dialog"),
     ];
 
     private static string ProjectDir([CallerFilePath] string here = "")
@@ -100,11 +91,15 @@ public sealed class MotionCssScanTests
     private static bool InFluiditySection(Source source, int index)
         => source.Name == "app.css" && FluidityBounds.Value is var (start, end) && index >= start && index < end;
 
-    /// <summary>app.css, every scoped stylesheet and every component, comments removed.</summary>
+    private static string NrCssText() => File.ReadAllText(Path.Combine(ProjectDir(), "wwwroot", "nr", "nullradix.css"));
+
+    /// <summary>app.css, the design sheet, every scoped stylesheet and every component, comments removed.</summary>
     private static List<Source> StyleSources()
     {
         var files = Files("*.razor.css").Concat(Files("*.razor")).Append(Path.Combine(ProjectDir(), "wwwroot", "app.css"));
-        return files.Select(p => new Source(Path.GetFileName(p), StripComments(p, File.ReadAllText(p)).Replace("@@", "@"))).ToList();
+        return files.Select(p => new Source(Path.GetFileName(p), StripComments(p, File.ReadAllText(p)).Replace("@@", "@")))
+            .Append(new Source(NrSheet, StripCssComments(NrCssText())))
+            .ToList();
     }
 
     /// <summary>Splits at one separator outside of parentheses, so cubic-bezier and var() stay whole.</summary>
@@ -153,9 +148,9 @@ public sealed class MotionCssScanTests
         return items;
     }
 
-    /// <summary>Duration tokens from app.css, larger level wins.</summary>
+    /// <summary>Duration tokens from app.css and the design sheet, larger level wins.</summary>
     private static Dictionary<string, double> DurationTokens()
-        => Regex.Matches(AppCssText(), @"(--noose-(?:dauer|fluss)[\w-]*)\s*:\s*([\d.]+)ms")
+        => Regex.Matches(AppCssText() + NrCssText(), @"(--noose-(?:dauer|fluss)[\w-]*|--(?:fast|dur|slow)(?![\w-]))\s*:\s*([\d.]+)ms")
             .GroupBy(m => m.Groups[1].Value)
             .ToDictionary(g => g.Key, g => g.Max(m => double.Parse(m.Groups[2].Value, System.Globalization.CultureInfo.InvariantCulture)));
 
@@ -176,6 +171,7 @@ public sealed class MotionCssScanTests
             else if (token.StartsWith("var(", StringComparison.Ordinal))
             {
                 var name = Regex.Match(token, @"^var\((--[\w-]+)\)$").Groups[1].Value;
+                if (item.File == NrSheet && name == "--ease") continue;
                 if (name == "--noose-kurve" || item.Fluid && name is "--noose-feder" or "--noose-feder-ruhig") continue;
                 if (!tokens.TryGetValue(name, out var resolved)) return (times, $"unbekannte Variable {token}");
                 times.Add(resolved);
@@ -189,10 +185,8 @@ public sealed class MotionCssScanTests
         return (times, null);
     }
 
-    private static bool InRange(double ms, bool fluid = false, bool shimmer = false)
-        => ms >= MinMs && ms <= (fluid ? shimmer ? ShimmerMaxMs : FluidMaxMs : MaxMs);
-
-    private static bool UsesShimmer(Item item) => item.Tokens.Contains("var(--noose-fluss-schimmer)");
+    private static bool InRange(double ms, bool fluid = false)
+        => ms >= MinMs && ms <= (fluid ? FluidMaxMs : MaxMs);
 
     /// <summary>The visibility step is 0s, then a --noose-dauer token as delay, per R1.</summary>
     private static bool IsVisibilityStep(Item item, List<double> times)
@@ -207,11 +201,20 @@ public sealed class MotionCssScanTests
     {
         var (times, error) = Times(item, tokens);
         if (error is not null) return error;
+        if (item.File == NrSheet) return NrProblem(item, times);
         if (IsVisibilityStep(item, times)) return null;
         if (times.Count == 0)
             return item.File.EndsWith(".razor", StringComparison.Ordinal) && !NoTimeAllowed(item) ? "keine Zeitangabe" : null;
         if (times.Count > 1) return $"Verzögerung nicht erlaubt ({string.Join(", ", times)} ms)";
-        return InRange(times[0], item.Fluid, UsesShimmer(item)) ? null : $"{times[0]} ms";
+        return InRange(times[0], item.Fluid) ? null : $"{times[0]} ms";
+    }
+
+    /// <summary>The design sheet moves with its own three steps and one curve.</summary>
+    private static string? NrProblem(Item item, List<double> times)
+    {
+        if (item.Tokens[0] == "none") return null;
+        if (times.Count != 1 || !NrDurations.Contains(times[0])) return $"Dauer nicht 200, 420 oder 900 ms ({string.Join(", ", times)})";
+        return item.Tokens.Contains("var(--ease)") ? null : "andere Kurve";
     }
 
     private static bool Waived(Item item, string property)
@@ -225,17 +228,31 @@ public sealed class MotionCssScanTests
     private static string Describe(Item item) => $"{item.File}: {item.Kind}: {item.Declaration}";
 
     [Fact]
-    public void No_reduced_motion_rule_except_the_portal_pulse()
+    public void No_reduced_motion_rule_in_styles()
     {
         var offenders = StyleSources().Where(s => s.Text.Contains("prefers-reduced-motion", StringComparison.Ordinal))
             .Select(s => s.Name).Distinct().ToList();
         offenders.AddRange(Directory.EnumerateFiles(Path.Combine(ProjectDir(), "wwwroot", "js"), "*.js", SearchOption.AllDirectories).Where(p => File.ReadAllText(p).Contains("prefers-reduced-motion", StringComparison.Ordinal))
             .Select(Path.GetFileName)!);
 
-        Assert.Equal(["TestQuestionnaire.razor"], offenders);
+        Assert.Equal(["pruefung.js"], offenders);
     }
 
     private const string MarkupPattern = @"</[A-Za-z]|^\s*@(code|page|inject)\b";
+
+    [Fact]
+    public void A_lost_connection_is_told_once()
+    {
+        // Blazor keeps "show"
+        var css = File.ReadAllText(Path.Combine(ProjectDir(), "Components", "Layout", "ReconnectModal.razor.css"));
+        var first = Regex.Match(css, @"\.components-reconnect-show:not\((?<later>[^)]*)\) \.components-reconnect-first-attempt-visible");
+
+        Assert.True(first.Success);
+        foreach (var state in new[] { "retrying", "failed", "paused", "resume-failed", "rejected" })
+        {
+            Assert.Contains($".components-reconnect-{state}", first.Groups["later"].Value.Split(", "));
+        }
+    }
 
     [Fact]
     public void Razor_comment_stripping_never_removes_markup()
@@ -266,9 +283,25 @@ public sealed class MotionCssScanTests
         {
             var property = item.Tokens[0];
             if (AllowedProperties.Contains(property) || item.Fluid && FluidProperties.Contains(property)) continue;
+            if (item.File == NrSheet && (property == "none" || NrProperties.Contains(property))) continue;
             if (property == "visibility" && Times(item, tokens) is { Error: null } t && IsVisibilityStep(item, t.Times)) continue;
             if (!Waived(item, property)) offenders.Add($"{Describe(item)} animiert {property}");
         }
+
+        Assert.Empty(offenders);
+    }
+
+    [Fact]
+    public void Design_sheet_keeps_its_curve_and_widens_only_the_clock()
+    {
+        var css = StripCssComments(NrCssText());
+        Assert.Contains($"--ease: {NrCurve};", css);
+
+        var offenders = Regex.Matches(css, @"(?<sel>[^{}]+)\{(?<body>[^{}]*)\}")
+            .Where(m => TransitionProperties(m.Groups["body"].Value).Contains("width"))
+            .Select(m => m.Groups["sel"].Value.Trim())
+            .Where(selector => !selector.EndsWith("#uhr", StringComparison.Ordinal))
+            .ToList();
 
         Assert.Empty(offenders);
     }
@@ -353,77 +386,9 @@ public sealed class MotionCssScanTests
         Assert.Empty(offenders);
     }
 
-    /// <summary>Rules of app.css whose selector touches the classic drawer, comments removed.</summary>
-    private static List<(string Selector, string Body)> ClassicDrawerRules()
-        => Regex.Matches(StripCssComments(AppCssText()), @"(?<sel>[^{}]+)\{(?<body>[^{}]*)\}")
-            .Select(m => (Selector: Regex.Replace(m.Groups["sel"].Value, @"\s+", " ").Trim(), Body: m.Groups["body"].Value))
-            .Where(r => r.Selector.Contains("noose-drawer--klassisch", StringComparison.Ordinal)
-                        || r.Selector.Contains("noose-nav-klassisch", StringComparison.Ordinal)
-                        || r.Selector.Contains("noose-nav-panel", StringComparison.Ordinal))
-            .ToList();
-
     private static IEnumerable<string> TransitionProperties(string body)
         => Regex.Matches(body, @"(?<![\w-])transition\s*:\s*(?<v>[^;]+)")
             .SelectMany(m => Split(Regex.Replace(m.Groups["v"].Value, @"\s+", " ").Trim(), ',').Select(part => Split(part, ' ')[0]));
-
-    [Fact]
-    public void Classic_drawer_never_transitions_width()
-    {
-        var rules = ClassicDrawerRules();
-        Assert.NotEmpty(rules);
-
-        var offenders = rules.Where(r => TransitionProperties(r.Body).Any(p => p is "width" or "all"))
-            .Select(r => r.Selector).ToList();
-
-        Assert.Empty(offenders);
-    }
-
-    [Fact]
-    public void Classic_drawer_shadow_is_an_opacity_layer()
-    {
-        var rules = ClassicDrawerRules();
-
-        Assert.Empty(rules.Where(r => TransitionProperties(r.Body).Contains("box-shadow")).Select(r => r.Selector));
-
-        var layers = rules.Where(r => r.Selector.EndsWith("::after", StringComparison.Ordinal)
-                                      && r.Selector.Contains("noose-drawer--klassisch", StringComparison.Ordinal)).ToList();
-        Assert.Contains(layers, r => TransitionProperties(r.Body).Contains("opacity"));
-        Assert.Contains(layers, r => r.Body.Contains("var(--mud-elevation-8)", StringComparison.Ordinal));
-        Assert.DoesNotContain(rules, r => r.Selector.Contains(":hover", StringComparison.Ordinal)
-                                          && r.Body.Contains("box-shadow", StringComparison.Ordinal)
-                                          && !r.Selector.Contains("::after", StringComparison.Ordinal));
-    }
-
-    [Fact]
-    public void Classic_drawer_slide_rules_sit_in_the_desktop_pointer_query()
-    {
-        const string query = "@media screen and (min-width: 960px) and (hover: hover) and (pointer: fine) {";
-        var css = StripCssComments(AppCssText());
-        var start = css.IndexOf(query, StringComparison.Ordinal);
-        Assert.True(start >= 0, "Media-Query der Klassik-Leiste fehlt");
-
-        var open = start + query.Length - 1;
-        var depth = 0;
-        var close = open;
-        for (; close < css.Length; close++)
-        {
-            if (css[close] == '{') depth++;
-            else if (css[close] == '}' && --depth == 0) break;
-        }
-
-        var inside = css[open..close];
-        var outside = css[..start] + css[(close + 1)..];
-        Assert.Contains("translateX(-236px)", inside, StringComparison.Ordinal);
-        Assert.Contains("margin-left: 64px", inside, StringComparison.Ordinal);
-        Assert.Contains("width: 64px", inside, StringComparison.Ordinal);
-        Assert.Contains(":hover .noose-nav-panel", inside, StringComparison.Ordinal);
-
-        var strays = Regex.Matches(outside, @"(?<sel>[^{}]+)\{(?<body>[^{}]*)\}")
-            .Where(m => m.Groups["sel"].Value.Contains("noose-drawer--klassisch", StringComparison.Ordinal)
-                        && Regex.IsMatch(m.Groups["body"].Value, @"translateX|visibility|width:\s*64px|margin-left:\s*64px"))
-            .Select(m => m.Groups["sel"].Value.Trim()).ToList();
-        Assert.Empty(strays);
-    }
 
     [Fact]
     public void Motion_section_is_screen_only()
@@ -475,7 +440,6 @@ public sealed class MotionCssScanTests
         Assert.Matches(@"--noose-dauer-druck\s*:\s*120ms", section);
         Assert.Matches(@"--noose-kurve\s*:\s*cubic-bezier\(\.2, 0, 0, 1\)", section);
         Assert.Matches(@"\.noose-einblenden\s*\{", section);
-        Assert.Matches(@"\.noose-platzhalter\s*\{", section);
         Assert.Matches(@"@keyframes\s+noose-einblenden\s*\{", section);
     }
 
@@ -484,6 +448,7 @@ public sealed class MotionCssScanTests
     {
         var offenders = Items("transition")
             .Where(i => i.File.EndsWith(".css", StringComparison.Ordinal) && i.Tokens[0] is "box-shadow" or "width" && !Waived(i, i.Tokens[0]))
+            .Where(i => i.File != NrSheet || i.Tokens[0] != "width")
             .Select(Describe);
 
         Assert.Empty(offenders);
@@ -576,7 +541,7 @@ public sealed class MotionCssScanTests
                 }
 
                 var ms = double.Parse(m.Groups["n"].Value, System.Globalization.CultureInfo.InvariantCulture);
-                if (!InRange(ms, true, name == "schimmer")) offenders.Add($"{token} ({level}) hat {ms} ms");
+                if (!InRange(ms, true)) offenders.Add($"{token} ({level}) hat {ms} ms");
             }
         }
 
@@ -592,7 +557,7 @@ public sealed class MotionCssScanTests
     public void Spring_tokens_resolve_only_in_the_fluidity_section()
     {
         var tokens = DurationTokens();
-        List<string> parts = ["transform", "var(--noose-fluss-gleiten)", "var(--noose-feder)"];
+        List<string> parts = ["transform", "var(--noose-fluss-menue)", "var(--noose-feder)"];
 
         Assert.Null(TimeProblem(new Item("app.css", "transition", "x", parts, true), tokens));
         Assert.Contains("unbekannte Variable", TimeProblem(new Item("app.css", "transition", "x", parts, false), tokens));

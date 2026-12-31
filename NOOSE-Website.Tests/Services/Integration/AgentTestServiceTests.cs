@@ -87,6 +87,31 @@ public sealed class AgentTestServiceTests
         return db.AgentTestAssignments.Single(a => a.AgentId == agentId && a.TestId == testId && a.GradedAt == null).Id;
     }
 
+    // ---------- reading ----------
+
+    /// <summary>The desk asks for two slices on every visit; neither may cost a query per row.</summary>
+    [Fact]
+    public async Task A_slice_of_the_desk_costs_the_same_for_one_row_as_for_three()
+    {
+        using var ctx = new SqliteTestContext();
+        SeedAgents(ctx);
+        SeedTest(ctx);
+        await AssignOneAsync(Build(ctx).Svc, ctx, "a1");
+        var counter = new QueryCounter();
+        var svc = new AgentTestService(counter.FactoryFor(ctx), new AgentTestBroadcaster(), Substitute.For<INotificationService>(),
+            new TrainingModuleService(ctx.Factory), NullLogger<AgentTestService>.Instance);
+
+        Assert.Single(await svc.GetOverviewAsync(AgentTestFilter.Offen, Hrb()));
+        var one = counter.Commands;
+        await AssignOneAsync(Build(ctx).Svc, ctx, "a2");
+        await AssignOneAsync(Build(ctx).Svc, ctx, "a3");
+        counter.Reset();
+
+        Assert.Equal(3, (await svc.GetOverviewAsync(AgentTestFilter.Offen, Hrb())).Count);
+        Assert.Equal(one, counter.Commands);
+        Assert.InRange(one, 1, 3);
+    }
+
     // ---------- assigning ----------
 
     [Fact]

@@ -1,0 +1,34 @@
+@implements IDisposable
+@using NOOSE_Website.Navigation
+@inject NavBadgeState Badges
+
+<MoreMenu PanelId="nachschlagen" Down="true" data-nachschlagen="">
+    <Summary>
+        @NavAreaCatalog.LookUp
+        @if (Open > 0)
+        {
+            <b data-fluid-zahl="true">@Open<span class="visually-hidden"> neu</span></b>
+        }
+    </Summary>
+    <ChildContent>
+        <PageHelpLink />
+        <NavEntryMenu Area="NavArea.Hilfe" Group="@NavAreaCatalog.LookUp" />
+    </ChildContent>
+</MoreMenu>
+
+@code {
+    // unread directive sections are the only open item behind this menu
+    private int Open => Badges.Count("regulation");
+
+    [CascadingParameter] private Task<AuthenticationState> AuthStateTask { get; set; } = default!;
+
+    protected override async Task OnInitializedAsync()
+    {
+        Badges.Changed += OnBadgesChanged;
+        await Badges.InitializeAsync((await AuthStateTask).User, RendererInfo.IsInteractive);
+    }
+
+    private void OnBadgesChanged() => _ = InvokeAsync(StateHasChanged);
+
+    public void Dispose() => Badges.Changed -= OnBadgesChanged;
+}

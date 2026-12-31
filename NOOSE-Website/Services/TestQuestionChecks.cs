@@ -27,10 +27,14 @@ public static class TestQuestionChecks
     }
 
     /// <summary>Same test as the draw: a choice needs a key.</summary>
-    public static bool Drawable(TestQuestionEdit question) => question.Question.Type switch
+    public static bool Drawable(TestQuestionEdit question)
+        => Drawable(question.Question.Type, question.Options.Any(o => o.IsCorrect), question.Question.CorrectYesNo);
+
+    /// <param name="keyed">An option is marked as right.</param>
+    public static bool Drawable(TestQuestionType type, bool keyed, bool? correctYesNo) => type switch
     {
-        TestQuestionType.MultipleChoice => question.Options.Any(o => o.IsCorrect),
-        TestQuestionType.YesNo => question.Question.CorrectYesNo is not null,
+        TestQuestionType.MultipleChoice => keyed,
+        TestQuestionType.YesNo => correctYesNo is not null,
         _ => true,
     };
 

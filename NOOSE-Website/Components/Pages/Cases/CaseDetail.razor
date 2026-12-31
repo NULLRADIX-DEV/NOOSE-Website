@@ -1,431 +1,79 @@
 @page "/vorgaenge/{Id}"
-@using NOOSE_Website.Services.Prefetch
-@using NOOSE_Website.Models.Timeline
+@using NOOSE_Website.Components.Records.Nr
+@using NOOSE_Website.Data.Entities.People
+@using NOOSE_Website.Models.Organisations
 @using NOOSE_Website.Models.Records
+@implements IFileRecordKind<Case, CaseRecordData>
 @inject ICaseService CaseService
-@inject IRecordOpenService OpenService
-@inject PrefetchCache Prefetch
-@inject ITimelineService TimelineService
-@inject IRecordHeaderService HeaderService
-@inject ISystemSettingService Settings
 @inject ISapGrantService SapGrants
 @inject IDialogService DialogService
 @inject ISnackbar Snackbar
-@inject NavigationManager Nav
-@inject IJSRuntime JS
-@inject IPartnerVisibilityPolicyService PartnerPolicy
-@implements IDisposable
 
-<PageTitle>@(_case?.Title ?? "Vorgang") · FIB</PageTitle>
-
-@if (_load)
-{
-    <RecordHeadSkeleton />
-}
-else if (_case is null)
-{
-    <MudAlert Severity="Severity.Warning" Variant="Variant.Outlined">
-        Vorgang nicht gefunden oder nicht zugänglich (vielleicht eingestuft).
-    </MudAlert>
-}
-else
-{
-    @if (_case.IsArchived)
-    {
-        <MudAlert Severity="Severity.Info" Variant="Variant.Outlined" Dense="true" Class="mb-4">
-            <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2" Class="noose-kopf-umbruch">
-                <div>
-                    <MudText Typo="Typo.body2">
-                        Archiviert am @(_case.ArchivedAt?.ToLocalTime().ToString("dd.MM.yyyy HH:mm") ?? "—") —
-                        erscheint nicht in Listen, Auswahllisten und der Standardsuche.
-                    </MudText>
-                    @if (!string.IsNullOrWhiteSpace(_case.ArchiveReason))
-                    {
-                        <MudText Typo="Typo.caption" Class="mud-text-secondary">Grund: @_case.ArchiveReason</MudText>
-                    }
-                </div>
-                <MudSpacer />
-                <AuthorizeView Policy="@Policies.WriteAccess" Context="archiv">
-                    <MudButton Size="Size.Small" Variant="Variant.Text" StartIcon="@Icons.Material.Filled.Unarchive"
-                               OnClick="UnarchiveAsync">Zurückholen</MudButton>
-                </AuthorizeView>
-            </MudStack>
-        </MudAlert>
-    }
-
-    @if (_case.Status == CaseStatus.Archived && !_case.IsArchived)
-    {
-        <AuthorizeView Policy="@Policies.WriteAccess" Context="vorschlag">
-            <MudAlert Severity="Severity.Normal" Variant="Variant.Text" Dense="true" Class="mb-2">
-                Dieser Vorgang ist als archiviert gekennzeichnet, steht aber noch im aktiven Bestand.
-                <MudButton Size="Size.Small" Variant="Variant.Text" OnClick="ArchiveAsync">Jetzt archivieren</MudButton>
-            </MudAlert>
-        </AuthorizeView>
-    }
-
-        <CaseCard Case="_case" CaseLead="_caseLead" LeadLoading="@(!_isPartner && !_leadLoaded)" User="_user" Changed="NewLoadAsync"
-                  Inline="_mayInline" Save="PatchAsync" EditClearance="EditClearanceAsync"
-                  Footer="@(_isPartner ? null : Tags)">
-            <Actions>
-            <ActionDrops>
-                <ActionDrop Icon="@Icons.Material.Filled.Print" Label="Druckansicht" Href="@($"/vorgaenge/{Id}/druck")" Target="_blank" />
-                <DossierExportButton AsDrop="true" EntityType="@nameof(Case)" EntityId="@Id" />
-                @if (!_isPartner)
-                {
-                    <FollowButton EntityType="@nameof(Case)" EntityId="@_case.Id" User="_user" Followed="_headFollowed"
-                                      Preloaded="_header" OnChanged="ReloadHeaderAsync" AsDrop="true" />
-                    <JobCreateButton AsDrop="true" EntityType="@nameof(Case)" EntityId="@_case.Id" />
-                    @if (_header is not null)
-                    {
-                        <ChannelShareButton EntityType="@nameof(Case)" EntityId="@_case.Id"
-                                            Restricted="@ChannelShareRules.IsRestricted(_case)" Preloaded="_header" AsDrop="true" />
-                    }
-                    else if (_hasChannels)
-                    {
-                        <ActionDrop Icon="@Icons.Material.Filled.Send" Label="In Discord teilen" Disabled="true" />
-                    }
-                }
-                <AuthorizeView Policy="@Policies.WriteAccess" Context="freigabe">
-                    <PartnerShareButton AsDrop="true" EntityType="@nameof(Case)" EntityId="@_case.Id" />
-                </AuthorizeView>
-                <AuthorizeView Policy="@Policies.WriteAccess" Context="ablegen">
-                    @if (!_case.IsArchived)
-                    {
-                        <ActionDrop Icon="@Icons.Material.Filled.Archive" Label="Archivieren" OnClick="ArchiveAsync" />
-                    }
-                </AuthorizeView>
-                <AuthorizeView Policy="@Policies.Leadership">
-                    <ActionDrop Icon="@Icons.Material.Filled.Delete" Label="Löschen" OnClick="DeleteAsync" Color="Color.Error" />
-                </AuthorizeView>
-            </ActionDrops>
-            <AuthorizeView Policy="@Policies.WriteAccess" Context="schreib">
-                <MudButton Href="@($"/vorgaenge/{_case.Id}/bearbeiten")" Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Edit">Bearbeiten</MudButton>
-            </AuthorizeView>
-            </Actions>
-        </CaseCard>
-
-    @if (_case.SecrecyLevel == DocumentClassification.Sap)
-    {
-        <SapMembersPanel EntityType="@nameof(Case)" EntityId="@_case.Id" User="_user" Changed="NewLoadAsync" @key="_sapVersion" />
-    }
-
-    @if (_renderTabs.Count == 0)
-    {
-        <MudAlert Severity="Severity.Info" Variant="Variant.Outlined">
-            Für Ihren Zugang sind in dieser Akte keine Bereiche freigegeben.
-        </MudAlert>
-    }
-    else
-    {
-    @if (TabOn("historie"))
-    {
-        <SinceLastVisitBar EntityType="@nameof(Case)" EntityId="@_case.Id" User="_user" Since="_since" Preloaded="_sinceEntries" />
-    }
-    <RecordSectionRail>
-        @if (TabOn("stammdaten"))
-        {
-        <RecordSection Group="Akte" Slug="stammdaten" Label="Stammdaten" Icon="@Icons.Material.Filled.Info">
-            @if (!_bodyLoaded)
-            {
-                <MudSkeleton SkeletonType="SkeletonType.Rectangle" Animation="Animation.False" Class="noose-schimmer" Width="100%" Height="8rem" />
-            }
-            else
-            {
-                <MudStack Spacing="3">
-                    @foreach (var (field, icon) in Texts)
-                    {
-                        <InlineField @key="field" Label="@CaseFieldDisplay.Label(field)" Icon="@icon" Editable="_mayInline" Value="@Of(field)"
-                                     DraftKey="@(DraftKeys.In($"vorgang:{_case.Id}", field.ToString().ToLowerInvariant()))"
-                                     ImageOwnerType="@nameof(Case)" ImageOwnerId="@_case.Id" Save="@(SaveOf(field))" />
-                    }
-                    @if (!_mayInline && string.IsNullOrWhiteSpace(_body.Description) && string.IsNullOrWhiteSpace(_body.Summary) && string.IsNullOrWhiteSpace(_body.ClosingNote))
-                    {
-                        <EmptyState Icon="@Icons.Material.Filled.Info" Title="Keine weiteren Stammdaten erfasst." />
-                    }
-                </MudStack>
-            }
-        </RecordSection>
-        }
-        @if (TabOn("inhalt"))
-        {
-        <RecordSection Group="Akte" Slug="inhalt" Label="Inhalt" Icon="@Icons.Material.Filled.Hub">
-            <CaseContentPanel CaseId="@_case.Id" User="_user" />
-        </RecordSection>
-        }
-        @* internal only *@
-        @if (!_isPartner)
-        {
-        <RecordSection Group="Struktur" Slug="agents" Label="Beteiligte Agents" Icon="@Icons.Material.Filled.ManageAccounts">
-            <CaseAgentsPanel CaseId="@_case.Id" User="_user" Changed="CaseLeadRefreshAsync" />
-        </RecordSection>
-        @* never released *@
-        <RecordSection Group="Akte" Slug="anordnungen" Label="Anordnungen" Icon="@Icons.Material.Filled.Approval">
-            <WarrantsPanel CaseId="@_case.Id" User="_user" />
-        </RecordSection>
-        }
-        @if (TabOn("einstufung"))
-        {
-        <RecordSection Group="Akte" Slug="einstufung" Label="Einstufung" Icon="@Icons.Material.Filled.Shield">
-            <ClassificationPanel Current="_case.Classification" History="_classificationHistory" User="_user" OnSet="ClassificationSetAsync"
-                             EntityType="@nameof(Case)" EntityId="@_case.Id" TargetDesignation="@($"{_case.Title} ({_case.CaseNumber})")" />
-        </RecordSection>
-        }
-        @* partner-safe *@
-        @if (TabOn("quellen"))
-        {
-        <RecordSection Group="Anhänge" Slug="quellen" Label="Quellen" Icon="@Icons.Material.Filled.AttachFile">
-            <SourcesPanel EntityType="@nameof(Case)" EntityId="@_case.Id" User="_user" />
-        </RecordSection>
-        }
-        @* partner-safe *@
-        @if (TabOn("wiedervorlagen"))
-        {
-        <RecordSection Group="Verlauf" Slug="wiedervorlagen" Label="Wiedervorlagen" Icon="@Icons.Material.Filled.EventRepeat">
-            <FollowupPanel EntityType="@nameof(Case)" EntityId="@_case.Id" User="_user" />
-        </RecordSection>
-        }
-        @if (TabOn("kommentare"))
-        {
-        <RecordSection Group="Verlauf" Slug="kommentare" Label="Notizen" Icon="@Icons.Material.Filled.StickyNote2">
-            <CommentPanel EntityType="@nameof(Case)" EntityId="@_case.Id" User="_user" />
-        </RecordSection>
-        }
-        @if (TabOn("zusatzfelder"))
-        {
-        <RecordSection Group="Akte" Slug="zusatzfelder" Label="Zusatzfelder" Icon="@Icons.Material.Filled.Tune">
-            <CustomFieldsPanel EntityType="@nameof(Case)" EntityId="@_case.Id" User="_user" />
-        </RecordSection>
-        }
-        @* partner-filtered timeline *@
-        @if (TabOn("historie"))
-        {
-        <RecordSection Group="Verlauf" Slug="historie" Label="Zeitstrahl" Icon="@Icons.Material.Filled.Timeline">
-            <TimelinePanel EntityType="@nameof(Case)" EntityId="@_case.Id" User="_user" NewSince="_since" @key="_historyKey" />
-        </RecordSection>
-        }
-        @if (!_isPartner)
-        {
-        <RecordSection Group="Analyse" Slug="ki-kurzbrief" Label="FIBI-Kurzbrief" Icon="@Icons.Material.Filled.SmartToy">
-            <KiBriefPanel EntityType="@nameof(Case)" EntityId="@_case.Id" User="_user" />
-        </RecordSection>
-        }
-    </RecordSectionRail>
-    }
-}
+<FileRecordFrame TRecord="Case" TData="CaseRecordData" Kind="this" Id="@Id" Tab="@Tab" />
 
 @code {
     [Parameter] public string Id { get; set; } = default!;
-    [CascadingParameter] private Task<AuthenticationState> AuthStateTask { get; set; } = default!;
-
-    private bool _load = true;
-
-    private RenderFragment Tags => __builder =>
-    {
-        if (_header is not null)
-        {
-            <TagChips EntityType="@nameof(Case)" EntityId="@_case!.Id" User="_user" Preloaded="_header" OnChanged="ReloadHeaderAsync" />
-        }
-        else
-        {
-            <MudSkeleton SkeletonType="SkeletonType.Rectangle" Animation="Animation.False" Class="noose-schimmer" Width="12rem" Height="32px" />
-        }
-    };
-
-    private bool _isPartner;
-    private bool _mayInline;
-    // list panel reloads
-    private int _sapVersion;
-    // slot reserved early
-    private bool _hasChannels;
-    private bool _leadLoaded;
-    private Case? _case;
-    private CaseBody _body = EmptyBody;
-    private bool _bodyLoaded;
-    private List<string> _caseLead = new();
-    private List<ClassificationHistory> _classificationHistory = new();
-    private RecordHeaderState? _header;
-    private ClaimsPrincipal _user = default!;
-    private RecordPhases _phases = default!;
-    private CancellationToken _run;
-    private Guid _historyKey = Guid.NewGuid();
-    private string? _loadedId;
-    // head-loaded, no pop-in
-    private bool _headFollowed;
-    // previous visit
-    private DateTime? _since;
-    private IReadOnlyList<TimelineEntry>? _sinceEntries;
+    [SupplyParameterFromQuery(Name = "tab")] public string? Tab { get; set; }
 
     private static readonly CaseBody EmptyBody = new(null, null, null);
+    private CaseBody _body = EmptyBody;
+    private bool _bodyLoaded;
 
-    // every section slug on this page; the rail owns which one is active
-    private static readonly string[] _tabs =
+    public string EntityType => nameof(Case);
+    public string Noun => "Vorgang";
+    public string ListAddress => CaseSections.ListAddress;
+    public IReadOnlyList<SectionDefinition<OrgSectionContext>> Sections => CaseSections.All;
+    public IReadOnlyList<string> NeverSearched => CaseSections.NeverSearched;
+    public string LinkSection => CaseSections.Content;
+    public string DeletePolicy => Policies.Leadership;
+    public string AgingPolicy => Policies.Leadership;
+
+    public string ArchiveText => "Dieser Vorgang verschwindet aus Listen, Auswahllisten und der Standardsuche. Verknüpfungen, "
+        + "Erwähnungen und der Graph bleiben unverändert; zurückholen kann ihn jeder mit Schreibrecht.";
+
+    public string DeleteText => "Der Vorgang wird in den Papierkorb verschoben und kann von der Führung wiederhergestellt werden.";
+
+    public bool BodyLoaded => _bodyLoaded;
+
+    public CaseRecordData NewData() => new();
+
+    public void Reset()
     {
-        "stammdaten", "inhalt", "agents", "einstufung",
-        "quellen", "wiedervorlagen", "kommentare", "zusatzfelder", "historie",
-    };
-
-    // partner tab gating: null = no restriction (internal/unconfigured/individually released)
-    private IReadOnlySet<string>? _visibleTabs;
-    private List<string> _renderTabs = new();
-    private bool TabOn(string slug) => _visibleTabs is null || _visibleTabs.Contains(slug);
-    private void RebuildRenderTabs() => _renderTabs = _tabs.Where(s => (s != "agents" || !_isPartner) && TabOn(s)).ToList();
-
-    protected override void OnInitialized() => _phases = new RecordPhases(() => InvokeAsync(StateHasChanged));
-
-    protected override async Task OnInitializedAsync()
-    {
-        _user = (await AuthStateTask).User;
-        _isPartner = _user.IsPartner();
-    }
-
-    // component is reused across Id navigation; OnInitializedAsync won't re-run
-    protected override async Task OnParametersSetAsync()
-    {
-        // circuit only
-        if (!RendererInfo.IsInteractive || _loadedId == Id)
-        {
-            return;
-        }
-        _loadedId = Id;
-        _load = true;
-        _case = null;
-        _header = null;
         _body = EmptyBody;
         _bodyLoaded = false;
-        _caseLead = new();
-        _leadLoaded = false;
-        _classificationHistory = new();
-        _hasChannels = false;
-        _headFollowed = false;
-        _since = null;
-        _sinceEntries = null;
-        await LoadAsync();
     }
 
-    private async Task LoadAsync()
+    public OrgHead Head(Case record)
+        => new(record.Id, record.Title, record.CaseNumber, record.Classification, record.SecrecyLevel, record.IsArchived,
+            record.ArchivedAt, record.ArchiveReason, record.AgingDisabled, record.ModifiedAt ?? record.CreatedAt);
+
+    public Task<Case?> GetHeadAsync(string id, ViewerScope scope, CancellationToken cancellationToken)
+        => CaseService.GetHeadAsync(id, scope, cancellationToken);
+
+    public IEnumerable<RecordPart> Parts(string id, ViewerScope scope, IReadOnlyList<SectionLink> links, CaseRecordData data)
     {
-        var run = _run = _phases.Begin();
-        var id = Id;
-        var scope = ViewerScope.From(_user);
-        var opened = OpenService.OpenAsync(nameof(Case), id, scope,
-            c => Prefetch.TakeOrLoadAsync(RecordHeadPrefetcher.KeyFor(nameof(Case), id), scope,
-            c2 => CaseService.GetHeadAsync(id, scope, c2), c), run);
-        var tabs = VisibleTabsAsync(id, run);
-        var followed = HeaderService.IsFollowedAsync(nameof(Case), id, _user, run);
-        var channels = HeaderService.HasShareChannelsAsync(_user, run);
-        var settings = Settings.GetAsync();
-        try
+        yield return RecordPart.Of(c => CaseService.GetBodyAsync(id, scope, c), ApplyBody);
+        if (!scope.IsPartner)
         {
-            await Task.WhenAll(opened, tabs, followed, channels, settings);
+            yield return RecordPart.Of(c => CaseService.GetCaseLeadAsync(id, scope, c),
+                leads => data.Leads = leads.Select(a => NamedAgent.From(a.AgentId, a.Agent)).ToList());
         }
-        catch (OperationCanceledException) when (run.IsCancellationRequested)
-        {
-            return;
-        }
-        if (run.IsCancellationRequested)
-        {
-            return;
-        }
-        var result = await opened;
-        using var proven = result.Proof?.Enter();
-        _case = result.Head;
-        _hasChannels = await channels;
-        _headFollowed = await followed;
-        _since = result.PreviousVisit;
-        _visibleTabs = _case is null ? null : await tabs;
-        await ApplyInlineModeAsync((await settings).InlineEditing);
-        if (run.IsCancellationRequested)
-        {
-            return;
-        }
-        RebuildRenderTabs();
-        if (_case is not null && TabOn("historie"))
-        {
-            // bar loads early
-            var fresh = await RecordVisits.PreloadNewAsync(TimelineService, nameof(Case), id, _user, _since, run);
-            if (run.IsCancellationRequested)
-            {
-                return;
-            }
-            _sinceEntries = fresh;
-        }
-        _load = false;
-        if (_case is null)
-        {
-            return;
-        }
-        StateHasChanged();
-        await _phases.RunAsync(run, Parts(id, scope));
     }
 
-    // rail stays mounted
-    private async Task NewLoadAsync()
+    public IEnumerable<RecordPart> RecordParts(string id, ViewerScope scope, IReadOnlyList<SectionLink> links, CaseRecordData data)
     {
-        if (_case is null)
+        if (links.Any(l => l.Slug == CaseSections.Agents))
         {
-            return;
+            yield return RecordPart.BestEffort<IReadOnlyList<OrgAgent>>("agents", data.Failed,
+                async c => await AgentsAsync(id, c),
+                agents => data.Agents = agents, () => data.Agents = null);
         }
-        var run = _run = _phases.Begin();
-        var id = _case.Id;
-        var scope = ViewerScope.From(_user);
-        var head = CaseService.GetHeadAsync(id, scope, run);
-        var tabs = VisibleTabsAsync(id, run);
-        var settings = Settings.GetAsync();
-        try
-        {
-            await Task.WhenAll(head, tabs, settings);
-        }
-        catch (OperationCanceledException) when (run.IsCancellationRequested)
-        {
-            return;
-        }
-        if (run.IsCancellationRequested)
-        {
-            return;
-        }
-        var fresh = await head;
-        _case = fresh;
-        _visibleTabs = fresh is null ? null : await tabs;
-        await ApplyInlineModeAsync((await settings).InlineEditing);
-        if (run.IsCancellationRequested)
-        {
-            return;
-        }
-        RebuildRenderTabs();
-        _historyKey = Guid.NewGuid();
-        StateHasChanged();
-        if (fresh is null)
-        {
-            return;
-        }
-        await _phases.RunAsync(run, Parts(id, scope));
     }
 
-    private Task<IReadOnlySet<string>?> VisibleTabsAsync(string id, CancellationToken cancellationToken)
-        => _isPartner
-            ? PartnerPolicy.GetVisibleTabsAsync(_user, nameof(Case), id, cancellationToken)
-            : Task.FromResult<IReadOnlySet<string>?>(null);
-
-    private RecordPart[] Parts(string id, ViewerScope scope)
-    {
-        var parts = new List<RecordPart>
-        {
-            RecordPart.Of(c => CaseService.GetBodyAsync(id, scope, c), ApplyBody),
-        };
-        // no partner block
-        if (!_isPartner) parts.Add(HeaderPart(id).Keyed("header"));
-        // known from head
-        if (!_isPartner || TabOn("einstufung"))
-        {
-            parts.Add(RecordPart.Of(c => CaseService.GetClassificationHistoryAsync(id, scope, c), history => _classificationHistory = history));
-        }
-        // no partner lead
-        if (!_isPartner)
-        {
-            parts.Add(LeadPart(id, scope).Keyed("lead"));
-        }
-        return [.. parts];
-    }
+    private async Task<List<OrgAgent>> AgentsAsync(string id, CancellationToken cancellationToken)
+        => (await CaseService.GetAgentsAsync(id, cancellationToken))
+            .Select(a => new OrgAgent(a.Id, a.AgentId, a.Agent?.Codename ?? "?", OrgEntries.RankName(a.Agent), a.IsCaseLead))
+            .ToList();
 
     private void ApplyBody(CaseBody? body)
     {
@@ -433,135 +81,205 @@ else
         _bodyLoaded = true;
     }
 
-    private RecordPart LeadPart(string id, ViewerScope scope)
-        => RecordPart.Of(c => CaseService.GetCaseLeadAsync(id, scope, c),
-            lead =>
+    private CasePicture Picture(Case record, IReadOnlyList<SectionLink> links, CaseRecordData data)
+        => CasePicture.For(record, _bodyLoaded ? _body : null, links, data);
+
+    private OrgFreshness? Freshness(Case record, CaseRecordData data)
+        => data.Recency is { } recency ? OrgFreshness.For(Head(record), recency, DateTime.UtcNow) : null;
+
+    public FileView View(Case record, IReadOnlyList<SectionLink> links, CaseRecordData data, bool partner)
+    {
+        var picture = Picture(record, links, data);
+        return new FileView(picture.Image, $"Vorgang, {record.CaseNumber}", picture.Sentence,
+            CaseFacts.For(record, picture, data, Freshness(record, data), partner, DateTime.UtcNow));
+    }
+
+    public IReadOnlyList<FileChapter> Chapters(Case record, IReadOnlyList<SectionLink> links, CaseRecordData data,
+        IReadOnlyList<Tag> tags)
+    {
+        var picture = Picture(record, links, data);
+        var chapters = new List<FileChapter>();
+        bool Shows(string slug) => links.Any(l => l.Slug == slug);
+        if (Shows(CaseSections.Content))
+        {
+            var content = picture.Content;
+            chapters.Add(new FileChapter("inhalt", "Inhalt", "Welche Akten gehören dazu?", picture.Image,
+                FileRecordEntries.Settled(content is null ? null : FileRecordEntries.Links(content, FileRecordEntries.ChapterLimit),
+                    data.Failed.Contains("links")),
+                data.Failed.Contains("links") ? "Die Akten ließen sich nicht laden." : "Noch keine Akten gebündelt.",
+                Only(links, "Struktur", CaseSections.Content, content?.Count ?? 0, "Akten")));
+        }
+        if (Shows(CaseSections.Agents))
+        {
+            chapters.Add(new FileChapter("agenten", "Agenten", "Wer arbeitet daran?", Scenes.Figure("gruppe"),
+                FileRecordEntries.Settled(
+                    data.Agents is { } agents ? OrgEntries.Agents(agents, FileRecordEntries.ChapterLimit, "Vorgangsleitung") : null,
+                    data.Failed.Contains("agents")),
+                data.Failed.Contains("agents") ? "Die Agenten ließen sich nicht laden." : "Noch niemand zugeteilt.",
+                Only(links, "Struktur", CaseSections.Agents, data.Agents?.Count ?? 0, "Agenten")));
+        }
+        if (picture.Master || tags.Count > 0)
+        {
+            var entries = picture.MasterEntries();
+            if (tags.Count > 0)
             {
-                _caseLead = lead.Select(a => a.Agent?.Codename ?? "?").ToList();
-                _leadLoaded = true;
-            });
-
-    private RecordPart HeaderPart(string id)
-        => RecordPart.Of(c => HeaderService.GetAsync(nameof(Case), id, _user, c), header => _header = header);
-
-    private async Task ReloadHeaderAsync()
-    {
-        if (_case is { } record)
-        {
-            await _phases.RunLatestAsync("header", _run, HeaderPart(record.Id));
+                entries.Add(FileRecordEntries.TagEntry(tags));
+            }
+            chapters.Add(new FileChapter("stand", "Stand", "Wie ist der Stand?", Scenes.Figure("schrift"),
+                _bodyLoaded ? entries : null, "Noch nichts beschrieben.", FileRecordEntries.Group(links, "Akte")));
         }
+        if (Shows(OrgSections.Timeline))
+        {
+            var course = data.Timeline is { } timeline ? RecordEntries.Recent(timeline) : null;
+            chapters.Add(new FileChapter("verlauf", "Verlauf", "Was ist zuletzt passiert?",
+                course?.FirstOrDefault()?.Scene ?? Scenes.Figure("schrift"), course, "Noch nichts passiert.",
+                FileRecordEntries.Group(links, "Verlauf")));
+        }
+        return chapters;
     }
 
-    private async Task CaseLeadRefreshAsync()
+    private static List<SectionLink> Only(IReadOnlyList<SectionLink> links, string group, string slug, int total, string word)
+        => FileRecordEntries.Group(links, group, (slug, total, word)).Where(l => l.Slug == slug).ToList();
+
+    public IReadOnlyDictionary<string, int?> Counts(Case record, IReadOnlyList<SectionLink> links, CaseRecordData data)
     {
-        if (_case is { } record)
+        var content = Picture(record, links, data).Content;
+        return new Dictionary<string, int?>(StringComparer.Ordinal)
         {
-            await _phases.RunLatestAsync("lead", _run, LeadPart(record.Id, ViewerScope.From(_user)));
-        }
+            [CaseSections.Content] = content?.Count + (data.Investigations?.Count ?? 0),
+            [CaseSections.Agents] = data.Agents?.Count,
+        };
     }
 
-    public void Dispose() => _phases.Dispose();
+    public IReadOnlyDictionary<string, List<EntryView>> SearchEntries(Case record, IReadOnlyList<SectionLink> links,
+        CaseRecordData data, IReadOnlyList<Tag> tags)
+    {
+        var picture = Picture(record, links, data);
+        var master = picture.MasterEntries();
+        if (tags.Count > 0)
+        {
+            master.Add(FileRecordEntries.TagEntry(tags));
+        }
+        var own = new Dictionary<string, List<EntryView>>(StringComparer.Ordinal) { [CaseSections.Master] = master };
+        if (picture.Content is { } content)
+        {
+            own[CaseSections.Content] =
+                [.. FileRecordEntries.Links(content), .. OrgRecordEntries.Investigations(data.Investigations ?? [])];
+        }
+        if (data.Agents is { } agents)
+        {
+            own[CaseSections.Agents] = OrgEntries.Agents(agents, lead: "Vorgangsleitung");
+        }
+        return own;
+    }
 
-    private static readonly (CaseField Field, string Icon)[] Texts =
+    public Task<List<ClassificationHistory>> GetClassificationHistoryAsync(string id, ViewerScope scope,
+        CancellationToken cancellationToken)
+        => CaseService.GetClassificationHistoryAsync(id, scope, cancellationToken);
+
+    public Task ClassificationSetAsync(string id, Classification value, string? justification, ClaimsPrincipal actor)
+        => CaseService.ClassificationSetAsync(id, value, justification, actor);
+
+    public Task<bool> EditClearanceAsync(string id, DocumentClassification shown, ClaimsPrincipal actor)
+        => InlineRecord.EditClearanceAsync(DialogService, Snackbar, SapGrants, nameof(Case), id, shown, CaseField.SecrecyLevel,
+            actor, (patch, reason, list) => CaseService.PatchFieldAsync(id, patch, reason, actor, list));
+
+    public Task ArchiveAsync(string id, string? reason, ClaimsPrincipal actor) => CaseService.ArchiveAsync(id, reason, actor);
+
+    public Task UnarchiveAsync(string id, ClaimsPrincipal actor) => CaseService.UnarchiveAsync(id, actor);
+
+    public Task DeleteAsync(string id, string reason, ClaimsPrincipal actor) => CaseService.DeleteAsync(id, reason, actor);
+
+    public RenderFragment? OwnNotices(Case record, EventCallback archive)
+        => record.Status == CaseStatus.Archived && !record.IsArchived ? Suggestion(archive) : null;
+
+    private RenderFragment Suggestion(EventCallback archive) => __builder =>
+    {
+        <AuthorizeView Policy="@Policies.WriteAccess" Context="vorschlag">
+            <p class="lead">
+                Dieser Vorgang ist als archiviert gekennzeichnet, steht aber noch im aktiven Bestand.
+                <button type="button" class="leise" @onclick="archive">Jetzt archivieren</button>
+            </p>
+        </AuthorizeView>
+    };
+
+    public RenderFragment? Section(FileSectionArgs<Case, CaseRecordData> args) => args.Link.Slug switch
+    {
+        CaseSections.Master => Details(args),
+        CaseSections.Content => ContentSection(args),
+        CaseSections.Agents => Agents(args),
+        CaseSections.Warrants => Warrants(args),
+        _ => null,
+    };
+
+    private RenderFragment Details(FileSectionArgs<Case, CaseRecordData> args) => __builder =>
+    {
+        var record = args.Record;
+        var id = record.Id;
+        <RecordDetailsSection TField="CaseField" Link="args.Link" Scene="@Picture(record, args.Links, args.Data).Image"
+                              EntityType="@nameof(Case)" EntityId="@id" User="args.User" BodyLoaded="_bodyLoaded"
+                              MayInline="args.MayInline" Rows="Rows(record)" Texts="Texts" CreatedAt="record.CreatedAt"
+                              ModifiedAt="record.ModifiedAt" Of="field => Of(record, field)"
+                              Patch="(field, expected, value) => PatchAsync(args, field, expected, value)"
+                              FieldLabel="CaseFieldDisplay.Label" DraftPrefix="vorgang" EditHref="@($"/vorgaenge/{id}/bearbeiten")"
+                              EmptyTexts="Keine weiteren Stammdaten erfasst." Freshness="Freshness(record, args.Data)"
+                              Notices="args.Notices" />
+    };
+
+    private RenderFragment ContentSection(FileSectionArgs<Case, CaseRecordData> args) => __builder =>
+    {
+        <RecordLinkedSection Link="args.Link" EntityType="@nameof(Case)" EntityId="@args.Record.Id" User="args.User" Content="true"
+                             AddWord="Akte hinzufügen"
+                             Empty="Noch keine Akten gebündelt. Beteiligte Agents werden unter Agenten zugeteilt."
+                             Changed="args.Changed" Notices="args.Notices" />
+    };
+
+    private RenderFragment Agents(FileSectionArgs<Case, CaseRecordData> args) => __builder =>
+    {
+        var id = args.Record.Id;
+        <RecordAgentsSection Link="args.Link" User="args.User" Owner="dem Vorgang" LeadWord="Vorgangsleitung" LeadMeta="Vorgangsleitung"
+                             AddWord="Agent zuteilen" Load="() => AgentsAsync(id, CancellationToken.None)"
+                             Allocate="(agentId, asLead) => CaseService.AgentAllocateAsync(id, agentId, asLead, args.User)"
+                             SetLead="(allocation, lead) => CaseService.CaseLeadSetAsync(allocation, lead, args.User)"
+                             Remove="allocation => CaseService.AgentRemoveAsync(allocation, args.User)" Changed="args.Changed"
+                             Notices="args.Notices" />
+    };
+
+    private RenderFragment Warrants(FileSectionArgs<Case, CaseRecordData> args) => __builder =>
+    {
+        <WarrantsPanel Section="args.Link" Notices="args.Notices" CaseId="@args.Record.Id" User="args.User" />
+    };
+
+    private static IReadOnlyList<DetailRow<CaseField>> Rows(Case record) =>
     [
-        (CaseField.Description, Icons.Material.Filled.Notes),
-        (CaseField.Summary, Icons.Material.Filled.Update),
-        (CaseField.ClosingNote, Icons.Material.Filled.TaskAlt),
+        new(CaseField.Title, CaseFieldDisplay.Label(CaseField.Title), record.Title, Optional: false, WritersOnly: true),
+        new(CaseField.Type, CaseFieldDisplay.Label(CaseField.Type), record.Type),
+        new(CaseField.Status, CaseFieldDisplay.Label(CaseField.Status), CaseStatusDisplay.Name(record.Status),
+            CaseStatusDisplay.All.Select(s => (s.ToString(), CaseStatusDisplay.Name(s))).ToList(), Optional: false),
     ];
 
-    private async Task ApplyInlineModeAsync(InlineEditingMode mode)
-        => _mayInline = _case is { } record
-            && await InlineRecord.MayAsync(mode, _user, SapGrants, nameof(Case), record.Id, record.SecrecyLevel);
+    private IReadOnlyList<DetailText<CaseField>> Texts =>
+    [
+        new(CaseField.Description, _body.Description),
+        new(CaseField.Summary, _body.Summary),
+        new(CaseField.ClosingNote, _body.ClosingNote),
+    ];
 
-    // body loads later
-    private string? Of(CaseField field)
+    private string? Of(Case record, CaseField field)
     {
-        var input = CaseInput.From(_case!);
+        var input = CaseInput.From(record);
         input.Description = _body.Description;
         input.Summary = _body.Summary;
         input.ClosingNote = _body.ClosingNote;
         return CaseFieldFormat.Of(field, input);
     }
 
-    private Func<string?, string?, Task<InlineSaveOutcome>> SaveOf(CaseField field)
-        => (expected, value) => PatchAsync(field, expected, value);
-
-    private async Task<InlineSaveOutcome> PatchAsync(CaseField field, string? expected, string? value)
+    private async Task<InlineSaveOutcome> PatchAsync(FileSectionArgs<Case, CaseRecordData> args, CaseField field,
+        string? expected, string? value)
     {
-        if (_case is null)
-        {
-            return InlineSaveOutcome.Aborted;
-        }
-        var result = await CaseService.PatchFieldAsync(_case.Id, new FieldPatch<CaseField>(field, expected, value), null, _user);
-        await NewLoadAsync();
+        var result = await CaseService.PatchFieldAsync(args.Record.Id, new FieldPatch<CaseField>(field, expected, value), null,
+            args.User);
+        await args.Changed();
         return InlineRecord.Outcome(result);
-    }
-
-    private async Task EditClearanceAsync()
-    {
-        if (_case is not { } shown || !await InlineRecord.EditClearanceAsync(DialogService, Snackbar, SapGrants, nameof(Case), shown.Id,
-                shown.SecrecyLevel, CaseField.SecrecyLevel, _user, (patch, reason, list) => CaseService.PatchFieldAsync(shown.Id, patch, reason, _user, list)))
-        {
-            return;
-        }
-        _sapVersion++;
-        await NewLoadAsync();
-    }
-
-    private async Task ClassificationSetAsync((Classification New, string? Justification) input)
-    {
-        if (_case is null)
-        {
-            return;
-        }
-        await CaseService.ClassificationSetAsync(_case.Id, input.New, input.Justification, _user);
-        await NewLoadAsync();
-    }
-
-    private async Task ArchiveAsync()
-    {
-        if (_case is null)
-        {
-            return;
-        }
-        var reason = await ReasonDialog.ShowAsync(DialogService, "Vorgang archivieren?",
-            "Dieser Vorgang verschwindet aus Listen, Auswahllisten und der Standardsuche. Verknüpfungen, "
-            + "Erwähnungen und der Graph bleiben unverändert; zurückholen kann sie jeder mit Schreibrecht.",
-            confirmText: "Archivieren", label: "Grund (optional)", maxLength: RecordArchive.MaxReasonLength);
-        if (reason is null)
-        {
-            return;
-        }
-        await CaseService.ArchiveAsync(_case.Id, reason, _user);
-        Snackbar.Add("Vorgang archiviert.", Severity.Success);
-        await NewLoadAsync();
-    }
-
-    private async Task UnarchiveAsync()
-    {
-        if (_case is null)
-        {
-            return;
-        }
-        await CaseService.UnarchiveAsync(_case.Id, _user);
-        Snackbar.Add("Wieder im aktiven Bestand.", Severity.Success);
-        await NewLoadAsync();
-    }
-
-    private async Task DeleteAsync()
-    {
-        if (_case is null)
-        {
-            return;
-        }
-        var reason = await CriticalReasonPrompt.DeleteAsync(DialogService, "Vorgang löschen?",
-            "Der Vorgang wird in den Papierkorb verschoben und kann von der Führung wiederhergestellt werden.");
-        if (reason is null)
-        {
-            return;
-        }
-        await CaseService.DeleteAsync(_case.Id, reason, _user);
-        Snackbar.Add("Vorgang in den Papierkorb verschoben.", Severity.Success);
-        Nav.NavigateTo("/vorgaenge");
     }
 }

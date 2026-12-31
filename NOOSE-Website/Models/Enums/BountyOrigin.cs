@@ -10,7 +10,7 @@ public enum BountyOrigin
     AgentPrivat = 1,
 }
 
-/// <summary>Display labels, icons and chip colours per bounty origin.</summary>
+/// <summary>Display labels and icons per bounty origin.</summary>
 public static class BountyOriginDisplay
 {
     public static string Name(BountyOrigin origin) => origin switch
@@ -25,13 +25,6 @@ public static class BountyOriginDisplay
         BountyOrigin.NooseKasse => Icons.Material.Filled.AccountBalance,
         BountyOrigin.AgentPrivat => Icons.Material.Filled.VolunteerActivism,
         _ => Icons.Material.Filled.Paid,
-    };
-
-    public static Color ChipColor(BountyOrigin origin) => origin switch
-    {
-        BountyOrigin.NooseKasse => Color.Primary,
-        BountyOrigin.AgentPrivat => Color.Secondary,
-        _ => Color.Default,
     };
 
     public static readonly IReadOnlyList<BountyOrigin> All = new[]

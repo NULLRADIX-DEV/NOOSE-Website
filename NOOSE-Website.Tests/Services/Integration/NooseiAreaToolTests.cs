@@ -41,7 +41,7 @@ public sealed class NooseiAreaToolTests
             Args("""{"bereich":"kasse"}"""), NooseiToolContext.From(Junior()));
 
         Assert.False(result.IsError);
-        Assert.Contains("125.000 $", result.Text);
+        Assert.Contains("$125.000", result.Text);
         Assert.Contains("Buchungen: 12", result.Text);
     }
 

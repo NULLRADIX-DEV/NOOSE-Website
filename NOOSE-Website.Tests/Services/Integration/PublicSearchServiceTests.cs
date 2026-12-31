@@ -159,6 +159,20 @@ public sealed class PublicSearchServiceTests
     }
 
     [Fact]
+    public async Task TheSnippetStartsAndEndsWithAWholeWord()
+    {
+        using var ctx = await SeededAsync();
+        var host = NewHost(ctx);
+        var filler = string.Join(' ', Enumerable.Repeat("Lagerhalle", 40));
+        await AddAsync(ctx, Notice("FA-1", PublicWantedStatus.Veroeffentlicht, "Otto Offen",
+            f => f.ChargeHtml = $"<p>{filler} Kupferdraht {filler}</p>"));
+
+        var snippet = (await host.Service.SearchAsync("Kupferdraht")).Groups.Single().Hits.Single().Snippet;
+
+        Assert.All(snippet.Trim('…').Split(' '), word => Assert.Contains(word, new[] { "Lagerhalle", "Kupferdraht" }));
+    }
+
+    [Fact]
     public async Task TheSnippetIsAWindowAroundTheMatchNotTheWholeText()
     {
         // a snippet that returned the whole haystack would put a 40 KB body on the page and lose the reason it matched

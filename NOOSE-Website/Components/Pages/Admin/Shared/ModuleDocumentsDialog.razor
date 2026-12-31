@@ -4,50 +4,42 @@
 @inject ITrainingModuleService ModuleService
 @inject ISnackbar Snackbar
 
-<MudDialog>
+<MudDialog AriaLabelledBy="modul-dokumente">
     <DialogContent>
-        <MudStack Spacing="3" Style="min-width:340px;" Class="noose-min-breite-frei">
-            <MudText Typo="Typo.body2" Class="mud-text-secondary">
-                Dokumente aus der Bibliothek, die zu diesem Modul gehören. Agenten sehen sie in ihrer Personalakte beim
-                Modul, aber nur die, die sie ohnehin lesen dürfen.
-            </MudText>
+        <div class="nr">
+            <h2 id="modul-dokumente">Dokumente zu „@ModuleName“</h2>
+            <p class="muted">Agenten sehen sie in ihrer Personalakte beim Modul, aber nur die, die sie ohnehin lesen dürfen.</p>
             @if (_load)
             {
-                <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
+                <BlankLines Count="2" />
             }
             else if (_rows.Count == 0)
             {
-                <MudText Typo="Typo.body2" Class="mud-text-secondary">Noch keine Dokumente angehängt.</MudText>
+                <p class="lead muted">Noch keine Dokumente.</p>
             }
             else
             {
-                <MudList T="string" Dense="true">
+                <ul class="gewaehlt">
                     @foreach (var row in _rows)
                     {
-                        <MudListItem T="string" Icon="@Icons.Material.Filled.Article">
-                            <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="1">
-                                <MudLink Href="@($"/dokumente/{row.DocumentId}")" Target="_blank">@row.Title</MudLink>
-                                <MudSpacer />
-                                @if (_mayEdit)
-                                {
-                                    <MudIconButton Icon="@Icons.Material.Filled.LinkOff" Size="Size.Small" Color="Color.Error"
-                                                   Disabled="_busy" OnClick="@(() => RemoveAsync(row))" aria-label="Dokument entfernen" />
-                                }
-                            </MudStack>
-                        </MudListItem>
+                        <li @key="row.Id">
+                            <a href="@($"/dokumente/{row.DocumentId}")" target="_blank">@row.Title</a>
+                            @if (_mayEdit)
+                            {
+                                <button type="button" class="leise" disabled="@_busy" aria-label="@($"{row.Title} entfernen")" @onclick="() => RemoveAsync(row)">Entfernen</button>
+                            }
+                        </li>
                     }
-                </MudList>
+                </ul>
             }
             @if (_mayEdit)
             {
                 <QuickRecordPicker Allowed="DocumentOnly" Exclude="Attached" Value="_pick" ValueChanged="AddAsync"
-                                   Label="Dokument anhängen" Placeholder="Titel suchen …" Disabled="_busy" />
+                                   Label="Dokument anhängen" Placeholder="Titel suchen" Disabled="_busy" />
             }
-        </MudStack>
+            <div class="taten"><button type="button" class="knopf" @onclick="Close">Fertig</button></div>
+        </div>
     </DialogContent>
-    <DialogActions>
-        <MudButton OnClick="Close">Schließen</MudButton>
-    </DialogActions>
 </MudDialog>
 
 @code {
@@ -57,6 +49,8 @@
     [CascadingParameter] private Task<AuthenticationState> AuthStateTask { get; set; } = default!;
 
     [Parameter, EditorRequired] public string ModuleId { get; set; } = default!;
+
+    [Parameter] public string ModuleName { get; set; } = string.Empty;
 
     private ClaimsPrincipal _user = default!;
     private List<ModuleDocumentRow> _rows = new();
@@ -127,9 +121,8 @@
     /// <summary>Shows the dialog; true when documents changed.</summary>
     public static async Task<bool> ShowAsync(IDialogService dialog, string moduleId, string moduleName)
     {
-        var parameters = new DialogParameters<ModuleDocumentsDialog> { { x => x.ModuleId, moduleId } };
-        var reference = await dialog.ShowAsync<ModuleDocumentsDialog>($"Dokumente: {moduleName}", parameters,
-            new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true, CloseOnEscapeKey = true });
+        var parameters = new DialogParameters<ModuleDocumentsDialog> { { x => x.ModuleId, moduleId }, { x => x.ModuleName, moduleName } };
+        var reference = await dialog.ShowAsync<ModuleDocumentsDialog>(null, parameters, new DialogOptions { NoHeader = true, CloseOnEscapeKey = true });
         var result = await reference.Result;
         return result is { Canceled: false, Data: true };
     }

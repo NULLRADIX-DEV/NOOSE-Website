@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using NOOSE_Website.Authorization;
 using NOOSE_Website.Data;
 using NOOSE_Website.Data.Entities;
+using NOOSE_Website.Models.Common;
 using NOOSE_Website.Models.Enums;
 using NOOSE_Website.Models.Feedback;
 using FeedbackEntity = NOOSE_Website.Data.Entities.Feedback.Feedback;
@@ -48,7 +49,8 @@ public class FeedbackService(
             .OrderByDescending(f => f.CreatedAt)
             .Select(f => new FeedbackRow(
                 f.Id, f.Kind, f.Status, f.PageRoute, f.PageTab, f.Text, f.AgentId, f.Agent!.Codename, f.CreatedAt,
-                f.Response, f.DeciderName, f.DecidedAt))
+                f.Response, f.DeciderName, f.DecidedAt,
+                db.MessageVersions.Where(v => v.FeedbackId == f.Id).Max(v => (DateTime?)v.ReplacedAt)))
             .ToListAsync(cancellationToken);
     }
 
@@ -62,8 +64,59 @@ public class FeedbackService(
             .OrderByDescending(f => f.CreatedAt)
             .Select(f => new FeedbackRow(
                 f.Id, f.Kind, f.Status, f.PageRoute, f.PageTab, f.Text, f.AgentId, f.Agent!.Codename, f.CreatedAt,
-                f.Response, f.DeciderName, f.DecidedAt))
+                f.Response, f.DeciderName, f.DecidedAt,
+                db.MessageVersions.Where(v => v.FeedbackId == f.Id).Max(v => (DateTime?)v.ReplacedAt)))
             .ToListAsync(cancellationToken);
+    }
+
+    /// <inheritdoc />
+    public async Task EditAsync(string id, string text, ClaimsPrincipal actor, CancellationToken cancellationToken = default)
+    {
+        Permission.RequireWriteAccess(actor);
+        var content = (text ?? string.Empty).Trim();
+        if (content.Length == 0)
+        {
+            throw new InvalidOperationException("Schreib noch, was dir aufgefallen ist.");
+        }
+        if (content.Length > FeedbackInput.MaxTextLength)
+        {
+            throw new InvalidOperationException($"Eine Meldung fasst höchstens {FeedbackInput.MaxTextLength} Zeichen.");
+        }
+
+        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        var feedback = await db.Feedbacks.FirstOrDefaultAsync(f => f.Id == id, cancellationToken)
+            ?? throw new InvalidOperationException("Diese Meldung gibt es nicht mehr.");
+        if (feedback.AgentId != actor.GetAgentId())
+        {
+            throw new UnauthorizedAccessException("Nur eigene Meldungen können bearbeitet werden.");
+        }
+        if (FeedbackStatusDisplay.IsFinished(feedback.Status))
+        {
+            throw new InvalidOperationException("Diese Meldung ist abgeschlossen.");
+        }
+        if (feedback.Text == content)
+        {
+            return;
+        }
+
+        // status stamps too
+        var last = await db.MessageVersions.Where(v => v.FeedbackId == id).MaxAsync(v => (DateTime?)v.ReplacedAt, cancellationToken);
+        MessageVersions.Keep(db, feedback, last ?? feedback.CreatedAt);
+        feedback.Text = content;
+        await db.SaveChangesAsync(cancellationToken);
+    }
+
+    /// <inheritdoc />
+    public async Task<IReadOnlyList<MessageWording>> GetVersionsAsync(string id, ClaimsPrincipal actor, CancellationToken cancellationToken = default)
+    {
+        Permission.RequireInternalAgent(actor);
+        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        var feedback = await db.Feedbacks.AsNoTracking().FirstOrDefaultAsync(f => f.Id == id, cancellationToken);
+        if (feedback?.AgentId != actor.GetAgentId())
+        {
+            Permission.RequireLeadershipNoReader(actor);
+        }
+        return feedback is null ? [] : await MessageVersions.ReadAsync(db, feedback, cancellationToken);
     }
 
     public async Task SetStatusAsync(string id, FeedbackStatus status, string? response, ClaimsPrincipal actor,

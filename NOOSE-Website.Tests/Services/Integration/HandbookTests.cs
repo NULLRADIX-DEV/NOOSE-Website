@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using System.Security.Claims;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Caching.Memory;
@@ -537,9 +538,8 @@ public sealed class HandbookTests
 
     /// <summary>A table in seeded text must survive the sanitizer; a stripped one empties an article silently.</summary>
     /// <remarks>
-    /// The shipped book currently has no table - the lookup tables went with the retold service regulation - so the
-    /// test brings its own. An editor or a later article can still write one, and nothing else would notice if the
-    /// sanitizer's allowlist lost an entry.
+    /// The test brings its own table, so it holds even when the shipped book has none. An editor can always write one,
+    /// and nothing else would notice if the sanitizer's allowlist lost an entry.
     /// </remarks>
     [Fact]
     public async Task The_shipped_tables_survive_the_filter()
@@ -729,5 +729,255 @@ public sealed class HandbookTests
 
         var term = Assert.Single(terms);
         Assert.Null(term.ArticleSlug);
+    }
+
+    // --- keys that leave the book ----------------------------------------
+
+    /// <summary>The same chapter, its article shipped under another key.</summary>
+    private static HandbookContent.SeededChapter[] ArticleReplaced()
+        =>
+        [
+            new("kap-a", "erste-schritte", "Erste Schritte", "Wie du anfängst.", "Start",
+                [new("art-neu", "profil", "Dein Profil", "Zuerst das Profil.", "<p>Trag deinen Codename ein.</p>")]),
+        ];
+
+    /// <summary>Another chapter in place of the only one.</summary>
+    private static HandbookContent.SeededChapter[] ChapterReplaced()
+        =>
+        [
+            new("kap-neu", "akten", "Akten", "Akten führen.", "Folder",
+                [new("art-neu", "profil", "Dein Profil", "Zuerst das Profil.", "<p>Trag deinen Codename ein.</p>")]),
+        ];
+
+    private static async Task EditAsync(SqliteTestContext ctx, string title)
+    {
+        var service = NewService(ctx);
+        var chapter = (await service.GetAllChaptersAsync()).Single();
+        var article = (await service.GetAllArticlesAsync(chapter.Id)).Single();
+        await service.RefreshArticleAsync(article.Id,
+            new HandbookArticleInput(chapter.Id, article.Slug, title, article.Summary, article.ContentHtml, null, null, null, 0, true),
+            Leader());
+    }
+
+    [Fact]
+    public async Task An_untouched_article_that_no_longer_ships_is_hidden_and_returns_with_its_key()
+    {
+        using var ctx = new SqliteTestContext();
+        await SeedAsync(ctx, OneChapter(), OneTerm, 1);
+
+        await SeedAsync(ctx, ArticleReplaced(), [], 2);
+
+        await using (var check = ctx.NewContext())
+        {
+            Assert.False((await check.HandbuchArtikel.SingleAsync(a => a.SeedKey == "art-a")).IsVisible);
+            Assert.True((await check.HandbuchArtikel.SingleAsync(a => a.SeedKey == "art-neu")).IsVisible);
+            Assert.False((await check.HandbuchBegriffe.SingleAsync()).IsVisible);
+        }
+
+        await SeedAsync(ctx, OneChapter(), OneTerm, 3);
+
+        await using var again = ctx.NewContext();
+        Assert.True((await again.HandbuchArtikel.SingleAsync(a => a.SeedKey == "art-a")).IsVisible);
+        Assert.True((await again.HandbuchBegriffe.SingleAsync()).IsVisible);
+    }
+
+    [Fact]
+    public async Task An_edited_article_stays_when_its_key_no_longer_ships()
+    {
+        using var ctx = new SqliteTestContext();
+        await SeedAsync(ctx, OneChapter(), OneTerm, 1);
+        await EditAsync(ctx, "Von Hand");
+
+        await SeedAsync(ctx, ArticleReplaced(), OneTerm, 2);
+
+        Assert.Equal("Von Hand", (await NewService(ctx).GetArticleAsync("anmelden"))?.Title);
+    }
+
+    [Fact]
+    public async Task A_chapter_that_no_longer_ships_goes_once_nothing_visible_is_left_in_it()
+    {
+        using var ctx = new SqliteTestContext();
+        await SeedAsync(ctx, OneChapter(), OneTerm, 1);
+
+        await SeedAsync(ctx, ChapterReplaced(), [], 2);
+
+        Assert.Equal(["Akten"], (await NewService(ctx).GetChaptersAsync()).Select(c => c.Title));
+    }
+
+    [Fact]
+    public async Task A_chapter_that_no_longer_ships_stays_for_an_edited_article()
+    {
+        using var ctx = new SqliteTestContext();
+        await SeedAsync(ctx, OneChapter(), OneTerm, 1);
+        await EditAsync(ctx, "Von Hand");
+
+        await SeedAsync(ctx, ChapterReplaced(), [], 2);
+
+        Assert.Equal(["Akten", "Erste Schritte"], (await NewService(ctx).GetChaptersAsync()).Select(c => c.Title));
+    }
+
+    [Fact]
+    public async Task An_article_switched_off_by_an_editor_stays_off()
+    {
+        using var ctx = new SqliteTestContext();
+        await SeedAsync(ctx, OneChapter(), OneTerm, 1);
+        var service = NewService(ctx);
+        var chapter = (await service.GetAllChaptersAsync()).Single();
+        var article = (await service.GetAllArticlesAsync(chapter.Id)).Single();
+        await service.RefreshArticleAsync(article.Id,
+            new HandbookArticleInput(chapter.Id, article.Slug, article.Title, article.Summary, article.ContentHtml, null, null, null, 0, IsVisible: false),
+            Leader());
+
+        await SeedAsync(ctx, OneChapter(), OneTerm, 2);
+
+        Assert.Null(await NewService(ctx).GetArticleAsync("anmelden"));
+    }
+
+    [Fact]
+    public async Task An_old_address_leads_to_the_article_that_took_over()
+    {
+        using var ctx = new SqliteTestContext();
+        await SeedAsync(ctx, HandbookContent.Chapters, HandbookContent.Terms, HandbookContent.Revision);
+        var service = NewService(ctx);
+
+        foreach (var old in HandbookContent.Retired)
+        {
+            var expected = HandbookContent.Chapters.SelectMany(c => c.Articles).Single(a => a.Key == old.SuccessorKey);
+            Assert.Equal(expected.Slug, (await service.GetArticleAsync(old.Slug))?.Slug);
+        }
+        foreach (var old in HandbookContent.RetiredChapters)
+        {
+            Assert.Equal(HandbookContent.Chapters.Single(c => c.Key == old.SuccessorKey).Slug, HandbookContent.ChapterAfter(old.Slug));
+        }
+        Assert.Null(HandbookContent.ChapterAfter("erste-schritte"));
+        Assert.Null(HandbookContent.ChapterAfter(null));
+    }
+
+    /// <summary>Every key that ever shipped. Add new ones here; one that goes belongs into <c>Retired</c>, never out of this list.</summary>
+    private static readonly string[] EverShipped =
+    [
+        "art-abmeldungen", "art-administration", "art-administration-disziplinar",
+        "art-administration-oeffentlichkeit", "art-administration-personalgewinnung",
+        "art-administration-personalwesen", "art-agenten-verwalten", "art-akte-teilen", "art-akten-export",
+        "art-aktenfuehrer", "art-aktenzeichen", "art-aktivitaeten", "art-aktualitaet", "art-anmelden",
+        "art-anordnungen", "art-archiv", "art-asservate", "art-aufgaben", "art-ausbildung", "art-ausscheiden",
+        "art-befoerderung", "art-begruendungspflicht", "art-belohnung", "art-benachrichtigungen",
+        "art-besprechungen", "art-bestenliste", "art-beweisprotokolle", "art-bewerbungen", "art-brett",
+        "art-buergerhinweise", "art-dashboard", "art-dienstaufsicht", "art-dienstausweis",
+        "art-dienstverordnung", "art-direktnachrichten", "art-discord-bot", "art-discord-rollen", "art-doks",
+        "art-dokumente", "art-drogenrouten", "art-druck", "art-dubletten", "art-dvo-abteilungen",
+        "art-dvo-dienstgrade", "art-dvo-schusswaffengebrauch", "art-ebenen", "art-ehrungen", "art-eignungstest",
+        "art-einarbeitung", "art-einsatzalarme", "art-einspruch", "art-einstellungen", "art-einstufung",
+        "art-einzelvergabe", "art-entfuehrungen", "art-entwuerfe", "art-ergreifung", "art-ermittlungen",
+        "art-ermittlungshinweise", "art-fahndung-anlegen", "art-fahndung-grundlagen", "art-feedback",
+        "art-finanzierungen", "art-fotos", "art-fraktionen", "art-freigaben", "art-funkplan",
+        "art-gegenaufklaerung", "art-gesetze", "art-google-import", "art-graph", "art-handbuch-pflegen",
+        "art-handy-app", "art-hilfe-finden", "art-inaktivitaet", "art-informanten", "art-interne-tests",
+        "art-kalender", "art-kalender-abo", "art-kasse", "art-kommentare", "art-kontingent", "art-kopfgeld",
+        "art-kurzbefehle", "art-lageberichte", "art-listen-ansichten", "art-meine-schicht",
+        "art-menue-anpassen", "art-module", "art-nachrichten", "art-nachweis", "art-neu-seit-besuch",
+        "art-neuerungen", "art-noosei", "art-nutzungsstatistik", "art-oberflaeche", "art-observationen",
+        "art-oeffentliche-lage", "art-operationen", "art-organigramm", "art-papierkorb",
+        "art-parlament-anfragen", "art-parteien", "art-partner", "art-personal-board", "art-personalakte",
+        "art-personenakte", "art-personengruppen", "art-pings", "art-plus-knopf", "art-praesentationen",
+        "art-presse", "art-profil", "art-quellen", "art-rechte", "art-sachfahndung", "art-schnellerfassung",
+        "art-score", "art-sperren", "art-statistik", "art-steckbrief", "art-stellen", "art-stichworte",
+        "art-suche-ueberwachen", "art-suchen", "art-taskforces", "art-tests-vergeben", "art-text-editor",
+        "art-textbausteine", "art-tickets", "art-verknuepfungen", "art-verpflegung", "art-verschlusssachen",
+        "art-vorgaenge", "art-watchlist", "art-wiedervorlagen", "art-wiedervorlagen-rueckstand",
+    ];
+
+    private static readonly string[] EverShippedChapters =
+    [
+        "kap-administration", "kap-akten", "kap-dienstbetrieb", "kap-dienstvorschrift", "kap-ermitteln",
+        "kap-erste-schritte", "kap-fahndung", "kap-leitung", "kap-personal", "kap-werkzeuge",
+    ];
+
+    /// <summary>A key that just disappears would strand its row, its address and every edit made to it.</summary>
+    [Fact]
+    public void No_key_leaves_the_book_unnoticed()
+    {
+        var articles = HandbookContent.Chapters.SelectMany(c => c.Articles).Select(a => a.Key)
+            .Concat(HandbookContent.Retired.Select(r => r.Key)).Order(StringComparer.Ordinal);
+        var chapters = HandbookContent.Chapters.Select(c => c.Key)
+            .Concat(HandbookContent.RetiredChapters.Select(r => r.Key)).Order(StringComparer.Ordinal);
+
+        Assert.Equal(EverShipped.Order(StringComparer.Ordinal), articles);
+        Assert.Equal(EverShippedChapters.Order(StringComparer.Ordinal), chapters);
+    }
+
+    [Fact]
+    public void An_old_address_is_not_taken_by_a_shipped_one()
+    {
+        var slugs = HandbookContent.Chapters.SelectMany(c => c.Articles).Select(a => a.Slug).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var chapterSlugs = HandbookContent.Chapters.Select(c => c.Slug).ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+        Assert.DoesNotContain(HandbookContent.Retired, r => slugs.Contains(r.Slug));
+        Assert.DoesNotContain(HandbookContent.RetiredChapters, r => chapterSlugs.Contains(r.Slug));
+    }
+
+    // --- wording and drawings --------------------------------------------
+
+    private static string Source(string relative, [CallerFilePath] string here = "")
+        => Path.GetFullPath(Path.Combine(Path.GetDirectoryName(here)!, "..", "..", "..", "NOOSE-Website", relative));
+
+    private static IEnumerable<(string Where, string Text)> ShippedTexts()
+    {
+        foreach (var chapter in HandbookContent.Chapters)
+        {
+            yield return (chapter.Key, $"{chapter.Title} {chapter.Description}");
+            foreach (var article in chapter.Articles)
+            {
+                var steps = string.Join(' ', (article.Steps ?? []).Select(s => $"{s.Title} {s.Text}"));
+                yield return (article.Key, $"{article.Title} {article.Summary} {article.ContentHtml} {article.RoleplayHtml} {steps}");
+            }
+        }
+        foreach (var term in HandbookContent.Terms)
+        {
+            yield return (term.Key, $"{term.Term} {term.ShortDefinition} {term.Synonyms} {term.ExplanationHtml}");
+        }
+    }
+
+    /// <summary>Plain sentences; the words of the screen stand in quotes, never in italics.</summary>
+    [Theory]
+    [InlineData("\u2014")]
+    [InlineData("\u2013")]
+    [InlineData("\u00b7")]
+    [InlineData("\u2192")]
+    [InlineData("\u2190")]
+    [InlineData("<em>")]
+    [InlineData("in der Fußzeile")]
+    [InlineData("rechtegefiltert")]
+    public void The_shipped_text_avoids(string sign)
+        => Assert.Empty(ShippedTexts().Where(t => t.Text.Contains(sign, StringComparison.Ordinal)).Select(t => t.Where));
+
+    [Fact]
+    public void Every_quote_in_the_shipped_text_is_closed()
+        => Assert.Empty(ShippedTexts().Where(t => t.Text.Count(c => c == '\u201e') != t.Text.Count(c => c == '\u201c')).Select(t => t.Where));
+
+    [Fact]
+    public void Every_drawing_takes_its_colours_from_the_tokens()
+    {
+        var files = Directory.GetFiles(Source("Components/Pages/Handbook/Diagrams"), "*.razor");
+
+        Assert.NotEmpty(files);
+        Assert.All(files, f =>
+        {
+            var text = File.ReadAllText(f);
+            Assert.DoesNotContain("--mud-", text, StringComparison.Ordinal);
+            Assert.DoesNotMatch("(fill|stroke)=\"(#|rgb)", text);
+        });
+    }
+
+    /// <summary>The drawn header has to follow the real one.</summary>
+    [Fact]
+    public void The_layout_drawing_names_every_area()
+    {
+        var text = System.Net.WebUtility.HtmlDecode(File.ReadAllText(Source("Components/Pages/Handbook/Diagrams/LayoutDiagram.razor")));
+
+        Assert.All(
+            new[] { NavArea.Akten, NavArea.Ermittlung, NavArea.Analyse, NavArea.Dienststelle, NavArea.Leitung },
+            area => Assert.Contains($">{NavAreaCatalog.Name(area)}<", text, StringComparison.Ordinal));
+        Assert.Contains($">{NavAreaCatalog.LookUp}<", text, StringComparison.Ordinal);
     }
 }

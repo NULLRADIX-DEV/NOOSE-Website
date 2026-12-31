@@ -26,7 +26,7 @@ public class AuditEntityDisplayTests
     [InlineData("Appointment", "Termin")]
     [InlineData("Document", "Dokument")]
     [InlineData("Law", "Gesetz")]
-    [InlineData("Announcement", "Ankündigung")]
+    [InlineData("Announcement", "Aushang")]
     [InlineData("Agent", "Agent")]
     [InlineData("Meeting", "Besprechung")]
     [InlineData("MeetingAgendaItem", "Tagesordnungspunkt")]
@@ -180,7 +180,7 @@ public class AuditEntityDisplayTests
         Assert.Equal(route, AuditEntityDisplay.Route(type, string.Empty));
 
         var split = route.Split("?tab=");
-        Assert.True(MergedPageSections.ByRoute.TryGetValue(split[0], out var slugs), $"{type}: unknown page {split[0]}");
+        Assert.True(MergedPageSections.Known.TryGetValue(split[0], out var slugs), $"{type}: unknown page {split[0]}");
         Assert.Contains(split[1], slugs!);
     }
 
@@ -205,7 +205,8 @@ public class AuditEntityDisplayTests
     {
         { EmergencyAlarmService.SettingAuditType, "Einsatzalarm-Dauer", "/einstellungen?tab=einsatzalarm" },
         { InactivityRadarService.AuditType, "Inaktivitäts-Schwellen", "/einstellungen?tab=inaktivitaet" },
-        { CareerRequirementsService.AuditType, "Bewerbungs-Anforderungen", "/bewerbungen?tab=anforderungen" },
+        { "CareerRequirements", "Bewerbungs-Anforderungen", "/bewerbungen?tab=stellen" },
+        { nameof(NOOSE_Website.Data.Entities.Recruiting.JobPosting), "Stellenausschreibung", "/bewerbungen?tab=stellen" },
         { LlmQuotaConfigService.AuditType, "KI-Kontingente", "/einstellungen?tab=ki-regeln" },
         { NooseiSettingsService.AuditType, "FIBI-Prompt-Zusatz", "/einstellungen?tab=ki-regeln" },
         { NooseiProviderService.AuditType, "KI-Anbieter", "/einstellungen?tab=ki-anbieter" },
@@ -248,7 +249,7 @@ public class AuditEntityDisplayTests
         { NooseiPrompts.AddendumKey, "/einstellungen?tab=ki-regeln" },
         { NooseiProviderService.SettingKey, "/einstellungen?tab=ki-anbieter" },
         { InventoryScanBudget.SettingKey, "/einstellungen?tab=ki-anbieter" },
-        { CareerRequirementsService.SettingKey, "/bewerbungen?tab=anforderungen" },
+        { "KarriereAnforderungen", "/bewerbungen?tab=stellen" },
         { RecruitingAutomationService.EnabledKey, "/bewerbungen?tab=automatik" },
         { RecruitingAutomationService.TemplateKey, "/bewerbungen?tab=automatik" },
     };
@@ -297,6 +298,7 @@ public class AuditEntityDisplayTests
         SystemSettingKeys.PingDigestLastRun,
         SystemSettingKeys.NooseiAnomalyWatchArmedAt,
         SystemSettingKeys.SearchIndexBackfillDone,
+        SystemSettingKeys.DecidedApplicationCasesClosed,
         SystemSettingKeys.DailyJobLastRunPrefix,
     ];
 
@@ -336,7 +338,7 @@ public class AuditEntityDisplayTests
 
             Assert.True(route is not null, $"{key} has neither a section nor a place in the worker-state list");
             var split = route!.Split("?tab=");
-            Assert.True(MergedPageSections.ByRoute.TryGetValue(split[0], out var slugs), $"{key}: unknown page {split[0]}");
+            Assert.True(MergedPageSections.Known.TryGetValue(split[0], out var slugs), $"{key}: unknown page {split[0]}");
             Assert.Contains(split[1], slugs!);
         }
     }
@@ -346,7 +348,7 @@ public class AuditEntityDisplayTests
     public void SystemSetting_EveryRoute_NamesAnExistingSection(string key, string route)
     {
         var split = route.Split("?tab=");
-        Assert.True(MergedPageSections.ByRoute.TryGetValue(split[0], out var slugs), $"{key}: unknown page {split[0]}");
+        Assert.True(MergedPageSections.Known.TryGetValue(split[0], out var slugs), $"{key}: unknown page {split[0]}");
         Assert.Contains(split[1], slugs!);
     }
 
@@ -362,7 +364,7 @@ public class AuditEntityDisplayTests
     [InlineData("AgentClearanceGrant", "Agent: Sicherheitsfreigabe")]
     [InlineData("SapGrant", "Akte: SAP-Liste")]
     [InlineData("AgentTestAnswer", "Test: Antwort")]
-    [InlineData("AnnouncementAcknowledgment", "Ankündigung: Kenntnisnahme")]
+    [InlineData("AnnouncementAcknowledgment", "Aushang: Kenntnisnahme")]
     [InlineData("AppointmentAssignment", "Termin: Teilnehmer")]
     [InlineData("BewerbungMessage", "Bewerbung: Nachricht")]
     [InlineData("BewerbungTestAnswer", "Bewerbungstest: Antwort")]
@@ -418,7 +420,7 @@ public class AuditEntityDisplayTests
     [InlineData("ThreatScoreConfig", "Bedrohungs-Score-Konfiguration")]
     [InlineData("TrainingModule", "Ausbildungsmodul")]
     [InlineData("Comment", "Notiz")]
-    [InlineData("Followup", "Wiedervorlage")]
+    [InlineData("Followup", "Reminder")]
     [InlineData("GraphCanvasLayout", "Graph-Layout")]
     [InlineData("LeadDismissal", "Ermittlungshinweis: Verwerfung")]
     [InlineData("LibraryFile", "Bibliotheksdatei")]
@@ -468,7 +470,7 @@ public class AuditEntityDisplayTests
         Assert.Equal(route, AuditEntityDisplay.Route(type, string.Empty));
 
         var split = route.Split("?tab=");
-        Assert.True(MergedPageSections.ByRoute.TryGetValue(split[0], out var slugs), $"{type}: unknown page {split[0]}");
+        Assert.True(MergedPageSections.Known.TryGetValue(split[0], out var slugs), $"{type}: unknown page {split[0]}");
         Assert.Contains(split[1], slugs!);
     }
 

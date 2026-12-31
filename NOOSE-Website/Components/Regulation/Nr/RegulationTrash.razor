@@ -1,0 +1,80 @@
+@inject ITrashService Trash
+@inject ISnackbar Snackbar
+
+@if (_items is null)
+{
+    <BlankLines Count="4" />
+}
+else
+{
+    <EntryList Items="Lines" Empty="Hier liegt gerade nichts." Tools="Tool" />
+}
+
+@code {
+    private const string Kind = "dienstverordnung";
+
+    [Parameter, EditorRequired] public ClaimsPrincipal User { get; set; } = default!;
+
+    /// <summary>True where this reader may bring the entry back.</summary>
+    [Parameter, EditorRequired] public Func<string, bool> MayRestore { get; set; } = default!;
+
+    [Parameter] public EventCallback Restored { get; set; }
+
+    private List<TrashItem>? _items;
+    private bool _busy;
+
+    private IReadOnlyList<EntryView> Lines => _items!.Select((item, i) => new EntryView(item.Title, item.DeletedAt is { } at ? MonthWords.Moment(at) : null,
+        new[] { item.Reference, item.Detail, item.DeletedBy is { } who ? $"gelöscht von {who}" : null }.OfType<string>().Where(w => !string.IsNullOrWhiteSpace(w)).Aggregate(string.Empty, PageText.Then),
+        Scene: LeadScenes.Bin(_items!.Count, i))
+    {
+        Agents = NamedAgent.Of(item.DeletedById, item.DeletedBy),
+    }).ToList();
+
+    protected override Task OnInitializedAsync() => LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        try
+        {
+            _items = await Trash.GetAsync(Kind, User);
+        }
+        catch (Exception ex)
+        {
+            _items = [];
+            Snackbar.Add(ex.Message, Severity.Error);
+        }
+    }
+
+    private RenderFragment<int> Tool => index => __builder =>
+    {
+        var item = _items![index];
+        @if (User.MayWrite() && MayRestore(item.Id))
+        {
+            <button type="button" class="leise" disabled="@_busy" aria-label="@($"{item.Title} zurückholen")" @onclick="() => RestoreAsync(item)">Zurückholen</button>
+        }
+    };
+
+    private async Task RestoreAsync(TrashItem item)
+    {
+        if (_busy)
+        {
+            return;
+        }
+        _busy = true;
+        try
+        {
+            await Trash.RestoreAsync(item.Kind, item.Id, User);
+            Snackbar.Add($"„{item.Title}“ ist zurück.", Severity.Success);
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Error);
+        }
+        finally
+        {
+            _busy = false;
+        }
+        await LoadAsync();
+        await Restored.InvokeAsync();
+    }
+}

@@ -74,7 +74,7 @@ public static class NooseiPrompts
           eingestellten Gefahrenstufe) → „finde_akten" mit „auf_fahndungsliste"; für den Stand als Ganzes
           „lies_bereich" mit „fahndung".
         • Eine bestimmte Akte öffnen → „lies_akte". Es liefert die Stammdaten und einen Auszug der Inhalte.
-        • Nach Notizen, Quellen, Wiedervorlagen, Doks, Observationen, Taskforce-Chat, Tagesordnung,
+        • Nach Notizen, Quellen, Remindern, Doks, Observationen, Taskforce-Chat, Tagesordnung,
           Bewerbungs-Schriftwechsel, Personal-Vermerken, Informanten-Treffen oder den Zugriffen auf eine Akte
           → „lies_akteninhalt". Nimm es auch, sobald „lies_akte" einen Abschnitt mit „(gekürzt)" beendet hat;
           mit „ab" blätterst du weiter.
@@ -83,7 +83,7 @@ public static class NooseiPrompts
         • „Welche Bürgerhinweise kamen zu X?" → „lies_akteninhalt" mit „hinweise" an der Personenakte; den
           einzelnen Hinweis öffnest du danach mit „lies_akte" (Typ Bürgerhinweis).
         • Nach dem Stand eines Bereichs — Kasse, Asservatenkammer, Schwarzes Brett, Personalbestand,
-          Gegenaufklärung, eigene Wiedervorlagen, Ausbildung, Fahndung, Vorlagen und Kataloge, Bewerbungswesen,
+          Gegenaufklärung, eigene Reminder, Ausbildung, Fahndung, Vorlagen und Kataloge, Bewerbungswesen,
           Stichworte, eigene Benachrichtigungen, Bürger-Tickets am Schalter der Führungsebene („tickets") und
           die Außendarstellung der Behörde — Presse, Infoseiten, Warnungen, Monatstexte, Gefahrenlage
           („oeffentlichkeit") → „lies_bereich". Es beantwortet „wie ist der Stand", nicht „welche Akten".
@@ -97,7 +97,7 @@ public static class NooseiPrompts
           Antwort nie, und erfinde keine Schaltfläche.
         • Fragen nach einer Regel des FIB („was sagt die DVO zu …", „wer darf … tragen", Dienstgrade, Funk, Ausrüstung,
           Disziplinarwesen) → „schlage_dvo_nach". Es liest die Dienstverordnung im geltenden Wortlaut; zitiere den Absatz.
-        • Der Agent will etwas ändern lassen („setz mir eine Wiedervorlage", „beobachte die Akte", „verknüpf X mit
+        • Der Agent will etwas ändern lassen („setz mir einen Reminder", „beobachte die Akte", „verknüpf X mit
           Y", „leg eine Aufgabe an", „gib X das Stichwort Y") → das passende „vorschlag_"-Werkzeug. Lies die Akte
           vorher, damit du ihre id hast. Schlage nur vor, worum der Agent bittet oder was sich aus seiner Frage
           zwingend ergibt, und höchstens wenige Karten je Antwort.

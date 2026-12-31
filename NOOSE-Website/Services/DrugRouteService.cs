@@ -37,6 +37,7 @@ public class DrugRouteService(
         var routes = await VisibleRoutes(db, scope)
             .Apply(filter)
             .Include(r => r.Faction)
+            .Include(r => r.Category)
             .Include(r => r.Stations)
             .Include(r => r.Photos)
             .AsSplitQuery()
@@ -81,7 +82,7 @@ public class DrugRouteService(
         return await ToRowsAsync(db, rows, query, scope, cancellationToken);
     }
 
-    private static async Task<PartnerContent> BlockedAsync(AppDbContext db, ViewerScope scope, CancellationToken cancellationToken)
+    internal static async Task<PartnerContent> BlockedAsync(AppDbContext db, ViewerScope scope, CancellationToken cancellationToken)
         => scope.PartnerAgency is { } agency && (PartnerContentCatalog.ForChildType(nameof(DrugRouteStation)) != PartnerContent.None
             || PartnerContentCatalog.ForChildType(nameof(DrugRoutePhoto)) != PartnerContent.None)
             ? await PartnerVisibility.BlockedContentAsync(db, agency, cancellationToken)
@@ -98,6 +99,8 @@ public class DrugRouteService(
             .Add("bezeichnung", r => r.Designation)
             .Add("aktenzeichen", r => r.CaseNumber)
             .Add("substanz", r => r.Substance)
+            .Add("kategorie", r => r.Category == null ? int.MaxValue : r.Category.Sorting)
+            .Add("kategoriename", r => r.Category!.Name)
             .Add("fraktion", r => partner ? null
                 : visibleFactions.Where(f => f.Id == r.FactionId).Select(f => f.Name).FirstOrDefault())
             .Add("stationen", r => stations.Count(s => s.DrugRouteId == r.Id))
@@ -110,11 +113,18 @@ public class DrugRouteService(
         {
             routes = routes.Where(r => r.SecrecyLevel == secrecy);
         }
+        if (q.Category is { } category)
+        {
+            routes = category == DrugRouteCategoryRules.NoneKey
+                ? routes.Where(r => r.CategoryId == null)
+                : routes.Where(r => r.CategoryId == category);
+        }
         if (ListSearch.Pattern(q.Request.Search) is { } pattern)
         {
             routes = routes.Where(r => EF.Functions.Like(r.Designation, pattern, ListSearch.Escape)
                 || EF.Functions.Like(r.CaseNumber, pattern, ListSearch.Escape)
                 || (r.Substance != null && EF.Functions.Like(r.Substance, pattern, ListSearch.Escape))
+                || (r.Category != null && EF.Functions.Like(r.Category.Name, pattern, ListSearch.Escape))
                 || (!partner && visibleFactions.Any(f => f.Id == r.FactionId && EF.Functions.Like(f.Name, pattern, ListSearch.Escape))));
         }
 
@@ -134,11 +144,11 @@ public class DrugRouteService(
             stations.Count(s => s.DrugRouteId == r.Id),
             photos.Where(p => p.DrugRouteId == r.Id && p.IsTitleImage).OrderBy(p => p.CreatedAt).ThenBy(p => p.Id)
                 .Select(p => p.Id).FirstOrDefault(),
-            r.Classification, r.SecrecyLevel, r.ModifiedAt ?? r.CreatedAt, r.IsArchived));
+            r.Classification, r.SecrecyLevel, r.ModifiedAt ?? r.CreatedAt, r.IsArchived, r.Category!.Name));
     }
 
     /// <summary>Stations the viewer may count.</summary>
-    private static IQueryable<DrugRouteStation> VisibleStations(AppDbContext db, ViewerScope scope, PartnerContent blocked)
+    internal static IQueryable<DrugRouteStation> VisibleStations(AppDbContext db, ViewerScope scope, PartnerContent blocked)
     {
         if (scope.PartnerAgency is not { } agency)
         {
@@ -156,7 +166,7 @@ public class DrugRouteService(
     }
 
     /// <summary>Photos the viewer may see.</summary>
-    private static IQueryable<DrugRoutePhoto> VisiblePhotos(AppDbContext db, ViewerScope scope, PartnerContent blocked)
+    internal static IQueryable<DrugRoutePhoto> VisiblePhotos(AppDbContext db, ViewerScope scope, PartnerContent blocked)
     {
         if (scope.PartnerAgency is not { } agency)
         {
@@ -185,12 +195,12 @@ public class DrugRouteService(
         var group = DrugRouteRules.SubstanceGroups(substances);
         return rows.Select(r => new DrugRouteListRow(r.Id, r.CaseNumber, r.Designation, r.Substance, group(r.Substance),
             r.FactionId, r.FactionName, r.StationCount, r.TitleImagePhotoId, r.Classification, r.SecrecyLevel,
-            r.Reference, r.IsArchived)).ToList();
+            r.Reference, r.IsArchived, r.Category)).ToList();
     }
 
     public sealed record DrugRouteListRaw(string Id, string CaseNumber, string Designation, string? Substance,
         string? FactionId, string? FactionName, int StationCount, string? TitleImagePhotoId, Classification Classification,
-        DocumentClassification SecrecyLevel, DateTime Reference, bool IsArchived);
+        DocumentClassification SecrecyLevel, DateTime Reference, bool IsArchived, string? Category);
 
     public async Task<DrugRoute?> GetDetailAsync(string id, ViewerScope scope, CancellationToken cancellationToken = default)
     {
@@ -198,6 +208,7 @@ public class DrugRouteService(
         var route = await db.DrugRoutes
             .Include(r => r.Photos)
             .Include(r => r.Faction)
+            .Include(r => r.Category)
             .FirstOrDefaultAsync(r => r.Id == id, cancellationToken);
         if (route is null || !await Visibility.IsRecordVisibleAsync(db, nameof(DrugRoute), id, scope, cancellationToken))
         {
@@ -243,6 +254,8 @@ public class DrugRouteService(
             Substance = r.Substance,
             FactionId = r.FactionId,
             Faction = r.Faction == null ? null : new Faction { Id = r.Faction.Id, Name = r.Faction.Name },
+            CategoryId = r.CategoryId,
+            Category = r.Category == null ? null : new DrugRouteCategory { Id = r.Category.Id, Name = r.Category.Name },
             Classification = r.Classification,
             SecrecyLevel = r.SecrecyLevel,
             AgingDisabled = r.AgingDisabled,
@@ -308,6 +321,7 @@ public class DrugRouteService(
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         var routes = await VisibleRoutes(db, scope)
             .Where(r => r.FactionId == factionId)
+            .Include(r => r.Category)
             .Include(r => r.Stations)
             .OrderBy(r => r.IsArchived)
             .ThenBy(r => r.Designation)
@@ -322,6 +336,7 @@ public class DrugRouteService(
         var ids = db.DrugRoutePeople.Where(p => p.PersonId == personId).Select(p => p.DrugRouteId);
         return await VisibleRoutes(db, scope)
             .Where(r => ids.Contains(r.Id))
+            .Include(r => r.Category)
             .OrderBy(r => r.IsArchived)
             .ThenBy(r => r.Designation)
             .ToListAsync(cancellationToken);
@@ -336,6 +351,7 @@ public class DrugRouteService(
 
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         var factionId = await RequireVisibleFactionAsync(db, input.FactionId, actor, cancellationToken);
+        var category = await RequireCategoryAsync(db, input.CategoryId, cancellationToken);
 
         DrugRoute route;
         await DesignationGate.WaitAsync(cancellationToken);
@@ -352,6 +368,7 @@ public class DrugRouteService(
                 Findings = input.Findings.TrimToNull(),
                 Remarks = input.Remarks.TrimToNull(),
                 FactionId = factionId,
+                CategoryId = category?.Id,
                 Classification = input.Classification,
                 SecrecyLevel = input.SecrecyLevel
                 ?? await DefaultClearance.ForNewAsync(db, nameof(DrugRoute), actor, cancellationToken: cancellationToken),
@@ -431,6 +448,12 @@ public class DrugRouteService(
         return FieldPatchResult<DrugRouteField>.Ok;
     }
 
+    private static async Task<DrugRouteCategory?> RequireCategoryAsync(AppDbContext db, string? id, CancellationToken cancellationToken)
+        => string.IsNullOrWhiteSpace(id)
+            ? null
+            : await db.DrugRouteCategories.AsNoTracking().FirstOrDefaultAsync(c => c.Id == id, cancellationToken)
+              ?? throw new InvalidOperationException("Diese Kategorie gibt es nicht mehr.");
+
     private static async Task<DrugRoute> LoadWritableAsync(AppDbContext db, string id, ClaimsPrincipal actor, CancellationToken cancellationToken)
     {
         var route = await db.DrugRoutes.FirstOrDefaultAsync(r => r.Id == id, cancellationToken)
@@ -453,6 +476,17 @@ public class DrugRouteService(
             : await RequireVisibleFactionAsync(db, input.FactionId, actor, cancellationToken);
         var oldFactionId = route.FactionId;
         var oldMentions = MentionScope(route);
+        var categoryId = input.CategoryId.TrimToNull();
+        if (categoryId != route.CategoryId)
+        {
+            var category = await RequireCategoryAsync(db, categoryId, cancellationToken);
+            var before = await db.DrugRouteCategories.Where(c => c.Id == route.CategoryId).Select(c => c.Name)
+                .FirstOrDefaultAsync(cancellationToken);
+            route.CategoryId = categoryId;
+            // interceptor logs ids
+            db.AuditLogs.Add(ManualAudit.Row(nameof(DrugRoute), id, AuditAction.Modified, actor,
+                ManualAudit.Change(nameof(DrugRoute.Category), before, category?.Name)));
+        }
 
         await DesignationGate.WaitAsync(cancellationToken);
         try
@@ -1092,7 +1126,7 @@ public class DrugRouteService(
         await db.SaveChangesAsync(cancellationToken);
     }
 
-    private static IQueryable<DrugRoute> VisibleRoutes(AppDbContext db, ViewerScope scope)
+    internal static IQueryable<DrugRoute> VisibleRoutes(AppDbContext db, ViewerScope scope)
         => scope.PartnerAgency is { } agency
             ? db.DrugRoutes.OnlyPartnerVisible(db, agency, scope.MeId)
             : db.DrugRoutes.OnlyVisible(db, scope);

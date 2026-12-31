@@ -25,6 +25,6 @@ public static class FinancingItemRanks
         {
             return RankDisplay.Name(item.MinimumRank);
         }
-        return string.Join(" · ", ranks.Select(r => $"{DivisionDisplay.Short(r.Division)}: {RankDisplay.Name(r.Rank, r.Division)}"));
+        return string.Join(", ", ranks.Select(r => $"{DivisionDisplay.Short(r.Division)}: {RankDisplay.Name(r.Rank, r.Division)}"));
     }
 }

@@ -9,6 +9,8 @@ using NOOSE_Website.Data.Entities.Parties;
 using NOOSE_Website.Data.Entities.People;
 using NOOSE_Website.Models.Common;
 using NOOSE_Website.Models.Enums;
+using NOOSE_Website.Models.People;
+using NOOSE_Website.Services.Lists;
 
 namespace NOOSE_Website.Services.Search.Providers;
 
@@ -30,14 +32,15 @@ public sealed class PersonSearchProvider(IDbContextFactory<AppDbContext> dbFacto
         {
             var s = query.Text;
             var deep = query.Deep;
-            q = q.Where(p => p.Name.Contains(s) || p.CaseNumber.Contains(s)
+            var looks = query.Scope.PartnerAgency is null ? PersonLook.FragmentsFor(s) : [];
+            q = q.Where(LookSearch.Or(p => p.Name.Contains(s) || p.CaseNumber.Contains(s)
                 || (p.Description != null && p.Description.Contains(s))
                 || p.Aliases.Any(a => a.AliasName.Contains(s))
                 || (deep && (
                        p.PhoneNumbers.Any(t => t.Number.Contains(s) || (t.Designation != null && t.Designation.Contains(s)))
                     || p.Vehicles.Any(f => f.Designation.Contains(s) || (f.LicensePlate != null && f.LicensePlate.Contains(s)))
                     || p.Locations.Any(o => o.Text.Contains(s) || (o.Note != null && o.Note.Contains(s)))
-                    || p.Weapons.Any(w => w.Text.Contains(s)))));
+                    || p.Weapons.Any(w => w.Text.Contains(s)))), looks));
         }
         var hits = await q.OrderBy(p => p.Name).Take(query.PerCategory)
             .Select(p => new SearchHit(nameof(Person), p.Id, p.Name, p.Description ?? string.Empty, p.CaseNumber))
@@ -405,6 +408,7 @@ public sealed class DrugRouteSearchProvider(IDbContextFactory<AppDbContext> dbFa
             var s = query.Text;
             q = q.Where(r => r.Designation.Contains(s) || r.CaseNumber.Contains(s)
                 || (r.Substance != null && r.Substance.Contains(s))
+                || (r.Category != null && r.Category.Name.Contains(s))
                 || (r.Description != null && r.Description.Contains(s))
                 || (r.Findings != null && r.Findings.Contains(s))
                 || (r.Remarks != null && r.Remarks.Contains(s)));
@@ -418,11 +422,11 @@ public sealed class DrugRouteSearchProvider(IDbContextFactory<AppDbContext> dbFa
             return hits;
         }
         var raw = await Visible(db, query).OrderByDescending(r => r.ModifiedAt ?? r.CreatedAt).Take(query.FuzzyCandidates)
-            .Select(r => new { r.Id, r.Designation, r.CaseNumber, r.Substance, r.Description, r.Findings, r.Remarks })
+            .Select(r => new { r.Id, r.Designation, r.CaseNumber, r.Substance, Category = r.Category!.Name, r.Description, r.Findings, r.Remarks })
             .ToListAsync(cancellationToken);
         var candidates = raw.Select(x => new SearchProviderKit.Candidate(x.Id, x.Designation, x.CaseNumber, x.Description ?? string.Empty,
             query.Deep
-                ? TextSimilarity.Tokens(x.Designation, x.CaseNumber, x.Substance, x.Description, x.Findings, x.Remarks)
+                ? TextSimilarity.Tokens(x.Designation, x.CaseNumber, x.Substance, x.Category, x.Description, x.Findings, x.Remarks)
                 : TextSimilarity.Tokens(x.Designation, x.CaseNumber)));
         return SearchProviderKit.FuzzySupplement(nameof(DrugRoute), hits, query, candidates);
     }

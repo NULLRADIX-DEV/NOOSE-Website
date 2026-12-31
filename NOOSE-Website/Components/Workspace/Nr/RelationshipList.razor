@@ -1,0 +1,66 @@
+@inject IAdministrationService AdministrationService
+@inject IDialogService DialogService
+@inject ISnackbar Snackbar
+
+<WorkspaceList @ref="_list" TRow="RelationshipRow" Title="@Link.Question" Placeholder="Agent oder Notiz" Plural="Beziehungen" Nothing="Gerade ist keine Beziehung gemeldet."
+               Blocks="Blocks" Load="@(() => AdministrationService.GetRelationshipsAsync(User))" Id="@(r => r.Id)" View="WorkspaceRows.Relationship"
+               Sentence="@(_ => "Wer sich nahesteht, darf den anderen nicht befördern, nicht beurteilen und kein Verfahren gegen ihn führen.")" Beside="More">
+    <Actions>
+        @if (_mayWrite)
+        {
+            <button class="knopf" type="button" @onclick="AddAsync">Erfassen</button>
+        }
+    </Actions>
+</WorkspaceList>
+
+@code {
+    [Parameter, EditorRequired] public ClaimsPrincipal User { get; set; } = default!;
+
+    [Parameter, EditorRequired] public SectionLink Link { get; set; } = default!;
+
+    [Parameter] public IReadOnlyList<SideBlock> Blocks { get; set; } = [];
+
+    private WorkspaceList<RelationshipRow>? _list;
+    private bool _mayWrite;
+
+    protected override void OnInitialized() => _mayWrite = User.MayAdministrationWrite();
+
+    private RenderFragment<RelationshipRow> More => row => __builder =>
+    {
+        <MoreMenu Down="true" Label="@($"Mehr zu {row.AgentAName} und {row.AgentBName}")">
+            <a href="@StaffPages.File(row.AgentAId)">@($"Personalakte {row.AgentAName}")</a>
+            <a href="@StaffPages.File(row.AgentBId)">@($"Personalakte {row.AgentBName}")</a>
+            @if (_mayWrite)
+            {
+                <hr />
+                <button type="button" @onclick="() => RemoveAsync(row)">Entfernen</button>
+            }
+        </MoreMenu>
+    };
+
+    private async Task AddAsync()
+    {
+        if (await RelationshipSheet.ShowAsync(DialogService))
+        {
+            _list?.Renew();
+        }
+    }
+
+    private async Task RemoveAsync(RelationshipRow row)
+    {
+        if (!await ConfirmDialog.ShowAsync(DialogService, "Beziehung entfernen?",
+                $"{row.AgentAName} und {row.AgentBName} gelten danach nicht mehr als befangen.", "Entfernen"))
+        {
+            return;
+        }
+        try
+        {
+            await AdministrationService.RemoveRelationshipAsync(row.Id, User);
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Error);
+        }
+        _list?.Renew();
+    }
+}

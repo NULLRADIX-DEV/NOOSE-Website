@@ -15,11 +15,11 @@ public sealed class ThreatDetailRedactionTests
     private static ThreatScoreDetail Read(string? json)
         => JsonSerializer.Deserialize<ThreatScoreDetail>(json!, ThreatScoreService.JsonOptions)!;
 
-    private static readonly ThreatPartialScore DocHeat = new(ThreatDetailRedaction.PersonDocHeat, 3, 12, 30, ["2 Maßnahme(n), jüngste vor 4 Tagen"]);
+    private static readonly ThreatPartialScore DocHeat = new(ThreatDetailRedaction.PersonDocHeat, 3, 12, 30, ["2 Maßnahmen, jüngste vor 4 Tagen"]);
     private static readonly ThreatPartialScore ObservationHeat = new(ThreatDetailRedaction.PersonObservationHeat, 1, 5, 15, ["1 Observation(en)"]);
     private static readonly ThreatPartialScore Danger = new("Gefährlichkeit", 1, 8, 20, ["bewaffnet"]);
     private static readonly ThreatPartialScore FactionHeat = new(ThreatDetailRedaction.FactionActivityHeat, 4, 20, 35,
-        ["3 Aktivität(en), jüngste vor 2 Tagen", $"5 {ThreatDetailRedaction.FactionDocLine} (im Mitgliedschaftszeitraum)"]);
+        ["3 Aktivitäten, jüngste vor 2 Tagen", $"5 {ThreatDetailRedaction.FactionDocLine} (im Mitgliedschaftszeitraum)"]);
 
     [Fact]
     public void NothingRelevantBlocked_LeavesTheJsonAlone()

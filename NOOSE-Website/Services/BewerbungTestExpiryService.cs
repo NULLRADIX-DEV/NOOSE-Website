@@ -99,7 +99,7 @@ public class BewerbungTestExpiryService(
                     $"Testzeit abgelaufen ({bewerbung.CaseNumber})", $"/bewerbungen/{bewerbung.Id}", cancellationToken);
             }
             await notifications.NotifyAsync(bewerbung.ApplicantUserId, NotificationType.Recruiting,
-                "Deine Bearbeitungszeit ist abgelaufen.", "/portal/status", cancellationToken);
+                "Ihre Bearbeitungszeit ist abgelaufen.", "/portal/status", cancellationToken);
             await applicantMessages.NotifyAsync(bewerbung.ApplicantUserId, ApplicantDmEvent.TestExpired, cancellationToken);
         }
         catch { /* best effort */ }

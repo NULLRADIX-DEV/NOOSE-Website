@@ -1,0 +1,143 @@
+<RecordOverview Name="@Operation.Title" Summary="@Picture.Summary" Facts="_split.Head" Scene="Picture.Figure"
+                Topics="@(NothingReleased ? [] : Topics)" Loaded="Loaded" NothingReleased="NothingReleased" Notices="Notices" Actions="Actions" />
+
+@code {
+    /// <summary>Timeline entries the overview asks for.</summary>
+    public const int RecentShown = OverviewTopics.RowLimit;
+
+    [Parameter, EditorRequired] public Operation Operation { get; set; } = default!;
+
+    /// <summary>What the viewer may see of the record.</summary>
+    [Parameter, EditorRequired] public OperationPicture Picture { get; set; } = default!;
+
+    /// <summary>The sections this viewer gets.</summary>
+    [Parameter, EditorRequired] public IReadOnlyList<SectionLink> Links { get; set; } = [];
+
+    [Parameter, EditorRequired] public OperationRecordData Data { get; set; } = default!;
+
+    [Parameter] public bool BodyLoaded { get; set; }
+
+    [Parameter] public bool IsPartner { get; set; }
+
+    /// <summary>True for a partner whose unit sees no section of this record.</summary>
+    [Parameter] public bool NothingReleased { get; set; }
+
+    /// <summary>Tags of the record, internal viewers only.</summary>
+    [Parameter] public IReadOnlyList<Tag> Tags { get; set; } = [];
+
+    [Parameter, EditorRequired] public IReadOnlyList<FactView> Facts { get; set; } = [];
+
+    /// <summary>Sentences above the facts.</summary>
+    [Parameter] public RenderFragment? Notices { get; set; }
+
+    [Parameter] public RenderFragment? Actions { get; set; }
+
+    private (IReadOnlyList<FactView> Head, IReadOnlyList<FactView> Others) _split = ([], []);
+
+    protected override void OnParametersSet() => _split = OverviewTopics.Split(Facts, "Status", "Beginn", "Leitung");
+
+    private bool Shows(string slug) => Links.Any(l => l.Slug == slug);
+
+    private bool Loaded => BodyLoaded && Data.Urgent is not null
+        && (!ShowsCourse || Course is not null)
+        && (!Shows(OperationSections.Agents) || Data.Agents is not null)
+        && (!Shows(OperationSections.Involved) || Data.Links is not null)
+        && (!Shows(OperationSections.Protocols) || Data.Protocols is not null);
+
+    private string Alias => string.Join(", ", new[] { "Operation", Picture.Type, Operation.CaseNumber }
+        .Where(x => !string.IsNullOrWhiteSpace(x)));
+
+    private bool ShowsCourse => Shows(OperationSections.Log) || Shows(OperationSections.Timeline);
+
+    private string CourseKey => IsPartner ? "timeline" : "log";
+
+    private List<OverviewTopic> Topics
+    {
+        get
+        {
+            var topics = new List<OverviewTopic>();
+            if (ShowsCourse)
+            {
+                topics.Add(OverviewTopics.Happened(Course,
+                    Data.Failed.Contains(CourseKey) ? "Die Meldungen ließen sich nicht laden." : "Noch keine Meldung.", Picture.Figure,
+                    Way(OperationSections.Log, "Ganzes Tagebuch") ?? Way(OperationSections.Timeline, "Ganzer Zeitstrahl")));
+            }
+            topics.Add(OverviewTopics.Waiting(Data.Urgent, _split.Others, Way("wiedervorlagen", "Alle Reminder")));
+            if (Shows(OperationSections.Agents) || Shows(OperationSections.Involved))
+            {
+                topics.Add(new OverviewTopic("beteiligte", "Beteiligte", Taking,
+                    "Noch niemand zugeteilt und niemand verknüpft.", Scenes.Figure("gruppe"),
+                    Way(OperationSections.Agents, "Alle Agenten") ?? Way(OperationSections.Involved, "Alle Beziehungen")));
+            }
+            if (Shows(OperationSections.Protocols))
+            {
+                topics.Add(new OverviewTopic("beweise", "Beweise", Protocols,
+                    Data.Failed.Contains("protocols") ? "Die Protokolle ließen sich nicht laden." : "Noch nichts sichergestellt.",
+                    OperationEntries.ProtocolsScene(Data.Protocols ?? []), Way(OperationSections.Protocols, "Alle Protokolle")));
+            }
+            topics.Add(new OverviewTopic(OverviewTopics.Profile, "Eckdaten", Profile, "Noch nichts eingetragen.", Picture.Figure,
+                Way(OperationSections.Master, "Alle Angaben")));
+            return topics;
+        }
+    }
+
+    private SectionLink? Way(string slug, string name)
+        => Links.FirstOrDefault(l => l.Slug == slug) is { } link ? link with { Name = name } : null;
+
+    private List<EntryView>? Course
+    {
+        get
+        {
+            if (Shows(OperationSections.Log))
+            {
+                return Data.Log is { } log ? OperationEntries.Recent(log) : null;
+            }
+            if (Shows(OperationSections.Timeline))
+            {
+                return Data.Timeline is { } timeline ? RecordEntries.Recent(timeline) : null;
+            }
+            return [];
+        }
+    }
+
+    private List<EntryView>? Agents
+        => !Shows(OperationSections.Agents) ? []
+            : Data.Agents is { } agents ? OperationEntries.Agents(agents, OperationEntries.ChapterLimit) : null;
+
+    private List<EntryView>? Taking
+        => Agents is { } agents && Involved is { } involved
+            ? agents.Take(Math.Max(3, OverviewTopics.RowLimit - involved.Count))
+                .Select(a => a with { Meta = a.Meta ?? "Agent" })
+                .Concat(involved)
+                .ToList()
+            : null;
+
+    private List<EntryView>? Involved
+        => !Shows(OperationSections.Involved) ? []
+            : Data.Links is { } links ? OperationEntries.Involved(links, OperationEntries.ChapterLimit) : null;
+
+    private List<EntryView>? Protocols
+        => Data.Protocols is { } protocols
+            ? OperationEntries.Protocols(Operation.Id, protocols, OperationEntries.ChapterLimit)
+            : null;
+
+    private List<EntryView>? Profile
+    {
+        get
+        {
+            if (!BodyLoaded)
+            {
+                return null;
+            }
+            var result = Picture.Master || Tags.Count > 0 ? OperationEntries.Result(Picture, Tags) : [];
+            var told = !string.IsNullOrWhiteSpace(Picture.Result);
+            List<EntryView> entries = [.. told ? result.Take(1) : [], .. OverviewTopics.Lines(_split.Others), new EntryView(Alias, "Akte")];
+            if (Picture.Course is { } course)
+            {
+                entries.Add(new EntryView("Ablauf", More: course));
+            }
+            entries.AddRange(told ? result.Skip(1) : result);
+            return entries;
+        }
+    }
+}

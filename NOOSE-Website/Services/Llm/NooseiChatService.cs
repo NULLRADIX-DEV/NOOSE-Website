@@ -8,6 +8,7 @@ using NOOSE_Website.Data.Entities.Llm;
 using NOOSE_Website.Models.Common;
 using NOOSE_Website.Models.Enums;
 using NOOSE_Website.Models.Llm;
+using NOOSE_Website.Models.Nr;
 using NOOSE_Website.Services.Llm.Tools;
 
 namespace NOOSE_Website.Services;
@@ -748,6 +749,6 @@ public sealed class NooseiChatService(
     private static string Shorten(string text, int max)
     {
         var clean = text.Trim().ReplaceLineEndings(" ");
-        return clean.Length <= max ? clean : clean[..max].TrimEnd() + "…";
+        return PageText.Cut(clean, max);
     }
 }

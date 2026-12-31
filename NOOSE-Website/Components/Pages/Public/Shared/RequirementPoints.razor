@@ -1,0 +1,18 @@
+@using NOOSE_Website.Models.Recruiting
+
+<ul class="punkte-liste">
+    @foreach (var item in Items)
+    {
+        <li>
+            @item.Text
+            @foreach (var alternative in item.Alternatives)
+            {
+                <span class="oder">@($"oder {alternative}")</span>
+            }
+        </li>
+    }
+</ul>
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<CareerRequirement> Items { get; set; } = [];
+}

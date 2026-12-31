@@ -1,0 +1,61 @@
+@implements IDisposable
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<WaitingItem> Items { get; set; } = [];
+
+    /// <summary>Key of the one in the middle.</summary>
+    [Parameter] public string? Current { get; set; }
+
+    [Parameter] public EventCallback<string> Picked { get; set; }
+
+    [CascadingParameter] private ShellPageState? Shell { get; set; }
+
+    private IDisposable? _side;
+    private IDisposable? _column;
+    private string? _shown;
+
+    protected override void OnInitialized() => _column = Shell?.UseColumn(ShellPageState.RecordView);
+
+    protected override void OnParametersSet()
+    {
+        // publishing redraws layout
+        var state = $"{Current}\n{string.Join('|', Items.Select(i => $"{i.Key}:{i.Name}"))}";
+        if (state == _shown)
+        {
+            return;
+        }
+        _shown = state;
+        if (_side is null)
+        {
+            _side = Shell?.PublishSide(Side);
+        }
+        else
+        {
+            Shell?.Refresh();
+        }
+    }
+
+    private RenderFragment Side => __builder =>
+    {
+        @foreach (var (title, items) in WaitingDesk.Groups(Items))
+        {
+            <section class="wahl wartende" @key="title">
+                <h2>@title</h2>
+                <ul>
+                    @foreach (var item in items)
+                    {
+                        <li @key="item.Key">
+                            <button type="button" aria-pressed="@(item.Key == Current ? "true" : "false")" @onclick="() => Picked.InvokeAsync(item.Key)"><span>@item.Name</span></button>
+                        </li>
+                    }
+                </ul>
+            </section>
+        }
+    };
+
+    public void Dispose()
+    {
+        _side?.Dispose();
+        _column?.Dispose();
+    }
+}

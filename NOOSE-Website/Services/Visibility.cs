@@ -67,7 +67,7 @@ public static class Visibility
         if (entityType == nameof(Bewerbung))
         {
             return (scope.MayClassifiedRead || scope.IsHrb)
-                && await db.Bewerbungen.AnyAsync(b => b.Id == entityId, cancellationToken);
+                && await db.Bewerbungen.AnyAsync(b => b.Id == entityId && b.ApplicantUserId != scope.MeId, cancellationToken);
         }
         // funding requests: the requester plus anyone who reads everything (leadership/supervision).
         if (entityType == nameof(FinancingRequest))

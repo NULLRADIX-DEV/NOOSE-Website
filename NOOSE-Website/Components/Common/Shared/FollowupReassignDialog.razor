@@ -2,44 +2,28 @@
 @inject IAgentManagementService AgentService
 @inject IAbsenceService AbsenceService
 
-<MudDialog>
-    <DialogContent>
-        <MudStack Spacing="3" Style="min-width:380px;" Class="noose-min-breite-frei">
-            <MudText Typo="Typo.body2" Class="mud-text-secondary">
-                Der neue Zuständige bekommt eine Benachrichtigung. Er muss die Akte sehen dürfen.
-            </MudText>
-            <MudAutocomplete T="Agent" Label="Neuer Zuständiger" @bind-Value="_agent"
-                             SearchFunc="@SearchAgents" ToStringFunc="@(a => a is null ? string.Empty : a.Codename)"
-                             Variant="Variant.Outlined" Clearable="true" CoerceText="false" CoerceValue="false"
-                             ResetValueOnEmptyText="true" MinCharacters="0" Immediate="true"
-                             Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.ManageAccounts">
-                <ItemTemplate Context="a">
-                    <MudStack Row="true" Spacing="2" AlignItems="AlignItems.Center">
-                        <MudIcon Icon="@Icons.Material.Filled.Person" Size="Size.Small" Color="Color.Primary" />
-                        <MudText Typo="Typo.body2">@a.Codename</MudText>
-                        @if (RealNames.Of(a) is { } shownRealName)
-                        {
-                            <MudText Typo="Typo.caption" Class="mud-text-secondary">(@shownRealName)</MudText>
-                        }
-                        <MudText Typo="Typo.caption" Class="mud-text-secondary">@RankDisplay.Name(a.Rank)</MudText>
-                        @if (AbsenceHint.For(_absent, a.Id, _today) is { Length: > 0 } hint)
-                        {
-                            <MudText Typo="Typo.caption" Class="mud-text-secondary">· @hint</MudText>
-                        }
-                    </MudStack>
-                </ItemTemplate>
-            </MudAutocomplete>
-            @if (SelectedAbsenceNote() is { Length: > 0 } note)
-            {
-                <MudAlert Severity="Severity.Warning" Variant="Variant.Text" Dense="true">@note</MudAlert>
-            }
-        </MudStack>
-    </DialogContent>
-    <DialogActions>
-        <MudButton OnClick="Cancel">Abbrechen</MudButton>
-        <MudButton Color="Color.Primary" Variant="Variant.Filled" OnClick="Save" Disabled="@(_agent is null)">Umhängen</MudButton>
-    </DialogActions>
-</MudDialog>
+<FormSheet Title="Wer übernimmt den Reminder?" Hint="Wer übernimmt, bekommt eine Meldung und muss die Akte sehen dürfen." Verb="Umhängen" Save="SaveAsync"
+           Dirty="@(_agent is not null)">
+    <MudAutocomplete T="Agent" Label="Neuer Zuständiger" @bind-Value="_agent" @bind-Value:after="() => _problem = null"
+                     SearchFunc="@SearchAgents" ToStringFunc="@(a => a is null ? string.Empty : a.Codename)"
+                     Variant="Variant.Outlined" Clearable="true" CoerceText="false" CoerceValue="false"
+                     ResetValueOnEmptyText="true" MinCharacters="0" Immediate="true" form="kein">
+        <ItemTemplate Context="a">
+            <span>
+                @a.Codename
+                <small class="muted">@Extra(a)</small>
+            </span>
+        </ItemTemplate>
+    </MudAutocomplete>
+    @if (SelectedAbsenceNote() is { Length: > 0 } note)
+    {
+        <p class="muted" role="status">@note</p>
+    }
+    @if (_problem is not null)
+    {
+        <p role="alert">@_problem</p>
+    }
+</FormSheet>
 
 @code {
     [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = default!;
@@ -52,6 +36,7 @@
     [Parameter] public RealNameScope RealNames { get; set; }
 
     private Agent? _agent;
+    private string? _problem;
     private List<Agent> _all = new();
     private IReadOnlyDictionary<string, DateOnly> _absent = new Dictionary<string, DateOnly>();
     private readonly DateOnly _today = MeetingTime.Day(DateTime.UtcNow);
@@ -70,6 +55,11 @@
         }
     }
 
+    // what is known
+    private string Extra(Agent agent)
+        => string.Join(", ", new[] { RealNames.Of(agent), RankDisplay.Name(agent.Rank), AbsenceHint.For(_absent, agent.Id, _today) }
+            .Where(p => !string.IsNullOrWhiteSpace(p)));
+
     private string SelectedAbsenceNote()
         => _agent is null
             ? string.Empty
@@ -77,25 +67,28 @@
 
     private Task<IEnumerable<Agent>> SearchAgents(string value, CancellationToken token)
     {
-        var search = value.Trim();
-        IEnumerable<Agent> hit = string.IsNullOrWhiteSpace(value)
+        var search = (value ?? string.Empty).Trim();
+        IEnumerable<Agent> hit = search.Length == 0
             ? _all
             : _all.Where(a => a.Codename.Contains(search, StringComparison.OrdinalIgnoreCase)
                             || ((RealNames.Of(a) ?? string.Empty).Contains(search, StringComparison.OrdinalIgnoreCase)));
         return Task.FromResult(hit);
     }
 
-    private void Save()
+    private Task<bool> SaveAsync()
     {
-        if (_agent is not null)
+        if (_agent is null)
+        {
+            _problem = "Wähl zuerst einen Agenten.";
+        }
+        else
         {
             MudDialog.Close(DialogResult.Ok(_agent.Id));
         }
+        return Task.FromResult(false);
     }
 
-    private void Cancel() => MudDialog.Cancel();
-
-    /// <summary>Shows the dialog; returns the picked agent id or null on cancel.</summary>
+    /// <summary>Shows the sheet; returns the picked agent id or null on cancel.</summary>
     public static async Task<string?> ShowAsync(IDialogService dialog, string? currentAgentId, RealNameScope realNames)
     {
         var parameters = new DialogParameters<FollowupReassignDialog>
@@ -103,7 +96,7 @@
             { x => x.CurrentAgentId, currentAgentId },
             { x => x.RealNames, realNames },
         };
-        var reference = await dialog.ShowAsync<FollowupReassignDialog>("Wiedervorlage umhängen", parameters);
+        var reference = await dialog.ShowAsync<FollowupReassignDialog>(null, parameters, FormSheet.Options);
         var result = await reference.Result;
         return result is { Canceled: false, Data: string id } ? id : null;
     }

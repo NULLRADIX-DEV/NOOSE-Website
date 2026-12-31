@@ -73,7 +73,7 @@ public sealed class ReadAreaTool(
     public string Description =>
         "Liest den aktuellen Stand eines Bereichs: Kassenstand und letzte Buchungen, Bestand der "
         + "Asservatenkammer, Schwarzes Brett, Personalbestand, Auffälligkeiten der Gegenaufklärung, eigene "
-        + "offene Wiedervorlagen, Ausbildungsmodule, Fahndungsliste (wer steht drauf und warum), "
+        + "offene Reminder, Ausbildungsmodule, Fahndungsliste (wer steht drauf und warum), "
         + "Vorlagen und Kataloge, Bewerbungswesen (Tests, Sperren, Anschreiben), Stichworte mit Nutzung, "
         + "eigene Benachrichtigungen, Bürger-Tickets am Schalter der Führungsebene (tickets) und die "
         + "Außendarstellung der Behörde — Pressemitteilungen, Infoseiten, Warnungen, freigegebene Monatstexte "
@@ -141,7 +141,7 @@ public sealed class ReadAreaTool(
         foreach (var s in summaries)
         {
             sb.Append("• ").Append(KassenKontoDisplay.Name(s.Account)).Append(": ")
-                .Append(s.Balance.ToString("N0")).Append(" $ | Buchungen: ").Append(s.Count);
+                .Append('$').Append(s.Balance.ToString("N0")).Append(" | Buchungen: ").Append(s.Count);
             if (s.LastBookingAt is { } last)
             {
                 sb.Append(" | zuletzt ").Append(Fmt(last));
@@ -162,7 +162,7 @@ public sealed class ReadAreaTool(
             {
                 sb.Append("• ").Append(Fmt(b.Buchung.Timestamp)).Append(" | ")
                     .Append(KassenBuchungArtDisplay.Name(b.Buchung.Kind)).Append(" | ")
-                    .Append(b.Buchung.Amount.ToString("N0")).Append(" $");
+                    .Append('$').Append(b.Buchung.Amount.ToString("N0"));
                 if (Free(b.Buchung.Reason) is { Length: > 0 } why)
                 {
                     sb.Append(" | ").Append(why);
@@ -204,14 +204,14 @@ public sealed class ReadAreaTool(
             return;
         }
         sb.AppendLine("Schwarzes Brett");
-        sb.Append("— Ankündigungen (").Append(Math.Min(max, rows.Count)).Append(" von ").Append(rows.Count).AppendLine(") —");
+        sb.Append("— Aushänge (").Append(Math.Min(max, rows.Count)).Append(" von ").Append(rows.Count).AppendLine(") —");
         foreach (var a in rows.Take(max))
         {
             sb.Append("• ").Append(Fmt(a.CreatedAt)).Append(a.Important ? " [wichtig] " : " ")
                 .Append(Free(a.Title)).Append(" | Zielgruppe: ").Append(a.TargetDisplay);
             if (a.MustAcknowledge)
             {
-                sb.Append(" | von dir noch nicht quittiert");
+                sb.Append(" | von dir noch nicht bestätigt");
             }
             sb.AppendLine();
         }
@@ -283,11 +283,11 @@ public sealed class ReadAreaTool(
         {
             return;
         }
-        sb.AppendLine("Eigene Wiedervorlagen");
+        sb.AppendLine("Eigene Reminder");
         sb.Append("— Fällig (").Append(Math.Min(max, rows.Count)).Append(" von ").Append(rows.Count).AppendLine(") —");
         foreach (var f in rows.Take(max))
         {
-            sb.Append("• ").Append(Fmt(f.DueAt)).Append(" | ").Append(Free(f.Display));
+            sb.Append("• ").Append(ReminderTimes.Stamp(f.DueAt, f.HasTime)).Append(" | ").Append(Free(f.Display));
             if (Free(f.Note) is { Length: > 0 } note)
             {
                 sb.Append(" — ").Append(note);
@@ -501,7 +501,7 @@ public sealed class ReadAreaTool(
             pers.Select(t => PersonnelTemplateKindDisplay.Name(t.Kind) + ": " + Label(t.Name, t.IsActive)));
         Section(sb, "Personen-Dok-Vorlagen", max, lib.Count, lib.Select(t => Label(t.Name, t.IsActive)));
         Section(sb, "Kassen-Vorlagen", max, kas.Count,
-            kas.Select(t => $"{Label(t.Name, t.IsActive)} | {KassenBuchungArtDisplay.Name(t.Kind)} {t.Amount:N0} $"));
+            kas.Select(t => $"{Label(t.Name, t.IsActive)} | {KassenBuchungArtDisplay.Name(t.Kind)} ${t.Amount:N0}"));
         Section(sb, "Finanzierungs-Katalog", max, fin.Count, fin.Select(t => Label(t.Name, t.IsActive)));
         Section(sb, "Verpflegungs-Katalog", max, food.Count,
             food.Select(t => $"{Label(t.Name, t.Item.IsActive)} | {FoodKindDisplay.Name(t.Item.Kind)}"));

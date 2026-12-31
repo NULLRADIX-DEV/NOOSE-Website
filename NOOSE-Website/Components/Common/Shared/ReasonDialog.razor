@@ -1,41 +1,37 @@
-<MudDialog>
-    <DialogContent>
-        @if (!string.IsNullOrWhiteSpace(Text))
+<FormSheet Title="@Title" Hint="@Text" Verb="@ConfirmText" Save="CheckAsync" Result="@(() => _reason.Trim())" Typing="true">
+    @if (Mentions)
+    {
+        <MentionInput @bind-Text="_reason" Label="@Label" Lines="2" HelperText="@MentionInput.Hint"
+                      AutoFocus="true" Required="@MandatoryReason" />
+    }
+    else
+    {
+        <label class="zeig" for="begruendung">@Label</label>
+        @if (Lines == 1)
         {
-            <MudText Typo="Typo.body2" Class="mb-3">@Text</MudText>
-        }
-        @if (Mentions)
-        {
-            <MentionInput @bind-Text="_reason" Label="@Label" Lines="2" HelperText="@MentionInput.Hint"
-                          AutoFocus="true" Required="@MandatoryReason"
-                          RequiredError="Bitte eine Begründung angeben." />
+            <input class="feld" id="begruendung" autocomplete="off" maxlength="@MaxLength" @bind="_reason" @bind:event="oninput" />
         }
         else
         {
-            <MudTextField @bind-Value="_reason" Label="@Label" Lines="@Lines" Variant="Variant.Outlined"
-                          AutoFocus="true" Immediate="true" MaxLength="@(MaxLength ?? 524288)" Counter="@MaxLength"
-                          Required="@MandatoryReason" RequiredError="Bitte eine Begründung angeben." />
+            <textarea class="feld" id="begruendung" rows="@Lines" maxlength="@MaxLength" @bind="_reason" @bind:event="oninput"></textarea>
         }
-        @if (_error)
+        @if (MaxLength is { } most)
         {
-            <MudText Typo="Typo.caption" Color="Color.Error">Bitte eine Begründung angeben.</MudText>
+            <p class="muted small">@($"{_reason.Length} von {most} Zeichen")</p>
         }
-    </DialogContent>
-    <DialogActions>
-        <MudButton OnClick="Cancel">Abbrechen</MudButton>
-        <MudButton Color="@Colour" Variant="Variant.Filled" OnClick="Confirm">@ConfirmText</MudButton>
-    </DialogActions>
-</MudDialog>
+    }
+    @if (_error)
+    {
+        <p role="alert">Bitte eine Begründung angeben.</p>
+    }
+</FormSheet>
 
 @code {
-    [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = default!;
-
     [Parameter] public string Title { get; set; } = "Bestätigen";
     [Parameter] public string? Text { get; set; }
     [Parameter] public string Label { get; set; } = "Begründung";
     [Parameter] public string ConfirmText { get; set; } = "Bestätigen";
     [Parameter] public bool MandatoryReason { get; set; }
-    [Parameter] public Color Colour { get; set; } = Color.Primary;
 
     /// <summary>Opt-in @-picker; off where the text is shown to the person being acted on (e.g. a block reason).</summary>
     [Parameter] public bool Mentions { get; set; }
@@ -55,22 +51,16 @@
 
     protected override void OnInitialized() => _reason = Preset ?? string.Empty;
 
-    private void Confirm()
+    private Task<bool> CheckAsync()
     {
-        if (MandatoryReason && string.IsNullOrWhiteSpace(_reason))
-        {
-            _error = true;
-            return;
-        }
-        MudDialog.Close(DialogResult.Ok(_reason.Trim()));
+        _error = MandatoryReason && string.IsNullOrWhiteSpace(_reason);
+        return Task.FromResult(!_error);
     }
-
-    private void Cancel() => MudDialog.Cancel();
 
     /// <summary>Shows the dialog; returns the reason or null on cancel.</summary>
     public static async Task<string?> ShowAsync(IDialogService dialog, string title, string? text,
         string confirmText = "Bestätigen", string label = "Begründung", bool mandatoryReason = false,
-        Color colour = Color.Primary, bool mentions = false, string? preset = null, int lines = 2, int? maxLength = null)
+        bool mentions = false, string? preset = null, int lines = 2, int? maxLength = null)
     {
         var parameters = new DialogParameters<ReasonDialog>
         {
@@ -79,13 +69,12 @@
             { x => x.Label, label },
             { x => x.ConfirmText, confirmText },
             { x => x.MandatoryReason, mandatoryReason },
-            { x => x.Colour, colour },
             { x => x.Mentions, mentions },
             { x => x.Preset, preset },
             { x => x.Lines, lines },
             { x => x.MaxLength, maxLength },
         };
-        var reference = await dialog.ShowAsync<ReasonDialog>(title, parameters);
+        var reference = await dialog.ShowAsync<ReasonDialog>(null, parameters, FormSheet.Options);
         var result = await reference.Result;
         return result is { Canceled: false, Data: string reason } ? reason : null;
     }

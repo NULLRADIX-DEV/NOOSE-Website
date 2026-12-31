@@ -1,0 +1,99 @@
+@typeparam TRow where TRow : class
+@inject ILogger<WorkspaceList<TRow>> Logger
+
+<RecordListPage TRow="TRow" TFilter="WorkspaceFilter" TExtras="TRow" Kind="_kind" Title="@Title" Placeholder="@Placeholder" FirstText="@Nothing"
+                Blocks="Blocks" Version="@_round.ToString()" Beside="Beside">
+    <Lead>@(_rows is null ? "\u00a0" : Sentence(_rows))</Lead>
+    <Actions Context="list">@Actions</Actions>
+</RecordListPage>
+
+@code {
+    /// <summary>The question the page answers.</summary>
+    [Parameter, EditorRequired] public string Title { get; set; } = string.Empty;
+
+    [Parameter, EditorRequired] public string Placeholder { get; set; } = string.Empty;
+
+    /// <summary>The nouns as sentences use them.</summary>
+    [Parameter, EditorRequired] public string Plural { get; set; } = string.Empty;
+
+    /// <summary>Line of a list without a single row.</summary>
+    [Parameter, EditorRequired] public string Nothing { get; set; } = string.Empty;
+
+    [Parameter] public IReadOnlyList<SideBlock> Blocks { get; set; } = [];
+
+    /// <summary>Every row this viewer may see, in the order of the page.</summary>
+    [Parameter, EditorRequired] public Func<Task<IReadOnlyList<TRow>>> Load { get; set; } = default!;
+
+    /// <summary>Entries under "Zeigen"; the first one is open.</summary>
+    [Parameter] public IReadOnlyList<WorkspaceView<TRow>> Views { get; set; } = [new(WorkspaceRows.Everything, "Alle")];
+
+    [Parameter, EditorRequired] public Func<TRow, string> Id { get; set; } = default!;
+
+    [Parameter, EditorRequired] public Func<TRow, RowView> View { get; set; } = default!;
+
+    /// <summary>One sentence about all rows.</summary>
+    [Parameter, EditorRequired] public Func<IReadOnlyList<TRow>, string> Sentence { get; set; } = default!;
+
+    /// <summary>Rows that hold the search text; by default any text column does.</summary>
+    [Parameter] public Func<IEnumerable<TRow>, string?, IEnumerable<TRow>> Found { get; set; } = AdministrationListFilter.Apply;
+
+    /// <summary>What can be done with a row.</summary>
+    [Parameter] public RenderFragment<TRow>? Beside { get; set; }
+
+    /// <summary>Buttons beside the search field.</summary>
+    [Parameter] public RenderFragment? Actions { get; set; }
+
+    private MemoryListKind<TRow, WorkspaceFilter> _kind = default!;
+    private IReadOnlyList<TRow>? _rows;
+    private Task<IReadOnlyList<TRow>>? _load;
+    private int _round;
+
+    protected override void OnInitialized() => _kind = new MemoryListKind<TRow, WorkspaceFilter>
+    {
+        EntityType = typeof(TRow).Name,
+        Plural = Plural,
+        NoneFound = "Dazu gibt es hier nichts",
+        Nothing = () => _rows is { Count: 0 } ? ("Nichts da", Nothing) : null,
+        Orders = [new("ordnung", "Wie hier")],
+        Everything = new(Views[0].Key),
+        Presets = Views.Select(v => new FilterPreset<WorkspaceFilter>(v.Key, v.Label, new(v.Key))).ToList(),
+        Pairs = filter => [("zeigen", filter.View == Views[0].Key ? null : filter.View)],
+        Read = query => new(Views.FirstOrDefault(v => v.Key == QueryState.Read(query, "zeigen"))?.Key ?? Views[0].Key),
+        Source = async (filter, search, _, _) => Found((await RowsAsync()).Where(r => Holds(filter.View, r)), search).ToList(),
+        Counts = async () =>
+        {
+            var rows = await RowsAsync();
+            return Views.ToDictionary(v => v.Key, v => rows.Count(r => Holds(v.Key, r)), StringComparer.Ordinal);
+        },
+        Id = row => Id(row),
+        View = (row, _) => View(row),
+    };
+
+    private bool Holds(string view, TRow row) => Views.First(v => v.Key == view).Holds?.Invoke(row) ?? true;
+
+    // retry after failure
+    private Task<IReadOnlyList<TRow>> RowsAsync() => _load is null or { IsFaulted: true } ? _load = ReadAsync() : _load;
+
+    private async Task<IReadOnlyList<TRow>> ReadAsync()
+    {
+        try
+        {
+            _rows = await Load();
+            StateHasChanged();
+            return _rows;
+        }
+        catch (Exception ex)
+        {
+            Logger.LogWarning(ex, "Liste ließ sich nicht laden.");
+            throw;
+        }
+    }
+
+    /// <summary>Reads the rows again after a change.</summary>
+    public void Renew()
+    {
+        _load = null;
+        _round++;
+        StateHasChanged();
+    }
+}

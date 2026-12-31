@@ -12,7 +12,7 @@ public enum FinancingStatus
     Withdrawn = 4,
 }
 
-/// <summary>Display labels, icons and chip colours per funding-request stage.</summary>
+/// <summary>Display labels and icons per funding-request stage.</summary>
 public static class FinancingStatusDisplay
 {
     public static string Name(FinancingStatus status) => status switch
@@ -33,16 +33,6 @@ public static class FinancingStatusDisplay
         FinancingStatus.Paid => Icons.Material.Filled.Payments,
         FinancingStatus.Withdrawn => Icons.Material.Filled.Undo,
         _ => Icons.Material.Filled.RequestQuote,
-    };
-
-    public static Color ChipColor(FinancingStatus status) => status switch
-    {
-        FinancingStatus.Requested => Color.Info,
-        FinancingStatus.Approved => Color.Warning,
-        FinancingStatus.Rejected => Color.Error,
-        FinancingStatus.Paid => Color.Success,
-        FinancingStatus.Withdrawn => Color.Default,
-        _ => Color.Default,
     };
 
     /// <summary>Awaiting a decision, so it shows up in the leadership inbox and the nav badge.</summary>

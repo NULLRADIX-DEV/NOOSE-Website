@@ -1,0 +1,99 @@
+<FormSheet Title="@Title" Verb="Speichern" Save="SaveAsync" Dirty="@(_value != _start)" Class="@(Long ? "noose-dialog-lang" : null)">
+    @if (Long)
+    {
+        <MentionInput @ref="_input" @bind-Text="_value" Label="@Label" Lines="4" AutoGrow="true" MaxLines="14" AutoFocus="true"
+                      MaxLength="@MaxLength" HelperText="@MentionInput.Hint" ImageOwnerType="@ImageOwnerType"
+                      ImageOwnerId="@ImageOwnerId" DraftKey="@DraftKey" />
+    }
+    else if (Choices is not null)
+    {
+        <ChoiceChips Label="@Label" Choices="Choices" Value="@_value" ValueChanged="v => _value = v" />
+    }
+    else if (Moment)
+    {
+        <label class="zeig" for="p-feld">@Label</label>
+        <WhenInput Id="p-feld" Clock="true" Optional="@Optional" Value="@_value" ValueChanged="v => _value = v" />
+    }
+    else
+    {
+        <label class="zeig" for="p-feld">@Label</label>
+        <input class="feld" id="p-feld" autocomplete="off" @bind:get="_value" @bind:set="v => _value = v ?? string.Empty"
+               @bind:event="oninput" />
+    }
+    @if (_error is not null)
+    {
+        <p class="muted" role="alert">@_error</p>
+    }
+</FormSheet>
+
+@code {
+    [Parameter, EditorRequired] public string Title { get; set; } = string.Empty;
+
+    [Parameter, EditorRequired] public string Label { get; set; } = string.Empty;
+
+    /// <summary>The stored value the edit starts from.</summary>
+    [Parameter] public string? Current { get; set; }
+
+    /// <summary>Set for a choice.</summary>
+    [Parameter] public IReadOnlyList<(string Key, string Label)>? Choices { get; set; }
+
+    /// <summary>A date with its time; stored values are UTC, the field shows local time.</summary>
+    [Parameter] public bool Moment { get; set; }
+
+    /// <summary>Set for a long text: mentions, pasted pictures and a draft; it may be emptied.</summary>
+    [Parameter] public string? ImageOwnerId { get; set; }
+
+    [Parameter] public string? ImageOwnerType { get; set; }
+
+    [Parameter] public string? DraftKey { get; set; }
+
+    [Parameter] public int MaxLength { get; set; } = 524288;
+
+    /// <summary>A line or choice that may stay empty.</summary>
+    [Parameter] public bool Optional { get; set; }
+
+    /// <summary>Saves the new value against the expected one.</summary>
+    [Parameter, EditorRequired] public Func<string?, string?, Task<InlineSaveOutcome>> Save { get; set; } = default!;
+
+    private MentionInput? _input;
+    private string _value = string.Empty;
+    private string _start = string.Empty;
+    private string? _expected;
+    private string? _error;
+
+    private bool Long => ImageOwnerId is not null;
+
+    protected override void OnInitialized()
+    {
+        _value = _start = Shown(Current);
+        _expected = Current;
+    }
+
+    private string Shown(string? stored) => Moment ? MomentText.ToField(stored) : stored ?? string.Empty;
+
+    private async Task<bool> SaveAsync()
+    {
+        if (!Long && !Optional && string.IsNullOrWhiteSpace(_value))
+        {
+            _error = "Ohne Eintrag geht es nicht.";
+            return false;
+        }
+        var value = Moment ? MomentText.FromField(_value) : _value;
+        var outcome = await Save(InlineEditingRules.Normalize(_expected), InlineEditingRules.Normalize(value));
+        if (outcome.Saved)
+        {
+            if (_input is not null)
+            {
+                await _input.MarkSavedAsync();
+            }
+            return true;
+        }
+        if (!outcome.Cancelled)
+        {
+            // next save overwrites
+            _expected = outcome.Current;
+            _error = "Jemand anderes hat den Wert gerade geändert. Speichere erneut, um ihn zu überschreiben.";
+        }
+        return false;
+    }
+}

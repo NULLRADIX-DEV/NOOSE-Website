@@ -1,0 +1,37 @@
+@using NOOSE_Website.Navigation.Shell
+@inject IDialogService DialogService
+
+<RecordListPage TRow="Agent" TFilter="PartnerFilter" TExtras="Agent" Kind="_kind" Title="Wer arbeitet von außen mit?"
+                Placeholder="Codename des Partners" FirstText="Noch hat keine Partnerbehörde einen Zugang." Pages="Pages">
+    <Lead>Partner lesen nur, was für ihre Behörde freigegeben ist.</Lead>
+    <Actions Context="list" />
+</RecordListPage>
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<SideLink> Pages { get; set; } = [];
+
+    [Parameter, EditorRequired] public IReadOnlyList<Agent> Agents { get; set; } = [];
+
+    [Parameter] public RealNameScope RealNames { get; set; }
+
+    private MemoryListKind<Agent, PartnerFilter> _kind = default!;
+
+    protected override void OnInitialized() => _kind = new MemoryListKind<Agent, PartnerFilter>
+    {
+        EntityType = nameof(Agent),
+        Plural = "Partner",
+        NoneFound = "Dazu gibt es keinen Partner",
+        Orders = StaffRows.PartnerOrders,
+        Everything = new(),
+        Presets = StaffRows.PartnerPresets,
+        Pairs = filter => [("behoerde", filter.Agency?.ToString()), ("einheit", filter.UnitId)],
+        Read = query => new(QueryState.ReadEnum<PartnerAgency>(query, "behoerde"), QueryState.Read(query, "einheit")),
+        Pick = filter => PartnerFilterSheet.ShowAsync(DialogService, filter, Agents.Where(StaffRows.IsPartner).ToList()),
+        Source = (filter, search, order, _) => Task.FromResult(StaffRows.OrderedPartners(
+            Agents.Where(a => StaffRows.Matches(a, filter) && StaffRows.Found(a, search, RealNames)), order)),
+        Counts = () => Task.FromResult<IReadOnlyDictionary<string, int>>(StaffRows.PartnerPresets.ToDictionary(p => p.Key,
+            p => Agents.Count(a => StaffRows.Matches(a, p.Filter)), StringComparer.Ordinal)),
+        Id = agent => agent.Id,
+        View = (agent, order) => StaffRows.PartnerView(agent, order, RealNames),
+    };
+}

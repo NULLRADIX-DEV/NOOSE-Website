@@ -3,123 +3,121 @@
 @attribute [Authorize(Policy = Policies.InternalAgent)]
 @using NOOSE_Website.Models.Enums
 @using NOOSE_Website.Models.Informants
+@using NOOSE_Website.Models.Organisations
 @inject IInformantService Service
 @inject IPersonService PersonService
 @inject IFactionService FactionService
 @inject NavigationManager Nav
-@inject ISnackbar Snackbar
 @inject IJSRuntime JS
 
 <PageTitle>@(_isNew ? "Neuer Informant" : "Informant bearbeiten") · FIB</PageTitle>
 
-<PageHeader Icon="@Icons.Material.Filled.VisibilityOff"
-            Title="@(_isNew ? "Neuer Informant" : "Informant bearbeiten")"
-            BackHref="@(_isNew ? "/informanten" : $"/informanten/{Id}")" />
+<RecordSide Links="Links" />
+<UnsavedGuard @ref="_guard" IsDirty="Dirty" />
 
 @if (_forbidden)
 {
-    <MudAlert Severity="Severity.Error" Variant="Variant.Outlined">Keine Berechtigung.</MudAlert>
+    <section class="kapitel start seite">
+        <p class="lead" role="alert">Keine Berechtigung.</p>
+        <p class="weiter"><a href="/informanten">Alle Informanten</a></p>
+    </section>
 }
 else if (_load)
 {
-    <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
+    <section class="kapitel start seite" aria-busy="true">
+        <h1 class="anker">&nbsp;</h1>
+        <BlankLines Count="4" />
+    </section>
 }
 else
 {
-    <MudPaper Class="pa-4" Elevation="1" Style="max-width:720px;">
-        <MudGrid>
-            <MudItem xs="12">
+    <SectionPage Key="bearbeiten" Name="@(_isNew ? "Neuer Informant" : "Bearbeiten")"
+                 Heading="@(_step == 1 ? "Wer ist die Quelle?" : "Wer führt sie?")" Scene="@Scenes.Figure("maske")">
+        <ChoiceChips Label="Schritt" Choices="Steps" Value="@_step.ToString()" ValueChanged="v => _step = int.Parse(v)" />
+
+        @* hidden keeps drafts *@
+        <div hidden="@(_step != 1)">
+            <FieldRow Index="0">
                 <MudAutocomplete T="Person" Label="Personenakte verknüpfen (optional)" Value="_person" ValueChanged="PersonChanged"
                                  SearchFunc="@SearchPeople" ToStringFunc="@(p => p?.Name ?? string.Empty)"
-                                 Clearable="true" CoerceText="false" CoerceValue="false"
-                                 ResetValueOnEmptyText="true" MinCharacters="0" Immediate="true"
-                                 Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.PersonSearch"
-                                 HelperText="Ist eine Akte verknüpft, ist deren Name der Klarname des Informanten.">
+                                 Clearable="true" CoerceText="false" CoerceValue="false" ResetValueOnEmptyText="true"
+                                 MinCharacters="0" Immediate="true" Variant="Variant.Outlined"
+                                 HelperText="Mit einer Akte ist ihr Name der Klarname.">
                     <ItemTemplate Context="p">
-                        <MudStack Row="true" Spacing="2" AlignItems="AlignItems.Center">
-                            <MudIcon Icon="@Icons.Material.Filled.Badge" Size="Size.Small" Color="Color.Primary" />
-                            <MudText Typo="Typo.body2">@p.Name</MudText>
-                            <MudText Typo="Typo.caption" Class="mud-text-secondary">@p.CaseNumber</MudText>
-                        </MudStack>
+                        <span>@p.Name <span class="muted">@p.CaseNumber</span></span>
                     </ItemTemplate>
                 </MudAutocomplete>
-            </MudItem>
-            <MudItem xs="12">
-                <MudAutocomplete T="Faction" Label="Fraktion verknüpfen (optional)" @bind-Value="_faction"
-                                 SearchFunc="@SearchFactions" ToStringFunc="@(f => f?.Name ?? string.Empty)"
-                                 Clearable="true" CoerceText="false" CoerceValue="false"
-                                 ResetValueOnEmptyText="true" MinCharacters="0" Immediate="true"
-                                 Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.Groups"
-                                 HelperText="Fraktion, zu der der Informant Zugang hat.">
-                    <ItemTemplate Context="f">
-                        <MudStack Row="true" Spacing="2" AlignItems="AlignItems.Center">
-                            <MudIcon Icon="@Icons.Material.Filled.Groups" Size="Size.Small" Color="Color.Primary" />
-                            <MudText Typo="Typo.body2">@f.Name</MudText>
-                            <MudText Typo="Typo.caption" Class="mud-text-secondary">@f.CaseNumber</MudText>
-                        </MudStack>
-                    </ItemTemplate>
-                </MudAutocomplete>
-            </MudItem>
-            <MudItem xs="12" sm="6">
+            </FieldRow>
+            <FieldRow Index="1" Label="@(_person is null ? "Klarname" : "Klarname aus der Personenakte")" For="i-name">
                 @if (_person is not null)
                 {
-                    <MudTextField Value="@_person.Name" Label="Klarname (aus der Personenakte)" ReadOnly="true"
-                                  Adornment="Adornment.End" AdornmentIcon="@Icons.Material.Filled.Link" />
+                    <input class="feld" id="i-name" readonly value="@_person.Name" />
                 }
                 else
                 {
-                    <MudTextField @bind-Value="_realName" Label="Klarname" Required="true"
-                                  HelperText="Informanten haben keinen Decknamen." />
+                    <input class="feld" id="i-name" autocomplete="off" @bind="_realName" @bind:event="oninput"
+                           placeholder="Informanten haben keinen Decknamen." />
                 }
-            </MudItem>
-            <MudItem xs="12" sm="3">
-                <MudSelect T="InformantReliability" @bind-Value="_reliability" Label="Zuverlässigkeit">
-                    @foreach (var r in Enum.GetValues<InformantReliability>())
+            </FieldRow>
+            <FieldRow Index="2">
+                <MudAutocomplete T="Faction" Label="Fraktion verknüpfen (optional)" @bind-Value="_faction"
+                                 SearchFunc="@SearchFactions" ToStringFunc="@(f => f?.Name ?? string.Empty)"
+                                 Clearable="true" CoerceText="false" CoerceValue="false" ResetValueOnEmptyText="true"
+                                 MinCharacters="0" Immediate="true" Variant="Variant.Outlined"
+                                 HelperText="Zu ihr hat die Quelle Zugang.">
+                    <ItemTemplate Context="f">
+                        <span>@f.Name <span class="muted">@f.CaseNumber</span></span>
+                    </ItemTemplate>
+                </MudAutocomplete>
+            </FieldRow>
+            <FieldRow Index="3">
+                <ChoiceChips Label="Zuverlässigkeit" Choices="Grades" Value="@_reliability.ToString()"
+                             ValueChanged="v => _reliability = Enum.Parse<InformantReliability>(v)" />
+                <ChoiceChips Label="Status" Choices="States" Value="@_status.ToString()"
+                             ValueChanged="v => _status = Enum.Parse<InformantStatus>(v)" />
+            </FieldRow>
+        </div>
+
+        <div hidden="@(_step != 2)">
+            <FieldRow Index="4" Label="Führungsagent" For="i-fuehrung">
+                <select class="feld" id="i-fuehrung" @bind="_handlerId">
+                    @if (_handlerId.Length == 0)
                     {
-                        <MudSelectItem T="InformantReliability" Value="@r">@InformantEnumDisplay.Reliability(r)</MudSelectItem>
+                        <option value="">Bitte wählen</option>
                     }
-                </MudSelect>
-            </MudItem>
-            <MudItem xs="12" sm="3">
-                <MudSelect T="InformantStatus" @bind-Value="_status" Label="Status">
-                    @foreach (var s in Enum.GetValues<InformantStatus>())
-                    {
-                        <MudSelectItem T="InformantStatus" Value="@s">@InformantEnumDisplay.Status(s)</MudSelectItem>
-                    }
-                </MudSelect>
-            </MudItem>
-            <MudItem xs="12">
-                <MentionInput @bind-Text="_description" Label="Beschreibung" Lines="2" HelperText="@MentionInput.Hint"
-                              DraftKey='@DraftKeys.In(DraftScope, "beschreibung")' />
-            </MudItem>
-            <MudItem xs="12" sm="6">
-                <MudSelect T="string" @bind-Value="_handlerId" Label="Führungsagent" Required="true"
-                           HelperText="Wer die Quelle führt — jeder Agent darf das ändern.">
                     @foreach (var h in _handlers)
                     {
-                        <MudSelectItem T="string" Value="@h.Id">@h.Name</MudSelectItem>
+                        <option value="@h.Id">@h.Name</option>
                     }
-                </MudSelect>
-            </MudItem>
-        </MudGrid>
-
-        <MudDivider Class="my-4" />
-        <MudText Typo="Typo.subtitle2" Class="mb-1">Kontakt</MudText>
-        <MudGrid>
-            <MudItem xs="12" sm="6">
-                <MudTextField @bind-Value="_contact" Label="Kontakt" />
-            </MudItem>
-            <MudItem xs="12">
+                </select>
+            </FieldRow>
+            <FieldRow Index="5" Label="Kontakt" For="i-kontakt">
+                <input class="feld" id="i-kontakt" autocomplete="off" @bind="_contact" @bind:event="oninput" />
+            </FieldRow>
+            <FieldRow Index="6">
+                <MentionInput @bind-Text="_description" Label="Beschreibung" Lines="2" HelperText="@MentionInput.Hint"
+                              DraftKey='@DraftKeys.In(DraftScope, "beschreibung")' />
+            </FieldRow>
+            <FieldRow Index="7">
                 <MentionInput @bind-Text="_notes" Label="Notizen" Lines="2" HelperText="@MentionInput.Hint"
                               DraftKey='@DraftKeys.In(DraftScope, "notizen")' />
-            </MudItem>
-        </MudGrid>
+            </FieldRow>
+        </div>
 
-        <FormActions Busy="@_saving" Justify="Justify.FlexStart" Class="mt-4">
-            <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Save"
-                       OnClick="SaveAsync" Disabled="_saving">Speichern</MudButton>
-        </FormActions>
-    </MudPaper>
+        @if (_problem is not null)
+        {
+            <p class="lead" role="alert">@_problem</p>
+        }
+
+        <div class="taten">
+            @if (_step == 1)
+            {
+                <button class="knopf" type="button" @onclick="() => _step = 2">Weiter</button>
+            }
+            <button class="@(_step == 1 ? "leise" : "knopf")" type="button" disabled="@_saving" @onclick="SaveAsync">Speichern</button>
+            <a class="leise" href="@BackHref">Abbrechen</a>
+        </div>
+    </SectionPage>
 }
 
 @code {
@@ -146,6 +144,27 @@ else
     private string? _contact;
     private string? _notes;
 
+    private int _step = 1;
+    private string? _problem;
+    private UnsavedGuard? _guard;
+    // state at load
+    private string _start = string.Empty;
+
+    private static readonly IReadOnlyList<(string Key, string Label)> Steps = [("1", "1. Die Quelle"), ("2", "2. Führung und Kontakt")];
+    private static readonly IReadOnlyList<(string Key, string Label)> Grades =
+        Enum.GetValues<InformantReliability>().Select(r => (r.ToString(), InformantEnumDisplay.Reliability(r))).ToList();
+    private static readonly IReadOnlyList<(string Key, string Label)> States =
+        Enum.GetValues<InformantStatus>().Select(s => (s.ToString(), InformantEnumDisplay.Status(s))).ToList();
+
+    private string BackHref => _isNew ? "/informanten" : $"/informanten/{Id}";
+
+    private IReadOnlyList<SectionLink> Links =>
+        [new(OrgSections.List, _isNew ? "Alle Informanten" : "Zur Akte", string.Empty, string.Empty, BackHref)];
+
+    private string Snapshot => string.Join('\u001f', _realName, _person?.Id, _faction?.Id, _description, _reliability, _status, _handlerId, _contact, _notes);
+
+    private bool Dirty() => !_load && !_forbidden && Snapshot != _start;
+
     private string _loadedKey = " ";
 
     protected override async Task OnParametersSetAsync()
@@ -158,6 +177,10 @@ else
         _loadedKey = key;
         _load = true;
         _forbidden = false;
+        _step = 1;
+        _problem = null;
+        _saving = false;
+        _guard?.Arm();
         _user = (await AuthStateTask).User;
         _isNew = string.IsNullOrEmpty(Id);
         if (_user.MayWrite())
@@ -218,6 +241,7 @@ else
             }
             _realName = _person is null ? d.Name : null;
         }
+        _start = Snapshot;
         _load = false;
     }
 
@@ -239,6 +263,19 @@ else
 
     private async Task SaveAsync()
     {
+        _problem = null;
+        if (_person is null && string.IsNullOrWhiteSpace(_realName))
+        {
+            _step = 1;
+            _problem = "Ohne Klarname oder Personenakte geht es nicht.";
+            return;
+        }
+        if (_handlerId.Length == 0)
+        {
+            _step = 2;
+            _problem = "Wähle, wer die Quelle führt.";
+            return;
+        }
         _saving = true;
         var input = new InformantInput(_person is null ? _realName : null, _person?.Id, _faction?.Id,
             _description, _reliability, _status, _handlerId, _contact, _notes);
@@ -248,18 +285,20 @@ else
             {
                 var newId = await Service.CreateAsync(input, _user);
                 await TextDraft.DiscardScopeAsync(JS, _user.GetAgentId(), DraftScope);
+                _guard?.Release();
                 Nav.NavigateTo($"/informanten/{newId}");
             }
             else
             {
                 await Service.UpdateAsync(Id!, input, _user);
                 await TextDraft.DiscardScopeAsync(JS, _user.GetAgentId(), DraftScope);
+                _guard?.Release();
                 Nav.NavigateTo($"/informanten/{Id}");
             }
         }
         catch (Exception ex)
         {
-            Snackbar.Add(ex.Message, Severity.Error);
+            _problem = ex.Message;
             _saving = false;
         }
     }

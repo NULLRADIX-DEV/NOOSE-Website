@@ -10,6 +10,7 @@ using NOOSE_Website.Data.Entities.Public;
 using NOOSE_Website.Data.Entities.Requests;
 using NOOSE_Website.Infrastructure.Storage;
 using NOOSE_Website.Models.Enums;
+using NOOSE_Website.Models.Nr;
 using NOOSE_Website.Models.Public;
 
 namespace NOOSE_Website.Services.Public;
@@ -386,7 +387,7 @@ public class PublicWantedService(
             .Select(f => new PublicWantedEdit(
                 f.Id, f.CaseNumber, f.Kind, f.Status, f.DisplayName, f.Person!.CaseNumber, f.PublicHazardLevel,
                 f.PhotoFileName != null, f.PublishedAt, f.PublishedBy!.Codename, f.ExpiresAt,
-                f.ModifiedAt ?? f.CreatedAt, f.ViewCount, 0m))
+                f.ModifiedAt ?? f.CreatedAt, f.ViewCount, 0m) { PublishedById = f.PublishedById })
             .FirstOrDefaultAsync(cancellationToken);
         if (row is null)
         {
@@ -416,7 +417,7 @@ public class PublicWantedService(
             .Select(f => new PublicWantedEdit(
                 f.Id, f.CaseNumber, f.Kind, f.Status, f.DisplayName, f.Person!.CaseNumber, f.PublicHazardLevel,
                 f.PhotoFileName != null, f.PublishedAt, f.PublishedBy!.Codename, f.ExpiresAt,
-                f.ModifiedAt ?? f.CreatedAt, f.ViewCount, 0m))
+                f.ModifiedAt ?? f.CreatedAt, f.ViewCount, 0m) { PublishedById = f.PublishedById })
             .ToListAsync(cancellationToken);
 
         var bounties = await BountiesAsync(db, rows.Select(r => r.Id), cancellationToken);
@@ -1649,7 +1650,7 @@ public class PublicWantedService(
                 .ToList();
 
             // keyed by case number like everything else the outside addresses; a notice whose shares add up to
-            // nothing gets no entry at all rather than an advertised "0 $"
+            // nothing gets no entry at all rather than an advertised "$0"
             var bountyByCaseNumber = chosen
                 .Where(r => bounties.ContainsKey(r.Id))
                 .ToDictionary(r => r.CaseNumber, r => new PublicBounty(bounties[r.Id], r.BountyIsCap),
@@ -1668,12 +1669,12 @@ public class PublicWantedService(
             // as the cards, so a notice and its searchable text can never describe different rows.
             var searchText = byCaseNumber.ToDictionary(
                 e => e.Key,
-                e => string.Join(" · ", new[]
+                e => new[]
                     {
                         e.Value.DisplayName, e.Value.AliasText, e.Value.LastArea, e.Value.VehicleText,
                         HtmlCleanup.PlainText(e.Value.ChargeHtml),
                     }
-                    .Where(part => !string.IsNullOrWhiteSpace(part))),
+                    .OfType<string>().Where(part => !string.IsNullOrWhiteSpace(part)).Aggregate(string.Empty, PageText.Then),
                 StringComparer.OrdinalIgnoreCase);
 
             board = new PublicWantedBoard(cards, byCaseNumber, archive, capturedByCaseNumber, bountyByCaseNumber,

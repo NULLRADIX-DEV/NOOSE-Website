@@ -1,0 +1,72 @@
+@using System.Globalization
+@using NOOSE_Website.Models.Llm
+
+<FormSheet Title="Genauer filtern" Verb="Anzeigen" Save="SaveAsync">
+    <label class="zeig" for="af-agent">Agent</label>
+    <select class="feld" id="af-agent" @bind="_agent">
+        <option value="">Alle</option>
+        @foreach (var agent in Options.Agents)
+        {
+            <option value="@agent.Id">@agent.Codename</option>
+        }
+    </select>
+    <label class="zeig" for="af-wofuer">Funktion</label>
+    <select class="feld" id="af-wofuer" @bind="_feature">
+        <option value="">Alle</option>
+        @foreach (var feature in LlmFeatureDisplay.All)
+        {
+            <option value="@feature">@LlmFeatureDisplay.Name(feature)</option>
+        }
+    </select>
+    <ChoiceChips Label="Ergebnis" Choices="Results" Value="@_result" ValueChanged="v => _result = v" />
+    <SwitchRow Label="Nur Auffällige" @bind-Value="_anomalous" />
+    <label class="zeig" for="af-von">Von</label>
+    <WhenInput Id="af-von" @bind-Value="_from" Optional="true" />
+    <label class="zeig" for="af-bis">Bis</label>
+    <WhenInput Id="af-bis" @bind-Value="_to" Optional="true" />
+</FormSheet>
+
+@code {
+    private static readonly IReadOnlyList<(string Key, string Label)> Results = [("", "Alle"), ("ok", "Mit Antwort"), ("fehler", "Gescheitert")];
+
+    [Parameter, EditorRequired] public LlmRequestFilterOptions Options { get; set; } = default!;
+
+    [Parameter, EditorRequired] public LlmRequestChoice Current { get; set; } = default!;
+
+    [Parameter, EditorRequired] public Func<LlmRequestChoice, Task> Apply { get; set; } = default!;
+
+    private string _agent = string.Empty;
+    private string _feature = string.Empty;
+    private string _result = string.Empty;
+    private bool _anomalous;
+    private string _from = string.Empty;
+    private string _to = string.Empty;
+
+    protected override void OnInitialized()
+    {
+        _agent = Current.AgentId ?? string.Empty;
+        _feature = Current.Feature?.ToString() ?? string.Empty;
+        _result = Current.Success switch { true => "ok", false => "fehler", _ => string.Empty };
+        _anomalous = Current.AnomalousOnly;
+        (_from, _to) = (Text(Current.From), Text(Current.To));
+    }
+
+    private static string Text(DateTime? day) => day?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) ?? string.Empty;
+
+    private static DateTime? Day(string text) => DateTime.TryParse(text, CultureInfo.InvariantCulture, DateTimeStyles.None, out var day) ? day : null;
+
+    private async Task<bool> SaveAsync()
+    {
+        await Apply(new LlmRequestChoice(_agent.Length == 0 ? null : _agent, Enum.TryParse<LlmFeature>(_feature, out var feature) ? feature : null,
+            _result switch { "ok" => true, "fehler" => false, _ => null }, _anomalous, Day(_from), Day(_to)));
+        return true;
+    }
+
+    public static Task ShowAsync(IDialogService dialog, LlmRequestFilterOptions options, LlmRequestChoice current, Func<LlmRequestChoice, Task> apply)
+        => dialog.ShowAsync<LlmRequestFilterSheet>(null, new DialogParameters<LlmRequestFilterSheet>
+        {
+            { x => x.Options, options },
+            { x => x.Current, current },
+            { x => x.Apply, apply },
+        }, FormSheet.Options);
+}

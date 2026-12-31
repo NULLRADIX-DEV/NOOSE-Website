@@ -1,0 +1,147 @@
+@inject IAgentManagementService AgentService
+@inject IDialogService DialogService
+
+<FormSheet Title="@($"{FirstName} wird Agent")" Verb="Hochstufen" Save="SaveAsync"
+           Hint="Der Bewerber-Zugang endet, der interne Zugang beginnt. Nur die Führung kann das.">
+    <label class="zeig" for="h-rang">Dienstgrad</label>
+    <select class="feld" id="h-rang" value="@_rank.ToString()" @onchange="RankChanged">
+        @foreach (var r in RankOptions)
+        {
+            <option value="@r.ToString()">@RankDisplay.Name(r, _division)</option>
+        }
+    </select>
+
+    <AuthorizeView Policy="@Policies.DivisionSetWrite" Context="abteilung">
+        <label class="zeig" for="h-abteilung">Abteilung</label>
+        <select class="feld" id="h-abteilung" value="@_division.ToString()" @onchange="DivisionChanged">
+            @foreach (var d in DivisionDisplay.All)
+            {
+                <option value="@d.ToString()" disabled="@(!DivisionRules.MayHold(d, _rank))">@DivisionDisplay.Short(d)</option>
+            }
+        </select>
+        @if (DivisionRules.PickerHint(_rank) is { } hint)
+        {
+            <p class="muted">@hint</p>
+        }
+    </AuthorizeView>
+
+    @if (DepartmentOpen)
+    {
+        <label class="zeig" for="h-department">Department</label>
+        <select class="feld" id="h-department" value="@(_department?.ToString() ?? string.Empty)" @onchange="DepartmentChanged">
+            <option value="">@(DepartmentRequired ? "Bitte wählen" : "Keines")</option>
+            @foreach (var department in DepartmentDisplay.All)
+            {
+                <option value="@department.ToString()">@DepartmentDisplay.Name(department)</option>
+            }
+        </select>
+    }
+
+    <label class="gruppe um">
+        <input class="schalter" type="checkbox" role="switch" checked="@_hrb" disabled="@(!AdministrationOpen)" @onchange="e => _hrb = e.Value is true" />
+        <span class="t">@AdministrationMembershipRules.ColumnLabel</span>
+    </label>
+    @if (!AdministrationOpen)
+    {
+        <p class="muted">@AdministrationMembershipRules.Hint</p>
+    }
+
+    <label class="zeig" for="h-pate">Pate, wenn gewünscht</label>
+    <select class="feld" id="h-pate" value="@(_mentorId ?? string.Empty)" @onchange="e => _mentorId = Picked(e)">
+        <option value="">Kein Pate</option>
+        @foreach (var mentor in _mentors.Where(m => m.Id != ApplicantUserId))
+        {
+            <option value="@mentor.Id">@mentor.Codename</option>
+        }
+    </select>
+</FormSheet>
+
+@code {
+    [Parameter, EditorRequired] public string ApplicantUserId { get; set; } = default!;
+    [Parameter, EditorRequired] public ClaimsPrincipal User { get; set; } = default!;
+    [Parameter, EditorRequired] public string FirstName { get; set; } = string.Empty;
+    [Parameter] public string? ApplicantName { get; set; }
+
+    private PromotionStanding _standing;
+    private bool _mayPickDivision;
+    private Rank _rank = Rank.Trainee;
+    private Division _division = Division.Id;
+    private bool _hrb;
+    private Department? _department;
+    private string? _mentorId;
+    private List<Agent> _mentors = new();
+
+    protected override async Task OnInitializedAsync()
+    {
+        _standing = PromotionStanding.Of(User);
+        _mayPickDivision = User.MayWrite() && User.MayDivisionSet();
+        // no picker
+        _division = _mayPickDivision ? Division.Id : PromotionRules.ReleaseDivision(_standing);
+        _rank = RankOptions.FirstOrDefault(Rank.Trainee);
+        _mentors = await AgentService.GetSelectableAsync();
+    }
+
+    /// <summary>Ranks the viewer may hand out as a first release.</summary>
+    private IEnumerable<Rank> RankOptions
+        => PromotionRules.AssignableRanks(_standing, _division, null)
+            .Where(r => _mayPickDivision || DivisionRules.MayHold(_division, r));
+
+    /// <summary>Mirrors AdministrationMembershipRules.MayHold for the flag checkbox.</summary>
+    private bool AdministrationOpen => AdministrationMembershipRules.MayHold(_rank);
+
+    /// <summary>Mirrors DepartmentRules.MayHold; only the Administration picks a department.</summary>
+    private bool DepartmentOpen => User.MayStaffingWrite() && DepartmentRules.MayHold(_rank);
+
+    /// <summary>Mirrors DepartmentRules.IsRequired for the one who picks.</summary>
+    private bool DepartmentRequired => DepartmentOpen && DepartmentRules.IsRequired(_rank);
+
+    private void RankChanged(ChangeEventArgs e)
+    {
+        if (!Enum.TryParse<Rank>(e.Value as string, out var rank))
+        {
+            return;
+        }
+        _rank = rank;
+        if (!AdministrationOpen)
+        {
+            _hrb = false;
+        }
+        if (!DepartmentOpen)
+        {
+            _department = null;
+        }
+        if (!DivisionRules.MayHold(_division, _rank))
+        {
+            _division = Division.Id;
+        }
+    }
+
+    private void DivisionChanged(ChangeEventArgs e)
+    {
+        if (Enum.TryParse<Division>(e.Value as string, out var division))
+        {
+            _division = division;
+        }
+    }
+
+    private void DepartmentChanged(ChangeEventArgs e)
+        => _department = Enum.TryParse<Department>(e.Value as string, out var department) ? department : null;
+
+    private static string? Picked(ChangeEventArgs e) => e.Value is string { Length: > 0 } value ? value : null;
+
+    private async Task<bool> SaveAsync()
+    {
+        if (DepartmentRequired && _department is null)
+        {
+            throw new InvalidOperationException("Bitte ein Department wählen.");
+        }
+        if (!await ConfirmDialog.ShowAsync(DialogService, "Bewerber hochstufen?",
+                $"{ApplicantName ?? "Der Bewerber"} wird als {RankDisplay.Name(_rank, _division)} freigeschaltet und wird ein aktiver FIB-Agent.",
+                "Hochstufen"))
+        {
+            return false;
+        }
+        return await DivisionLimitConfirm.RunAsync(DialogService, confirm =>
+            AgentService.PromoteApplicantToAgentAsync(ApplicantUserId, _rank, _division, _hrb, confirm, User, _mentorId, _department));
+    }
+}

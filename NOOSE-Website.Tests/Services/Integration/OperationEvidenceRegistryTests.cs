@@ -92,9 +92,9 @@ public sealed class OperationEvidenceRegistryTests
         var chronik = new GlobalChronikService(ctx.Factory, DbFanOutGate.Unbounded);
         var window = new ChronikQuery(now.AddDays(-2), now.AddDays(1));
         var seen = Assert.Single((await chronik.GetEventsAsync(window, leader)).Events);
-        Assert.StartsWith("Nr. 1 · Jane Roe", seen.Detail);
+        Assert.StartsWith("Nr. 1, Jane Roe", seen.Detail);
         var covered = Assert.Single((await chronik.GetEventsAsync(window, junior)).Events);
-        Assert.Equal("Nr. 1 · nicht sichtbare Akte", covered.Detail);
+        Assert.Equal("Nr. 1, nicht sichtbare Akte", covered.Detail);
         Assert.Null(covered.Changes);
     }
 

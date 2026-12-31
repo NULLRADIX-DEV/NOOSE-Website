@@ -8,40 +8,38 @@
 
 <PageTitle>Fehler · FIB</PageTitle>
 
-<MudContainer MaxWidth="MaxWidth.Small" Class="mt-16">
-    <MudPaper Class="pa-8" Elevation="2">
-        <MudStack AlignItems="AlignItems.Center" Spacing="3">
-            <MudIcon Icon="@Icons.Material.Filled.ReportProblem" Color="Color.Error" Size="Size.Large" />
-            <MudText Typo="Typo.h5" Align="Align.Center">Ein Fehler ist aufgetreten</MudText>
-            <MudText Typo="Typo.body2" Class="mud-text-secondary" Align="Align.Center">
-                Bei der Verarbeitung deiner Anfrage ist etwas schiefgelaufen. Bitte versuche es erneut –
-                besteht das Problem weiter, @(Number is null ? "wende dich an die FIB-Administration." : "gib die Nummer an die FIB-Administration weiter.")
-            </MudText>
+<AuthorizeView Policy="@Policies.ActiveAgent">
+    <Authorized>
+        <SectionPage Key="fehler" Name="Fehler" Heading="Das hat nicht geklappt" Scene="@SearchScenes.Scattered("Fehler")"
+                     Lead="@($"Versuch es noch einmal. Klappt es wieder nicht, {(Number is null ? "melde dich bei der Administration." : "gib der Administration diese Nummer.")}")">
             @if (Number is not null)
             {
-                <MudText Typo="Typo.body1" Align="Align.Center">
-                    Nummer <b>@Number</b>
-                </MudText>
+                <p class="kern">Nummer <b>@Number</b></p>
             }
             else if (ShowRequestId)
             {
-                <MudText Typo="Typo.caption" Class="mud-text-secondary" Align="Align.Center">
-                    Anfrage-ID: <code>@RequestId</code>
-                </MudText>
+                <p class="muted">Anfrage <code>@RequestId</code></p>
             }
-            <AuthorizeView Policy="@Policies.ActiveAgent">
-                <Authorized>
-                    <MudButton Href="/dashboard" Variant="Variant.Filled" Color="Color.Primary"
-                               StartIcon="@Icons.Material.Filled.Home">Zum Dashboard</MudButton>
-                </Authorized>
-                <NotAuthorized>
-                    <MudButton Href="/" Variant="Variant.Filled" Color="Color.Primary"
-                               StartIcon="@Icons.Material.Filled.Home">Zur Startseite</MudButton>
-                </NotAuthorized>
-            </AuthorizeView>
-        </MudStack>
-    </MudPaper>
-</MudContainer>
+            <div class="taten">
+                <a class="knopf" href="/dashboard">Zum Dashboard</a>
+            </div>
+        </SectionPage>
+    </Authorized>
+    <NotAuthorized>
+        <SectionPage Key="fehler" Name="Fehler" Heading="Das hat nicht geklappt" Scene="@Scenes.Figure("lupe")"
+                     Lead="@($"Bitte versuchen Sie es noch einmal. Klappt es wieder nicht, {(Number is null ? "wenden Sie sich an das FIB." : "nennen Sie dem FIB diese Nummer.")}")">
+            @if (Number is not null)
+            {
+                <p class="kern">Nummer <b>@Number</b></p>
+            }
+            else if (ShowRequestId)
+            {
+                <p class="muted">Anfrage <code>@RequestId</code></p>
+            }
+            <div class="taten"><a class="knopf" href="/">Zur Startseite</a></div>
+        </SectionPage>
+    </NotAuthorized>
+</AuthorizeView>
 
 @code{
     [CascadingParameter]

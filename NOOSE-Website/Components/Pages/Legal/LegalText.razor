@@ -1,0 +1,30 @@
+@inject NavigationManager Nav
+
+<div class="rechtstext">
+    <aside aria-label="Abschnitte">
+        <details>
+            <summary>Abschnitte</summary>
+            <ol>
+                @foreach (var (id, name) in Sections)
+                {
+                    <li><a href="@($"{_address}#{id}")">@name</a></li>
+                }
+            </ol>
+        </details>
+    </aside>
+    <div class="lesen">
+        @ChildContent
+    </div>
+</div>
+
+@code {
+    /// <summary>Headings of the text in page order.</summary>
+    [Parameter, EditorRequired] public IReadOnlyList<(string Id, string Name)> Sections { get; set; } = [];
+
+    [Parameter, EditorRequired] public RenderFragment ChildContent { get; set; } = default!;
+
+    private string _address = string.Empty;
+
+    // base href trap
+    protected override void OnParametersSet() => _address = "/" + Nav.ToBaseRelativePath(Nav.Uri).Split('?', '#')[0];
+}

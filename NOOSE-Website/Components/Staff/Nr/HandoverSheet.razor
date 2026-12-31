@@ -1,0 +1,197 @@
+@inject IAgentManagementService AgentService
+@inject IAgentHandoverService HandoverService
+@inject IDialogService DialogService
+
+<FormSheet Title="@($"Wer übernimmt von {Display}?")" Hint="@(_step == 1 ? $"{(_lines.Count == 1 ? "Ein Eintrag hängt" : $"{_lines.Count} Einträge hängen")} noch an diesem Namen." : "Was du abwählst, bleibt, wie es ist, und steht beim nächsten Öffnen wieder hier.")"
+           Verb="@(_step == 1 ? "Weiter" : "Übergeben")" Save="SaveAsync" Dirty="@(_successor is not null)" Class="noose-dialog-lang">
+    <SheetSteps Names="Steps" @bind-Step="_step" />
+    <div>
+        @if (_step == 1)
+        {
+            <MudAutocomplete T="Agent" Label="Nachfolger für alles" @bind-Value="_successor" SearchFunc="@SearchAgents" ToStringFunc="@Name"
+                             Variant="Variant.Outlined" Clearable="true" CoerceText="false" CoerceValue="false" ResetValueOnEmptyText="true"
+                             MinCharacters="0" Immediate="true" form="kein">
+                <ItemTemplate Context="a">@AgentItem(a)</ItemTemplate>
+            </MudAutocomplete>
+            <p class="muted">Einzelne Einträge kannst du im nächsten Schritt jemand anderem geben.</p>
+            @if (Plan.Hidden > 0)
+            {
+                <p class="muted">@(Plan.Hidden == 1 ? "Ein weiterer Eintrag liegt" : $"{Plan.Hidden} weitere Einträge liegen") in Akten, die du nicht öffnen kannst. Sie bleiben, wie sie sind.</p>
+            }
+        }
+        else
+        {
+            @foreach (var section in _lines.GroupBy(l => l.Row.Kind))
+            {
+                <h3>@HandoverDisplay.Section(section.Key)</h3>
+                @if (HandoverDisplay.Closes(section.Key))
+                {
+                    <p class="muted">@HandoverDisplay.Closing(section.Key)</p>
+                }
+                <ul class="uebergabe">
+                    @foreach (var line in section)
+                    {
+                        <li @key="line.Row">
+                            <label>
+                                <input type="checkbox" @bind="line.Selected" />
+                                <span class="t">@CaseNumberText.Of(line.Row.Title)</span>
+                                @if (Words(line.Row) is { Length: > 0 } words)
+                                {
+                                    <span class="s">@words</span>
+                                }
+                            </label>
+                            @if (line.Row.Href is { } href)
+                            {
+                                <a class="leise" href="@href" target="_blank" rel="noopener" aria-label="@($"{line.Row.Title} öffnen")">Öffnen</a>
+                            }
+                            @if (line.Selected && !HandoverDisplay.Closes(line.Row.Kind))
+                            {
+                                <MudAutocomplete T="Agent" @bind-Value="line.Successor"
+                                                 Placeholder="@(_successor is null ? "Nachfolger wählen" : $"wie oben: {_successor.Codename}")"
+                                                 SearchFunc="@SearchAgents" ToStringFunc="@Name" Dense="true" Variant="Variant.Outlined" Margin="Margin.Dense"
+                                                 Clearable="true" CoerceText="false" CoerceValue="false" ResetValueOnEmptyText="true" MinCharacters="0"
+                                                 Immediate="true" aria-label="@($"Nachfolger für {line.Row.Title}")" form="kein">
+                                    <ItemTemplate Context="a">@AgentItem(a)</ItemTemplate>
+                                </MudAutocomplete>
+                            }
+                        </li>
+                    }
+                </ul>
+            }
+        }
+    </div>
+    @if (_problem is not null)
+    {
+        <p class="lead" role="alert">@_problem</p>
+    }
+</FormSheet>
+
+@code {
+    [CascadingParameter] private Task<AuthenticationState> AuthStateTask { get; set; } = default!;
+
+    [Parameter] public HandoverPlan Plan { get; set; } = default!;
+
+    /// <summary>Name of the agent whose work moves.</summary>
+    [Parameter] public string Display { get; set; } = string.Empty;
+
+    /// <summary>Whether the viewer may see real names.</summary>
+    [Parameter] public RealNameScope RealNames { get; set; }
+
+    /// <summary>Receives the outcome before the sheet closes.</summary>
+    [Parameter] public Action<HandoverResult> Given { get; set; } = default!;
+
+    private static readonly string[] Steps = ["An wen?", "Was genau?"];
+
+    private sealed class Line(HandoverRow row)
+    {
+        public HandoverRow Row { get; } = row;
+        public bool Selected { get; set; } = true;
+
+        /// <summary>This row's own successor; null follows the one for everything.</summary>
+        public Agent? Successor { get; set; }
+    }
+
+    private int _step = 1;
+    private List<Line> _lines = [];
+    private List<Agent> _all = [];
+    private Agent? _successor;
+    private string? _problem;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _lines = Plan.Rows.Select(r => new Line(r)).ToList();
+        _all = (await AgentService.GetSelectableAsync()).Where(a => a.Id != Plan.AgentId).ToList();
+    }
+
+    private static string Name(Agent? agent) => agent?.Codename ?? string.Empty;
+
+    private static string Words(HandoverRow row)
+        => string.Join(", ", new[] { row.Role, row.Detail }.Where(w => !string.IsNullOrWhiteSpace(w)));
+
+    private RenderFragment AgentItem(Agent a) => __builder =>
+    {
+        var words = string.Join(", ", new[] { RealNames.Of(a), StaffWords.Rank(a) }.OfType<string>());
+        <span>@a.Codename <span class="muted">@words</span></span>
+    };
+
+    private Task<IEnumerable<Agent>> SearchAgents(string value, CancellationToken token)
+        => Task.FromResult(_all.Where(a => StaffRows.Found(a, value, RealNames)));
+
+    // mirrors the service
+    private string? Problem()
+    {
+        var chosen = _lines.Where(l => l.Selected).ToList();
+        if (chosen.Count == 0)
+        {
+            return "Wähle mindestens einen Eintrag.";
+        }
+        var open = chosen.FirstOrDefault(l => !HandoverDisplay.Closes(l.Row.Kind) && (l.Successor ?? _successor) is null);
+        return open is null ? null : $"Für „{open.Row.Title}“ fehlt ein Nachfolger.";
+    }
+
+    private async Task<bool> SaveAsync()
+    {
+        if (_step == 1)
+        {
+            _step = 2;
+            StateHasChanged();
+            return false;
+        }
+        _problem = Problem();
+        if (_problem is not null)
+        {
+            StateHasChanged();
+            return false;
+        }
+        var choices = _lines.Where(l => l.Selected)
+            .Select(l => new HandoverChoice(l.Row.Kind, l.Row.Id,
+                HandoverDisplay.Closes(l.Row.Kind) ? null : (l.Successor ?? _successor)!.Id))
+            .ToList();
+        if (!await ConfirmDialog.ShowAsync(DialogService, "Jetzt übergeben?",
+                $"{(choices.Count == 1 ? "Ein Eintrag wechselt" : $"{choices.Count} Einträge wechseln")} von {Display} zu den Nachfolgern. Zurück geht es nur einzeln in den Akten.", "Übergeben"))
+        {
+            return false;
+        }
+        Given(await HandoverService.ApplyAsync(Plan.AgentId, choices, (await AuthStateTask).User));
+        return true;
+    }
+
+    /// <summary>Loads what still hangs on the agent and opens the sheet if there is any; reports the outcome.</summary>
+    /// <param name="quietWhenEmpty">Right after a termination nothing to hand over needs no message.</param>
+    public static async Task OfferAsync(IDialogService dialog, IAgentHandoverService service, ISnackbar snackbar,
+        string agentId, string display, RealNameScope realNames, ClaimsPrincipal user, bool quietWhenEmpty = false)
+    {
+        HandoverPlan plan;
+        try
+        {
+            plan = await service.GetAsync(agentId, user);
+        }
+        catch (Exception ex)
+        {
+            snackbar.Add(ex.Message, Severity.Error);
+            return;
+        }
+        if (plan.Rows.Count == 0)
+        {
+            if (!quietWhenEmpty)
+            {
+                snackbar.Add($"An {display} hängt nichts, was du übergeben kannst.", Severity.Info);
+            }
+            return;
+        }
+        HandoverResult? done = null;
+        Action<HandoverResult> take = given => done = given;
+        var parameters = new DialogParameters<HandoverSheet>
+        {
+            { x => x.Plan, plan },
+            { x => x.Display, display },
+            { x => x.RealNames, realNames },
+            { x => x.Given, take },
+        };
+        var reference = await dialog.ShowAsync<HandoverSheet>(null, parameters, FormSheet.Options);
+        if (await reference.Result is { Canceled: false } && done is not null)
+        {
+            snackbar.Add(HandoverDisplay.Done(done), Severity.Success);
+        }
+    }
+}

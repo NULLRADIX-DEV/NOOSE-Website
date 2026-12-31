@@ -1,4 +1,5 @@
 @page "/bewerbungs-tests/{Id}"
+@using NOOSE_Website.Components.Recruiting.Nr
 @attribute [Authorize(Policy = Policies.Staffing)]
 @inject IBewerbungTestService TestService
 @inject ITrainingModuleService TrainingModules
@@ -7,178 +8,141 @@
 
 <PageTitle>Test bearbeiten · FIB</PageTitle>
 
-@if (_model is null)
+<RecordSide Links="Links" />
+
+<WideClaim />
+
+@if (_model is not { } model)
 {
-    @if (_loaded)
-    {
-        <EmptyState Icon="@Icons.Material.Filled.Quiz" Title="Test nicht gefunden" />
-    }
-    else
-    {
-        <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
-    }
+    <div class="testseite" aria-busy="@(_loaded ? null : "true")">
+        @if (_loaded)
+        {
+            <p class="lead" role="alert">Test nicht gefunden.</p>
+        }
+        else
+        {
+            <h1 class="mittel">&nbsp;</h1>
+            <BlankLines Count="4" />
+        }
+    </div>
 }
 else
 {
-    <PageHeader Icon="@Icons.Material.Filled.Quiz" Title="@_savedTitle" Subtitle="@Subtitle" BackHref="@BackHref" BackText="Alle Tests" />
-
-    @if (!_canWrite)
-    {
-        <MudAlert Severity="Severity.Info" Variant="Variant.Outlined" Dense="true" Class="mb-3">Nur lesen: Du kannst diesen Test ansehen, aber nicht ändern.</MudAlert>
-    }
-
-    <MudGrid Spacing="3">
-        <MudItem xs="12" md="8">
-            <MudPaper Elevation="1" Class="pa-4">
-                <SectionHeader Title="@($"Fragen ({_model.Questions.Count})")" Icon="@Icons.Material.Filled.FormatListNumbered">
-                    <Actions>
+    var found = Found;
+    var start = Math.Min(_from, Math.Max(0, found.Count - 1));
+    var shown = found.Skip(start).Take(_size).ToList();
+    <div class="testseite" data-geladen="true">
+        <h1 class="mittel">@_savedTitle</h1>
+        @if (!string.IsNullOrWhiteSpace(model.Test.Description))
+        {
+            <p class="lead">@model.Test.Description</p>
+        }
+        @if (!_canWrite)
+        {
+            <p class="lead muted">Nur lesen: Du kannst diesen Test ansehen, aber nicht ändern.</p>
+        }
+        <div class="zweispaltig">
+            <div>
+                <h2 class="testteil">
+                    <span>Fragen</span> <b>@model.Questions.Count</b>
+                    @if (_canWrite)
+                    {
+                        <button type="button" class="knopf" disabled="@_busy" @onclick="AddAsync">Frage hinzufügen</button>
+                    }
+                </h2>
+                @if (model.Questions.Count == 0)
+                {
+                    <p class="lead muted">Noch keine Fragen. Lege die erste an.</p>
+                }
+                else
+                {
+                    <div class="testwahl">
+                        <input class="feld" id="q" type="search" autocomplete="off" aria-label="Suche in Fragen und Antworten" placeholder="Suche in Fragen und Antworten"
+                               @bind:get="_search" @bind:set="Typed" @bind:event="oninput" />
+                        <select class="feld" id="art" aria-label="Art" @onchange="PickKind">
+                            @foreach (var (key, label) in Kinds)
+                            {
+                                <option value="@key" selected="@(_kind == key)">@label</option>
+                            }
+                        </select>
+                        @if (_categories.Count > 0)
+                        {
+                            <select class="feld" id="kategorie" aria-label="Kategorie" @onchange="PickCategory">
+                                <option value="@EveryCategory" selected="@(_category is null)">Alle Kategorien</option>
+                                @foreach (var c in _categories)
+                                {
+                                    <option value="@c" selected="@(_category == c)">@c (@CountIn(c))</option>
+                                }
+                                <option value="" selected="@(_category == string.Empty)">Ohne Kategorie (@CountIn(string.Empty))</option>
+                            </select>
+                        }
+                        @if (_incomplete > 0)
+                        {
+                            <ChoiceChips Label="Zustand" Multiple="true" Choices="IncompleteChoice"
+                                         Values="@(_onlyIncomplete ? new[] { "offen" } : [])" Toggled="PickIncomplete" />
+                        }
+                    </div>
+                    @if (found.Count < model.Questions.Count)
+                    {
+                        <p class="muted" role="status">@found.Count von @model.Questions.Count Fragen</p>
+                    }
+                    @if (found.Count == 0)
+                    {
+                        <p class="lead muted">Keine Frage passt zum Filter.</p>
+                    }
+                    else
+                    {
+                        @if (start > 0)
+                        {
+                            <p class="weiter"><button type="button" class="leise" @onclick="ShowEarlier">Frühere zeigen (@start)</button></p>
+                        }
+                        <div class="fragenliste">
+                            @foreach (var (question, number) in shown)
+                            {
+                                <PoolQuestionCard @key="question.Question.Id" Question="question" Number="number" Tools="@(_canWrite ? Tools(question, number) : null)" />
+                            }
+                        </div>
+                        @if (found.Count > start + shown.Count)
+                        {
+                            <p class="weiter"><button type="button" class="leise" @onclick="ShowMore">Mehr zeigen (@(found.Count - start - shown.Count))</button></p>
+                        }
                         @if (_canWrite)
                         {
-                            <MudButton Variant="Variant.Filled" Color="Color.Primary" Size="Size.Small" StartIcon="@Icons.Material.Filled.Add"
-                                       OnClick="@(() => AddAsync())" Disabled="_busy">Frage</MudButton>
+                            <div class="taten">
+                                <button type="button" class="knopf zwei" disabled="@_busy" @onclick="AddAsync">Frage hinzufügen</button>
+                            </div>
                         }
-                    </Actions>
-                </SectionHeader>
-
-                @if (_model.Questions.Count > 0)
-                {
-                    <div class="noose-tq-filter">
-                        <MudTextField T="string" @bind-Value="_search" @bind-Value:after="ResetPage" Immediate="true" DebounceInterval="250"
-                                      Placeholder="Suche in Fragen und Antworten" Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.Search"
-                                      Clearable="true" Variant="Variant.Outlined" Margin="Margin.Dense" />
-                        @if (Categories.Count > 0)
-                        {
-                            <MudSelect T="string" @bind-Value="_filterCategory" @bind-Value:after="ResetPage" Placeholder="Alle Kategorien"
-                                       Clearable="true" Variant="Variant.Outlined" Margin="Margin.Dense">
-                                @foreach (var c in Categories)
-                                {
-                                    <MudSelectItem T="string" Value="@c">@c (@CountIn(c))</MudSelectItem>
-                                }
-                                <MudSelectItem T="string" Value="@NoCategory">ohne Kategorie (@CountIn(null))</MudSelectItem>
-                            </MudSelect>
-                        }
-                        @if (ProblemCount > 0)
-                        {
-                            <MudButton Variant="@(_onlyProblems ? Variant.Filled : Variant.Outlined)" Color="Color.Warning" Size="Size.Small"
-                                       StartIcon="@Icons.Material.Filled.WarningAmber" OnClick="@(() => { _onlyProblems = !_onlyProblems; ResetPage(); })">
-                                @ProblemCount unvollständig
-                            </MudButton>
-                        }
-                    </div>
-                    @if (IsFiltered)
-                    {
-                        <MudText Typo="Typo.caption" Class="mud-text-secondary d-block mb-2">@Filtered.Count von @_model.Questions.Count Fragen</MudText>
                     }
                 }
-
-                @if (_model.Questions.Count == 0)
-                {
-                    <EmptyState Icon="@Icons.Material.Filled.QuestionAnswer" Title="Noch keine Fragen"
-                                Text="Lege die erste Frage an. Mit „Speichern und nächste“ geht die nächste gleich weiter." />
-                }
-                else if (Filtered.Count == 0)
-                {
-                    <MudText Typo="Typo.body2" Class="mud-text-secondary my-4">Keine Frage passt zum Filter.</MudText>
-                }
-
-                <div class="noose-tq-liste">
-                    @foreach (var (question, number) in PageItems)
+            </div>
+            <div class="seitlich">
+                <section class="testfeld">
+                    <h2>Einstellungen</h2>
+                    <FactGrid Facts="ApplicationProcess.TestFacts(model, ModuleName)" />
+                    @if (_canWrite)
                     {
-                        <TestQuestionCard @key="question.Question.Id" Question="question" Number="number" CanWrite="_canWrite" Busy="_busy"
-                                          IsFirst="@(number == 1)" IsLast="@(number == _model.Questions.Count)"
-                                          OnEdit="@(() => EditAsync(question, number))"
-                                          OnDuplicate="@(() => DuplicateAsync(question, number))"
-                                          OnMove="@(step => RunAsync(() => TestService.MoveQuestionAsync(question.Question.Id, step, _user)))"
-                                          OnDelete="@(() => DeleteAsync(question, number))" />
+                        <div class="taten">
+                            <button type="button" class="knopf zwei" disabled="@_busy" @onclick="SettingsAsync">Einstellungen ändern</button>
+                        </div>
                     }
-                </div>
-
-                @if (PageCount > 1)
-                {
-                    <div class="d-flex justify-center mt-3">
-                        <MudPagination Count="@PageCount" Selected="@_page" SelectedChanged="@((int p) => _page = p)" />
-                    </div>
-                }
-
-                @if (_canWrite && _model.Questions.Count > 0)
-                {
-                    <MudMenu Label="Frage hinzufügen" StartIcon="@Icons.Material.Filled.Add" Variant="Variant.Outlined" Color="Color.Primary"
-                             Size="Size.Small" Class="mt-3" Disabled="_busy">
-                        @foreach (var t in Enum.GetValues<TestQuestionType>())
-                        {
-                            <MudMenuItem Icon="@TestQuestionCard.TypeIcon(t)" OnClick="@(() => AddAsync(t))">@TestQuestionTypeDisplay.Name(t)</MudMenuItem>
-                        }
-                    </MudMenu>
-                }
-            </MudPaper>
-        </MudItem>
-
-        <MudItem xs="12" md="4">
-            <MudPaper Elevation="1" Class="pa-4 mb-4">
-                <SectionHeader Title="Einstellungen" Icon="@Icons.Material.Filled.Tune" />
-                <div class="noose-tq-einstellungen">
-                    <MudTextField @bind-Value="_test.Title" @bind-Value:after="MarkDirty" Immediate="true" Label="Titel" ReadOnly="@(!_canWrite)"
-                                  Variant="Variant.Outlined" Margin="Margin.Dense" MaxLength="200" />
-                    <MudTextField @bind-Value="_test.Description" @bind-Value:after="MarkDirty" Immediate="true" Label="Beschreibung" ReadOnly="@(!_canWrite)"
-                                  HelperText="Sieht, wer den Test ablegt." Variant="Variant.Outlined" Lines="2" Sizing="InputSizing.Auto" MaxLines="6" />
-                    <MudSelect T="TestUsage" @bind-Value="_test.Usage" @bind-Value:after="MarkDirty" Label="Verwendung" ReadOnly="@(!_canWrite)"
-                               Variant="Variant.Outlined" Margin="Margin.Dense">
-                        @foreach (var u in TestUsageDisplay.All)
-                        {
-                            <MudSelectItem T="TestUsage" Value="@u">@TestUsageDisplay.Name(u)</MudSelectItem>
-                        }
-                    </MudSelect>
-                    <div class="noose-tq-paar">
-                        <MudNumericField T="int?" @bind-Value="_test.PassPercent" @bind-Value:after="MarkDirty" Immediate="true" Label="Bestehen ab %" Min="0" Max="100"
-                                         Clearable="true" HelperText="leer = ohne" ReadOnly="@(!_canWrite)" Variant="Variant.Outlined" Margin="Margin.Dense" />
-                        <MudNumericField T="int?" @bind-Value="_test.TimeLimitMinutes" @bind-Value:after="MarkDirty" Immediate="true" Label="Zeit in Minuten" Min="1"
-                                         Max="@TestDeadline.MaxMinutes" Clearable="true" HelperText="leer = unbegrenzt" ReadOnly="@(!_canWrite)"
-                                         Variant="Variant.Outlined" Margin="Margin.Dense" />
-                    </div>
-                    @if (TestUsageDisplay.ForAgents(_test.Usage))
+                </section>
+                <section class="testfeld">
+                    <h2>Fragen je Versuch</h2>
+                    <FactGrid Facts="ApplicationProcess.DrawFacts(model)" />
+                    @if (!IsInternal)
                     {
-                        <MudSelect T="string" @bind-Value="_test.TrainingModuleId" @bind-Value:after="MarkDirty" Label="Ausbildungsmodul bei Bestehen"
-                                   Variant="Variant.Outlined" Margin="Margin.Dense" Clearable="true" ReadOnly="@(!_canWrite)"
-                                   HelperText="Wird abgehakt, sobald die Korrektur bestanden abschließt.">
-                            @foreach (var m in _modules)
-                            {
-                                <MudSelectItem T="string" Value="@m.Id">@m.Name@(m.IsActive ? "" : " (inaktiv)")</MudSelectItem>
-                            }
-                        </MudSelect>
-                        <MudSelect T="string" MultiSelection="true" @bind-SelectedValues="_blockedPages" @bind-SelectedValues:after="MarkDirty"
-                                   Label="Gesperrte Seiten während des Tests" Variant="Variant.Outlined" Margin="Margin.Dense" Clearable="true"
-                                   ReadOnly="@(!_canWrite)" MultiSelectionTextFunc="@(keys => string.Join(", ", TestLockRules.Labels(keys.OfType<string>())))"
-                                   HelperText="Auch im zweiten Tab, in der Suche und im Discord-Bot. FIBI ist dann ganz gesperrt.">
-                            @foreach (var entry in TestLockRules.Lockable)
-                            {
-                                <MudSelectItem T="string" Value="@entry.Key">@entry.Label</MudSelectItem>
-                            }
-                        </MudSelect>
+                        <p class="muted">Bewerber bekommen immer alle Fragen. Eine Zufallsauswahl gibt es nur, wenn der Test nur intern verwendet wird.</p>
                     }
-                    <MudSwitch T="bool" @bind-Value="_test.IsActive" @bind-Value:after="MarkDirty" Color="Color.Success" ReadOnly="@(!_canWrite)"
-                               Label="@(_test.IsActive ? "Aktiv: kann vergeben werden" : "Inaktiv: wird nicht mehr vergeben")" />
-                </div>
-                @if (_canWrite)
-                {
-                    <div class="d-flex align-center gap-2 mt-3">
-                        <MudButton Variant="@(_settingsDirty ? Variant.Filled : Variant.Outlined)" Color="Color.Primary" Size="Size.Small"
-                                   StartIcon="@Icons.Material.Filled.Save" OnClick="SaveSettingsAsync" Disabled="@(_busy || !_settingsDirty)">Speichern</MudButton>
-                        @if (_settingsDirty)
-                        {
-                            <MudText Typo="Typo.caption" Color="Color.Warning">Nicht gespeichert</MudText>
-                        }
-                    </div>
-                }
-                <MudText Typo="Typo.caption" Class="mud-text-secondary d-block mt-3">
-                    Die Uhr läuft ab dem Start durch, auch bei geschlossenem Fenster; bei Ablauf wird abgegeben, was eingetragen ist.
-                    Während jemand den Test bearbeitet, sind die Fragen gesperrt.
-                </MudText>
-            </MudPaper>
-
-            <TestDrawPanel TestId="@_model.Test.Id" Rules="@_model.DrawRules" Questions="@_model.Questions" Categories="@Categories"
-                           Internal="@(_model.Test.Usage == TestUsage.Intern)" CanWrite="_canWrite" User="@_user" OnSaved="LoadModelAsync" />
-        </MudItem>
-    </MudGrid>
+                    else if (_canWrite)
+                    {
+                        <div class="taten">
+                            <button type="button" class="knopf zwei" disabled="@_busy" @onclick="DrawAsync">Auswahl ändern</button>
+                        </div>
+                    }
+                </section>
+            </div>
+        </div>
+    </div>
 }
 
 @code {
@@ -187,50 +151,54 @@ else
     [CascadingParameter]
     private Task<AuthenticationState> AuthStateTask { get; set; } = default!;
 
+    private const string EveryCategory = "__alle__";
+
+    private static readonly (string Key, string Label)[] Kinds =
+    [
+        ("alle", "Alle Arten"), ("auswahl", "Auswahl"), ("janein", "Ja oder Nein"), ("freitext", "Freitext"),
+    ];
+
     private ClaimsPrincipal _user = default!;
     private bool _canWrite;
     private TestEditModel? _model;
-    private BewerbungTest _test = new();
     private string _savedTitle = string.Empty;
     private List<TrainingModule> _modules = [];
-    private IReadOnlyCollection<string> _blockedPages = [];
+    private IReadOnlyList<string> _categories = [];
+    private int _incomplete;
     private bool _loaded;
     private bool _busy;
-    private bool _settingsDirty;
     private string? _loadedId;
 
-    private const int PageSize = 30;
-    private const string NoCategory = "__ohne__";
-    private string? _filterCategory;
-    private string? _search;
-    private bool _onlyProblems;
-    private int _page = 1;
+    private string _search = string.Empty;
+    private string _kind = "alle";
+    private string? _category;
+    private bool _onlyIncomplete;
+    private int _from;
+    private int _size = ApplicationProcess.PoolStep;
+
+    private bool IsInternal => _model?.Test.Usage == TestUsage.Intern;
 
     /// <summary>Back to the catalog the test belongs to; an internal-only test lives on the test page.</summary>
-    private string BackHref => _model?.Test.Usage == TestUsage.Intern ? "/tests?tab=katalog" : "/bewerbungen?tab=tests";
+    private IReadOnlyList<SectionLink> Links => [new SectionLink("zurueck", "Alle Tests", string.Empty, string.Empty,
+        IsInternal ? "/tests?tab=katalog" : "/bewerbungen?tab=tests")];
 
-    private string Subtitle
+    private string? ModuleName => _modules.FirstOrDefault(m => m.Id == _model?.Test.TrainingModuleId)?.Name;
+
+    private (string Key, string Label)[] IncompleteChoice => [("offen", $"Unvollständig ({_incomplete})")];
+
+    private PoolFilter Filter => new(_search, _kind switch
     {
-        get
-        {
-            var m = _model!;
-            var parts = new List<string>
-            {
-                TestUsageDisplay.Name(m.Test.Usage),
-                $"{m.Questions.Count} Fragen",
-                $"{m.Questions.Sum(q => q.Question.Points)} Punkte",
-            };
-            if (m.IsPool)
-            {
-                parts.Add("Zufallsauswahl");
-            }
-            if (!m.Test.IsActive)
-            {
-                parts.Add("inaktiv");
-            }
-            return string.Join(" · ", parts);
-        }
-    }
+        "auswahl" => TestQuestionType.MultipleChoice,
+        "janein" => TestQuestionType.YesNo,
+        "freitext" => TestQuestionType.FreeText,
+        _ => null,
+    }, _category, _onlyIncomplete && _incomplete > 0);
+
+    private IReadOnlyList<(TestQuestionEdit Question, int Number)> Found
+        => ApplicationProcess.FilterPool(_model!.Questions, Filter);
+
+    private int CountIn(string category) => _model!.Questions.Count(q
+        => string.Equals(q.Question.Category?.Trim() ?? string.Empty, category, StringComparison.OrdinalIgnoreCase));
 
     protected override async Task OnInitializedAsync()
     {
@@ -247,7 +215,11 @@ else
             return;
         }
         _loadedId = Id;
-        _settingsDirty = false;
+        Reset();
+        _search = string.Empty;
+        _kind = "alle";
+        _category = null;
+        _onlyIncomplete = false;
         await LoadModelAsync();
     }
 
@@ -260,72 +232,78 @@ else
             return;
         }
         _savedTitle = _model.Test.Title;
-        // keep unsaved settings
-        if (!_settingsDirty)
-        {
-            _test = Copy(_model.Test);
-            _blockedPages = TestLockRules.Parse(_model.Test.BlockedPages).ToHashSet();
-        }
+        _categories = ApplicationProcess.PoolCategories(_model.Questions);
+        _incomplete = _model.Questions.Count(q => TestQuestionChecks.Problem(q) is not null);
     }
 
-    private static BewerbungTest Copy(BewerbungTest t) => new()
+    private void Reset()
     {
-        Id = t.Id, Title = t.Title, Description = t.Description, IsActive = t.IsActive, PassPercent = t.PassPercent,
-        TimeLimitMinutes = t.TimeLimitMinutes, Usage = t.Usage, TrainingModuleId = t.TrainingModuleId, BlockedPages = t.BlockedPages,
+        _from = 0;
+        _size = ApplicationProcess.PoolStep;
+    }
+
+    private void Typed(string? value)
+    {
+        _search = value ?? string.Empty;
+        Reset();
+    }
+
+    private void PickKind(ChangeEventArgs e)
+    {
+        _kind = e.Value as string ?? "alle";
+        Reset();
+    }
+
+    private void PickCategory(ChangeEventArgs e)
+    {
+        var picked = e.Value as string;
+        _category = picked == EveryCategory ? null : picked ?? string.Empty;
+        Reset();
+    }
+
+    private void PickIncomplete((string Key, bool On) pick)
+    {
+        _onlyIncomplete = pick.On;
+        Reset();
+    }
+
+    private void ShowMore() => _size += ApplicationProcess.PoolStep;
+
+    private void ShowEarlier()
+    {
+        var back = Math.Min(_from, ApplicationProcess.PoolStep);
+        _from -= back;
+        _size += back;
+    }
+
+    private RenderFragment Tools(TestQuestionEdit question, int number) => __builder =>
+    {
+        <button type="button" class="leise" disabled="@_busy" aria-label="@($"Frage {number} bearbeiten")" @onclick="() => EditAsync(question, number)">Bearbeiten</button>
+        <MoreMenu Down="true" Label="@($"Mehr zu Frage {number}")">
+            <button type="button" disabled="@_busy" @onclick="() => DuplicateAsync(question, number)">Duplizieren</button>
+            <button type="button" disabled="@(_busy || number == 1)" @onclick="() => MoveAsync(question, -1)">Nach oben</button>
+            <button type="button" disabled="@(_busy || number == _model!.Questions.Count)" @onclick="() => MoveAsync(question, 1)">Nach unten</button>
+            <hr />
+            <button type="button" disabled="@_busy" @onclick="() => DeleteAsync(question, number)">Löschen</button>
+        </MoreMenu>
     };
 
-    private void MarkDirty() => _settingsDirty = true;
+    private Task MoveAsync(TestQuestionEdit question, int step)
+        => RunAsync(() => TestService.MoveQuestionAsync(question.Question.Id, step, _user));
 
-    private IReadOnlyList<string> Categories => (_model?.Questions ?? [])
-        .Select(q => q.Question.Category?.Trim()).OfType<string>().Where(v => v.Length > 0)
-        .Distinct(StringComparer.OrdinalIgnoreCase).Order(StringComparer.OrdinalIgnoreCase).ToList();
-
-    private int CountIn(string? category) => (_model?.Questions ?? []).Count(q => category is null
-        ? string.IsNullOrWhiteSpace(q.Question.Category)
-        : string.Equals(q.Question.Category?.Trim(), category, StringComparison.OrdinalIgnoreCase));
-
-    private int ProblemCount => (_model?.Questions ?? []).Count(q => TestQuestionChecks.Problem(q) is not null);
-
-    private bool IsFiltered => _filterCategory is not null || !string.IsNullOrWhiteSpace(_search) || _onlyProblems;
-
-    private List<(TestQuestionEdit Question, int Number)> Filtered => (_model?.Questions ?? [])
-        .Select((q, i) => (q, i + 1))
-        .Where(x => _filterCategory is null
-            || (_filterCategory == NoCategory
-                ? string.IsNullOrWhiteSpace(x.q.Question.Category)
-                : string.Equals(x.q.Question.Category?.Trim(), _filterCategory, StringComparison.OrdinalIgnoreCase)))
-        .Where(x => !_onlyProblems || TestQuestionChecks.Problem(x.q) is not null)
-        .Where(x => string.IsNullOrWhiteSpace(_search)
-            || x.q.Question.Prompt.Contains(_search.Trim(), StringComparison.OrdinalIgnoreCase)
-            || x.q.Options.Any(o => o.Label.Contains(_search.Trim(), StringComparison.OrdinalIgnoreCase)))
-        .ToList();
-
-    private int PageCount => Math.Max(1, (Filtered.Count + PageSize - 1) / PageSize);
-
-    private IEnumerable<(TestQuestionEdit, int)> PageItems
-        => Filtered.Skip((Math.Clamp(_page, 1, PageCount) - 1) * PageSize).Take(PageSize);
-
-    private void ResetPage() => _page = 1;
-
-    private async Task SaveSettingsAsync()
+    private async Task AddAsync()
     {
-        await RunAsync(async () =>
-        {
-            await TestService.UpdateTestAsync(_test.Id, _test.Title, _test.Description, _test.IsActive,
-                _test.PassPercent, _test.TimeLimitMinutes, _user);
-            await TestService.UpdateUsageAsync(_test.Id, _test.Usage, _test.TrainingModuleId, _blockedPages, _user);
-            _settingsDirty = false;
-            Snackbar.Add("Einstellungen gespeichert.", Severity.Success);
-        });
-    }
-
-    private async Task AddAsync(TestQuestionType type = TestQuestionType.MultipleChoice)
-    {
-        var preset = new TestQuestionInput { Type = type, Category = _filterCategory is null or NoCategory ? null : _filterCategory };
-        await TestQuestionDialog.ShowAsync(DialogService, _model!.Test.Id, null, _model.Questions.Count + 1, Categories, _user, preset);
+        var preset = new TestQuestionInput { Category = string.IsNullOrEmpty(_category) ? null : _category };
+        await TestQuestionDialog.ShowAsync(DialogService, _model!.Test.Id, null, _model.Questions.Count + 1, _categories,
+            _user, preset);
         await LoadModelAsync();
+        if (_model is null)
+        {
+            return;
+        }
         // newest last
-        _page = PageCount;
+        _from = Math.Max(0, Found.Count - ApplicationProcess.PoolStep);
+        _size = ApplicationProcess.PoolStep;
     }
 
     private async Task EditAsync(TestQuestionEdit question, int number)
@@ -334,7 +312,7 @@ else
         {
             return;
         }
-        await TestQuestionDialog.ShowAsync(DialogService, _model!.Test.Id, question, number, Categories, _user);
+        await TestQuestionDialog.ShowAsync(DialogService, _model!.Test.Id, question, number, _categories, _user);
         await LoadModelAsync();
     }
 
@@ -368,6 +346,43 @@ else
             await TestService.DeleteQuestionAsync(question.Question.Id, _user);
             Snackbar.Add("Frage gelöscht.", Severity.Success);
         });
+    }
+
+    private async Task SettingsAsync()
+    {
+        var parameters = new DialogParameters<TestSettingsSheet>
+        {
+            { x => x.Test, _model!.Test },
+            { x => x.Modules, _modules },
+            { x => x.Save, SaveSettingsAsync },
+        };
+        var dialog = await DialogService.ShowAsync<TestSettingsSheet>(null, parameters, FormSheet.Options);
+        await dialog.Result;
+        // partial saves possible
+        await LoadModelAsync();
+    }
+
+    private async Task SaveSettingsAsync(BewerbungTest test, IReadOnlyCollection<string> blockedPages)
+    {
+        await TestService.UpdateTestAsync(test.Id, test.Title, test.Description, test.IsActive,
+            test.PassPercent, test.TimeLimitMinutes, _user);
+        await TestService.UpdateUsageAsync(test.Id, test.Usage, test.TrainingModuleId, blockedPages, _user);
+        Snackbar.Add("Einstellungen gespeichert.", Severity.Success);
+    }
+
+    private async Task DrawAsync()
+    {
+        var parameters = new DialogParameters<TestDrawSheet>
+        {
+            { x => x.TestId, _model!.Test.Id },
+            { x => x.Rules, _model.DrawRules },
+            { x => x.Questions, _model.Questions },
+            { x => x.Categories, _categories },
+            { x => x.User, _user },
+        };
+        var dialog = await DialogService.ShowAsync<TestDrawSheet>(null, parameters, FormSheet.Options);
+        await dialog.Result;
+        await LoadModelAsync();
     }
 
     /// <summary>Runs a write, then reloads either way.</summary>

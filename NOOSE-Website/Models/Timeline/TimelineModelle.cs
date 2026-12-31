@@ -1,3 +1,4 @@
+using NOOSE_Website.Models.Nr;
 using NOOSE_Website.Services;
 
 namespace NOOSE_Website.Models.Timeline;
@@ -31,6 +32,8 @@ public enum TimelineCategory
 /// <param name="ActorId">Acting agent, null when unknown or deliberately hidden.</param>
 /// <param name="RecordedAt">When the event was entered, if that differs from when it happened.</param>
 /// <param name="ImageUrl">Serving route of the photo the event is about, while it still exists.</param>
+/// <param name="ImageMarks">Marks on that photo.</param>
+/// <param name="HasTime">False when only the day is known.</param>
 public sealed record TimelineEntry(
     DateTime Timestamp,
     TimelineCategory Category,
@@ -41,4 +44,6 @@ public sealed record TimelineEntry(
     IReadOnlyList<AuditDisplay.FieldChange>? Changes = null,
     string? ActorId = null,
     DateTime? RecordedAt = null,
-    string? ImageUrl = null);
+    string? ImageUrl = null,
+    PhotoMarkSet? ImageMarks = null,
+    bool HasTime = true);

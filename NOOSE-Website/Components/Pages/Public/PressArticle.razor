@@ -15,44 +15,25 @@
              Description="@_view?.Teaser" />
 
 <PublicModuleGate Module="@PublicModules.Press" Title="Presse">
-<MudPaper Elevation="4" Class="pa-4 pa-sm-8">
-    @if (_view is null)
-    {
-        <MudStack Spacing="3" AlignItems="AlignItems.Center">
-            <MudIcon Icon="@Icons.Material.Filled.SearchOff" Size="Size.Large" Color="Color.Default" />
-            <MudText Typo="Typo.h6">Pressemitteilung nicht gefunden</MudText>
-            <MudText Typo="Typo.body2" Class="mud-text-secondary">
-                Diese Mitteilung ist nicht veröffentlicht oder wurde zurückgezogen.
-            </MudText>
-            <MudButton Href="/presse" Variant="Variant.Outlined" Color="Color.Default" Size="Size.Small"
-                       StartIcon="@Icons.Material.Filled.Feed">Zur Übersicht</MudButton>
-        </MudStack>
-    }
-    else
-    {
-        <MudStack Spacing="4">
-            <MudStack Row="true" Spacing="2" AlignItems="AlignItems.Center" Wrap="Wrap.Wrap">
-                <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Color="Color.Default">
-                    @_view.CaseNumber
-                </MudChip>
-                @if (_view.PublishedAt is { } at)
-                {
-                    <MudText Typo="Typo.caption" Class="mud-text-secondary">
-                        @at.ToLocalTime().ToString("dd.MM.yyyy HH:mm")
-                    </MudText>
-                }
-            </MudStack>
-            <MudText Typo="Typo.h4">@_view.Title</MudText>
-            <MudText Typo="Typo.subtitle1" Class="mud-text-secondary">@_view.Teaser</MudText>
-            <MudDivider />
-            @* raw markup, not RichHtml: that component resolves @{Typ:GUID} mentions and would print internal record names outside *@
-            <div class="dokument-html">@((MarkupString)_view.Html)</div>
-            <MudDivider />
-            <MudButton Href="/presse" Variant="Variant.Text" Color="Color.Default" Size="Size.Small"
-                       StartIcon="@Icons.Material.Filled.ArrowBack">Alle Pressemitteilungen</MudButton>
-        </MudStack>
-    }
-</MudPaper>
+@if (_view is null)
+{
+    <SectionPage Key="fehlt" Name="Presse" Heading="Pressemitteilung nicht gefunden" Scene="@Scenes.Figure("lupe")"
+                 Lead="Diese Mitteilung ist nicht veröffentlicht oder wurde zurückgezogen.">
+        <div class="taten"><a class="knopf" href="/presse">Alle Mitteilungen</a></div>
+    </SectionPage>
+}
+else
+{
+    <SectionPage Key="mitteilung" Name="@_view.Title" Scene="@PublicScenes.Page("Pressemitteilung", _view.Title, _view.CaseNumber, _view.Html)">
+        <article class="lesen">
+            <h1 class="mittel">@_view.Title</h1>
+            <p class="stand">@CaseNumberText.Of(_view.PublishedAt is { } at ? $"{at.ToLocalTime():dd.MM.yyyy HH:mm}, {_view.CaseNumber}" : _view.CaseNumber)</p>
+            <p class="kern">@_view.Teaser</p>
+            <PublicText Html="@_view.Html" />
+        </article>
+        <p class="weiter"><a href="/presse">Alle Mitteilungen</a></p>
+    </SectionPage>
+}
 </PublicModuleGate>
 
 @code {

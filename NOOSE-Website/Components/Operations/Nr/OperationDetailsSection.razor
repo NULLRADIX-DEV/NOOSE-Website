@@ -1,0 +1,157 @@
+@inject IDialogService DialogService
+
+<SectionPage Key="@Link.Slug" Name="@Link.Name" Heading="@Link.Question" Notices="Notices" Scene="@Picture.Figure">
+    @if (!BodyLoaded)
+    {
+        <BlankLines Count="4" />
+    }
+    else
+    {
+        <EntryList Items="_entries" OnPick="EditAsync" />
+        @foreach (var block in Texts)
+        {
+            @if (MayInline || !string.IsNullOrWhiteSpace(block.Value))
+            {
+                <h2 class="klein">@OperationFieldDisplay.Label(block.Field)</h2>
+                @if (!string.IsNullOrWhiteSpace(block.Value))
+                {
+                    <p class="lead"><MentionDisplay Text="@block.Value" User="User" /></p>
+                }
+                @if (MayInline)
+                {
+                    <p class="weiter">
+                        <button type="button" class="leise" @onclick="() => EditTextAsync(block)">
+                            @($"{OperationFieldDisplay.Label(block.Field)} {(string.IsNullOrWhiteSpace(block.Value) ? "eintragen" : "ändern")}")
+                        </button>
+                    </p>
+                }
+            }
+        }
+        @if (!MayInline && _entries.Count == 0 && Texts.All(t => string.IsNullOrWhiteSpace(t.Value)))
+        {
+            <p class="lead muted">Keine weiteren Stammdaten erfasst.</p>
+        }
+        @if (MayInline)
+        {
+            <p class="lead muted">Ein Klick auf eine Angabe ändert sie.</p>
+        }
+        @if (User.MayWrite())
+        {
+            <div class="taten">
+                <a class="knopf" href="@($"/operationen/{Operation.Id}/bearbeiten")">Bearbeiten</a>
+            </div>
+        }
+    }
+</SectionPage>
+
+@code {
+    private sealed record LongText(OperationField Field, string? Value, string DraftName, int MaxLength);
+
+    [Parameter, EditorRequired] public SectionLink Link { get; set; } = default!;
+
+    [Parameter, EditorRequired] public Operation Operation { get; set; } = default!;
+
+    /// <summary>What the viewer may see of the record.</summary>
+    [Parameter, EditorRequired] public OperationPicture Picture { get; set; } = default!;
+
+    [Parameter, EditorRequired] public ClaimsPrincipal User { get; set; } = default!;
+
+    [Parameter] public bool BodyLoaded { get; set; }
+
+    [Parameter] public bool MayInline { get; set; }
+
+    [Parameter, EditorRequired] public Func<OperationField, string?, string?, Task<InlineSaveOutcome>> Patch { get; set; } = default!;
+
+    [Parameter] public RenderFragment? Notices { get; set; }
+
+    // matches _entries order
+    private List<OperationField> _fields = [];
+    private List<EntryView> _entries = [];
+
+    private IReadOnlyList<LongText> Texts =>
+    [
+        new(OperationField.InvolvedAgencies, Picture.Agencies, "behoerden", 1000),
+        new(OperationField.Legitimation, Picture.Legitimation, "legitimation", 2000),
+        new(OperationField.Expiry, Picture.Expiry, "ablauf", 4000),
+        new(OperationField.Evidence, Picture.Evidence, "beweismittel", 4000),
+        new(OperationField.Result, Picture.Result, "ergebnis", 4000),
+        new(OperationField.Remarks, Picture.Remarks, "bemerkungen", 2000),
+    ];
+
+    protected override void OnParametersSet()
+    {
+        // partners: no grounds
+        var rows = new List<(OperationField Field, string? Value)>
+        {
+            (OperationField.Title, Operation.Title),
+            (OperationField.Type, Picture.Type),
+            (OperationField.Status, OperationStatusDisplay.Name(Picture.Status)),
+            (OperationField.Location, Picture.Place),
+            (OperationField.Start, OperationFacts.Moment(Picture.Start)),
+            (OperationField.End, OperationFacts.Moment(Picture.End)),
+        };
+        rows = rows.Where(r => MayInline || (r.Field != OperationField.Title && !string.IsNullOrWhiteSpace(r.Value))).ToList();
+        _fields = rows.Select(r => r.Field).ToList();
+        _entries = rows.Select(r => new EntryView(OperationFieldDisplay.Label(r.Field), r.Value ?? "Offen", Scene: Picture.Figure))
+            .ToList();
+    }
+
+    private Task EditAsync(EntryView entry)
+    {
+        var at = _entries.FindIndex(e => ReferenceEquals(e, entry));
+        if (!MayInline || at < 0)
+        {
+            return Task.CompletedTask;
+        }
+        var field = _fields[at];
+        var parameters = Sheet(field);
+        if (field == OperationField.Status)
+        {
+            IReadOnlyList<(string Key, string Label)> choices =
+                OperationStatusDisplay.All.Select(s => (s.ToString(), OperationStatusDisplay.Name(s))).ToList();
+            parameters.Add(x => x.Choices, choices);
+        }
+        parameters.Add(x => x.Moment, field is OperationField.Start or OperationField.End);
+        parameters.Add(x => x.Optional, field != OperationField.Title);
+        return DialogService.ShowAsync<FieldSheet>(null, parameters, FormSheet.Options);
+    }
+
+    private Task EditTextAsync(LongText text)
+    {
+        var parameters = Sheet(text.Field);
+        parameters.Add(x => x.ImageOwnerType, nameof(Operation));
+        parameters.Add(x => x.ImageOwnerId, Operation.Id);
+        parameters.Add(x => x.DraftKey, DraftKeys.In($"operation:{Operation.Id}", text.DraftName));
+        parameters.Add(x => x.MaxLength, text.MaxLength);
+        return DialogService.ShowAsync<FieldSheet>(null, parameters, FormSheet.Options);
+    }
+
+    private DialogParameters<FieldSheet> Sheet(OperationField field)
+    {
+        Func<string?, string?, Task<InlineSaveOutcome>> save = (expected, value) => Patch(field, expected, value);
+        return new DialogParameters<FieldSheet>
+        {
+            { x => x.Title, $"{OperationFieldDisplay.Label(field)} ändern" },
+            { x => x.Label, OperationFieldDisplay.Label(field) },
+            { x => x.Current, OperationFieldFormat.Of(field, Stored()) },
+            { x => x.Save, save },
+        };
+    }
+
+    private Operation Stored() => new()
+    {
+        Title = Operation.Title,
+        Type = Operation.Type,
+        Status = Operation.Status,
+        Location = Operation.Location,
+        Start = Operation.Start,
+        End = Operation.End,
+        Expiry = Picture.Expiry,
+        Result = Picture.Result,
+        Remarks = Picture.Remarks,
+        Legitimation = Picture.Legitimation,
+        InvolvedAgencies = Picture.Agencies,
+        Evidence = Picture.Evidence,
+        SecrecyLevel = Operation.SecrecyLevel,
+    };
+}

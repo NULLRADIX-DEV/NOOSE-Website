@@ -1,0 +1,99 @@
+@inject IInvestigationService Investigations
+@inject IDialogService DialogService
+@inject ISnackbar Snackbar
+
+<SectionPage Key="@Link.Slug" Name="@Link.Name" Heading="@Link.Question" Notices="Notices" Scene="@Scenes.Figure("gruppe")"
+             Lead="Rechte gelten je Bereich: Keine, Lesen oder Bearbeiten. Ohne eigene Einstellung gilt die Vorgabe: bei Partnern die der Einheit (einstellbar unter Einstellungen, Partnerbehörden), bei FIB-Agents die der Rolle. Mehrere Wege addieren sich, der höchste gewinnt. Ermittlungsleitung, Taskforce-Leitung und FIB-Führung haben immer vollen Zugriff. Die Leitung einer Einheit mit entsprechender Einstellung bearbeitet alles, löscht aber nicht und vergibt keine Ermittlungsleitung.">
+    <ul class="eintraege">
+        @for (var i = 0; i < Detail.Participants.Count; i++)
+        {
+            var p = Detail.Participants[i];
+            <Entry @key="p.Id" Item="_entries[i]" Index="i" Still="true" Tools="@(MayEdit && MayTouch(p) ? Tools(p) : null)" />
+        }
+    </ul>
+    @if (MayEdit)
+    {
+        <div class="taten">
+            <button class="knopf" type="button" @onclick="AddAsync">Beteiligen</button>
+        </div>
+    }
+</SectionPage>
+
+@code {
+    [Parameter, EditorRequired] public SectionLink Link { get; set; } = default!;
+
+    [Parameter, EditorRequired] public InvestigationDetail Detail { get; set; } = default!;
+
+    [Parameter, EditorRequired] public ClaimsPrincipal User { get; set; } = default!;
+
+    [Parameter] public EventCallback Changed { get; set; }
+
+    [Parameter] public RenderFragment? Notices { get; set; }
+
+    private List<EntryView> _entries = [];
+
+    private bool MayEdit => Detail.Access.CanEdit(InvestigationTabs.Participants);
+
+    protected override void OnParametersSet()
+        => _entries = InvestigationEntries.Participants(Detail).Select(e => e with { Href = null }).ToList();
+
+    // mirrors the service
+    private bool MayTouch(InvestigationParticipantView p)
+        => Detail.Access.FullAccess
+           || (p.Role != InvestigationRole.Lead
+               && !(p.AgentId is not null && p.AgentId == Detail.Access.MeId)
+               && !(p.PartnerUnitId is not null && p.PartnerUnitId == Detail.Access.MyUnitId));
+
+    private RenderFragment Tools(InvestigationParticipantView p) => __builder =>
+    {
+        <MoreMenu Down="true" Label="@($"Mehr zu {p.Label}")">
+            <button type="button" @onclick="() => EditAsync(p)">Rechte bearbeiten</button>
+            <hr />
+            <button type="button" @onclick="() => RemoveAsync(p)">Austragen</button>
+        </MoreMenu>
+    };
+
+    private async Task AddAsync()
+    {
+        List<InvestigationTarget> candidates;
+        try
+        {
+            candidates = await Investigations.GetCandidatesAsync(Detail.Id, User);
+        }
+        catch (UnauthorizedAccessException ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Error);
+            return;
+        }
+        var taken = Detail.Participants.Select(p => p.AgentId ?? p.PartnerUnitId).ToHashSet();
+        await ShowAsync(null, candidates.Where(c => !taken.Contains(c.AgentId ?? c.PartnerUnitId)).ToList());
+    }
+
+    private Task EditAsync(InvestigationParticipantView p) => ShowAsync(p, []);
+
+    private async Task ShowAsync(InvestigationParticipantView? existing, IReadOnlyList<InvestigationTarget> candidates)
+    {
+        Func<InvestigationParticipantInput, Task> store = input => Investigations.SaveParticipantAsync(Detail.Id, input, User);
+        if (await InvestigationParticipantSheet.ShowAsync(DialogService, Detail.Access.FullAccess, existing, candidates, store))
+        {
+            await Changed.InvokeAsync();
+        }
+    }
+
+    private async Task RemoveAsync(InvestigationParticipantView p)
+    {
+        if (await DialogService.ShowMessageBoxAsync("Beteiligung beenden", $"{p.Label} verliert den Zugriff auf diese Ermittlung.", yesText: "Austragen", cancelText: "Abbrechen") != true)
+        {
+            return;
+        }
+        try
+        {
+            await Investigations.RemoveParticipantAsync(Detail.Id, p.Id, User);
+            await Changed.InvokeAsync();
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or UnauthorizedAccessException or KeyNotFoundException)
+        {
+            Snackbar.Add(ex.Message, Severity.Error);
+        }
+    }
+}

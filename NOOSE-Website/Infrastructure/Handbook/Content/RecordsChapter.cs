@@ -4,548 +4,341 @@ using Step = NOOSE_Website.Infrastructure.Handbook.HandbookContent.SeededStep;
 
 namespace NOOSE_Website.Infrastructure.Handbook.Content;
 
-/// <summary>Chapter two: the records themselves and everything that hangs off them.</summary>
+/// <summary>The records themselves and everything that hangs off them.</summary>
 internal static class RecordsChapter
 {
     internal static readonly Chapter Chapter = new(
         "kap-akten", "akten-fuehren", "Akten führen",
-        "Personen, Fraktionen, Einstufungen, Freigabestufen, Verknüpfungen und der Papierkorb.", "FolderShared",
+        "Personen, Fraktionen, Routen, Einstufung, Freigabestufen, Verknüpfungen und Archiv.", "FolderShared",
         [
             new Article("art-personenakte", "personenakte", "Die Personenakte",
-                "Die wichtigste Akte der Behörde - und wie sie aufgebaut ist.",
+                "Die wichtigste Akte und wie sie aufgebaut ist.",
                 """
-                <p>Zu jeder Person, mit der das FIB zu tun hat, gibt es <strong>genau eine Akte</strong>.
-                Alles, was über sie bekannt ist, läuft dort zusammen: Vernehmungen, Observationen, Fotos,
-                Fraktionszugehörigkeit, Fahndung, Notizen.</p>
-                <p>Eine neue Akte legst du über <em>Personen → Neu</em> an. Pflicht ist nur der Name; das
-                <strong>Aktenzeichen</strong> - die feste Nummer der Akte - vergibt das System selbst.</p>
-                <p>Die Akte ist in <strong>Abschnitte</strong> unterteilt, die links in einer Leiste stehen:
-                <em>Akte</em> (Steckbrief, Einstufung, Gefährdung, Fotos), <em>Ermittlung</em> (Doks,
-                Überwachung, Verknüpfungen, Zugehörigkeit), <em>Anhänge</em> (Quellen, Fotos) und
-                <em>Verlauf</em> (Notizen, Wiedervorlagen, Zeitstrahl). Du siehst nur die Abschnitte, für
-                die deine Rechte reichen.</p>
-                <p>Der <em>Zeitstrahl</em> unter <em>Verlauf</em> zeigt zuerst 50 Einträge, mit
-                <em>Weitere laden</em> folgen die nächsten.</p>
-                <p>Fotos kommen über <em>Fotos hochladen</em> in die Galerie oder direkt aus der
-                <strong>Zwischenablage</strong>: Knopf <em>Einfügen</em> oder <strong>Strg+V</strong>, solange
-                du nicht in einem Textfeld stehst. So landet ein Screenshot ohne Umweg über eine Datei in der Akte.
-                Das geht genauso in den Galerien von Fraktionen, Personengruppen und Parteien und bei
-                den Bildern unter <em>Quellen &amp; Anhänge</em>. Sind auf einer Seite mehrere davon zu sehen, nimmt
-                Strg+V die, in die du zuletzt geklickt hast, sonst die oberste.</p>
-                <p>Lege lieber <strong>eine</strong> Akte gut an als drei halbe. Wenn du unsicher bist, ob es
-                die Person schon gibt, such zuerst - die Suche findet auch ähnlich klingende Schreibweisen.</p>
-                <p>Die Seite passt beim Anlegen zusätzlich auf. Gibt es schon eine Akte mit
-                <strong>gleichem Namen</strong>, einem Namen, der <strong>gleich klingt</strong> oder nur
-                <strong>vertippt</strong> ist, oder mit derselben <strong>Telefonnummer</strong>, fragt sie vor dem
-                Speichern nach - auch über die Aliase und archivierte Akten. Ein Klick auf einen Treffer öffnet ihn
-                in einem neuen Tab, deine Eingaben bleiben stehen. Ist es dieselbe Person, brichst du ab; sonst
-                legst du mit <em>Trotzdem anlegen</em> an. Dieselbe Frage kommt, wenn du eine neue Person direkt
-                als Mitglied einer Fraktion, Gruppe oder Partei einträgst.</p>
-                <p>Ist es doch passiert, führt die <strong>Führung</strong> zwei Akten zusammen: auf der Liste
-                <em>Personen</em> mit <em>Zusammenführen</em> oder direkt aus den <em>Ermittlungshinweisen</em>.
-                Alles aus der doppelten Akte - Doks, Observationen, Fotos, Steckbrief, Verknüpfungen, Notizen,
-                Mitgliedschaften und Verlauf - wandert in die bleibende. Die doppelte landet im Papierkorb, ihr Name
-                bleibt als Alias stehen. Einstufung und Lebensstatus der bleibenden Akte ändern sich dabei
-                nicht. Bei der Freigabestufe gilt die strengere der beiden, nur Offen und FAP ergeben zusammen Offen. Sind beide eingestuft, aber auf
-                verschiedenen Stufen, wird daraus EAP, bis das Board die Stufe neu setzt.</p>
+                <p>Zu jeder Person gibt es <strong>genau eine Akte</strong>. Alles, was wir über sie wissen, läuft dort
+                zusammen.</p>
+                <p>Die Akte öffnet mit dem „Überblick“: ein Satz, die wichtigsten Angaben und darunter die Themen „Zuletzt
+                passiert“, „Zu tun“, „Umfeld“, „Unterlagen“ und „Steckbrief“.</p>
+                <p>Links stehen alle Abschnitte. „In dieser Akte suchen“ findet ein Wort in allen auf einmal. Du siehst nur
+                Abschnitte, für die deine Rechte reichen.</p>
+                <p>„Eintrag schreiben“ hält eine Notiz fest. Alles Weitere liegt unter „Mehr“, zum Beispiel „Bearbeiten“,
+                „Drucken“, „Akte folgen“ oder „Freigabestufe ändern“.</p>
                 """,
                 DiagramKey: "personenakte",
                 NavKey: "personen",
                 Steps:
                 [
-                    new Step("Search", "Zuerst suchen",
-                        "Tippe den Namen in die Suche. Vielleicht gibt es die Akte längst - eine zweite Akte zur selben Person ist der häufigste Fehler."),
-                    new Step("PersonAdd", "Akte anlegen",
-                        "Personen → Neu. Name reicht; alles andere kannst du später ergänzen. Warnt die Seite vor einer Dublette, sieh dir den Treffer erst an."),
-                    new Step("ContactPage", "Steckbrief füllen",
-                        "Aliase, Telefonnummer, Fahrzeuge, Waffen - das ist der Teil, den andere am häufigsten brauchen."),
-                    new Step("Shield", "Einstufung setzen",
-                        "Erst wenn es einen Anlass gibt. Eine Einstufung ohne Grund verzerrt später jede Auswertung."),
-                    new Step("Link", "Verknüpfen",
-                        "Fraktion, Vorgang, andere Personen. Eine Akte ohne Verbindungen ist eine Sackgasse."),
+                    new Step("Search", "Zuerst suchen", "Gib den Namen in die Suche ein. Vielleicht gibt es die Akte schon."),
+                    new Step("PersonAdd", "Akte anlegen", "Unter „Akten“, „Personen-Akten“ auf „Neue Person“ klicken. Der Name reicht."),
+                    new Step("ContactPage", "Steckbrief füllen", "Decknamen, Telefon, Fahrzeuge, Waffen, Orte und Aussehen eintragen."),
+                    new Step("Link", "Verknüpfen", "Fraktion, Vorgang und andere Personen verbinden."),
+                    new Step("Shield", "Einstufen", "Erst wenn es einen Anlass gibt."),
                 ]),
 
-            new Article("art-steckbrief", "steckbrief", "Der Steckbrief",
-                "Aliase, Telefon, Fahrzeuge, Waffen - die Merkmale, nach denen gesucht wird.",
+            new Article("art-steckbrief", "steckbrief", "Steckbrief und Aussehen",
+                "Die Merkmale, nach denen andere suchen.",
                 """
-                <p>Der <strong>Steckbrief</strong> ist der Abschnitt der Personenakte, in dem die harten
-                Merkmale stehen: Aliase und Spitznamen, Telefonnummer, Fahrzeuge mit Kennzeichen, bekannte
-                Waffen, Wohnsitz.</p>
-                <p>Diese Felder sind kein Beiwerk. Nach genau diesen Angaben wird gesucht, wenn jemand nur ein
-                Kennzeichen oder einen Spitznamen hat. Ein eingetragenes Alias findet die Akte auch dann, wenn
-                niemand den echten Namen kennt.</p>
-                <p>Trag ein, was du <strong>belegen</strong> kannst, und hänge den Beleg als Quelle an. Eine
-                Vermutung gehört in eine Notiz, nicht in den Steckbrief.</p>
-                <p>Ist das <strong>Bearbeiten direkt in der Akte</strong> eingeschaltet, klickst du in der Akte
-                einer Person, Fraktion, Personengruppe, Partei oder Route auf ein Feld, änderst es und verlässt es wieder; gespeichert ist sofort. Listen wie
-                Aliasse, Fahrzeuge, Ränge oder Bestände haben dafür die Knöpfe <em>Speichern</em> und
-                <em>Abbrechen</em>. Hat ein Kollege dasselbe Feld inzwischen geändert, wird nichts überschrieben: du
-                siehst seinen Stand und entscheidest.</p>
+                <p>Unter „Angaben“ stehen Decknamen, Telefonnummern, Fahrzeuge mit Kennzeichen und Waffen. „Bekannte Orte“ hat einen
+                eigenen Abschnitt. Nach genau diesen Dingen wird gesucht, wenn jemand nur ein Kennzeichen oder einen Spitznamen
+                hat.</p>
+                <p>Unter „Aussehen“ wählst du Frisur, Bart, Brille und Merkmale. Die Seite zeichnet daraus ein Gesicht. Wähle nur,
+                was jemand wirklich gesehen hat.</p>
+                <p>Eine neue Angabe legst du mit „Angabe hinzufügen“ an, einen Ort mit „Ort hinzufügen“. Trag ein, was du belegen
+                kannst. Eine Vermutung gehört in eine Notiz.</p>
+                <p><strong>Direkt ändern:</strong> Steht über den Angaben „Ein Klick auf eine Angabe ändert sie.“, klickst du die
+                Angabe an. Hat jemand sie inzwischen geändert, sagt es dir die Seite, und du speicherst noch einmal. Das geht auch
+                in den „Stammdaten“ anderer Akten. Sonst nimmst du „Bearbeiten“.</p>
                 """),
+
+            new Article("art-fotos", "fotos", "Fotos hochladen und markieren",
+                "Bilder in die Akte bringen und zeigen, worauf es ankommt.",
+                """
+                <p>Im Abschnitt „Fotos“ lädst du Bilder mit „Fotos hochladen“ hoch. Schneller geht ein Screenshot: „Bild einfügen“
+                oder <strong>Strg+V</strong>, solange du nicht in einem Textfeld stehst.</p>
+                <p>Im „Mehr“ eines Fotos steht „Ausschnitt festlegen“. Damit bestimmst du, was das kleine Bild zeigt.</p>
+                <p>Fotos einer Personenakte kannst du <strong>markieren</strong>. Das Foto selbst bleibt unverändert, und
+                „Markierungen ausblenden“ zeigt es wieder ohne.</p>
+                <p>Unter „Quellen“ gehst du genauso vor, dort heißt der Knopf „Bilder hochladen“.</p>
+                """,
+                Steps:
+                [
+                    new Step("ZoomIn", "Groß öffnen", "„Bild ganz ansehen“ wählen und dann „Markieren“."),
+                    new Step("Draw", "Form ziehen", "„Kreis“, „Pfeil“ oder „Rechteck“ wählen und auf dem Bild ziehen."),
+                    new Step("Edit", "Text dazu", "Freiwillig ein paar Worte schreiben und auf „Speichern“ klicken."),
+                ]),
+
+            new Article("art-dubletten", "akten-zusammenfuehren", "Doppelte Akten",
+                "Wie die Seite vor Dubletten warnt und wie zwei Akten eine werden.",
+                """
+                <p>Beim Anlegen vergleicht die Seite Namen, Decknamen und Telefonnummern mit dem Bestand, auch mit dem Archiv. Klingt
+                etwas gleich, fragt sie nach. Ein Klick auf einen Treffer öffnet ihn in einem neuen Tab. Ist es eine andere Person,
+                wähle „Trotzdem anlegen“.</p>
+                <p>Mögliche Dubletten stehen auch unter „Ermittlungshinweise“.</p>
+                <p>Zusammenführen darf nur die <strong>Führung</strong>. Alles aus der ersten Akte zieht in die zweite um, der alte
+                Name wird dort zum Decknamen, und die leere Akte liegt danach im Papierkorb. Einstufung und Lebensstatus der
+                bleibenden Akte gelten weiter, bei der Freigabestufe gilt die strengere. Trennen lässt sich das nicht mehr.</p>
+                """,
+                Steps:
+                [
+                    new Step("MergeType", "Seite öffnen", "Bei den Personen-Akten links „Zusammenführen“ wählen."),
+                    new Step("Person", "Beide wählen", "Erst „Diese Akte wird aufgelöst“, dann „Diese Akte bleibt“. „Seiten tauschen“ dreht die Wahl um."),
+                    new Step("TaskAlt", "Bestätigen", "Prüfen und auf „Zusammenführen“ klicken."),
+                ]),
 
             new Article("art-aktenzeichen", "aktenzeichen", "Aktenzeichen",
                 "Woher die Nummer kommt und wozu sie gut ist.",
                 """
-                <p>Jede Akte bekommt beim Anlegen ein <strong>Aktenzeichen</strong> - eine feste,
-                menschenlesbare Nummer wie <em>FIB-P-2026-0001</em>. Sie besteht aus der Behörde, einem
-                Buchstaben für die Aktenart, dem Jahr und einer laufenden Nummer.</p>
-                <p>Das Aktenzeichen vergibt das System selbst und es ändert sich nie. Genau deshalb ist es das
-                Richtige, wenn du im Funk, in einem Bericht oder gegenüber einer Partnerbehörde eine bestimmte
-                Akte benennen willst: Namen sind mehrdeutig, Aktenzeichen nicht.</p>
+                <p>Jede Akte bekommt beim Anlegen von selbst eine feste Nummer, zum Beispiel FIB-P-2026-0001. Darin stehen die
+                Behörde, die Art der Akte, das Jahr und eine laufende Nummer.</p>
+                <p>Sie ändert sich nie. Nimm sie, wenn du im Funk, in einem Bericht oder gegenüber einer anderen Behörde eine
+                bestimmte Akte meinst. Du findest sie unter „Mehr“ in der Akte, und die Suche findet sie auch.</p>
                 """),
 
             new Article("art-einstufung", "einstufung", "Einstufungen",
-                "Prüffall, Verdachtsfall, gesichert staatsgefährdend - und was daran hängt.",
+                "Prüffall, Verdachtsfall, gesichert staatsgefährdend.",
                 """
-                <p>Die <strong>Einstufung</strong> sagt, wie ernst die Behörde eine Person oder Fraktion nimmt.
-                Es gibt drei Stufen, und sie bauen aufeinander auf:</p>
+                <p>Die Einstufung sagt, wie ernst wir eine Akte nehmen:</p>
                 <ul>
-                <li><strong>Prüffall</strong> - es gibt Anhaltspunkte, mehr nicht. Wir schauen hin.</li>
-                <li><strong>Verdachtsfall</strong> - der Verdacht ist belegt genug, um aktiv zu ermitteln.</li>
-                <li><strong>Gesichert staatsgefährdend</strong> - die höchste Stufe. Die Bewertung ist
-                abgeschlossen.</li>
+                <li><strong>Prüffall</strong>: Es gibt Anhaltspunkte. Wir schauen hin.</li>
+                <li><strong>Verdachtsfall</strong>: Der Verdacht ist belegt genug, um zu ermitteln.</li>
+                <li><strong>Gesichert staatsgefährdend</strong>: Die Bewertung ist abgeschlossen.</li>
                 </ul>
-                <p>Eine Einstufung zu setzen ist eine <strong>Entscheidung</strong>, keine Notiz. Jede Änderung
-                wird mit Begründung und Datum festgehalten und ist im Abschnitt <em>Einstufung</em> als
-                Verlauf nachlesbar. Die höchste Stufe darf erst ab Senior Special Agent vergeben werden. Wer
-                eine Einstufung <strong>herabsetzt</strong>, muss das begründen - mehr dazu unter
-                <em>Begründungspflicht</em>.</p>
-                <p>Die Einstufung hebt außerdem den <strong>Bedrohungs-Score</strong> auf einen festen Sockel.
-                Eine leichtfertige Einstufung färbt also die ganze Lageübersicht ein.</p>
+                <p>Du setzt sie im Abschnitt „Einstufung“ mit einer Begründung. Jede Änderung bleibt dort im Verlauf stehen.</p>
+                <p>Die höchste Stufe vergibt erst ein <strong>Senior Special Agent</strong>. Darunter wählst du sie aus und klickst
+                auf „Hochstufung beantragen“. Was daraus wurde, steht in deinem Profil unter „Hochstufungen“.</p>
+                <p>Die Einstufung hebt den Bedrohungs-Score auf einen Mindestwert. Stuf deshalb nichts leichtfertig ein.</p>
                 """,
                 DiagramKey: "einstufung"),
 
             new Article("art-verschlusssachen", "verschlusssachen", "Freigabestufen",
-                "Neun Stufen von Offen bis SAP: wer eine Akte lesen darf und wer die Stufe setzt.",
+                "Wer eine Akte lesen darf, von Offen bis SAP.",
                 """
-                <p>Die <strong>Freigabestufe</strong> bestimmt, wer eine Akte lesen darf. Es gibt sie an Personen,
-                Fraktionen, Personengruppen, Parteien, Operationen, Vorgängen, Routen, Dokumenten und Dateien der
-                Bibliothek. Eine neue Akte steht auf <em>FAP</em>, es sei denn, eine automatische Freigabe für
-                Partnerbehörden trifft sie, dann steht sie auf <em>Offen</em>. Die neun Stufen und ihre Leser:</p>
-                <ul>
-                <li><strong>Offen</strong> - alle Agenten des FIB. Nur offene Akten sehen
-                Partnerbehörden und die Öffentlichkeit, deshalb sind sie in den Listen gekennzeichnet.</li>
-                <li><strong>FAP</strong> (Federal Access Program) - alle Agenten des FIB, nie Partnerbehörden oder
-                die Öffentlichkeit. Das ist der Normalfall.</li>
-                <li><strong>EAP</strong> (Executive Access Program) - das Board of Directors.</li>
-                <li><strong>RAP</strong> (Rescue Access Program) - das HRT und Agenten, denen RAP einzeln vergeben
-                wurde.</li>
-                <li><strong>AAP</strong> (Administrative Access Program) - die Administration Division und Agenten,
-                denen AAP einzeln vergeben wurde.</li>
-                <li><strong>SAP</strong> (Special Access Program) - nur die Agenten auf der SAP-Liste der Akte.</li>
-                <li><strong>DOA intern</strong>, <strong>GIU intern</strong> und <strong>CIU intern</strong> - die
-                Mitglieder des Departments.</li>
-                </ul>
-                <p>Das Board, Admins und die Nur-Lese-Aufsicht lesen jede Stufe. Für Section Chief und Deputy
-                Section Chief gilt das nicht: Sie lesen eine Stufe über FAP nur, wenn sie selbst dazugehören. Solche
-                Akten heißen auf der Seite <strong>eingestuft</strong> und tragen ein Schloss.</p>
-                <p><strong>Wer die Stufe setzt:</strong> Offen und FAP setzt jeder mit Schreibrecht. RAP, AAP und die
-                Stufe eines Departments setzt, wer sie selbst liest. SAP geht ab Deputy Section Chief, EAP nur im
-                Board. Admins setzen jede Stufe. Das Formular bietet dir nur an, was du setzen darfst.</p>
-                <p><strong>Wenn eine FAP-Akte nach außen geht:</strong> Gibst du sie für Partner frei, schreibst sie
-                öffentlich aus oder beantragst in einer Ermittlung eine Anordnung gegen die Person, wird sie auf
-                <em>Offen</em> gestuft. Die Seite fragt dich vorher und schreibt den Grund in den Verlauf. Endet die
-                Freigabe, bleibt die Akte offen, bis jemand sie umstuft. Eingestufte Akten gehen nie nach außen.</p>
-                <p><strong>Die SAP-Liste:</strong> Bei SAP wählst du gleich die Agenten aus, du selbst kommst
-                automatisch dazu. Die Liste steht oben auf der Akte. Wer auf ihr steht und schreiben darf, ändert sie
-                mit <em>Liste ändern</em>, ebenso das Board und Admins. Mindestens ein aktiver Agent muss darauf
-                bleiben. Nimmst du dich selbst herunter, verlierst du den Zugriff, die Seite fragt vorher nach.
-                Bekommt die Akte eine andere Stufe, wird die Liste gelöscht.</p>
-                <p>Die Stufe gilt <strong>überall</strong>. Doks, Observationen, Fotos, Notizen und Quellen
-                folgen ihrer Akte. Was du nicht lesen darfst, fehlt in Listen, Suche, Statistik und bei FIBI. Wo eine
-                andere Akte darauf verweist, steht höchstens <em>nicht sichtbare Akte</em>. In Discord-Kanälen
-                erscheinen nur offene Akten und FAP. In den Listen filterst du mit <em>Freigabe</em> nach der
-                Stufe.</p>
-                <p>Eine strenge Stufe macht eine Akte nicht besser. Was niemand findet, hilft auch niemandem. Stufe
-                nur ein, wenn du den Grund nennen kannst. Wer eine Stufe so ändert, dass jemand Neues mitlesen darf,
-                muss einen Grund angeben.</p>
-                <p>Taskforces, Funkkanäle und Einsatzalarme haben keine Freigabestufe, sondern den Schalter
-                <strong>Verschlusssache</strong>. Eine Taskforce unter Verschluss sehen ihre Mitglieder und die Führung,
-                einen Funkkanal nur die Führung, einen Einsatzalarm das HRT und die Führung.</p>
+                <p>Jede Akte und jedes Dokument hat eine Freigabestufe. Eine neue Akte steht auf <strong>FAP</strong>: Alle Agenten
+                lesen sie, Partnerbehörden und Öffentlichkeit nicht. Die übrigen Stufen zeigt das Bild.</p>
+                <p>Notizen, Doks, Fotos und Quellen folgen ihrer Akte. Was du nicht lesen darfst, fehlt in Listen, Suche, Statistik
+                und bei FIBI.</p>
+                <p><strong>Ändern</strong> kannst du die Stufe unter „Mehr“ mit „Freigabestufe ändern“ oder beim Bearbeiten.
+                Angeboten wird nur, was du setzen darfst.</p>
+                <p><strong>SAP</strong> heißt: Nur die Agenten auf der Liste der Akte lesen mit, dazu das Board. Die Liste steht oben
+                auf der Akte und lässt sich mit „Liste ändern“ anpassen. Nimmst du dich selbst herunter, verlierst du den
+                Zugriff.</p>
+                <p><strong>Nach außen</strong> geht nur eine Akte auf „Offen“. Gibst du eine FAP-Akte für Partner frei oder schreibst
+                sie öffentlich aus, fragt die Seite und stuft sie auf „Offen“. Dabei bleibt es, bis jemand sie wieder umstuft.</p>
+                <p>Taskforces, Funkkanäle und Einsatzalarme haben keine Stufe, sondern den Schalter „Verschlusssache“ oder „Nur für die
+                Führung“.</p>
+                <p>Stufe nur strenger ein, wenn du den Grund nennen kannst. Was niemand findet, hilft niemandem.</p>
                 """,
                 """
-                <p>Alle Stufen außer Offen stehen der Sicherheitsfreigabe 5 („Top Secret“) gleich. Wer Inhalte daraus
-                weitergibt, riskiert eine Disziplinarmaßnahme nach § 24 Landesbeamtengesetz und Strafe nach § 86 StGB.
-                Den Wortlaut regelt die <em>Dienstverordnung</em> (Menü <em>Wissen</em>).</p>
+                <p>Alle Stufen außer Offen gelten als „Top Secret“. Wer daraus etwas weitergibt, riskiert eine Disziplinarmaßnahme
+                nach § 24 Landesbeamtengesetz und Strafe nach § 86 StGB. Den Wortlaut regelt die „Dienstverordnung“.</p>
                 """,
                 DiagramKey: "vs-stufen"),
 
-            new Article("art-begruendungspflicht", "begruendungspflicht", "Begründungspflicht",
-                "Vier Änderungen an einer Akte gehen nur mit einem Grund.",
+            new Article("art-begruendungspflicht", "begruendungspflicht", "Wann du einen Grund brauchst",
+                "Vier Änderungen gehen nur mit einer Begründung.",
                 """
-                <p>Manche Änderungen sind nicht nur eine Korrektur, sondern eine <strong>Entscheidung</strong>,
-                die später jemand nachvollziehen muss. Vier davon verlangen deshalb einen Grund:</p>
+                <p>Bei diesen Änderungen fragt die Seite nach einem Grund:</p>
                 <ul>
-                <li>eine <strong>Einstufung herabsetzen</strong>, etwa vom Verdachtsfall zum Prüffall oder
-                zurück auf <em>Unbekannt</em>,</li>
-                <li>eine <strong>Freigabestufe lockern</strong> - von FAP auf Offen oder von einer eingestuften Akte
-                auf eine andere Stufe als EAP, zum Beispiel von <em>EAP</em> auf <em>RAP</em>. Dasselbe gilt, wenn du
-                die Verschlusssache einer Taskforce aufhebst,</li>
-                <li>eine <strong>Akte löschen</strong> - Person, Fraktion, Personengruppe, Partei, Vorgang,
-                Operation oder Taskforce,</li>
-                <li>eine <strong>Fahndung aufheben</strong>, die an der Personenakte ausgeschrieben ist.</li>
+                <li>eine Einstufung herabsetzen,</li>
+                <li>eine Freigabestufe so ändern, dass jemand Neues mitlesen darf, oder die „Verschlusssache“ einer Taskforce
+                aufheben,</li>
+                <li>eine Akte löschen,</li>
+                <li>eine Fahndung aufheben oder zurückziehen.</li>
                 </ul>
-                <p>Die Seite fragt dich dann in einem Fenster nach dem Grund. Ohne Grund wird nichts geändert.
-                Bei der Einstufung schreibst du ihn wie gewohnt in das Feld <em>Begründung</em>.</p>
-                <p>Der Grund steht danach als eigene Zeile <em>Begründung</em> im <strong>Zeitstrahl</strong>
-                der Akte und im Änderungsprotokoll unter <em>Nachweis</em>, direkt neben der Änderung, die er
-                erklärt. Partnerbehörden sehen den Grund nicht, auch nicht im Verlauf der Einstufung.</p>
-                <p>Eine offene Akte oder eine FAP-Akte strenger einstufen, die Einstufung heraufsetzen oder zur
-                Fahndung ausschreiben braucht keinen eigenen Grund. Eine öffentliche Ausschreibung zurückzuziehen verlangt ohnehin einen Grund.</p>
-                """,
-                """
-                <p>Die Dienstaufsicht fragt bei einer Herabstufung nicht „was“, sondern „warum“. Schreib den Grund
-                so, dass ihn jemand versteht, der die Akte nicht kennt: „Hinweise haben sich nicht bestätigt,
-                siehe Dok vom 12.10.“ hilft, „erledigt“ hilft niemandem.</p>
+                <p>Der Grund steht danach im Zeitstrahl der Akte. Partnerbehörden sehen ihn nicht.</p>
+                <p>Schreib ihn so, dass ihn jemand versteht, der die Akte nicht kennt. „Erledigt“ hilft niemandem.</p>
                 """),
 
             new Article("art-fraktionen", "fraktionen", "Fraktionen",
-                "Die Akte einer organisierten Gruppe: Mitglieder, Ränge, Bestände, Beziehungen.",
+                "Mitglieder, Ränge, Bestände und Beziehungen einer organisierten Gruppe.",
                 """
-                <p>Eine <strong>Fraktion</strong> ist eine organisierte Gruppe mit eigener Struktur - Ränge,
-                Führung, oft ein Anwesen. Ihre Akte funktioniert wie eine Personenakte, hat aber vier eigene
-                Abschnitte: <em>Mitglieder</em>, <em>Bestände</em>, <em>Aktivitäten</em> und
-                <em>Beziehungen</em> zu anderen Fraktionen.</p>
-                <p>Mitglieder werden mit ihrer Personenakte verknüpft, nicht als Namen eingetippt. Dadurch
-                sieht man von beiden Seiten dasselbe: die Person zeigt ihre Fraktion, die Fraktion ihre
-                Mitglieder.</p>
-                <p>Beim Hinzufügen lässt sich eine bestehende Person gleich <strong>aus ihrer bisherigen
-                Fraktion entfernen</strong> - praktisch beim Wechsel zwischen Gruppierungen. Ohne diese
-                Auswahl bleibt sie in beiden Fraktionen. Vor der Bestätigung zeigt die Liste, in welchen
-                Fraktionen die Person derzeit steht.</p>
-                <p>Jedes Mitglied hat einen <strong>Status</strong>: <em>Bestätigtes Mitglied</em> oder
-                <em>Verdacht</em>. Wer nur vermutet wird, kommt als Verdacht in die Akte und rückt in den
-                bestätigten Teil, sobald die Mitgliedschaft belegt ist - über den Stift am Eintrag. Gibt es
-                Verdachtsfälle, teilt sich die Liste in <em>Bestätigte Mitglieder</em> und <em>Verdacht</em>.
-                Die Personenakte, der Druck und FIBI markieren den Verdacht ebenfalls. Beim Einfügen mehrerer
-                Namen gilt der gewählte Status für alle.</p>
-                <p>Vier dieser Bereiche haben eine <strong>eigene Aktualitäts-Ampel</strong>. Wer die
-                Mitgliederliste pflegt, setzt nur die Mitglieder-Ampel zurück - Stammdaten anzufassen zählt
-                nicht als „gepflegt“.</p>
-                <p>Unter <em>Bestände</em> stehen die <strong>Routen</strong>, die die Fraktion betreibt.
-                Jede Route hat eine eigene Akte; von hier legst du eine neue an, die Fraktion ist dann schon
-                eingetragen.</p>
+                <p>Eine Fraktion ist eine organisierte Gruppe mit Rängen und Führung. Du findest sie unter „Akten“,
+                „Organisationen“. Neben den üblichen Abschnitten hat ihre Akte „Mitglieder“, „Bestände“, „Beziehungen“ und
+                „Einsätze“.</p>
+                <p><strong>Mitglieder</strong> sind mit ihrer Personenakte verknüpft. Du siehst sie also von beiden Seiten. Mit „Per
+                Liste hinzufügen“ trägst du viele Namen auf einmal ein, einen je Zeile. Wechselt jemand die Fraktion, hake „Aus
+                bisheriger Fraktion entfernen“ an.</p>
+                <p>Ist eine Mitgliedschaft nicht belegt, trag sie als „Verdacht“ ein. Später änderst du sie am Eintrag unter „Mehr“
+                auf „Bestätigtes Mitglied“.</p>
+                <p>Unter <strong>Bestände</strong> stehen Waffen, Inventar und Routen. Waffen und Dinge siehst du als Modell, das du
+                mit der Maus drehst. „Neue Route“ legt eine Route an, die Fraktion ist dann schon eingetragen.</p>
+                <p>Das Kennzeichen „Badfrak“ in den „Stammdaten“ entscheidet mit, was Partnerbehörden sehen.</p>
                 """,
                 NavKey: "fraktionen"),
 
             new Article("art-personengruppen", "personengruppen", "Personengruppen",
-                "Der lose Zusammenschluss - und warum er im Zweifel die richtige Wahl ist.",
+                "Für Leute, die zusammengehören, aber keine Fraktion sind.",
                 """
-                <p>Eine <strong>Personengruppe</strong> ist ein loser Zusammenschluss ohne feste Struktur -
-                eine Clique, eine Zelle, eine Gruppe, die zusammen auftritt, aber keine Ränge kennt. Nimm sie,
-                wenn du Leute zusammenfassen willst, ohne eine Organisation zu behaupten, die es nicht gibt.</p>
-                <p>Sie hat Mitglieder wie eine Fraktion, aber keine Ränge, keine Bestände und keine
-                Beziehungen zu anderen Gruppen. Genau das ist ihr Zweck: weniger Behauptung.</p>
-                <p>Im Zweifel: Personengruppe. Sie lässt sich später immer noch zur Fraktion ausbauen, während
-                eine vorschnelle Fraktionsakte eine Struktur suggeriert, die niemand belegt hat.</p>
+                <p>Eine Personengruppe ist ein loser Zusammenschluss: eine Clique, eine Zelle, ein paar Leute, die zusammen auftreten.
+                Sie hat Mitglieder und Beziehungen, aber keine Ränge und keine Bestände.</p>
+                <p>Nimm sie im Zweifel. Stellt sich später eine feste Struktur heraus, legst du immer noch eine Fraktion an.</p>
                 """,
                 NavKey: "personengruppen"),
 
             new Article("art-parteien", "parteien", "Parteien",
-                "Die politische Organisation - getrennt von den Fraktionen geführt.",
+                "Politische Organisationen, getrennt von den Fraktionen.",
                 """
-                <p>Eine <strong>Partei</strong> ist eine politische Organisation mit Mitgliedern und
-                Ausrichtung. Sie wird getrennt von den Fraktionen geführt, weil politische Arbeit anders
-                bewertet wird als organisierte Kriminalität.</p>
-                <p>Die Akte funktioniert wie die einer Personengruppe: Mitglieder werden mit ihrer
-                Personenakte verknüpft, alles andere - Einstufung, Verknüpfungen, Notizen - ist dasselbe
-                wie überall.</p>
+                <p>Parteien stehen unter „Akten“, „Organisationen“, links neben Fraktionen und Personengruppen. Ihre Akte funktioniert
+                wie die einer Personengruppe: Mitglieder mit einer Rolle, dazu Einstufung, Beziehungen und Notizen.</p>
                 """,
                 NavKey: "parteien"),
 
             new Article("art-drogenrouten", "drogenrouten", "Routen",
-                "Die Route als eigene Akte: Stationen mit Beweisbildern, Beteiligte und die Fraktion dahinter.",
+                "Der Weg der Ware: Stationen, Beweisbilder und Beteiligte.",
                 """
-                <p>Eine <strong>Route</strong> hat eine eigene Akte. Darin hältst du fest, wie Drogen, Schwarzgeld,
-                Waffen oder andere Ware laufen, was ihr belegt habt und wer daran beteiligt ist. Was über die
-                Route läuft, steht im Feld <em>Ware</em>.</p>
-                <p>Den Verlauf legst du unter <em>Beweisbilder</em> als Stationen an, in der Reihenfolge der
-                Route, zum Beispiel Sammeln, Verarbeiten, Verkauf. Jede Station hat einen Ort, eine Beschreibung
-                und eigene Beweisbilder. Mit dem Stern machst du ein Bild zum Titelbild der Akte. Entfernst du
-                eine Station, bleiben ihre Bilder unter „Ohne Station“ erhalten. Dort stehen auch ältere Fotos,
-                die noch zu keiner Station gehören.</p>
-                <p>Unter <em>Aktivität</em> trägst du mit <em>Sichtung eintragen</em> ein, wie viele Personen gerade auf
-                der Route oder an einer Station sind. Auch eine 0 zählt, wenn niemand da war. Die Akte zeigt daraus
-                Durchschnitt, Höchstwert, Verlauf und Stoßzeiten. Den Vergleich aller Routen findest du in der
-                Statistik unter <em>Routen</em>. Ändern und löschen kann eine Sichtung nur, wer sie eingetragen hat,
-                oder die Führung. Partnerbehörden sehen Sichtungen nie.</p>
-                <p>Personen, die an der Route beteiligt sind, verknüpfst du mit ihrer Personenakte und gibst
-                ihnen eine Rolle wie Fahrer oder Verkäufer.</p>
-                <p>Eine Route gehört <strong>höchstens einer Fraktion</strong>. Solange unklar ist, wer sie
-                betreibt, bleibt das Feld leer. Du änderst sie über <em>Bearbeiten</em>. Wechselt die Route zu einer anderen Fraktion, fragt die Seite
-                vor dem Speichern nach, und beide Fraktionsakten vermerken den Wechsel in ihrem Verlauf. Die
-                Fraktionsakte zeigt ihre Routen unter <em>Bestände</em>, und jede aktive Route zählt in den
-                Bedrohungswert der Fraktion.</p>
-                <p>Jede Route gibt es nur einmal. Groß- und Kleinschreibung zählen dabei nicht, „Kokain Nord“
-                und „kokain nord“ sind dieselbe Route. Eine archivierte Route gibt ihren Namen frei; holst du
-                sie zurück, während eine andere Akte den Namen trägt, lehnt die Seite das ab.</p>
-                <p>Die Liste fasst die Routen nach ihrer <strong>Ware</strong> zusammen: Unter „Bufo“ stehen
-                alle Bufo-Routen, Routen ohne Ware unter „Ohne Ware“. Auch hier zählt die Schreibweise
-                nicht, die Überschrift nimmt die, die die meisten Routen tragen.</p>
+                <p>Eine Route hält fest, wie Drogen, Schwarzgeld, Waffen oder andere Ware laufen.</p>
+                <ul>
+                <li><strong>Beweisbilder</strong>: die Stationen der Reihe nach, zum Beispiel Sammeln, Verarbeiten, Verkauf. Jede hat
+                einen Ort und eigene Bilder.</li>
+                <li><strong>Beteiligte Personen</strong>: wer dazugehört, mit einer Rolle wie Fahrer oder Verkäufer.</li>
+                <li><strong>Aktivität</strong>: Mit „Sichtung eintragen“ hältst du fest, wie viele Leute gerade dort sind. Auch eine 0
+                zählt. Daraus entstehen Durchschnitt und Stoßzeiten.</li>
+                </ul>
+                <p>Eine Route gehört höchstens einer Fraktion. Weißt du nicht, welcher, lass das Feld leer. Jede Route gibt es nur
+                einmal, die Seite lehnt denselben Namen ein zweites Mal ab.</p>
+                <p>In der Liste ordnest du „Nach Kategorie“ oder „Nach Ware“. Die Kategorien pflegt die Führung in den
+                „Einstellungen“ unter „Routen-Kategorien“.</p>
                 """,
-                NavKey: "drogenrouten"),
+                NavKey: "drogenrouten",
+                Steps:
+                [
+                    new Step("Add", "Route anlegen", "Unter „Akten“, „Routen“ auf „Neue Route“ klicken. Bezeichnung, Kategorie und Ware eintragen."),
+                    new Step("Place", "Stationen", "Im Abschnitt „Beweisbilder“ mit „Station hinzufügen“ den Weg Schritt für Schritt aufbauen."),
+                    new Step("Image", "Bilder", "An jeder Station das „Beweisbild zur Station“ hochladen."),
+                    new Step("Group", "Beteiligte", "Mit „Person hinzufügen“ eintragen, wer mitmacht."),
+                ]),
 
             new Article("art-verknuepfungen", "verknuepfungen", "Akten verknüpfen",
-                "Warum eine Verknüpfung immer in beide Richtungen sichtbar ist.",
+                "Einmal angelegt, auf beiden Seiten sichtbar.",
                 """
-                <p>Fast jede Akte hat einen Abschnitt <em>Verknüpfungen</em>. Dort stellst du eine Verbindung
-                zu einer anderen Akte her - egal welcher Art: Person zu Fraktion, Vorgang zu Dokument,
-                Operation zu Person.</p>
-                <p>Eine Verknüpfung ist <strong>immer beidseitig</strong>. Du legst sie einmal an, und sie
-                erscheint auf beiden Akten. Du musst sie also nie doppelt pflegen - und du kannst dich darauf
-                verlassen, dass auf der Gegenseite dasselbe steht.</p>
-                <p>Zu jeder Verknüpfung gehört eine <strong>Art</strong> (etwa „gehört zu“, „steht in
-                Verbindung mit“) und möglichst eine kurze Notiz, warum. Eine Verknüpfung ohne Begründung ist
-                in drei Wochen nicht mehr nachvollziehbar.</p>
+                <p>Im Abschnitt „Verknüpfungen“ verbindest du eine Akte mit jeder anderen. Die Verbindung steht sofort auf beiden
+                Akten.</p>
+                <p>Zwischen zwei Personen gibt es zusätzlich „Beziehung hinzufügen“, etwa für Verwandte oder Feinde. Organisationen
+                halten Bündnisse und Konflikte unter „Beziehungen“ fest, Vorgänge ihre Akten unter „Inhalt“.</p>
+                <p>Manche Verbindungen entstehen von selbst, zum Beispiel durch dieselbe Fraktion. Das steht dann dabei.</p>
                 """,
-                DiagramKey: "verknuepfung"),
+                DiagramKey: "verknuepfung",
+                Steps:
+                [
+                    new Step("Link", "Verknüpfen", "Im Abschnitt auf „Verknüpfen“ klicken und wählen, womit."),
+                    new Step("Search", "Akte suchen", "Name, Aktenzeichen oder Stichwort eintippen und die Akte wählen."),
+                    new Step("Edit", "Bezeichnung", "Kurz schreiben, warum, etwa „gehört zu“. In drei Wochen weiß es sonst niemand mehr."),
+                ]),
 
             new Article("art-quellen", "quellen", "Quellen anhängen",
-                "Der Beleg zur Behauptung - Bild, Datei, Link oder Zitat.",
+                "Der Beleg zur Behauptung.",
                 """
-                <p>Der Abschnitt <em>Quellen</em> nimmt Belege auf: einen Screenshot, ein Dokument, einen Link
-                oder ein wörtliches Zitat. Jede Quelle bekommt eine Art und eine kurze Beschreibung.</p>
-                <p>Die Faustregel dieser Behörde: <strong>was in der Akte steht, soll belegbar sein</strong>.
-                Eine Beobachtung ohne Quelle ist ein Gerücht - und im Zweifelsfall genau das, was vor Gericht
-                zusammenbricht.</p>
-                <p>Quellen hängen an der Akte, nicht an dir. Wer die Akte sehen darf, sieht auch die Quellen.
-                Verweist eine Quelle auf eine andere Akte, die du nicht lesen darfst, bleibt deren Name verdeckt.</p>
+                <p>Unter „Quellen“ hängst du Belege an: eine Datei, einen Web-Link, ein Dokument aus der Bibliothek, einen Verweis auf
+                eine andere Akte oder ein Zitat als Freitext. „Quelle hinzufügen“ nimmt alles, „Bilder hochladen“ geht bei Bildern
+                schneller.</p>
+                <p>Was in der Akte steht, soll belegbar sein. Eine Beobachtung ohne Quelle hält vor Gericht nicht.</p>
+                <p>Wer die Akte lesen darf, sieht auch ihre Quellen. Verweist eine auf eine Akte, die du nicht lesen darfst, bleibt
+                deren Name verdeckt.</p>
                 """),
 
             new Article("art-kommentare", "kommentare", "Notizen und Erwähnungen",
-                "Was du zu einer Akte festhältst - und wie du jemanden hinzuziehst.",
+                "Einschätzungen festhalten und jemanden dazuholen.",
                 """
-                <p>Jede Akte hat einen Abschnitt <em>Notizen</em>. Er ist der richtige Ort für alles, was
-                Einschätzung ist und nicht Tatsache: Vermutungen, offene Fragen, Absprachen. Unter jeder Notiz
-                stehen Datum und Verfasser. Ändern kannst du nur deine eigenen.</p>
-                <p>Mit einem <strong>@</strong> ziehst du jemanden dazu. Du bekommst eine Auswahlliste, wählst
-                den Agenten - und er bekommt eine Benachrichtigung mit Link auf genau diese Akte. Genauso lässt
-                sich eine <strong>andere Akte</strong> erwähnen; sie erscheint dann als anklickbarer Verweis
-                mitten im Text.</p>
-                <p>Ein Bild kannst du direkt mit <strong>Strg+V</strong> einfügen. Es wird an der Trägerakte
-                abgelegt, nicht bei dir - wer die Akte nicht sehen darf, sieht auch das Bild nicht.</p>
-                <p>Du musst die Akte dafür nicht einmal öffnen: Der <strong>Plus-Knopf</strong> oben in der
-                Kopfzeile nimmt unter <em>Notiz</em> denselben Text entgegen, hängt ihn an die Akte, die du
-                dort auswählst - und lässt dich auf der Seite stehen, auf der du gerade arbeitest.</p>
+                <p>„Notizen“ sind der Ort für Vermutungen, offene Fragen und Absprachen. „Notiz schreiben“ öffnet das Feld. Ändern
+                kannst du nur deine eigenen.</p>
+                <ul>
+                <li><strong>@</strong> und ein Name holt einen Kollegen dazu. Er bekommt eine Meldung mit Link.</li>
+                <li><strong>@</strong> und eine Akte setzt einen Link mitten in den Text.</li>
+                <li><strong>Strg+V</strong> fügt ein Bild ein. Es liegt dann an der Akte.</li>
+                </ul>
+                <p>Ohne die Akte zu öffnen, geht es unten mit „Schnellerfassung“, „Notiz“.</p>
                 """),
 
-            new Article("art-stichworte", "stichworte-und-zusatzfelder", "Stichworte und Zusatzfelder",
-                "Zwei Wege, eine Akte über die vorgesehenen Felder hinaus zu beschreiben.",
+            new Article("art-stichworte", "stichworte-und-zusatzfelder", "Tags und Zusatzfelder",
+                "Zwei Wege, eine Akte genauer zu beschreiben.",
                 """
-                <p><strong>Stichworte</strong> (Tags) sind freie Schlagworte, die du an jede Akte hängen
-                kannst. Sie sind dafür da, quer durch den Bestand zu filtern: alle Akten zu einem Einsatz, zu
-                einem Stadtteil, zu einem Thema.</p>
-                <p>Damit daraus kein Wildwuchs wird, pflegt die Führung die Liste der Stichworte unter
-                <em>Einstellungen</em>. Nimm ein vorhandenes, bevor du ein neues erfindest - zwei Stichworte
-                für dieselbe Sache trennen genau die Akten, die zusammengehören.</p>
-                <p><strong>Zusatzfelder</strong> sind etwas anderes: eigene, von der Führung definierte Felder,
-                die an jeder Akte einer Art erscheinen. Sie sind die Antwort auf „wir bräuchten hier noch ein
-                Feld für …“, ohne dass die Seite umgebaut werden muss.</p>
+                <p><strong>Tags</strong> sind Stichworte, mit denen du quer durch alle Akten filterst, etwa nach einem Einsatz oder
+                Stadtteil. Du setzt sie unter „Mehr“ mit „Tags ändern“. Nimm ein vorhandenes, bevor du ein neues anlegst: Zwei
+                Wörter für dieselbe Sache trennen, was zusammengehört.</p>
+                <p><strong>Zusatzfelder</strong> sind eigene Felder, die an jeder Akte einer Art stehen. Welche es gibt, legt die
+                Führung in den „Einstellungen“ fest. Du füllst sie im Abschnitt „Zusatzfelder“ aus.</p>
                 """),
 
-            new Article("art-wiedervorlagen", "wiedervorlagen", "Wiedervorlagen",
-                "Die Erinnerung an einer Akte - damit nichts liegen bleibt.",
+            new Article("art-aktenfuehrer", "aktenfuehrer", "Wer eine Akte führt",
+                "Aktenführung übernehmen, abgeben und die Übersicht behalten.",
                 """
-                <p>Eine <strong>Wiedervorlage</strong> ist eine Erinnerung, die an einer Akte hängt: „am 14.
-                nochmal prüfen, ob sich die Fraktionslage geändert hat“. Du setzt Datum, Text und wer
-                zuständig ist.</p>
-                <p>Wird sie fällig, bekommt der Zuständige eine Benachrichtigung - und die Wiedervorlage steht
-                auf seinem Lagezentrum, bis sie erledigt ist. Sie verschwindet nicht von selbst.</p>
-                <p>Alle Wiedervorlagen, für die du zuständig bist, stehen unter <em>Meine Wiedervorlagen</em> im
-                Menü hinter deinem Namen oben rechts, sortiert nach <strong>überfällig</strong>, <strong>heute</strong>,
-                <strong>diese Woche</strong> (bis Sonntag) und <strong>später</strong>. Dort verschiebst du eine mit
-                einem Klick um <em>+1 Tag</em> oder <em>+1 Woche</em> oder hakst sie mit <em>Erledigt</em> ab, ohne
-                die Akte zu öffnen. Ist sie schon überfällig, zählt das Verschieben ab heute: <em>+1 Tag</em> heißt
-                dann morgen.</p>
-                <p>Hängt eine deiner Wiedervorlagen an einer Akte, die du nicht sehen darfst, zählt die Seite sie
-                nur mit, ohne Akte und ohne Notiz. Umhängen kann sie, wer zur Führung gehört und die Akte lesen
-                darf.</p>
-                <p>Bleibt eine Wiedervorlage sieben Tage überfällig, erfährt die Führung davon, einmal je
-                Fälligkeitsdatum. Verschiebst du sie, beginnt die Frist neu.</p>
-                <p>Nutze sie großzügig. Eine Akte, die auf etwas wartet, ohne dass jemand daran erinnert wird,
-                wartet für immer.</p>
-                """,
-                NavKey: "wiedervorlagen"),
+                <p>Jede Personenakte kann jemanden für die <strong>Aktenführung</strong> haben und eine Vertretung. Er hält sie
+                aktuell. Wer das ist, steht im „Überblick“.</p>
+                <p>Hat eine Akte niemanden, übernimmst du sie unter „Mehr“ mit „Aktenführung übernehmen“. Mit „Aktenführung abgeben“
+                trittst du zurück, die Vertretung rückt dann nach. „Aktenführung ändern“ können die Führung und wer die Akte
+                führt.</p>
+                <p>Bei Fraktionen, Personengruppen, Parteien und Operationen gibt es dafür die <strong>Ermittlungsleitung</strong>, bei
+                Vorgängen die <strong>Vorgangsleitung</strong>. Beide setzt du im Abschnitt „Agenten“.</p>
+                <p>Bei den Personen-Akten zeigen links „Nur meine Akten“ und „Ohne Aktenführung“, worum sich jemand kümmern sollte. Was
+                bei dir veraltet, steht in „Meine Schicht“ unter „Akten“.</p>
+                """),
 
-            new Article("art-watchlist", "beobachtete-akten", "Beobachtete Akten",
-                "Einer Akte folgen und gesagt bekommen, wenn sich etwas ändert.",
+            new Article("art-aktualitaet", "aktualitaet", "Wie aktuell ist eine Akte?",
+                "Aktuell, wird älter, veraltet.",
                 """
-                <p>Über das Stern-Symbol setzt du eine Akte auf deine <strong>Beobachtungsliste</strong>. Ab
-                dann wirst du benachrichtigt, wenn sich an ihr etwas ändert - eine neue Notiz, eine neue
-                Einstufung, ein neues Dok.</p>
-                <p>Unter <em>Beobachtete Akten</em> stehen alle, denen du folgst, mit dem Datum der letzten
-                Änderung. Das ist der schnellste Weg zu „was ist bei meinen Sachen passiert, während ich weg
-                war“.</p>
-                <p>Die Liste ist deine allein. Niemand sieht, welchen Akten du folgst.</p>
-                """,
-                NavKey: "watchlist"),
+                <p>Unter „Stand“ steht, wann jemand zuletzt an der Akte gearbeitet hat: „Aktuell“, „Wird älter“ oder „Veraltet“. Das
+                sagt nichts darüber, wie gut sie ist.</p>
+                <p>Bei Fraktionen zählen Mitglieder, Bestände, Aktivitäten und Doks einzeln. Der älteste Teil bestimmt den Stand. Du
+                siehst alle vier in den „Stammdaten“ unter „Stand der Akte“. Eine Korrektur am Namen macht die Akte nicht wieder
+                aktuell.</p>
+                <p>In den Listen zeigt „Veraltete Akten“, wo etwas zu tun ist.</p>
+                """),
+
+            new Article("art-neu-seit-besuch", "neu-seit-besuch", "Was ist neu an dieser Akte?",
+                "Was andere eingetragen haben, seit du zuletzt da warst.",
+                """
+                <p>Öffnest du eine Akte wieder, steht im „Überblick“ unter „Zu tun“, wie viel seit deinem letzten Besuch
+                dazugekommen ist. Deine eigenen Einträge zählen nicht mit.</p>
+                <p>Ein Klick darauf öffnet den „Zeitstrahl“. Neue Einträge tragen dort ein „Neu“, und der Filter ganz vorn zeigt nur
+                sie.</p>
+                <p>Es zählt, wann etwas eingetragen wurde, nicht wann es passiert ist. Kommst du innerhalb einer halben Stunde zurück,
+                ist das noch derselbe Besuch.</p>
+                """),
 
             new Article("art-akte-teilen", "akte-in-discord-teilen", "Eine Akte in Discord teilen",
-                "Kollegen gezielt auf eine Akte stoßen, ohne die Adresse von Hand zu kopieren.",
+                "Kollegen gezielt auf eine Akte hinweisen.",
                 """
-                <p>Auf Personen, Fraktionen, Personengruppen, Parteien, Vorgängen und Operationen steht oben das
-                Papierflieger-Symbol <em>In Discord teilen</em>. Damit postest du einen kurzen Hinweis auf die Akte
-                in einen Discord-Kanal, den die Führung dafür eingerichtet hat. Auch eine gesuchte Person teilst du
-                so, von ihrer Personenakte aus.</p>
-                <p>Im Beitrag stehen nur Art, Name und Aktenzeichen der Akte, dein <strong>Hinweis</strong> - ein
-                Satz, höchstens 300 Zeichen - und ein Link. Der Link öffnet die Akte erst nach der Anmeldung und
-                zeigt jedem Leser nur, was seine Rechte hergeben. Gepingt wird niemand, und dein Name steht nicht im
-                Beitrag.</p>
-                <p><strong>Teilen lassen sich nur offene Akten und FAP</strong>, auch vom Board. Bei allen anderen
-                Freigabestufen ist das Symbol gesperrt: in einem Kanal lesen auch Leute mit, die die Akte nicht sehen
-                dürfen, und schon der Name kann zu viel sein.</p>
-                <p>Teilen darf jeder interne Agent mit Schreibrecht, höchstens fünfmal in zehn Minuten. Jedes Teilen
-                steht im Zugriffsprotokoll. Fehlt das Symbol, hat die Führung noch keinen Kanal eingerichtet oder
-                Discord ist ausgeschaltet.</p>
-                <p>Die Kanäle legt die Führung unter <em>Einstellungen → Discord-Benachrichtigungen</em> an, mit
-                einem Namen und der Webhook-URL des Discord-Kanals. Eine gespeicherte URL zeigt die Seite danach
-                nicht mehr an; wer sie ersetzen will, trägt einfach eine neue ein.</p>
+                <p>In den Kanal gehen nur Art, Name, Aktenzeichen, dein Hinweis und ein Link, der sich erst nach der Anmeldung öffnet.
+                Niemand wird angepingt, und dein Name steht nicht dabei.</p>
+                <p>Teilen lassen sich nur Akten auf „Offen“ und FAP. Bei allen anderen steht dort „Teilen gesperrt (eingestufte
+                Akte)“. Höchstens fünfmal in zehn Minuten, und jedes Teilen steht im Zugriffsprotokoll.</p>
+                <p>Fehlt der Eintrag, hat die Führung noch keinen Kanal dafür eingerichtet.</p>
                 """,
                 Steps:
                 [
-                    new Step("Send", "Symbol anklicken",
-                        "Oben auf der Akte: In Discord teilen. Bei einer eingestuften Akte ist es gesperrt."),
-                    new Step("Forum", "Kanal wählen",
-                        "Zur Wahl stehen nur die Kanäle, die die Führung eingerichtet hat."),
-                    new Step("EditNote", "Hinweis schreiben",
-                        "Ein Satz, worauf die Kollegen achten sollen. Er ist freiwillig."),
+                    new Step("Send", "Teilen wählen", "Auf der Akte unter „Mehr“ auf „In Discord teilen“ klicken."),
+                    new Step("Forum", "Kanal wählen", "Zur Wahl stehen die Kanäle, die die Führung eingerichtet hat."),
+                    new Step("EditNote", "Hinweis schreiben", "Ein Satz, worauf die Kollegen achten sollen. Er ist freiwillig."),
                 ]),
 
             new Article("art-akten-export", "akten-exportieren", "Listen und Akten herunterladen",
-                "Eine Liste als CSV, eine ganze Akte als Dossier - und warum beides protokolliert wird.",
+                "Eine Liste als Tabelle, eine Akte als Dossier.",
                 """
-                <p>Auf den Listen der <em>Personen</em>, <em>Fraktionen</em>, <em>Personengruppen</em>,
-                <em>Parteien</em>, <em>Vorgänge</em> und <em>Operationen</em> steht oben rechts der Knopf
-                <em>CSV</em>. Er lädt die Liste <strong>genau so</strong> herunter, wie du sie gerade siehst: mit
-                deinen Filtern, in deiner Sortierung, mit den Spalten der Liste. Die Datei öffnest du in Excel oder
-                Google Tabellen. Herunterladen darf jeder interne Agent; in der Datei steht nie mehr als auf deinem
-                Bildschirm.</p>
-                <p>Die <strong>Führung</strong> und die Nur-Lese-Aufsicht laden außerdem jede dieser Akten als
-                <strong>Dossier</strong> herunter,
-                über das Download-Symbol oben auf der Akte. Das Dossier ist eine Textdatei (<em>.md</em>) mit allem,
-                was die Akte hergibt - Steckbrief, Einstufung, Doks, Verknüpfungen und so weiter -, aber nur so weit,
-                wie die Rechte dessen reichen, der es herunterlädt. Im Kopf stehen, wer es wann exportiert hat, die
-                Freigabestufe, wenn die Akte nicht offen ist, und der Satz, dass es nur mit Freigabe der Führung
-                weitergegeben werden darf.</p>
-                <p>Jeder Download steht im <strong>Zugriffsprotokoll</strong>: bei einer Liste die Art und die Zahl
-                der Zeilen, beim Dossier die Akte. Eine Datei verlässt das Haus und lässt sich nicht zurückholen.
-                Lade nur herunter, was du wirklich außerhalb der Seite brauchst - für alles andere gibt es die
-                <em>Druckansicht</em> und den Link auf die Akte.</p>
-                """,
-                Steps:
-                [
-                    new Step("FilterList", "Liste eingrenzen",
-                        "Filter und Sortierung einstellen. Die Datei enthält genau die Zeilen, die du siehst."),
-                    new Step("Download", "CSV herunterladen",
-                        "Oben rechts auf der Liste. Jeder Download steht im Zugriffsprotokoll."),
-                    new Step("FileDownload", "Dossier (Führung)",
-                        "Das Download-Symbol oben auf der Akte lädt sie ganz als Textdatei herunter."),
-                ]),
-
-            new Article("art-neu-seit-besuch", "neu-seit-besuch", "Was ist neu an dieser Akte?",
-                "Was andere eingetragen haben, seit du zuletzt drin warst.",
-                """
-                <p>Öffnest du eine Akte, die du schon kennst, steht über den Abschnitten eine Zeile wie
-                <em>„Seit deinem letzten Besuch am 16.09. um 14:20: Einstufung geändert, 1 Dok und 3
-                Notizen“</em>. Sie fasst zusammen, was <strong>andere</strong> seitdem eingetragen haben.
-                Was du selbst geschrieben hast, zählt nicht mit - das kennst du ja.</p>
-                <p>Ein Klick auf <em>Im Zeitstrahl ansehen</em> springt in den <strong>Zeitstrahl</strong> der
-                Akte. Dort trägt jeder dieser Einträge ein <em>Neu</em>, und der Knopf <em>Neu</em> ganz vorn
-                in der Filterleiste blendet alles andere aus.</p>
-                <p>Ein <strong>Besuch</strong> ist nicht jeder Seitenaufruf. Wer die Akte öffnet, einer
-                Verknüpfung folgt und zurückkommt, ist noch beim selben Besuch - die Markierungen bleiben
-                stehen, auch nach dem Neuladen. Erst nach einer halben Stunde Pause beginnt ein neuer.</p>
-                <p>Es zählt, <strong>wann</strong> etwas eingetragen wurde, nicht wann es passiert ist. Eine
-                Observation, die jemand heute für letzte Woche nachträgt, steht im Zeitstrahl weit unten - und
-                ist trotzdem neu.</p>
-                <p>Die Zeile gibt es an Personen, Fraktionen, Parteien, Personengruppen, Vorgängen, Operationen
-                und Taskforces. Beim ersten Öffnen einer Akte erscheint sie nicht, und auch nicht, wenn nichts
-                dazugekommen ist.</p>
-                """,
-                Steps:
-                [
-                    new Step("FiberNew", "Zeile lesen",
-                        "Oben auf der Akte steht, was andere seit deinem letzten Besuch eingetragen haben."),
-                    new Step("Timeline", "In den Zeitstrahl springen",
-                        "Im Zeitstrahl ansehen öffnet den Abschnitt. Jeder neue Eintrag trägt ein Neu."),
-                    new Step("FilterList", "Nur Neues zeigen",
-                        "Der Knopf Neu vorn in der Filterleiste blendet alles andere aus."),
-                ]),
-
-            new Article("art-aktualitaet", "aktualitaet", "Die Aktualitäts-Ampel",
-                "Grün, gelb, rot - wie alt die Angaben einer Akte sind.",
-                """
-                <p>An Fraktionsakten steht eine <strong>Ampel</strong>: grün heißt aktuell, gelb heißt „wird
-                langsam alt“, rot heißt veraltet. Sie misst nicht, wie gut die Akte ist, sondern nur, wann
-                zuletzt jemand nachgesehen hat.</p>
-                <p>Wichtig: Die Ampel hängt an <strong>vier getrennten Stempeln</strong> - Mitglieder,
-                Bestände, Aktivitäten und Doks. Der älteste davon bestimmt die Farbe. Am Namen der Fraktion zu
-                schrauben setzt die Ampel <em>nicht</em> zurück, und das ist Absicht: sonst würde eine
-                Rechtschreibkorrektur eine drei Monate alte Mitgliederliste als frisch ausweisen.</p>
-                <p>Eine rote Ampel ist kein Vorwurf, sondern eine Arbeitsanweisung.</p>
+                <p><strong>Eine Liste</strong> lädst du mit „CSV herunterladen“ herunter, meist unter „Mehr“ neben dem Suchfeld. Die
+                Datei öffnet sich in Excel oder Google Tabellen und enthält genau, was du gerade siehst.</p>
+                <p><strong>Eine Akte</strong> laden Führung und Aufsicht unter „Mehr“ mit „Dossier herunterladen“ als Textdatei
+                herunter.</p>
+                <p>Jeder Download steht im Zugriffsprotokoll. Eine Datei holt niemand zurück, lade also nur, was du wirklich außerhalb
+                brauchst. Für alles andere gibt es „Drucken“ und den Link auf die Akte.</p>
                 """),
-
-            new Article("art-aktenfuehrer", "aktenfuehrer", "Der Aktenführer",
-                "Wer eine Personenakte aktuell hält - und wie du eine übernimmst.",
-                """
-                <p>Jede Personenakte kann einen <strong>Aktenführer</strong> und eine <strong>Vertretung</strong>
-                haben. Der Aktenführer hält die Akte aktuell, die Vertretung springt ein, wenn er abwesend ist. Du
-                siehst beide im Kopf der Akte unter <em>Aktenführung</em>.</p>
-                <p>Hat eine Akte keinen Aktenführer, kannst du sie mit <em>Übernehmen</em> selbst führen. Mit
-                <em>Abgeben</em> trittst du zurück; bist du Aktenführer und gibt es eine Vertretung, rückt sie
-                nach. Wer Aktenführer und Vertretung ändert, entscheidet die Führung oder der Aktenführer selbst
-                über <em>Ändern</em>. Wer neu eingetragen wird, bekommt eine Benachrichtigung.</p>
-                <p>Bei Fraktionen, Personengruppen und Parteien übernimmt der <strong>Ermittlungsleiter</strong>
-                diese Rolle, bei Vorgängen der <strong>Fallführer</strong>. Alle Akten, die du so führst, stehen
-                in <em>Meine Schicht</em> unter <em>Meine Akten</em>, sobald ihre Ampel gelb oder rot wird. In der
-                Personenliste zeigt der Filter <em>Aktenführer</em> deine Akten oder alle, die noch niemand
-                führt.</p>
-                <p>Eine neue Zuteilung setzt die Ampel nicht zurück: sie misst weiter, wann zuletzt jemand an der
-                Akte gearbeitet hat. Scheidet ein Agent aus, übergibt die Führung seine Akten mit dem Rest seiner
-                Arbeit an einen Nachfolger.</p>
-                """),
-
-            new Article("art-papierkorb", "papierkorb", "Der Papierkorb",
-                "Gelöschtes ist nicht weg - und wie du es zurückholst.",
-                """
-                <p>Wenn du eine Akte löschst, wird sie nicht vernichtet. Sie wandert in den
-                <strong>Papierkorb</strong> und verschwindet nur aus Listen, Suche und Verknüpfungen. Der
-                Inhalt bleibt erhalten. Beim Löschen fragt die Seite nach einem <strong>Grund</strong>; er
-                steht danach im Zeitstrahl der Akte.</p>
-                <p>Unter <em>Papierkorb</em> liegen die gelöschten Einträge <strong>aller</strong> Aktenarten
-                an einer Stelle, nach Art gruppiert. Ein Klick auf <em>Wiederherstellen</em> holt eine Akte
-                zurück, als wäre nichts gewesen.</p>
-                <p>Deshalb ist Löschen kein Drama - aber auch keine Lösung für „ich will das nicht mehr
-                sehen“. Dafür gibt es das <strong>Archiv</strong>.</p>
-                """,
-                NavKey: "papierkorb"),
 
             new Article("art-archiv", "akten-archivieren", "Akten archivieren",
                 "Erledigtes aus dem Weg räumen, ohne es zu löschen.",
                 """
-                <p>Eine Akte, die niemand mehr braucht, muss nicht gelöscht werden. Du kannst sie
-                <strong>archivieren</strong>: sie verschwindet aus den Listen, aus den Auswahlfeldern und aus
-                der normalen Suche - bleibt aber vollständig erhalten und lesbar.</p>
-                <p>Den Knopf <em>Archivieren</em> findest du auf der Akte selbst, neben <em>Löschen</em>. Du
-                kannst einen Grund angeben; er steht danach oben auf der Akte und im Nachweis. Zurückholen darf
-                sie jeder, der schreiben darf - ein Klick auf <em>Zurückholen</em> in dem Hinweisband.</p>
-                <p><strong>Archiv ist nicht Papierkorb.</strong> Im Papierkorb liegt Gelöschtes, das nur die
-                Führung zurückholt. Das Archiv ist der ruhende Bestand: die Akte ist da, sie steht nur nicht
-                mehr im Weg. Verknüpfungen, Erwähnungen und der Beziehungsgraph zeigen sie weiterhin an - im
-                Graph blass, damit man sieht, woran man ist.</p>
-                <p>Willst du eine archivierte Akte sehen, stell in der Liste den Filter <em>Archiv</em> auf
-                <em>Mit Archiv</em> oder <em>Nur Archiv</em>; in der Suche gibt es den Schalter
-                <em>Archiv einschließen</em>. Eine archivierte Akte bleibt bearbeitbar, zählt aber nicht mehr
-                in Statistik und Aktualitäts-Ampel mit.</p>
+                <p>Eine Akte, die gerade niemand braucht, archivierst du unter „Mehr“ mit „Archivieren“. Sie verschwindet aus Listen,
+                Auswahlfeldern und der normalen Suche. Lesen kannst du sie weiter, und ihre Verknüpfungen bleiben.</p>
+                <p>Du findest sie wieder über „Das Archiv“ links in der Liste oder in der Suche mit „Archiv“. Mit „Zurückholen“ oben auf
+                der Akte ist sie wieder da. Das darf jeder, der schreiben darf.</p>
+                """),
+
+            new Article("art-papierkorb", "papierkorb", "Der Papierkorb",
+                "Gelöschtes ist nicht weg.",
+                """
+                <p>Löschen darf nur die Führung, unter „Mehr“ mit „Löschen“ und mit einem Grund. Die Akte wandert in den Papierkorb und
+                verschwindet überall sonst.</p>
+                <p>Unter „Leitung“, „Papierkorb“ liegt alles Gelöschte mit Tag und Namen. Links wählst du die Art. „Zurückholen“ stellt
+                einen Eintrag so wieder her, wie er war. Die Aufsicht liest nur mit.</p>
+                <p>Willst du eine Akte nur nicht mehr sehen, archivier sie.</p>
                 """,
-                Steps:
-                [
-                    new Step("Archive", "Archivieren",
-                        "Auf der Akte, neben Löschen. Der Grund ist freiwillig, hilft aber dem Nächsten."),
-                    new Step("FilterList", "Wiederfinden",
-                        "In der Liste den Filter Archiv umstellen, oder in der Suche den Schalter setzen."),
-                    new Step("Unarchive", "Zurückholen",
-                        "Ein Klick im Hinweisband oben auf der Akte. Sie steht sofort wieder in allen Listen."),
-                ]),
+                NavKey: "papierkorb"),
         ]);
 }

@@ -14,7 +14,7 @@ let observer = null;
 let installed = false;
 
 function root() {
-    return document.querySelector('.mud-main-content');
+    return document.querySelector('.mud-main-content, #inhalt');
 }
 
 function mark(id) {

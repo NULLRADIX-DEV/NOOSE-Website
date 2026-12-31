@@ -1,0 +1,144 @@
+@inject IPersonnelFileService PersonnelFileService
+@inject IAgentManagementService AgentService
+@inject IDialogService DialogService
+@inject ISnackbar Snackbar
+@inject IJSRuntime JS
+
+<SectionPage Key="@Link.Slug" Name="@Link.Name" Heading="@Link.Question" Scene="@Scene">
+    @if (_requests is null)
+    {
+        <BlankLines Count="3" />
+    }
+    else
+    {
+        @if (_block is not null && MayRequest)
+        {
+            <p class="lead">Eine Beförderung ist gerade gesperrt. @_block Beantragen kannst du sie trotzdem.</p>
+        }
+        @if (_requests.Count == 0)
+        {
+            <p class="lead muted">Noch kein Antrag.</p>
+        }
+        else
+        {
+            <ul class="eintraege">
+                @for (var i = 0; i < _requests.Count; i++)
+                {
+                    var request = _requests[i];
+                    var index = i;
+                    <Entry @key="request.Id" Item="StaffEntries.Request(request, IsDemotion(request), Ladder(request))" Index="index"
+                           Expanded="@(_open.Contains(request.Id))" OnPick="() => Fold(request.Id)" Below="@(_open.Contains(request.Id) ? Words(request) : null)" />
+                }
+            </ul>
+        }
+        <div class="taten">
+            @if (MayRequest)
+            {
+                <AuthorizeView Policy="@Policies.PersonnelWrite">
+                    <button class="knopf" type="button" disabled="@_busy" @onclick="RequestAsync">Beförderung beantragen</button>
+                    @if (_block is not null)
+                    {
+                        <button class="leise" type="button" disabled="@_busy" @onclick="AskEvaluationAsync">Beurteilung anfordern</button>
+                    }
+                </AuthorizeView>
+            }
+        </div>
+    }
+</SectionPage>
+
+@code {
+    [Parameter, EditorRequired] public SectionLink Link { get; set; } = default!;
+    [Parameter, EditorRequired] public Agent Agent { get; set; } = default!;
+    [Parameter, EditorRequired] public ClaimsPrincipal User { get; set; } = default!;
+
+    /// <summary>Raised after a decision, so the page reads the agent again.</summary>
+    [Parameter] public EventCallback Changed { get; set; }
+
+    private PromotionDesk _desk = default!;
+    private List<AgentPromotionRequest>? _requests;
+    private List<AgentRankHistory> _history = [];
+    private readonly HashSet<string> _open = new(StringComparer.Ordinal);
+    private string? _block;
+    private bool _busy;
+
+    // active agents only
+    private bool MayRequest => AgentSelection.IsSelectable(Agent);
+
+    private Scene Scene => _requests is { Count: > 0 } ? Ladder(_requests[0]) : StaffWords.Picture(Agent);
+
+    protected override async Task OnInitializedAsync()
+    {
+        _desk = new PromotionDesk(DialogService, Snackbar, PersonnelFileService, AgentService, JS, User);
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        _history = await PersonnelFileService.GetRankHistoryAsync(Agent.Id);
+        _block = (await PersonnelFileService.GetPromotionBlocksAsync([Agent.Id], User)).GetValueOrDefault(Agent.Id);
+        _requests = await PersonnelFileService.GetPromotionRequestsAsync(Agent.Id);
+        _open.UnionWith(_requests.Where(r => r.Status == PromotionStatus.Requested).Select(r => r.Id));
+    }
+
+    private Rank? Before(AgentPromotionRequest request) => PromotionRules.RankBefore(_history, request.DecidedAt, Agent.Rank);
+
+    private bool IsDemotion(AgentPromotionRequest request) => PromotionRules.IsDemotion(Before(request), request.TargetRank);
+
+    private Scene Ladder(AgentPromotionRequest request) => StaffScenes.Ladder(Before(request), request.TargetRank);
+
+    private void Fold(string id)
+    {
+        if (!_open.Remove(id))
+        {
+            _open.Add(id);
+        }
+    }
+
+    private RenderFragment Words(AgentPromotionRequest request) => __builder =>
+    {
+        @if (!string.IsNullOrWhiteSpace(request.Justification))
+        {
+            <div class="lesen"><RichHtml Html="@request.Justification" /></div>
+        }
+        @if (request.Status != PromotionStatus.Requested && !string.IsNullOrWhiteSpace(request.DecisionNote))
+        {
+            <p class="lead brief">@($"{PromotionReason.Label(request.Status)}: {request.DecisionNote}")</p>
+        }
+        @if (request.Status == PromotionStatus.Requested && _desk.MayDecide(Agent, request.TargetRank))
+        {
+            <AuthorizeView Policy="@Policies.PromotionDecideWrite">
+                <div class="taten">
+                    <button class="knopf" type="button" disabled="@_busy" @onclick="() => DecideAsync(request, true)">Genehmigen</button>
+                    <button class="knopf zwei" type="button" disabled="@_busy" @onclick="() => DecideAsync(request, false)">Ablehnen</button>
+                </div>
+            </AuthorizeView>
+        }
+    };
+
+    private Task RequestAsync() => RunAsync(() => _desk.RequestAsync(Agent, _block is not null));
+
+    private Task DecideAsync(AgentPromotionRequest request, bool approved) => RunAsync(() => _desk.DecideAsync(Agent, request, approved));
+
+    private Task AskEvaluationAsync() => RunAsync(async () =>
+    {
+        await _desk.AskEvaluationAsync(Agent);
+        return false;
+    });
+
+    private async Task RunAsync(Func<Task<bool>> step)
+    {
+        _busy = true;
+        try
+        {
+            if (await step())
+            {
+                await LoadAsync();
+                await Changed.InvokeAsync();
+            }
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+}

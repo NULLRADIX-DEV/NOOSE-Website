@@ -101,7 +101,7 @@ public class RegulationService(
             .Where(v => v.ParagraphId == id)
             .OrderByDescending(v => v.Version)
             .Select(v => new RegulationVersionView(v.Version, v.Heading, v.Audience, v.ValidFrom, v.ChangeNote,
-                v.RequiresAcknowledgment, v.PublishedByName, v.PublishedAt))
+                v.RequiresAcknowledgment, v.PublishedByName, v.PublishedAt, v.PublishedById))
             .ToListAsync(cancellationToken);
         var metas = rows.Select(v => new VersionMeta("", id, v.Version, v.ValidFrom, v.PublishedAt, v.Heading, v.Audience)).ToList();
         var today = MeetingTime.Day(DateTime.UtcNow);
@@ -142,6 +142,7 @@ public class RegulationService(
             mine?.Version,
             mine?.AcknowledgedAt,
             head.RepealedByName,
+            head.RepealedById,
             RegulationRules.MaySeeQuota(actor));
     }
 

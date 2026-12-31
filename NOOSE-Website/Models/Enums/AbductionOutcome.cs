@@ -13,7 +13,7 @@ public enum AbductionOutcome
     RansomPaid = 5,
 }
 
-/// <summary>Display labels, icons and chip colors.</summary>
+/// <summary>Display labels and icons.</summary>
 public static class AbductionOutcomeDisplay
 {
     public static string Name(AbductionOutcome outcome) => outcome switch
@@ -36,17 +36,6 @@ public static class AbductionOutcomeDisplay
         AbductionOutcome.Killed => Icons.Material.Filled.Dangerous,
         AbductionOutcome.RansomPaid => Icons.Material.Filled.Paid,
         _ => Icons.Material.Filled.HelpOutline,
-    };
-
-    public static Color ChipColor(AbductionOutcome outcome) => outcome switch
-    {
-        AbductionOutcome.StillHeld => Color.Error,
-        AbductionOutcome.Escaped => Color.Warning,
-        AbductionOutcome.Rescued => Color.Success,
-        AbductionOutcome.Released => Color.Info,
-        AbductionOutcome.Killed => Color.Error,
-        AbductionOutcome.RansomPaid => Color.Warning,
-        _ => Color.Default,
     };
 
     public static readonly IReadOnlyList<AbductionOutcome> All = new[]

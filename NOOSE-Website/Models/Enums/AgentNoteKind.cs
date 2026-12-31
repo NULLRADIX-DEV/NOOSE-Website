@@ -1,5 +1,3 @@
-using MudBlazor;
-
 namespace NOOSE_Website.Models.Enums;
 
 /// <summary>Personnel file entry type.</summary>
@@ -14,7 +12,7 @@ public enum AgentNoteKind
     Termination = 6,
 }
 
-/// <summary>Display labels and chip colors.</summary>
+/// <summary>Display labels.</summary>
 public static class AgentNoteKindDisplay
 {
     /// <summary>Kinds an operator may pick when writing an entry by hand.</summary>
@@ -50,17 +48,5 @@ public static class AgentNoteKindDisplay
         AgentNoteKind.Information => "Information",
         AgentNoteKind.Termination => "Kündigung",
         _ => "—",
-    };
-
-    public static Color ChipColor(AgentNoteKind kind) => kind switch
-    {
-        AgentNoteKind.Commendation => Color.Success,
-        AgentNoteKind.Disciplinary => Color.Error,
-        AgentNoteKind.Specialization => Color.Primary,
-        AgentNoteKind.Department => Color.Tertiary,
-        AgentNoteKind.Training => Color.Warning,
-        AgentNoteKind.Information => Color.Info,
-        AgentNoteKind.Termination => Color.Error,
-        _ => Color.Default,
     };
 }

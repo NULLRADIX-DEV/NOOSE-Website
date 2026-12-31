@@ -1,0 +1,152 @@
+@using NOOSE_Website.Models.Organisations
+
+<SectionPage Key="@Link.Slug" Name="@Link.Name" Heading="@Link.Question" Notices="Notices"
+             Scene="@(Members is null ? Scenes.Figure("gruppe") : RecordEntries.Web(MemberList.Contacts(_hits), -1))">
+    @if (Members is null)
+    {
+        <BlankLines Count="4" />
+    }
+    else if (Members.Count == 0)
+    {
+        <p class="lead muted">Noch keine Mitglieder erfasst.</p>
+    }
+    else
+    {
+        <label class="visually-hidden" for="mitglied-suche">Mitglied suchen</label>
+        <input class="feld" id="mitglied-suche" type="search" autocomplete="off" placeholder="Name oder Aktenzeichen" @bind:get="_search" @bind:set="Search"
+               @bind:event="oninput" />
+        @if (_ranks.Count > 1)
+        {
+            <ChoiceChips List="true" Label="@RankLabel" Choices="_ranks" Value="@_rank" ValueChanged="PickRank" />
+        }
+        <p class="lead muted" role="status">@Summary</p>
+        @if (_hits.Count == 0)
+        {
+            <p class="lead muted">Kein Mitglied passt dazu.</p>
+        }
+        @if (_suspected > 0 && _confirmed.Count > 0)
+        {
+            <h2 class="klein">Bestätigte Mitglieder</h2>
+        }
+        <EntryList Items="_confirmed" Tools="@(MayWrite ? ConfirmedTools : null)" />
+        @if (_doubted.Count > 0)
+        {
+            <h2 class="klein">Verdacht</h2>
+            <EntryList Items="_doubted" From="_confirmed.Count" Tools="@(MayWrite ? DoubtedTools : null)" />
+        }
+        @if (_hits.Count > _shown)
+        {
+            <p class="weiter"><button class="leise" type="button" @onclick="More">Mehr zeigen (@(_hits.Count - _shown))</button></p>
+        }
+    }
+    @if (MayWrite)
+    {
+        <div class="taten">
+            <button class="knopf" type="button" @onclick="() => Add.InvokeAsync()">Mitglied hinzufügen</button>
+            @if (Bulk.HasDelegate)
+            {
+                <button class="leise" type="button" @onclick="() => Bulk.InvokeAsync()">Per Liste hinzufügen</button>
+            }
+        </div>
+    }
+</SectionPage>
+
+@code {
+    [Parameter, EditorRequired] public SectionLink Link { get; set; } = default!;
+
+    /// <summary>In hierarchy order; null while they load.</summary>
+    [Parameter] public IReadOnlyList<OrgMember>? Members { get; set; }
+
+    [Parameter] public bool MayWrite { get; set; }
+
+    [Parameter] public EventCallback Add { get; set; }
+
+    [Parameter] public EventCallback Bulk { get; set; }
+
+    [Parameter] public EventCallback<OrgMember> Edit { get; set; }
+
+    [Parameter] public EventCallback<OrgMember> Remove { get; set; }
+
+    /// <summary>"Rang", or "Rolle" for groups and parties.</summary>
+    [Parameter] public string RankLabel { get; set; } = "Rang";
+
+    [Parameter] public string NoRankLabel { get; set; } = "Ohne Rang";
+
+    [Parameter] public RenderFragment? Notices { get; set; }
+
+    private IReadOnlyList<OrgMember>? _seen;
+    private string _search = string.Empty;
+    private string _rank = string.Empty;
+    private int _shown = MemberList.Step;
+    private IReadOnlyList<(string Key, string Label)> _ranks = [];
+    private List<OrgMember> _hits = [];
+    private List<EntryView> _confirmed = [];
+    private List<EntryView> _doubted = [];
+    private int _suspected;
+
+    protected override void OnParametersSet()
+    {
+        if (!ReferenceEquals(_seen, Members))
+        {
+            _seen = Members;
+            _ranks = MemberList.Ranks(Members ?? [], NoRankLabel);
+            if (_ranks.All(r => r.Key != _rank))
+            {
+                _rank = string.Empty;
+            }
+            Build();
+        }
+    }
+
+    private string Summary
+    {
+        get
+        {
+            var all = Members?.Count ?? 0;
+            var count = _hits.Count == all ? (all == 1 ? "1 Mitglied" : $"{all} Mitglieder") : $"{_hits.Count} von {all}";
+            return _suspected > 0 ? $"{count}, {_suspected} im Verdacht" : count;
+        }
+    }
+
+    private void Search(string? value)
+    {
+        _search = value ?? string.Empty;
+        _shown = MemberList.Step;
+        Build();
+    }
+
+    private void PickRank(string rank)
+    {
+        _rank = rank;
+        _shown = MemberList.Step;
+        Build();
+    }
+
+    private void More()
+    {
+        _shown += MemberList.Step;
+        Build();
+    }
+
+    private void Build()
+    {
+        _hits = MemberList.Ordered(MemberList.Filter(Members ?? [], _search, _rank));
+        _suspected = _hits.Count(m => m.Suspected);
+        var confirmed = _hits.Count - _suspected;
+        _confirmed = MemberList.Entries(_hits, 0, Math.Min(_shown, confirmed));
+        _doubted = MemberList.Entries(_hits, confirmed, Math.Max(0, _shown - confirmed));
+    }
+
+    private RenderFragment<int> ConfirmedTools => index => Tools(_hits[index]);
+
+    private RenderFragment<int> DoubtedTools => index => Tools(_hits[_hits.Count - _suspected + index]);
+
+    private RenderFragment Tools(OrgMember member) => __builder =>
+    {
+        <MoreMenu Down="true" Label="@($"Mehr zu {member.Name}")">
+            <button type="button" @onclick="() => Edit.InvokeAsync(member)">Bearbeiten</button>
+            <hr />
+            <button type="button" @onclick="() => Remove.InvokeAsync(member)">Entfernen</button>
+        </MoreMenu>
+    };
+}

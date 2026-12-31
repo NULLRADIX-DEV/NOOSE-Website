@@ -38,6 +38,9 @@ public record SearchHit(string Category, string TargetId, string Title, string S
     /// <summary>When the hit happened. Rendered by the log and personal row shapes.</summary>
     public DateTime? Timestamp { get; init; }
 
+    /// <summary>The timestamp is a day without a time.</summary>
+    public bool WholeDay { get; init; }
+
     /// <summary>Who acted. Codename only — a real name never reaches a result row.</summary>
     public string? Actor { get; init; }
 

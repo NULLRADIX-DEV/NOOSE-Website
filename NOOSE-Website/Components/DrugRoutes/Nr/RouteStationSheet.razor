@@ -1,0 +1,70 @@
+<FormSheet Title="@(Initial is null ? "Station hinzufügen" : "Station bearbeiten")" Verb="@(Initial is null ? "Hinzufügen" : "Speichern")"
+           Save="SaveAsync" Dirty="@_dirty">
+    <ChoiceChips Label="Art" Choices="Kinds" Value="@_kind.ToString()" ValueChanged="PickKind" />
+    <label class="zeig" for="s-ort">Ort</label>
+    <input class="feld" id="s-ort" autocomplete="off" maxlength="200" @bind:get="_location" @bind:set="LocationTyped" @bind:event="oninput" />
+    <p class="muted">Wo die Station liegt, z. B. Straße, Gebäude oder Gebiet.</p>
+    <label class="zeig" for="s-text">Beschreibung (optional)</label>
+    <textarea class="feld kurz" id="s-text" rows="2" maxlength="4000" @bind:get="_description" @bind:set="DescriptionTyped" @bind:event="oninput"></textarea>
+    @if (_error is not null)
+    {
+        <p class="muted" role="alert">@_error</p>
+    }
+</FormSheet>
+
+@code {
+    /// <summary>The station being edited; null adds a new one.</summary>
+    [Parameter] public DrugRouteStationInput? Initial { get; set; }
+
+    /// <summary>Stores the station.</summary>
+    [Parameter, EditorRequired] public Func<DrugRouteStationInput, Task> Store { get; set; } = default!;
+
+    private static readonly IReadOnlyList<(string Key, string Label)> Kinds =
+        DrugRouteStationKindDisplay.All.Select(k => (k.ToString(), DrugRouteStationKindDisplay.Name(k))).ToList();
+
+    private DrugRouteStationKind _kind = DrugRouteStationKind.Other;
+    private string _location = string.Empty;
+    private string _description = string.Empty;
+    private string? _error;
+    private bool _dirty;
+
+    protected override void OnInitialized()
+    {
+        if (Initial is null)
+        {
+            return;
+        }
+        _kind = Initial.Kind;
+        _location = Initial.Location;
+        _description = Initial.Description ?? string.Empty;
+    }
+
+    private void PickKind(string key)
+    {
+        _kind = Enum.Parse<DrugRouteStationKind>(key);
+        _dirty = true;
+    }
+
+    private void LocationTyped(string? value)
+    {
+        _location = value ?? string.Empty;
+        _dirty = true;
+    }
+
+    private void DescriptionTyped(string? value)
+    {
+        _description = value ?? string.Empty;
+        _dirty = true;
+    }
+
+    private async Task<bool> SaveAsync()
+    {
+        if (string.IsNullOrWhiteSpace(_location))
+        {
+            _error = "Der Ort ist erforderlich.";
+            return false;
+        }
+        await Store(new DrugRouteStationInput { Kind = _kind, Location = _location.Trim(), Description = _description });
+        return true;
+    }
+}

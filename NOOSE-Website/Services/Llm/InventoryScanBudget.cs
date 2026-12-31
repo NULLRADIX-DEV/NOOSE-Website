@@ -140,7 +140,7 @@ public class InventoryScanBudget(
         if (settings.MonthlyUsd is < 0 or > InventoryScanSettings.MaxMonthlyUsd)
         {
             throw new InvalidOperationException(
-                $"Die Monatsgrenze muss zwischen 0 und {InventoryScanSettings.MaxMonthlyUsd:0} $ liegen.");
+                $"Die Monatsgrenze muss zwischen 0 und ${InventoryScanSettings.MaxMonthlyUsd:0} liegen.");
         }
 
         var json = JsonSerializer.Serialize(settings);

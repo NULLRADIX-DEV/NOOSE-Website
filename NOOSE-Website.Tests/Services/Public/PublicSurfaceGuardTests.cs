@@ -201,23 +201,23 @@ public class PublicSurfaceGuardTests
     }
 
     [Fact]
-    public void NoPublicPage_RendersAClickableStatTile()
+    public void NoStaticPublicPage_HandlesAClick()
     {
-        // StatTile navigates from an @onclick handler. Public pages render statically, so the handler never runs and
-        // an Href would only give the tile a pointer cursor and a link role that lead nowhere — the same class of
-        // silently dead affordance as PrintFrame on the wanted poster.
-        var pages = Path.Combine(ProjectRoot(), "Components", "Pages", "Public");
-        Assert.True(Directory.Exists(pages), $"Öffentliche Seiten nicht gefunden: {pages}");
+        // never fires statically
+        var pages = Directory.EnumerateFiles(Path.Combine(ProjectRoot(), "Components", "Pages", "Public"), "*.razor", SearchOption.AllDirectories)
+            .Select(f => (Name: Path.GetFileName(f), Text: WithoutComments(File.ReadAllText(f))))
+            .Where(p => p.Text.Contains("[ExcludeFromInteractiveRouting]", StringComparison.Ordinal))
+            .ToList();
+        Assert.NotEmpty(pages);
 
-        var offenders = Directory.EnumerateFiles(pages, "*.razor", SearchOption.AllDirectories)
-            .Where(f => Regex.IsMatch(WithoutComments(File.ReadAllText(f)),
-                @"<StatTile\b[^>]*\bHref\s*=", RegexOptions.Singleline))
-            .Select(Path.GetFileName)
+        var offenders = pages
+            .Where(p => Regex.IsMatch(p.Text, @"@on\w+\s*=|\bOnClick\s*="))
+            .Select(p => p.Name)
             .Order()
             .ToArray();
 
         Assert.True(offenders.Length == 0,
-            "Eine statisch gerenderte Seite hat keine klickbare Kachel: " + string.Join(", ", offenders));
+            "Eine statisch gerenderte Seite reagiert auf keinen Klick: " + string.Join(", ", offenders));
     }
 
     [Fact]

@@ -1,0 +1,203 @@
+@inject IInvestigationService Investigations
+@inject IDialogService DialogService
+@inject ISnackbar Snackbar
+
+<FormSheet Title="@(Initial is null ? "Beweismittel eintragen" : "Beweismittel bearbeiten")" Verb="@(Initial is null ? "Eintragen" : "Speichern")"
+           Save="SaveAsync" Dirty="@_dirty">
+    <label class="zeig" for="m-name">Bezeichnung</label>
+    <input class="feld" id="m-name" autocomplete="off" maxlength="200" @bind:get="_name" @bind:set="v => Set(ref _name, v)" @bind:event="oninput" />
+    <label class="zeig" for="m-besitzer">Besitzer</label>
+    <input class="feld" id="m-besitzer" autocomplete="off" maxlength="200" @bind:get="_owner" @bind:set="v => Set(ref _owner, v)" @bind:event="oninput" />
+    <label class="zeig" for="m-beamter">Sichernder Beamter</label>
+    <select class="feld" id="m-beamter" value="@_officer" @onchange="e => Set(ref _officer, e.Value as string)">
+        <option value="">Niemand</option>
+        @foreach (var name in _officers)
+        {
+            <option value="@name">@name</option>
+        }
+    </select>
+    <MentionInput Text="@_description" TextChanged="DescriptionTyped" Label="Beschreibung" Lines="2"
+                  MaxLength="@InvestigationService.EvidenceDescriptionMaxLength" MentionSource="MentionSource.InvestigationField"
+                  MentionContext="@Detail.Id" />
+    <ChoiceChips Label="Status" Choices="Statuses" Value="@_status.ToString()" ValueChanged="PickStatus" />
+    <label class="zeig" for="m-datum">Gesichert am</label>
+    <WhenInput Id="m-datum" Clock="true" ClockOptional="true" Optional="true" Value="@_date" ValueChanged="v => Set(ref _date, v)" />
+
+    <div data-einfuegen-zone="1">
+        @if (_photos.Count > 0)
+        {
+            <ul class="eintraege">
+                @foreach (var photo in _photos)
+                {
+                    <li class="mit-mehr" @key="photo.Id">
+                        <a class="eintrag" href="@photo.Url" target="_blank">
+                            <span class="t">@photo.OriginalName</span>
+                        </a>
+                        <button class="leise" type="button" disabled="@_busy" aria-label="@($"{photo.OriginalName} entfernen")"
+                                @onclick="() => RemovePhotoAsync(photo)">Entfernen</button>
+                    </li>
+                }
+            </ul>
+        }
+        @foreach (var file in _pending)
+        {
+            <p class="weiter">
+                <span>@file.Name</span>
+                <button class="leise" type="button" @onclick="() => _pending.Remove(file)">Nicht anhängen</button>
+            </p>
+        }
+        <div class="taten">
+            <PasteImageButton OnPasted="@(p => PickPhotos([p.ToBrowserFile()]))" MaxBytes="Investigations.PhotoMaxBytes"
+                              IsAllowedType="Investigations.IsAllowedPhotoType" Disabled="_busy" />
+            <MudFileUpload T="IReadOnlyList<IBrowserFile>" FilesChanged="PickPhotos" Accept="image/jpeg,image/png,image/webp,image/gif"
+                           MaximumFileCount="@InvestigationService.MaxPhotosPerEvidence">
+                <CustomContent>
+                    <button type="button" class="leise" disabled="@_busy" @onclick="context.OpenFilePickerAsync">Bilder anhängen</button>
+                </CustomContent>
+                <SelectedTemplate />
+            </MudFileUpload>
+        </div>
+        @if (_pending.Count > 0)
+        {
+            <p class="muted">Wird beim Speichern hochgeladen.</p>
+        }
+    </div>
+</FormSheet>
+
+@code {
+    [Parameter, EditorRequired] public InvestigationDetail Detail { get; set; } = default!;
+
+    [Parameter, EditorRequired] public ClaimsPrincipal User { get; set; } = default!;
+
+    [Parameter] public InvestigationEvidenceView? Initial { get; set; }
+
+    private static IReadOnlyList<(string Key, string Label)> Statuses
+        => InvestigationDisplay.EvidenceStatuses.Select(s => (s.ToString(), InvestigationDisplay.Name(s))).ToList();
+
+    private string? _id;
+    private string _name = string.Empty;
+    private string _description = string.Empty;
+    private string _owner = string.Empty;
+    private string _officer = string.Empty;
+    private InvestigationEvidenceStatus _status;
+    private string _date = string.Empty;
+    private IReadOnlyList<string> _officers = [];
+    private List<InvestigationPhotoView> _photos = [];
+    private readonly List<IBrowserFile> _pending = [];
+    private bool _busy;
+    private bool _dirty;
+
+    protected override void OnInitialized()
+    {
+        if (Initial is { } e)
+        {
+            (_id, _name, _description, _owner, _officer, _status) =
+                (e.Id, e.Name, e.Description ?? string.Empty, e.Owner ?? string.Empty, e.Officer ?? string.Empty, e.Status);
+            _date = e.SecuredAt is { } at ? KnownTime.Field(at, e.HasTime) : string.Empty;
+            _photos = e.PhotoList.ToList();
+        }
+        else
+        {
+            _officer = Detail.MyName ?? string.Empty;
+            _date = KnownTime.Field(DateTime.UtcNow, true);
+        }
+        _officers = InvestigationTexts.OfficerChoices(Detail, [_officer]);
+    }
+
+    private void Set(ref string field, string? value)
+    {
+        field = value ?? string.Empty;
+        _dirty = true;
+    }
+
+    private void DescriptionTyped(string value)
+    {
+        _description = value;
+        _dirty = true;
+    }
+
+    private void PickStatus(string value)
+    {
+        _status = Enum.Parse<InvestigationEvidenceStatus>(value);
+        _dirty = true;
+    }
+
+    private void PickPhotos(IReadOnlyList<IBrowserFile> files)
+    {
+        // fail before saving
+        foreach (var file in files)
+        {
+            if (!Investigations.IsAllowedPhotoType(file.ContentType))
+            {
+                Snackbar.Add($"{file.Name}: nur Bilder (JPG, PNG, WebP, GIF).", Severity.Warning);
+            }
+            else if (file.Size > Investigations.PhotoMaxBytes)
+            {
+                Snackbar.Add($"{file.Name}: zu groß (höchstens {Investigations.PhotoMaxBytes / (1024 * 1024)} MB).", Severity.Warning);
+            }
+            else
+            {
+                _pending.Add(file);
+                _dirty = true;
+            }
+        }
+    }
+
+    private async Task RemovePhotoAsync(InvestigationPhotoView photo)
+    {
+        if (await DialogService.ShowMessageBoxAsync("Bild entfernen", $"{photo.OriginalName} wird vom Beweismittel entfernt.", yesText: "Entfernen", cancelText: "Abbrechen") != true)
+        {
+            return;
+        }
+        try
+        {
+            await Investigations.RemoveEvidencePhotoAsync(Detail.Id, photo.Id, User);
+            _photos.Remove(photo);
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or UnauthorizedAccessException or KeyNotFoundException)
+        {
+            Snackbar.Add(ex.Message, Severity.Error);
+        }
+    }
+
+    private async Task<bool> SaveAsync()
+    {
+        var secured = KnownTime.Read(_date, Initial?.SecuredAt);
+        _busy = true;
+        try
+        {
+            _id = await Investigations.SaveEvidenceAsync(Detail.Id, new InvestigationEvidenceInput(_id, _name, _description, _owner,
+                _officer.Length == 0 ? null : _officer, _status, secured?.Utc, secured?.HasTime ?? false), User);
+            foreach (var file in _pending)
+            {
+                try
+                {
+                    await using var stream = file.OpenReadStream(Investigations.PhotoMaxBytes);
+                    await Investigations.AddEvidencePhotoAsync(Detail.Id, _id, stream, file.Name, file.ContentType, file.Size, User);
+                }
+                catch (Exception ex) when (ex is InvalidOperationException or IOException)
+                {
+                    Snackbar.Add($"{file.Name}: {ex.Message}", Severity.Warning);
+                }
+            }
+            return true;
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    public static async Task ShowAsync(IDialogService dialog, InvestigationDetail detail, ClaimsPrincipal user,
+        InvestigationEvidenceView? initial)
+    {
+        var parameters = new DialogParameters<InvestigationEvidenceSheet>
+        {
+            { x => x.Detail, detail },
+            { x => x.User, user },
+            { x => x.Initial, initial },
+        };
+        var reference = await dialog.ShowAsync<InvestigationEvidenceSheet>(null, parameters, FormSheet.Options);
+        await reference.Result;
+    }
+}

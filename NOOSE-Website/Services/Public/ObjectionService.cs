@@ -44,7 +44,7 @@ public class ObjectionService(
         if (text.Length < ObjectionRules.MinLength)
         {
             throw new InvalidOperationException(
-                $"Bitte begründe deinen Einspruch mit mindestens {ObjectionRules.MinLength} Zeichen.");
+                $"Bitte begründen Sie Ihren Einspruch mit mindestens {ObjectionRules.MinLength} Zeichen.");
         }
         if (text.Length > ObjectionRules.MaxLength)
         {
@@ -82,8 +82,8 @@ public class ObjectionService(
         if (recent >= ObjectionRules.PerDay)
         {
             throw new InvalidOperationException(
-                $"Du hast dein Kontingent von {ObjectionRules.PerDay} Einsprüchen in 24 Stunden erreicht. "
-                + "Bitte versuche es später erneut.");
+                $"Sie haben Ihr Kontingent von {ObjectionRules.PerDay} Einsprüchen in 24 Stunden erreicht. "
+                + "Bitte versuchen Sie es später erneut.");
         }
 
         // living rows only, unlike the daily cap: a decided objection frees the notice for a new one, and deleting
@@ -94,7 +94,7 @@ public class ObjectionService(
             .AnyAsync(cancellationToken);
         if (open)
         {
-            throw new InvalidOperationException("Zu dieser Ausschreibung läuft bereits ein Einspruch von dir.");
+            throw new InvalidOperationException("Zu dieser Ausschreibung läuft bereits ein Einspruch von Ihnen.");
         }
 
         var row = new FahndungEinspruch
@@ -264,7 +264,7 @@ public class ObjectionService(
                     e.CreatedAt,
                     e.DecidedAt,
                     e.LinkedCaseId,
-                    e.LinkedCase!.CaseNumber),
+                    e.LinkedCase!.CaseNumber) { DecidedById = e.DecidedById },
             })
             .FirstOrDefaultAsync(cancellationToken);
         if (found is null)
@@ -523,7 +523,7 @@ public class ObjectionService(
                     NotificationType.PublicObjectionDecided, cancellationToken);
             }
             await notifications.NotifyAsync(userId, NotificationType.PublicObjectionDecided,
-                $"Entscheidung zu deinem Einspruch {row.CaseNumber}", "/buerger/einspruch", cancellationToken);
+                $"Entscheidung zu Ihrem Einspruch {row.CaseNumber}", "/buerger/einspruch", cancellationToken);
         }
         catch
         {

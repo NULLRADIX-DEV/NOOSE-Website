@@ -13,6 +13,9 @@ public sealed record DrawRuleSpec(string Category, int Count)
     public bool IsAny => string.IsNullOrWhiteSpace(Category);
 }
 
+/// <summary>What one attempt gets: how many questions, and the least and the most points they bring.</summary>
+public sealed record DrawWorth(int Count, int Least, int Most);
+
 /// <summary>Draws one pool attempt, weighted against questions seen before.</summary>
 public static class TestQuestionDraw
 {
@@ -30,6 +33,37 @@ public static class TestQuestionDraw
         => string.IsNullOrWhiteSpace(category)
             ? pool.Count(q => q.Drawable)
             : pool.Count(q => q.Drawable && !string.IsNullOrWhiteSpace(q.Category) && Normalize(q.Category) == Normalize(category));
+
+    /// <summary>Questions and points of one attempt; without rules every question counts, as the grading sums them.</summary>
+    public static DrawWorth Worth(IReadOnlyList<(DrawCandidate Question, int Points)> pool, IReadOnlyCollection<DrawRuleSpec> rules)
+    {
+        if (rules.Count == 0)
+        {
+            var all = pool.Sum(q => q.Points);
+            return new DrawWorth(pool.Count, all, all);
+        }
+        var (count, least) = Sum(pool, rules, dear: false);
+        return new DrawWorth(count, least, Sum(pool, rules, dear: true).Points);
+    }
+
+    private static (int Count, int Points) Sum(IReadOnlyList<(DrawCandidate Question, int Points)> pool,
+        IReadOnlyCollection<DrawRuleSpec> rules, bool dear)
+    {
+        var left = pool.Where(q => q.Question.Drawable).OrderBy(q => dear ? -q.Points : q.Points).ToList();
+        var (count, points) = (0, 0);
+        // mirrors draw order
+        foreach (var rule in rules.OrderBy(r => r.IsAny))
+        {
+            var taken = left.Where(q => rule.IsAny
+                    || (!string.IsNullOrWhiteSpace(q.Question.Category) && Normalize(q.Question.Category) == Normalize(rule.Category)))
+                .Take(Math.Clamp(rule.Count, 0, MaxPerRule))
+                .ToList();
+            count += taken.Count;
+            points += taken.Sum(q => q.Points);
+            left = left.Except(taken).ToList();
+        }
+        return (count, points);
+    }
 
     /// <summary>Question ids in display order: rule by rule, shuffled within a rule.</summary>
     /// <remarks>Category rules go first; an all-questions rule fills up the rest.</remarks>

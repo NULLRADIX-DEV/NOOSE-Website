@@ -1,45 +1,73 @@
 @* Pick the participants one entry is limited to; nothing picked lifts the limit. *@
-
-<MudDialog>
-    <DialogContent>
-        <MudText Typo="Typo.body2" Class="mud-text-secondary mb-3">
-            Ohne Auswahl sieht den Eintrag jeder, der den Tab lesen darf. Mit Auswahl nur die gewählten Beteiligten,
-            dazu wer die Ermittlung verwaltet.
-        </MudText>
-        <MudStack Spacing="0">
-            @foreach (var option in Options)
-            {
-                <MudCheckBox T="bool" Value="@IsPicked(option)" ValueChanged="@(v => Toggle(option, v))" Color="Color.Primary" Label="@option.Label" />
-            }
-        </MudStack>
-    </DialogContent>
-    <DialogActions>
-        <MudButton OnClick="@(() => MudDialog.Cancel())">Abbrechen</MudButton>
-        <MudButton Color="Color.Primary" Variant="Variant.Filled" OnClick="@(() => MudDialog.Close(DialogResult.Ok<IReadOnlyList<InvestigationTarget>>(_picked)))">Übernehmen</MudButton>
-    </DialogActions>
-</MudDialog>
+<FormSheet Title="Sichtbarkeit des Eintrags" Verb="Übernehmen" Save="SaveAsync" Dirty="@_dirty"
+           Hint="Ohne Auswahl sieht den Eintrag jeder, der den Bereich lesen darf. Mit Auswahl nur die gewählten Beteiligten, dazu wer die Ermittlung verwaltet.">
+    <ChoiceChips Label="Nur sichtbar für" Multiple="true" Choices="_choices" Values="_picked" Toggled="Toggle" />
+</FormSheet>
 
 @code {
-    [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = default!;
-    [Parameter] public IReadOnlyList<InvestigationTarget> Options { get; set; } = Array.Empty<InvestigationTarget>();
-    [Parameter] public IReadOnlyList<InvestigationTarget> Selected { get; set; } = Array.Empty<InvestigationTarget>();
+    [Parameter, EditorRequired] public IReadOnlyList<InvestigationTarget> Options { get; set; } = Array.Empty<InvestigationTarget>();
 
-    private List<InvestigationTarget> _picked = new();
+    [Parameter, EditorRequired] public IReadOnlyList<InvestigationTarget> Selected { get; set; } = Array.Empty<InvestigationTarget>();
+
+    /// <summary>Stores the choice.</summary>
+    [Parameter, EditorRequired] public Func<IReadOnlyList<InvestigationTarget>, Task> Store { get; set; } = default!;
+
+    private List<(string Key, string Label)> _choices = [];
+    private HashSet<string> _picked = [];
+    private bool _dirty;
 
     protected override void OnInitialized()
-        => _picked = Options.Where(o => Selected.Any(s => Same(s, o))).ToList();
+    {
+        _choices = Options.Select((o, i) => (i.ToString(), o.Label)).ToList();
+        _picked = Options.Select((o, i) => (Option: o, Key: i.ToString()))
+            .Where(x => Selected.Any(s => Same(s, x.Option)))
+            .Select(x => x.Key)
+            .ToHashSet();
+    }
 
     private static bool Same(InvestigationTarget a, InvestigationTarget b)
         => (a.AgentId != null && a.AgentId == b.AgentId) || (a.PartnerUnitId != null && a.AgentId == null && b.AgentId == null && a.PartnerUnitId == b.PartnerUnitId);
 
-    private bool IsPicked(InvestigationTarget option) => _picked.Any(p => Same(p, option));
-
-    private void Toggle(InvestigationTarget option, bool on)
+    private void Toggle((string Key, bool On) change)
     {
-        _picked.RemoveAll(p => Same(p, option));
-        if (on)
+        if (change.On)
         {
-            _picked.Add(option);
+            _picked.Add(change.Key);
         }
+        else
+        {
+            _picked.Remove(change.Key);
+        }
+        _dirty = true;
+    }
+
+    private async Task<bool> SaveAsync()
+    {
+        await Store(Options.Where((_, i) => _picked.Contains(i.ToString())).ToList());
+        return true;
+    }
+
+    /// <summary>Asks who may see the entry and stores it; true once stored.</summary>
+    public static async Task<bool> ShowAsync(IDialogService dialog, ISnackbar snackbar, IInvestigationService investigations,
+        InvestigationDetail detail, string itemType, string itemId, ClaimsPrincipal user)
+    {
+        var current = detail.Restrictions.TryGetValue(itemId, out var targets) ? targets : Array.Empty<InvestigationTarget>();
+        var options = detail.Participants
+            .Select(p => new InvestigationTarget(p.AgentId, p.PartnerUnitId, p.IsUnit ? $"{p.Label} (ganze Einheit)" : $"{p.Label}, {p.Detail}"))
+            .ToList();
+        Func<IReadOnlyList<InvestigationTarget>, Task> store = async picked =>
+        {
+            await investigations.SetRestrictionAsync(detail.Id, itemType, itemId, picked, user);
+            snackbar.Add(picked.Count == 0 ? "Eintrag wieder für alle mit Zugriff auf den Bereich sichtbar." : "Eintrag eingeschränkt.",
+                Severity.Success);
+        };
+        var parameters = new DialogParameters<InvestigationEntryLimitDialog>
+        {
+            { x => x.Options, options },
+            { x => x.Selected, current },
+            { x => x.Store, store },
+        };
+        var reference = await dialog.ShowAsync<InvestigationEntryLimitDialog>(null, parameters, FormSheet.Options);
+        return await reference.Result is { Canceled: false };
     }
 }

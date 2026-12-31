@@ -1,0 +1,49 @@
+@inject ILinkService LinkService
+
+<FormSheet Title="Wie hängen sie zusammen?" Hint="@($"{From.Designation} und {To.Designation}")" Verb="Verknüpfen" Save="SaveAsync" Dirty="@(_label.Length > 0)">
+    <ChoiceChips Label="Art" Choices="Choices" Value="@_kind" ValueChanged="kind => _kind = kind" />
+    <label class="zeig" for="n-wort">Bezeichnung (optional)</label>
+    <input class="feld" id="n-wort" autocomplete="off" @bind="_label" @bind:event="oninput" />
+    @if (_error is not null)
+    {
+        <p class="muted" role="alert">@_error</p>
+    }
+</FormSheet>
+
+@code {
+    [CascadingParameter] private Task<AuthenticationState> AuthStateTask { get; set; } = default!;
+
+    [Parameter, EditorRequired] public GraphNode From { get; set; } = default!;
+
+    [Parameter, EditorRequired] public GraphNode To { get; set; } = default!;
+
+    private static readonly IReadOnlyList<(string Key, string Label)> Choices =
+        LinkKindDisplay.All.Select(k => (k.ToString(), LinkKindDisplay.Name(k))).ToList();
+
+    private string _kind = nameof(LinkKind.Default);
+    private string _label = string.Empty;
+    private string? _error;
+
+    private async Task<bool> SaveAsync()
+    {
+        try
+        {
+            await LinkService.CreateAsync(From.Type, GraphFilters.RecordId(From), To.Type, GraphFilters.RecordId(To),
+                string.IsNullOrWhiteSpace(_label) ? null : _label, (await AuthStateTask).User, Enum.Parse<LinkKind>(_kind));
+            return true;
+        }
+        catch (Exception ex) when (ex is UnauthorizedAccessException or InvalidOperationException)
+        {
+            _error = ex.Message;
+            return false;
+        }
+    }
+
+    /// <summary>Shows the sheet; true once the link stands.</summary>
+    public static async Task<bool> ShowAsync(IDialogService dialog, GraphNode from, GraphNode to)
+    {
+        var parameters = new DialogParameters<GraphLinkSheet> { { x => x.From, from }, { x => x.To, to } };
+        var reference = await dialog.ShowAsync<GraphLinkSheet>(null, parameters, FormSheet.Options);
+        return await reference.Result is { Canceled: false };
+    }
+}

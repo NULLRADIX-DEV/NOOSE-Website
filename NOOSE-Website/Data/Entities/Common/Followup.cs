@@ -1,4 +1,5 @@
 using NOOSE_Website.Models.Abstractions;
+using NOOSE_Website.Models.Enums;
 using System.ComponentModel.DataAnnotations.Schema;
 
 namespace NOOSE_Website.Data.Entities.Common;
@@ -18,6 +19,14 @@ public class Followup : IAuditable, ISoftDelete
     /// <summary>Due date (UTC); overdue = in the past while still open.</summary>
     [Column("FaelligAm")]
     public DateTime DueAt { get; set; }
+
+    /// <summary>False means the whole day; the clock in <see cref="DueAt"/> then says nothing.</summary>
+    [Column("MitUhrzeit")]
+    public bool HasTime { get; set; }
+
+    /// <summary>How long before its time it is announced; none without a time.</summary>
+    [Column("VorlaufMinuten")]
+    public ReminderLead Lead { get; set; }
 
     [Column("Notiz")]
     public string? Note { get; set; }

@@ -12,54 +12,11 @@
 
 @if (_check is { } check)
 {
-    <MudPaper Elevation="4" Class="pa-4 pa-sm-8">
-        <MudStack Spacing="4">
-            <MudStack Spacing="1">
-                <MudText Typo="Typo.h4">Prüfung einer Anordnung</MudText>
-            </MudStack>
-
-            @switch (check.State)
-            {
-                case WarrantState.Valid:
-                    <MudAlert Severity="Severity.Success" Variant="Variant.Filled" Icon="@Icons.Material.Filled.Verified">
-                        Diese Anordnung ist echt und gültig.
-                    </MudAlert>
-                    break;
-                case WarrantState.Cancelled:
-                    <MudAlert Severity="Severity.Error" Variant="Variant.Filled" Icon="@Icons.Material.Filled.GppBad">
-                        Diese Anordnung wurde aufgehoben und gilt nicht mehr.
-                    </MudAlert>
-                    break;
-                default:
-                    <MudAlert Severity="Severity.Error" Variant="Variant.Filled" Icon="@Icons.Material.Filled.GppBad">
-                        Diese Anordnung ist abgelaufen und gilt nicht mehr.
-                    </MudAlert>
-                    break;
-            }
-
-            <MudSimpleTable Dense="true" Style="max-width:560px;">
-                <tbody>
-                    <tr><th>Art</th><td>@WarrantTypeDisplay.Name(check.Type)</td></tr>
-                    <tr><th>Aktenzeichen</th><td>@check.CaseNumber</td></tr>
-                    <tr><th>Gültig ab</th><td>@Format(check.ValidFrom)</td></tr>
-                    <tr><th>Gültig bis</th><td>@Format(check.ValidUntil)</td></tr>
-                    @if (check.CancelledAt is { } cancelled)
-                    {
-                        <tr><th>Aufgehoben am</th><td>@Format(cancelled)</td></tr>
-                    }
-                    <tr>
-                        <th>Unterzeichnet</th>
-                        <td>@(check.SignerName ?? "—")@(check.SignerTitle is { } rank ? $", {rank}" : string.Empty)</td>
-                    </tr>
-                </tbody>
-            </MudSimpleTable>
-
-            <MudText Typo="Typo.body2" Class="mud-text-secondary" Style="max-width:620px;">
-                Vergleiche Art, Aktenzeichen, Gültigkeit und Unterschrift mit dem vorgezeigten Papier. Weicht etwas ab,
-                ist das Papier nicht echt. Wen die Anordnung betrifft und was sie umfasst, steht nur auf dem Papier.
-            </MudText>
-        </MudStack>
-    </MudPaper>
+    <SectionPage Key="anordnung" Name="Anordnung" Heading="@Answer(check.State)" Scene="@Scenes.Figure(check.State == WarrantState.Valid ? "unterschrift" : "schloss")"
+                 Lead="Vergleichen Sie diese Angaben mit dem vorgezeigten Papier. Weicht etwas ab, ist es nicht echt.">
+        <FactGrid Facts="@Facts(check)" />
+        <p class="fuss">Wen die Anordnung betrifft und was sie umfasst, steht nur auf dem Papier.</p>
+    </SectionPage>
 }
 
 @code {
@@ -93,5 +50,22 @@
         }
     }
 
-    private static string Format(DateTime? utc) => utc?.ToLocalTime().ToString("dd.MM.yyyy HH:mm") ?? "—";
+    private static string Answer(WarrantState state) => state switch
+    {
+        WarrantState.Valid => "Diese Anordnung ist echt und gültig",
+        WarrantState.Cancelled => "Diese Anordnung wurde aufgehoben",
+        _ => "Diese Anordnung ist abgelaufen",
+    };
+
+    private static IReadOnlyList<FactView> Facts(PublicWarrantCheck check) =>
+    [
+        new("Art", WarrantTypeDisplay.Name(check.Type)),
+        new("Aktenzeichen", check.CaseNumber),
+        new("Gültig ab", Format(check.ValidFrom)),
+        new("Gültig bis", Format(check.ValidUntil)),
+        new("Aufgehoben am", check.CancelledAt is { } cancelled ? Format(cancelled) : null),
+        new("Unterzeichnet", (check.SignerName ?? "unbekannt") + (check.SignerTitle is { } rank ? $", {rank}" : string.Empty)),
+    ];
+
+    private static string Format(DateTime? utc) => utc?.ToLocalTime().ToString("dd.MM.yyyy HH:mm") ?? "offen";
 }

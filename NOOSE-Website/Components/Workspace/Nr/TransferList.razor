@@ -1,0 +1,181 @@
+@inject ITransferService TransferService
+@inject IDialogService DialogService
+@inject ISnackbar Snackbar
+
+@if (Open is null)
+{
+    <WorkspaceList @ref="_list" TRow="TransferLine" Title="@Link.Question" Placeholder="Codename" Plural="Anträge" Nothing="Gerade gibt es keinen Antrag auf eine Versetzung."
+                   Blocks="Blocks" Load="LoadAsync" Views="WorkspaceRows.TransferViews" Id="@(t => t.Id)" View="WorkspaceRows.Transfer"
+                   Sentence="WorkspaceRows.TransferSentence" Found="Found">
+        <Actions>
+            @if (_mayRequest)
+            {
+                <button class="knopf" type="button" @onclick="RequestAsync">Beantragen</button>
+            }
+        </Actions>
+    </WorkspaceList>
+}
+else if (!_read)
+{
+    <ListLoading />
+}
+else if (_row is not { } row)
+{
+    <StaffSide Blocks="Blocks" Column="true" />
+    <section class="kapitel start seite">
+        <p class="lead" role="alert">Diesen Antrag gibt es nicht mehr.</p>
+        <p class="weiter"><a href="@_all">Alle Anträge</a></p>
+    </section>
+}
+else
+{
+    var pending = TransferRules.IsPending(row.Status);
+    var decide = pending && TransferRules.MayDecide(User, row.AgentId);
+    <WorkspaceCase Name="@row.AgentName" Href="@StaffPages.File(row.AgentId)" Blocks="Blocks" Scene="@Scenes.Figure("tuer")" Back="@_all" BackText="Alle Anträge"
+                   Sentence="@Say(row)" Facts="Facts(row)" Texts="Texts(row)"
+                   Hint="@(decide && row.Status != TransferRequestStatus.Heard ? "Genehmigen geht erst nach der Anhörung." : null)">
+        @if (decide && row.Status == TransferRequestStatus.Heard)
+        {
+            <button class="knopf" type="button" disabled="@_busy" @onclick="() => DecideAsync(row, true)">Genehmigen</button>
+        }
+        @if (pending && TransferRules.MayHear(User, row.AgentId))
+        {
+            <button class="@(row.Status == TransferRequestStatus.Heard ? "knopf zwei" : "knopf")" type="button" disabled="@_busy" @onclick="() => HearAsync(row)">@(row.Status == TransferRequestStatus.Heard ? "Anhörung ändern" : "Anhörung festhalten")</button>
+        }
+        @if (decide)
+        {
+            <button class="knopf zwei" type="button" disabled="@_busy" @onclick="() => DecideAsync(row, false)">Ablehnen</button>
+        }
+        @if (pending && MayWithdraw(row))
+        {
+            <button class="leise" type="button" disabled="@_busy" @onclick="() => RunAsync(() => TransferService.WithdrawAsync(row.Id, User))">Zurückziehen</button>
+        }
+    </WorkspaceCase>
+}
+
+@code {
+    [Parameter, EditorRequired] public ClaimsPrincipal User { get; set; } = default!;
+
+    [Parameter, EditorRequired] public SectionLink Link { get; set; } = default!;
+
+    [Parameter] public IReadOnlyList<SideBlock> Blocks { get; set; } = [];
+
+    /// <summary>Id of the request shown in full; null shows the list.</summary>
+    [Parameter] public string? Open { get; set; }
+
+    private readonly string _all = AdministrationSections.Route("versetzungen");
+    private WorkspaceList<TransferLine>? _list;
+    private TransferRow? _row;
+    private bool _read;
+    private bool _busy;
+    private bool _mayRequest;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _mayRequest = User.MayAdministrationWrite() || (User.MayWrite() && User.IsLeadership());
+        if (Open is not null)
+        {
+            await ReadAsync();
+        }
+    }
+
+    private async Task<IReadOnlyList<TransferLine>> LoadAsync()
+        => WorkspaceRows.Transfers(await TransferService.GetRequestsAsync(User), await TransferService.GetHistoryAsync(User));
+
+    private static IEnumerable<TransferLine> Found(IEnumerable<TransferLine> rows, string? search)
+    {
+        var terms = (search ?? string.Empty).Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        return terms.Length == 0 ? rows : rows.Where(r => r.Request is { } request
+            ? AdministrationListFilter.Matches(request, terms) : AdministrationListFilter.Matches(r.Move!, terms));
+    }
+
+    // service decides visibility
+    private async Task ReadAsync()
+    {
+        _row = (await TransferService.GetRequestsAsync(User)).FirstOrDefault(r => r.Id == Open);
+        _read = true;
+    }
+
+    private static string Say(TransferRow row)
+    {
+        var state = row.Status switch
+        {
+            TransferRequestStatus.Open => "Die Anhörung steht noch aus.",
+            TransferRequestStatus.Heard => "Die Anhörung ist fertig, jetzt fehlt die Entscheidung.",
+            TransferRequestStatus.Granted => "Das ist genehmigt.",
+            TransferRequestStatus.Refused => "Das ist abgelehnt.",
+            _ => "Der Antrag ist zurückgezogen.",
+        };
+        return $"Soll {WorkspaceRows.Way(row.From, row.To)}. {state}";
+    }
+
+    private static IReadOnlyList<FactView> Facts(TransferRow row) =>
+    [
+        new("Beantragt am", WorkspaceRows.Day(row.CreatedAt)),
+        FactView.Agent("Beantragt von", row.RequesterId, row.RequesterName),
+        new("Entschieden am", row.DecidedAt is { } at ? WorkspaceRows.Day(at) : null),
+        new("Entschieden von", row.DecidedAt is null ? null : row.DecidedByName),
+    ];
+
+    private static IReadOnlyList<(string Heading, string? Text)> Texts(TransferRow row) =>
+    [
+        ("Begründung", row.Reason),
+        ($"Anhörung{(row.HearingAt is { } at ? $" am {WorkspaceRows.Day(at)}" : null)}{(row.HearingByName is { } by ? $" durch {by}" : null)}", row.HearingNote),
+        ("Zur Entscheidung", row.DecidedAt is null ? null : row.DecisionNote),
+    ];
+
+    private bool MayWithdraw(TransferRow row)
+        => User.MayWrite() && (User.MayAdministrationWrite()
+            || string.Equals(User.GetAgentId(), row.AgentId, StringComparison.OrdinalIgnoreCase)
+            || string.Equals(User.GetAgentId(), row.RequesterId, StringComparison.OrdinalIgnoreCase));
+
+    private async Task RequestAsync()
+    {
+        if (await TransferSheet.ShowAsync(DialogService))
+        {
+            Snackbar.Add("Antrag gestellt. Die Administration hört den Agenten an.", Severity.Success);
+            _list?.Renew();
+        }
+    }
+
+    private async Task HearAsync(TransferRow row)
+    {
+        var note = await ReasonDialog.ShowAsync(DialogService, "Anhörung festhalten",
+            "Was hat der Agent in der Anhörung gesagt?", "Speichern", "Anhörung", mandatoryReason: true,
+            preset: row.HearingNote, maxLength: TransferRules.MaxTextLength);
+        if (note is not null)
+        {
+            await RunAsync(() => TransferService.HearAsync(row.Id, note, User));
+        }
+    }
+
+    private Task DecideAsync(TransferRow row, bool grant) => RunAsync(async () =>
+    {
+        try
+        {
+            await TransferService.DecideAsync(row.Id, grant, null, false, User);
+        }
+        catch (DivisionLimitExceededException ex)
+        {
+            if (await ConfirmDialog.ShowAsync(DialogService, "Platz überschreiten?", ex.Message, "Trotzdem versetzen"))
+            {
+                await TransferService.DecideAsync(row.Id, grant, null, true, User);
+            }
+        }
+    });
+
+    private async Task RunAsync(Func<Task> write)
+    {
+        _busy = true;
+        try
+        {
+            await write();
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Error);
+        }
+        await ReadAsync();
+        _busy = false;
+    }
+}

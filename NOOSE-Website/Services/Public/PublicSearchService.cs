@@ -1,5 +1,7 @@
 ﻿using NOOSE_Website.Models.Enums;
+using NOOSE_Website.Models.Nr;
 using NOOSE_Website.Models.Public;
+using NOOSE_Website.Services.Search;
 
 namespace NOOSE_Website.Services.Public;
 
@@ -58,8 +60,9 @@ public class PublicSearchService(
             var capped = matched.Count > PublicSearchRules.PerAreaLimit;
             groups.Add(new PublicSearchGroup(area,
                 matched.Take(PublicSearchRules.PerAreaLimit)
-                    .Select(c => new PublicSearchHit(area, c.Title, Snippet(c.Haystack, text), c.Href, c.Reference,
-                        c.PublishedAt))
+                    .Select(c => new PublicSearchHit(area, c.Title,
+                        SearchSnippet.Around(c.Haystack.Trim(), text, PublicSearchRules.SnippetRadius),
+                        c.Href, c.Reference, c.PublishedAt))
                     .ToList(),
                 capped));
         }
@@ -95,21 +98,6 @@ public class PublicSearchService(
             .. fuzzy.OrderBy(f => f.Distance).ThenByDescending(f => f.Candidate.PublishedAt ?? DateTime.MinValue)
                 .Select(f => f.Candidate),
         ];
-    }
-
-    private static string Snippet(string haystack, string text)
-    {
-        var plain = haystack.Trim();
-        var at = plain.IndexOf(text, StringComparison.CurrentCultureIgnoreCase);
-        if (at < 0)
-        {
-            return plain.Length <= PublicSearchRules.SnippetRadius * 2
-                ? plain
-                : plain[..Back(plain, PublicSearchRules.SnippetRadius * 2)].TrimEnd() + "…";
-        }
-        var from = Back(plain, Math.Max(0, at - PublicSearchRules.SnippetRadius));
-        var to = Back(plain, Math.Min(plain.Length, at + text.Length + PublicSearchRules.SnippetRadius));
-        return (from > 0 ? "…" : string.Empty) + plain[from..to].Trim() + (to < plain.Length ? "…" : string.Empty);
     }
 
     /// <summary>
@@ -243,15 +231,7 @@ public class PublicSearchService(
     }
 
     private static string Join(params string?[] parts)
-        => string.Join(" · ", parts.Where(p => !string.IsNullOrWhiteSpace(p)));
-
-    /// <summary>Moves a cut off the middle of a surrogate pair, always backwards.</summary>
-    /// <remarks>
-    /// The cuts are UTF-16 indices and the haystack comes from the database, so slicing between the halves of a
-    /// pair would emit a replacement character on an anonymous page. Backwards, so the snippet never grows.
-    /// </remarks>
-    private static int Back(string text, int index)
-        => index > 0 && index < text.Length && char.IsLowSurrogate(text[index]) ? index - 1 : index;
+        => parts.OfType<string>().Where(p => !string.IsNullOrWhiteSpace(p)).Aggregate(string.Empty, PageText.Then);
 
     /// <summary>The precomputed plain text of a body, or the markup stripped here when a snapshot carries none.</summary>
     /// <remarks>

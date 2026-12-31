@@ -1,0 +1,47 @@
+@using NOOSE_Website.Models.Analysis
+@inject ISavedSearchService SavedSearches
+
+<FormSheet Title="Suche speichern" Hint="@($"Gemerkt wird: {What}")" Verb="Speichern" Save="SaveAsync">
+    <label class="zeig" for="s-name">Name</label>
+    <input class="feld" id="s-name" autocomplete="off" maxlength="200" @bind="_name" @bind:event="oninput" />
+    @if (_error is not null)
+    {
+        <p class="muted" role="alert">@_error</p>
+    }
+</FormSheet>
+
+@code {
+    [CascadingParameter] private Task<AuthenticationState> AuthStateTask { get; set; } = default!;
+
+    [Parameter, EditorRequired] public SearchCriteria Criteria { get; set; } = new();
+
+    private string _name = string.Empty;
+    private string? _error;
+
+    private string What => SearchWords.Asks(new SavedSearch { SearchParameterJson = System.Text.Json.JsonSerializer.Serialize(Criteria) });
+
+    protected override void OnInitialized() => _name = Criteria.Text?.Trim() ?? string.Empty;
+
+    private async Task<bool> SaveAsync()
+    {
+        var user = (await AuthStateTask).User;
+        try
+        {
+            await SavedSearches.SaveAsync(user.GetAgentId() ?? string.Empty, _name, Criteria, user);
+            return true;
+        }
+        catch (Exception ex) when (ex is UnauthorizedAccessException or InvalidOperationException)
+        {
+            _error = ex.Message;
+            return false;
+        }
+    }
+
+    /// <summary>Shows the sheet; true once the search is stored.</summary>
+    public static async Task<bool> ShowAsync(IDialogService dialog, SearchCriteria criteria)
+    {
+        var parameters = new DialogParameters<SearchSaveSheet> { { x => x.Criteria, criteria } };
+        var reference = await dialog.ShowAsync<SearchSaveSheet>(null, parameters, FormSheet.Options);
+        return await reference.Result is { Canceled: false };
+    }
+}

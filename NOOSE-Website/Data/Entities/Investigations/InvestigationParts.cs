@@ -121,6 +121,10 @@ public class InvestigationEvidence : InvestigationRow
 
     [Column("Datum")]
     public DateTime? SecuredAt { get; set; }
+
+    /// <summary>SecuredAt carries a time of day; empty on rows from before, which hold a day only.</summary>
+    [Column("MitUhrzeit")]
+    public bool? HasTime { get; set; }
 }
 
 /// <summary>A picture of a piece of evidence; the file lives outside wwwroot under a server-assigned name.</summary>
@@ -159,6 +163,10 @@ public class InvestigationInterrogation : InvestigationRow
 
     [Column("Zeitpunkt")]
     public DateTime? HeldAt { get; set; }
+
+    /// <summary>HeldAt carries a time of day; empty on rows from before, where midnight means none.</summary>
+    [Column("MitUhrzeit")]
+    public bool? HasTime { get; set; }
 
     [Column("Beamte")]
     public string? Officers { get; set; }

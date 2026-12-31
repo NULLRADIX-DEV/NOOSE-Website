@@ -1,0 +1,100 @@
+@using NOOSE_Website.Models.Analysis
+@using NOOSE_Website.Models.Timeline
+
+<FormSheet Title="Was willst du sehen?" Hint="Was du leer lässt, schränkt nichts ein." Verb="Zeigen" Save="SaveAsync">
+    <ChoiceChips Label="Ereignisse" Choices="_groups" Multiple="true" Values="_slots" Toggled="Toggle" />
+    <PickMany Label="Aktentypen" Id="c-typ" Choices="_types" Picked="_pickedTypes" />
+    <PickMany Label="Agenten" Id="c-agent" Choices="_agents" Picked="_pickedAgents" />
+    <MudDatePicker @bind-Date="_from" Label="Von" DateFormat="dd.MM.yyyy" Editable="true" Clearable="true" />
+    <MudDatePicker @bind-Date="_to" Label="Bis" DateFormat="dd.MM.yyyy" Editable="true" Clearable="true" />
+    @if (_error is not null)
+    {
+        <p class="muted" role="alert">@_error</p>
+    }
+</FormSheet>
+
+@code {
+    [Parameter, EditorRequired] public ChronikFilterOptions Options { get; set; } = default!;
+
+    [Parameter, EditorRequired] public ChronicleFilter Current { get; set; } = default!;
+
+    /// <summary>Figures behind the kinds of events.</summary>
+    [Parameter] public ChronikDensity? Density { get; set; }
+
+    /// <summary>Receives the choice before the sheet closes.</summary>
+    [Parameter, EditorRequired] public Action<ChronicleFilter> Given { get; set; } = default!;
+
+    private IReadOnlyList<(string Key, string Label)> _groups = [];
+    private IReadOnlyList<(string Key, string Label)> _types = [];
+    private IReadOnlyList<(string Key, string Label)> _agents = [];
+    private readonly HashSet<string> _slots = new(StringComparer.Ordinal);
+    private List<string> _pickedTypes = [];
+    private List<string> _pickedAgents = [];
+    private DateTime? _from;
+    private DateTime? _to;
+    private string? _error;
+
+    protected override void OnInitialized()
+    {
+        _groups = Enumerable.Range(0, ActivityBandDisplay.Slots).Where(slot => ActivityBandDisplay.Categories(slot).Count > 0)
+            .Select(slot => ($"{slot}", Named(slot))).ToList();
+        _types = Options.Types.Select(t => (t, RecordTypeDisplay.Name(t))).ToList();
+        _agents = Options.Agents.Select(a => (a.Id, a.Name)).ToList();
+        _pickedTypes = ChronicleViews.Split(Current.Types).ToList();
+        _pickedAgents = ChronicleViews.Split(Current.Agents).ToList();
+        (_from, _to) = (Current.From, Current.To);
+        var kinds = Current.Kinds;
+        foreach (var (key, _) in _groups)
+        {
+            if (ActivityBandDisplay.Categories(int.Parse(key)).All(kinds.Contains))
+            {
+                _slots.Add(key);
+            }
+        }
+    }
+
+    private string Named(int slot)
+    {
+        var count = Density?.Buckets.Sum(b => b.Segments.Where(s => s.Slot == slot).Sum(s => s.Count));
+        return count is { } n ? $"{ActivityBandDisplay.Label(slot)} {NumberWords.Digits(n)}" : ActivityBandDisplay.Label(slot);
+    }
+
+    private void Toggle((string Key, bool On) choice)
+    {
+        if (choice.On)
+        {
+            _slots.Add(choice.Key);
+        }
+        else
+        {
+            _slots.Remove(choice.Key);
+        }
+    }
+
+    private Task<bool> SaveAsync()
+    {
+        if ((_from is null) != (_to is null))
+        {
+            _error = "Für einen eigenen Zeitraum brauchst du beide Tage.";
+            return Task.FromResult(false);
+        }
+        var kinds = _slots.SelectMany(s => ActivityBandDisplay.Categories(int.Parse(s))).Select(c => $"{c}");
+        Given(new ChronicleFilter(_from is null ? Current.Days : ChronicleFilter.DefaultDays, _from?.Date, _to?.Date,
+            ChronicleViews.Join(_pickedTypes), ChronicleViews.Join(_pickedAgents), ChronicleViews.Join(kinds)));
+        return Task.FromResult(true);
+    }
+
+    /// <summary>Shows the sheet; null on cancel.</summary>
+    public static async Task<ChronicleFilter?> ShowAsync(IDialogService dialog, ChronikFilterOptions options, ChronicleFilter current, ChronikDensity? density)
+    {
+        ChronicleFilter? picked = null;
+        Action<ChronicleFilter> take = given => picked = given;
+        var parameters = new DialogParameters<ChronicleFilterSheet>
+        {
+            { x => x.Options, options }, { x => x.Current, current }, { x => x.Density, density }, { x => x.Given, take },
+        };
+        var reference = await dialog.ShowAsync<ChronicleFilterSheet>(null, parameters, FormSheet.Options);
+        var result = await reference.Result;
+        return result is { Canceled: false } ? picked : null;
+    }
+}

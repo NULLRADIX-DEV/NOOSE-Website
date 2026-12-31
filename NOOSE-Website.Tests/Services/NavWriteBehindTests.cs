@@ -196,12 +196,12 @@ public sealed class NavWriteBehindTests : IDisposable
         SeedAgent("a1");
         await _service.PushRecentAsync("a1", Page(1));
 
-        await _service.SetDrawerOpenAsync("a1", open: false);
+        await _service.SetUsageStatsOptOutAsync("a1", optOut: true);
         Assert.Single((await _service.GetAsync("a1")).Recents);
         await _buffer.FlushAsync(CancellationToken.None);
 
         var stored = Stored("a1");
-        Assert.False(stored.DrawerOpen);
+        Assert.True(stored.UsageStatsOptOut);
         Assert.Single(stored.Recents);
     }
 
@@ -224,14 +224,15 @@ public sealed class NavWriteBehindTests : IDisposable
     public async Task A_direct_mutation_racing_the_flush_loses_neither_side()
     {
         SeedAgent("a1");
+        var start = new DateTime(2026, 7, 1, 0, 0, 0, DateTimeKind.Utc);
         for (var round = 0; round < 20; round++)
         {
             await _service.MarkOnboardingStepAsync("a1", $"step-{round}");
             await _service.PushRecentAsync("a1", Page(round));
             await Task.WhenAll(
                 Task.Run(() => _buffer.FlushAsync(CancellationToken.None)),
-                Task.Run(() => _service.SetDrawerOpenAsync("a1", open: round % 2 == 0)),
-                Task.Run(() => _service.SetLastAreaAsync("a1", $"area-{round}")));
+                Task.Run(() => _service.SetUsageStatsOptOutAsync("a1", optOut: round % 2 == 1)),
+                Task.Run(() => _service.SetChronikLastSeenAsync("a1", start.AddMinutes(round))));
         }
         await _buffer.FlushAsync(CancellationToken.None);
 
@@ -240,8 +241,8 @@ public sealed class NavWriteBehindTests : IDisposable
         Assert.Equal(20, read.OnboardingDone.Count);
         Assert.Equal(15, read.Recents.Count);
         Assert.Equal("/r19", read.Recents[0].Route);
-        Assert.Equal("area-19", read.LastArea);
-        Assert.False(read.DrawerOpen);
+        Assert.Equal(start.AddMinutes(19), read.ChronikLastSeenUtc);
+        Assert.True(read.UsageStatsOptOut);
     }
 
     [Fact]

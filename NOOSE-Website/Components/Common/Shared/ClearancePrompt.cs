@@ -18,7 +18,7 @@ public static class ClearancePrompt
             return null;
         }
         if (draft.LosesAccess(level) && !await ConfirmDialog.ShowAsync(dialog, "Eigenen Zugriff aufgeben?",
-                "Du stehst dann nicht mehr auf der SAP-Liste und kannst hier nichts mehr lesen.", confirmText: "Speichern", colour: Color.Warning))
+                "Du stehst dann nicht mehr auf der SAP-Liste und kannst hier nichts mehr lesen.", confirmText: "Speichern"))
         {
             return null;
         }

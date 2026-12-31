@@ -14,6 +14,10 @@ public class InformantMeeting : IAuditable, ISoftDelete
     [Column("Zeitpunkt")]
     public DateTime MeetingDate { get; set; }
 
+    /// <summary>MeetingDate carries a time of day; empty on rows from before, which hold a day only.</summary>
+    [Column("MitUhrzeit")]
+    public bool? HasTime { get; set; }
+
     [Column("Ort")]
     public string? Location { get; set; }
 

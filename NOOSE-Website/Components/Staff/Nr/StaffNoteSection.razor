@@ -1,0 +1,109 @@
+@inject IPersonnelFileService PersonnelFileService
+@inject IAgentManagementService AgentService
+@inject IDialogService DialogService
+@inject ISnackbar Snackbar
+
+<SectionPage Key="@Link.Slug" Name="@Link.Name" Heading="@Link.Question" Scene="@Scenes.Figure("schrift")">
+    @if (_notes is null)
+    {
+        <BlankLines Count="3" />
+    }
+    else
+    {
+        @if (_notes.Count > 1)
+        {
+            <label class="visually-hidden" for="vermerk-art">Art der Vermerke</label>
+            <select class="feld" id="vermerk-art" value="@(_kind?.ToString() ?? string.Empty)" @onchange="Pick">
+                <option value="">Alle Vermerke (@_notes.Count)</option>
+                @foreach (var kind in AgentNoteKindDisplay.All.Where(k => _notes.Any(n => n.Kind == k)))
+                {
+                    <option value="@kind.ToString()">@AgentNoteKindDisplay.Name(kind) (@_notes.Count(n => n.Kind == kind))</option>
+                }
+            </select>
+        }
+        <FoldingEntries @key="_kind" Items="_entries" Empty="Noch kein Vermerk." Text="Words" Tools="@(User.MayPersonnelWrite() ? Tools : null)" />
+        <AuthorizeView Policy="@Policies.PersonnelWrite">
+            <div class="taten">
+                <button class="knopf" type="button" @onclick="AddAsync">Vermerk schreiben</button>
+            </div>
+        </AuthorizeView>
+    }
+</SectionPage>
+
+@code {
+    [Parameter, EditorRequired] public SectionLink Link { get; set; } = default!;
+    [Parameter, EditorRequired] public Agent Agent { get; set; } = default!;
+    [Parameter, EditorRequired] public ClaimsPrincipal User { get; set; } = default!;
+
+    private List<AgentNote>? _notes;
+    private List<AgentNote> _shown = [];
+    private IReadOnlyList<EntryView> _entries = [];
+    private AgentNoteKind? _kind;
+    // includes former agents
+    private Dictionary<string, string> _names = [];
+
+    protected override async Task OnInitializedAsync()
+    {
+        _names = (await AgentService.GetAllAsync()).ToDictionary(a => a.Id, a => a.Codename);
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        _notes = await PersonnelFileService.GetNotesAsync(Agent.Id);
+        Narrow();
+    }
+
+    private void Pick(ChangeEventArgs e)
+    {
+        _kind = Enum.TryParse<AgentNoteKind>(e.Value as string, out var kind) ? kind : null;
+        Narrow();
+    }
+
+    private void Narrow()
+    {
+        _shown = _notes!.Where(n => _kind is null || n.Kind == _kind).ToList();
+        _entries = StaffEntries.Notes(_shown);
+    }
+
+    private RenderFragment<int> Words => index => __builder =>
+    {
+        var note = _shown[index];
+        var executors = note.ExecutorIds.Select(id => _names.GetValueOrDefault(id)).Where(n => !string.IsNullOrEmpty(n)).ToList();
+        <div class="lesen"><RichHtml Html="@note.Text" /></div>
+        <p class="muted">@(executors.Count == 0 ? null : $"Ausgeführt von {string.Join(", ", executors)}. ")Erfasst am @MonthWords.Moment(note.CreatedAt).</p>
+    };
+
+    private RenderFragment<int> Tools => index => __builder =>
+    {
+        <MoreMenu Down="true" Label="@($"Mehr zum Vermerk vom {StaffRows.Date(_shown[index].EntryDate)}")">
+            <button type="button" @onclick="() => DeleteAsync(_shown[index])">Löschen</button>
+        </MoreMenu>
+    };
+
+    private async Task AddAsync()
+    {
+        if (await StaffNoteSheet.ShowAsync(DialogService, Agent.Id))
+        {
+            Snackbar.Add("Vermerk eingetragen.", Severity.Success);
+            await LoadAsync();
+        }
+    }
+
+    private async Task DeleteAsync(AgentNote note)
+    {
+        if (!await ConfirmDialog.ShowAsync(DialogService, "Eintrag löschen?", "Der Eintrag wird entfernt."))
+        {
+            return;
+        }
+        try
+        {
+            await PersonnelFileService.NoteDeleteAsync(note.Id, User);
+            await LoadAsync();
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Error);
+        }
+    }
+}

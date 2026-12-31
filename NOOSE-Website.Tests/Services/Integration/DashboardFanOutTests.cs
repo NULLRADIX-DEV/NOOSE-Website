@@ -1,5 +1,4 @@
 using System.Security.Claims;
-using Microsoft.AspNetCore.Authorization;
 using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
@@ -56,18 +55,16 @@ public sealed class DashboardFanOutTests(ITestOutputHelper output)
         var chronik = new GlobalChronikService(ctx.Factory, gate);
 
         var followups = Substitute.For<IFollowupService>();
-        followups.GetMyDueAsync(default!, default).ReturnsForAnyArgs(new List<FollowupDashboardItem>());
+        followups.GetMineUntilAsync(default!, default, default).ReturnsForAnyArgs(new List<FollowupDashboardItem>());
         var trends = Substitute.For<IThreatTrendService>();
         trends.GetSparklinesAsync(default!, default!, default, default).ReturnsForAnyArgs(
             new Dictionary<string, IReadOnlyList<int>>());
-        var authorization = Substitute.For<IAuthorizationService>();
-        authorization.AuthorizeAsync(default!, default, default(string)!).ReturnsForAnyArgs(AuthorizationResult.Success());
         var investigations = Substitute.For<IInvestigationService>();
         investigations.GetListAsync(default!, default, default, default).ReturnsForAnyArgs(new List<InvestigationListItem>());
         var warrants = Substitute.For<IWarrantService>();
         warrants.GetToSignAsync(default!, default).ReturnsForAnyArgs(new List<WarrantView>());
 
-        return new DashboardLoader(dashboard, chronik, followups, trends, authorization,
+        return new DashboardLoader(dashboard, chronik, followups, trends,
             Substitute.For<IPartnerVisibilityPolicyService>(), Substitute.For<IPartnerAgencyProfileService>(),
             investigations, warrants, NullLogger<DashboardLoader>.Instance, gate);
     }
@@ -110,7 +107,7 @@ public sealed class DashboardFanOutTests(ITestOutputHelper output)
         var warm = gate.Entered - cold;
 
         output.WriteLine($"cold {cold}, warm {warm}");
-        Assert.Equal(19, cold);
+        Assert.Equal(17, cold);
         Assert.Equal(10, warm);
         Assert.True(cold <= DbFanOutGate.DefaultSlots, "a cold dashboard no longer fits the gate");
     }

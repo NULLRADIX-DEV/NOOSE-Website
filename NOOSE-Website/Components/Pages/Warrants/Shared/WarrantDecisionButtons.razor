@@ -10,31 +10,24 @@
     {
         @if (IsOwn)
         {
-            <MudTooltip Text="Die eigene Anordnung unterzeichnet jemand anderes.">
-                <MudButton Size="@Size" Variant="Variant.Filled" Color="Color.Success" Disabled="true" Class="mr-2"
-                           StartIcon="@Icons.Material.Filled.Approval">Unterzeichnen</MudButton>
-            </MudTooltip>
+            <button class="knopf" type="button" disabled>Unterzeichnen</button>
+            <span class="muted">Die eigene Anordnung unterzeichnet jemand anderes.</span>
         }
         else
         {
-            <MudButton Size="@Size" Variant="Variant.Filled" Color="Color.Success" Disabled="_busy" Class="mr-2"
-                       StartIcon="@Icons.Material.Filled.Approval" OnClick="SignAsync">Unterzeichnen</MudButton>
+            <button class="knopf" type="button" disabled="@_busy" @onclick="SignAsync">Unterzeichnen</button>
         }
-        <MudButton Size="@Size" Variant="Variant.Outlined" Color="Color.Error" Disabled="_busy"
-                   StartIcon="@Icons.Material.Filled.Close" OnClick="RejectAsync">Ablehnen</MudButton>
+        <button class="knopf zwei" type="button" disabled="@_busy" @onclick="RejectAsync">Ablehnen</button>
     }
     else if (View.State == WarrantState.Valid && View.MayCancel)
     {
-        <MudButton Size="@Size" Variant="Variant.Outlined" Color="Color.Warning" Disabled="_busy"
-                   StartIcon="@Icons.Material.Filled.Block" OnClick="CancelAsync">Aufheben</MudButton>
+        <button class="knopf zwei" type="button" disabled="@_busy" @onclick="CancelAsync">Aufheben</button>
     }
 }
 
 @code {
     [Parameter, EditorRequired] public WarrantView View { get; set; } = default!;
     [Parameter, EditorRequired] public ClaimsPrincipal User { get; set; } = default!;
-    [Parameter] public Size Size { get; set; } = Size.Medium;
-
     /// <summary>Raised after a decision went through, so the host reloads.</summary>
     [Parameter] public EventCallback Changed { get; set; }
 
@@ -58,9 +51,8 @@
 
     private async Task RejectAsync()
     {
-        var note = await ReasonDialog.ShowAsync(DialogService, $"Anordnung {View.Warrant.CaseNumber} ablehnen",
-            "Der Antragsteller erfährt, dass sein Antrag abgelehnt wurde.", confirmText: "Ablehnen",
-            label: "Begründung (optional)", colour: Color.Error, maxLength: WarrantRules.NoteMaxLength);
+        var note = await WarrantReasonSheet.ShowAsync(DialogService, $"Anordnung {View.Warrant.CaseNumber} ablehnen",
+            "Der Antragsteller erfährt, dass sein Antrag abgelehnt wurde.", "Begründung (optional)", "Ablehnen");
         if (note is null)
         {
             return;
@@ -71,10 +63,9 @@
 
     private async Task CancelAsync()
     {
-        var reason = await ReasonDialog.ShowAsync(DialogService, $"Anordnung {View.Warrant.CaseNumber} aufheben",
-            "Die Anordnung gilt danach nicht mehr; das Papier trägt den Vermerk „aufgehoben“.", confirmText: "Aufheben",
-            label: "Grund der Aufhebung", mandatoryReason: true, colour: Color.Warning,
-            maxLength: WarrantRules.NoteMaxLength);
+        var reason = await WarrantReasonSheet.ShowAsync(DialogService, $"Anordnung {View.Warrant.CaseNumber} aufheben",
+            "Die Anordnung gilt danach nicht mehr; das Papier trägt den Vermerk „aufgehoben“.", "Grund der Aufhebung", "Aufheben",
+            mandatory: true);
         if (reason is null)
         {
             return;

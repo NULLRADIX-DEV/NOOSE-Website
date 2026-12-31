@@ -50,12 +50,12 @@ public partial class DemoDataService
             ["Ricardo Mendez", "Hector Rodriguez", "Pablo Cruz"], ["Los Santos Vagos", "Marabunta Grande"]),
         new(CaseLaundering, "Finanzermittlung", CaseStatus.Open, Classification.SecuredStateThreatening, true, 66,
             "Das Syndikat wäscht Geld über Filmproduktionen und zwei Nachtclubs. Kontobewegungen werden mit dem DoJ ausgewertet.",
-            "Belastbare Zahlungen über 2,4 Mio. $ nachgewiesen, Zugriff auf die Buchhaltung steht aus.",
+            "Belastbare Zahlungen über $2,4 Mio. nachgewiesen, Zugriff auf die Buchhaltung steht aus.",
             null, [(Kranich, true), (Eule, false), (Luchs, false)],
             ["Devin Weston", "Solomon Richards"], ["Vinewood Syndikat"]),
         new("Revierkonflikt Grove Street und Ballas", "Gefahrenabwehr", CaseStatus.Dormant, Classification.ReviewCase, false, 95,
             "Wiederkehrende Schießereien zwischen den Grove Street Families und den Ballas im Süden der Stadt.",
-            "Seit drei Wochen ruhig. Wiedervorlage, sobald es neue Vorfälle gibt.",
+            "Seit drei Wochen ruhig. Wieder ansehen, sobald es neue Vorfälle gibt.",
             null, [(Marder, true), (Habicht, false)],
             ["Lamar Davis", "Kane Williams", "Tyrell Banks"], ["Grove Street Families", "Ballas"]),
         new("Überfall auf die Fleeca-Bank an der Route 68", "Ermittlungsverfahren", CaseStatus.Completed, Classification.SuspicionCase, false, 120,
@@ -155,13 +155,14 @@ public partial class DemoDataService
     private sealed record OperationSpec(
         string Title, string Type, OperationStatus Status, int StartOffsetDays, int? DurationHours, string Location,
         string? Legitimation, string? Agencies, string? Result, string? Evidence, (string Agent, bool Lead)[] Agents,
-        (OperationLogKind Kind, int MinutesAfterStart, string Author, string Text)[] Log, string? Case, string[] Factions);
+        (OperationLogKind Kind, int MinutesAfterStart, string Author, string Text)[] Log, string? Case, string[] Factions,
+        string? Course = null);
 
     private static readonly OperationSpec[] OperationSpecs =
     [
         new(OperationRaid, "Zugriff", OperationStatus.Completed, -24, 5, "Lagerhalle, Elysian Island",
             "Durchsuchungsbeschluss des Bezirksgerichts", "LSPD (Absperrung), LSMD (Bereitschaft)",
-            "Sechs Festnahmen, 14 Faustfeuerwaffen und 320.000 $ Bargeld sichergestellt. Keine Verletzten auf eigener Seite.",
+            "Sechs Festnahmen, 14 Faustfeuerwaffen und $320.000 Bargeld sichergestellt. Keine Verletzten auf eigener Seite.",
             "Waffen und Bargeld in der Asservatenkammer, Mobiltelefone bei der Technik.",
             [(Wolf, true), (Baer, false), (Dachs, false), (Habicht, false)],
             [
@@ -178,11 +179,11 @@ public partial class DemoDataService
                 (OperationLogKind.Situation, 0, "Fuchs", "Beobachtungsposten im Bürocontainer bezogen."),
                 (OperationLogKind.Situation, 1500, "Specht", "Weißer Lieferwagen ohne Kennzeichen fährt zweimal am Tor vorbei."),
                 (OperationLogKind.Request, 2900, "Fuchs", "Bitte um Ablösung für die Nacht, zwei Agenten."),
-            ], CaseHarbour, ["Los Santos Vagos"]),
+            ], CaseHarbour, ["Los Santos Vagos"], "Das Terminal wird rund um die Uhr beobachtet, um die Übergaben am Kran 4 zu belegen."),
         new("Durchsuchung Clubhaus The Lost MC", "Durchsuchung", OperationStatus.Planned, 4, null, "Clubhaus, Stab City",
             "Durchsuchungsbeschluss beantragt", "LSPD", null, null,
             [(Wolf, true), (Baer, false), (Dachs, false), (DemoIdentity.AgentId, false)],
-            [], null, ["The Lost MC"]),
+            [], null, ["The Lost MC"], "Zwei Teams durchsuchen das Clubhaus am frühen Morgen und sichern Waffen und Unterlagen."),
         new("Zugriff Autowerkstatt Strawberry", "Zugriff", OperationStatus.Completed, -12, 3, "Autowerkstatt, Strawberry Ave",
             "Haftbefehl gegen zwei Mitglieder der Ballas", "LSPD (Absperrung)",
             "Zwei Festnahmen, ein gestohlenes Fahrzeug sichergestellt. Ein Täter flüchtete zu Fuß und wurde zwei Straßen weiter gestellt.",
@@ -201,7 +202,7 @@ public partial class DemoDataService
                 (OperationLogKind.Situation, 0, "Luchs", "Eule ist als Gast im Club, Funkkontakt steht."),
                 (OperationLogKind.Situation, 1600, "Eule", "Der Geschäftsführer trifft sich jeden Abend mit zwei Männern aus dem Umfeld von Weston."),
                 (OperationLogKind.Request, 4400, "Luchs", "Bitte um Freigabe einer Kamera im Hinterzimmer."),
-            ], CaseLaundering, ["Vinewood Syndikat"]),
+            ], CaseLaundering, ["Vinewood Syndikat"], "Eine Agentin verkehrt als Gast im Club und hält fest, wer sich mit dem Geschäftsführer trifft."),
         new("Festnahme Joaquin Reyes", "Festnahme", OperationStatus.Aborted, -30, 2, "Lagerhaus, Paleto Bay",
             "Haftbefehl des Bezirksgerichts", "LSPD",
             "Abgebrochen, die Zielperson war nicht vor Ort. Vermutlich wurde sie gewarnt.", null,
@@ -213,7 +214,8 @@ public partial class DemoDataService
         new("Sicherung der Hauptverhandlung Moretti", "Objektschutz", OperationStatus.Planned, 6, null, "Bezirksgericht Los Santos",
             "Ersuchen des DoJ", "LSPD", null, null,
             [(Baer, true), (Dachs, false), (Reiher, false)],
-            [], "Überfall auf die Fleeca-Bank an der Route 68", ["The Lost MC"]),
+            [], "Überfall auf die Fleeca-Bank an der Route 68", ["The Lost MC"],
+            "Das FIB sichert Zugänge und Zeugen während der Verhandlung am Bezirksgericht."),
     ];
 
     private sealed record ProtocolSpec(
@@ -301,6 +303,7 @@ public partial class DemoDataService
                 InvolvedAgencies = spec.Agencies,
                 Result = spec.Result,
                 Evidence = spec.Evidence,
+                Expiry = spec.Course,
                 Classification = Classification.SuspicionCase,
             };
             foreach (var (agent, lead) in spec.Agents)
@@ -459,6 +462,7 @@ public partial class DemoDataService
                 (70, "Habicht", "Lagebesprechung morgen um 19 Uhr im Lagezentrum. Bitte alle mit aktuellem Stand."),
                 (52, "Fuchs", "Das Mobiltelefon von Mendez ist entsperrt, die Technik wertet die Chats aus."),
                 (30, "Wolf", "HRT steht für den Zugriff am Clubhaus bereit, sobald der Beschluss da ist."),
+                (28, DemoIdentity.Codename, "Der Beschluss liegt seit heute Mittag vor. Ich lege ihn in den Vorgang."),
                 (9, "Specht", "Am Terminal Nord ist wieder der weiße Lieferwagen aufgetaucht, Fotos liegen im Einsatztagebuch."),
                 (2, "Habicht", "Gute Arbeit. Wir verlängern die Observation um drei Tage."),
             ]),
@@ -505,6 +509,7 @@ public partial class DemoDataService
                 Scope = TaskforceScope.InternalAgency,
                 Status = spec.Status,
                 IsClassified = spec.Classified,
+                Remarks = spec.Name == TaskforceHarbour ? "Zugriffe nur nach Absprache mit der Leitung." : null,
             };
             foreach (var (agent, role) in spec.Agents)
             {
@@ -525,8 +530,18 @@ public partial class DemoDataService
             {
                 var message = new TaskforceMessage { TaskforceId = taskforce.Id, Text = text, AuthorName = author };
                 db.TaskforceMessages.Add(message);
-                restamps.Add(new Restamp(typeof(TaskforceMessage), message.Id, DateTime.UtcNow.AddHours(-hoursAgo), Colleague(author)));
+                var written = DateTime.UtcNow.AddHours(-hoursAgo);
+                restamps.Add(new Restamp(typeof(TaskforceMessage), message.Id, written, Colleague(author)));
                 added++;
+                if (author == "Wolf" && spec.Name == TaskforceHarbour)
+                {
+                    message.ModifiedAt = written.AddMinutes(4);
+                    db.TaskforceMessageVersions.Add(new TaskforceMessageVersion
+                    {
+                        MessageId = message.Id, Text = "HRT steht für den Zugriff bereit.", WrittenAt = written, ReplacedAt = message.ModifiedAt.Value,
+                    });
+                    added++;
+                }
             }
         }
 
@@ -574,7 +589,7 @@ public partial class DemoDataService
 
         (string Faction, (string Item, string Quantity)[] Weapons, (string Item, string Quantity)[] Inventory)[] stocks =
         [
-            ("Los Santos Vagos", [("Combat Pistol", "ca. 20"), ("Micro SMG", "8 bis 10")], [("Kokain", "4 kg"), ("Bargeld", "ca. 150.000 $")]),
+            ("Los Santos Vagos", [("Combat Pistol", "ca. 20"), ("Micro SMG", "8 bis 10")], [("Kokain", "4 kg"), ("Bargeld", "ca. $150.000")]),
             ("The Lost MC", [("Sawed-off Shotgun", "6"), ("Pistol .50", "12")], [("Methamphetamin", "2 kg")]),
             ("Cartel Madrazo", [("Carbine Rifle", "über 30"), ("Sticky Bomb", "unbekannt")], [("Kokain", "über 50 kg")]),
             ("Bratva Los Santos", [("Assault Rifle", "15")], [("Gefälschte Pässe", "ca. 40")]),

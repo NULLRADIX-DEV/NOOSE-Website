@@ -11,7 +11,7 @@ namespace NOOSE_Website.Data.Entities.Public;
 /// cannot forget to. Outside, every agency line reads as the constant sender.
 /// </remarks>
 [Table("TicketNachrichten")]
-public class TicketNachricht : IAuditable, ISoftDelete
+public class TicketNachricht : IEditableMessage, ISoftDelete
 {
     public string Id { get; set; } = Guid.NewGuid().ToString();
 
@@ -32,6 +32,10 @@ public class TicketNachricht : IAuditable, ISoftDelete
     /// <summary>True for sanitized rich text from the desk; plain text otherwise.</summary>
     [Column("IstHtml")]
     public bool IsHtml { get; set; }
+
+    /// <summary>Written by the system, not by the account it is stamped with; nobody changes it.</summary>
+    [Column("IstAutomatisch")]
+    public bool IsAutomatic { get; set; }
 
     /// <summary>Internal thread only; a citizen-facing row leaves this null.</summary>
     [Column("AutorAgentId")]

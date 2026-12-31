@@ -307,7 +307,7 @@ public sealed class CalendarFeedTests : IDisposable
     }
 
     [Theory]
-    [InlineData(CalendarSource.Followup, "Wiedervorlage")]
+    [InlineData(CalendarSource.Followup, "Reminder")]
     [InlineData(CalendarSource.Operation, "Operation")]
     public void Project_FollowupsAndOperations_AreAlwaysNeutral(CalendarSource source, string label)
     {

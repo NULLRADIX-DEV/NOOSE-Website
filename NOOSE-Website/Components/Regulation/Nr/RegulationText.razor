@@ -1,0 +1,67 @@
+<section class="kapitel vorschrift" id="@RegulationPages.Anchor(Row.Id)" tabindex="-1" data-k="@Number" data-szene="@Scene.ToAttribute()">
+    <h2 class="dvo-suchbar">@Row.Heading</h2>
+    @if (Row.MustAcknowledge || Row.Audience != RegulationAudience.Bureau)
+    {
+        <p class="fuer">
+            @if (Row.MustAcknowledge)
+            {
+                <span class="alarm">Neu für dich</span>
+            }
+            @(Row.Audience == RegulationAudience.Bureau ? null : $"Zur Kenntnis nehmen muss: {RegulationAudienceDisplay.Label(Row.Audience)}")
+        </p>
+    }
+    @if (Row.IsRepealed)
+    {
+        <p class="lead ende">Aufgehoben@(Row.RepealedAt is { } at ? $" am {MonthWords.Local(at):dd.MM.yyyy}" : null)@(string.IsNullOrWhiteSpace(Row.RepealReason) ? "." : $": {Row.RepealReason}")</p>
+    }
+    @* only searched text *@
+    <div class="lesen dvo-suchbar"><RichHtml Html="@Row.ShownHtml" User="User" Glossary="false" /></div>
+    <div class="taten">
+        @if (Row.MustAcknowledge)
+        {
+            <AuthorizeView Policy="@Policies.WriteAccess" Context="ack">
+                <button type="button" class="knopf" disabled="@Busy" @onclick="Acknowledge">Zur Kenntnis genommen</button>
+            </AuthorizeView>
+        }
+        <span class="muted">@RegulationPages.Validity(Row, MeetingTime.Day(DateTime.UtcNow))</span>
+        <a class="weiterlesen" href="@RegulationPages.Paragraph(Row.Id)">Fassungen und Verknüpfungen</a>
+        @if (Row.MayEdit && !Row.IsRepealed)
+        {
+            <AuthorizeView Policy="@Policies.LeadershipWrite" Context="pflege">
+                <MoreMenu Label="@($"Mehr zu {Row.Heading}")">
+                    <a href="@($"{RegulationPages.Paragraph(Row.Id)}/neue-fassung")">Neue Fassung schreiben</a>
+                    @if (!First)
+                    {
+                        <button type="button" disabled="@Busy" @onclick="() => Move.InvokeAsync(-1)">Nach oben</button>
+                    }
+                    @if (!Last)
+                    {
+                        <button type="button" disabled="@Busy" @onclick="() => Move.InvokeAsync(1)">Nach unten</button>
+                    }
+                </MoreMenu>
+            </AuthorizeView>
+        }
+    </div>
+</section>
+
+@code {
+    [Parameter, EditorRequired] public RegulationParagraphRow Row { get; set; } = default!;
+
+    [Parameter, EditorRequired] public ClaimsPrincipal User { get; set; } = default!;
+
+    /// <summary>Position on the page, for the picture.</summary>
+    [Parameter] public int Number { get; set; }
+
+    [Parameter, EditorRequired] public Scene Scene { get; set; } = default!;
+
+    [Parameter] public bool First { get; set; }
+
+    [Parameter] public bool Last { get; set; }
+
+    [Parameter] public bool Busy { get; set; }
+
+    [Parameter] public EventCallback Acknowledge { get; set; }
+
+    /// <summary>One place up (-1) or down (+1).</summary>
+    [Parameter] public EventCallback<int> Move { get; set; }
+}

@@ -1,0 +1,46 @@
+<span class="noten" role="group" aria-label="Punkte für Frage @Number">
+    @if (Item.Points <= ButtonLimit)
+    {
+        @for (var i = 0; i <= Item.Points; i++)
+        {
+            var points = i;
+            var word = Word(points);
+            <button type="button" class="@(word is null ? null : "wort")" disabled="@Busy" aria-pressed="@(Item.IsGraded && Item.AwardedPoints == points ? "true" : "false")"
+                    @onclick="() => SetAsync(points)">@(word ?? $"{points}")</button>
+        }
+    }
+    else
+    {
+        @if (Worded)
+        {
+            @foreach (var points in new[] { 0, Item.Points })
+            {
+                <button type="button" class="wort" disabled="@Busy" aria-pressed="@(Item.IsGraded && Item.AwardedPoints == points ? "true" : "false")"
+                        @onclick="() => SetAsync(points)">@Word(points)</button>
+            }
+        }
+        <NumberInput Class="menge" Min="0" Max="@Item.Points" Disabled="@Busy" Label="@($"Punkte für Frage {Number}")"
+                     Value="@Item.ManualPoints" ValueChanged="@((int? points) => SetAsync(points))" />
+    }
+    <span class="muted small">@($"von {Item.Points} {(Item.Points == 1 ? "Punkt" : "Punkten")}")</span>
+    @if (Item.ManualPoints is not null)
+    {
+        <button type="button" class="leise" style="width:auto" disabled="@Busy" @onclick="() => SetAsync(null)">Zurücknehmen</button>
+    }
+</span>
+
+@code {
+    private const int ButtonLimit = 10;
+
+    [Parameter, EditorRequired] public TestEvaluationItem Item { get; set; } = default!;
+    [Parameter] public int Number { get; set; }
+    [Parameter] public bool Busy { get; set; }
+    /// <summary>None and all of the points read "Falsch" and "Richtig".</summary>
+    [Parameter] public bool Worded { get; set; }
+
+    [Parameter] public EventCallback<(string QuestionId, int? Points)> OnSetPoints { get; set; }
+
+    private string? Word(int points) => !Worded ? null : points == 0 ? "Falsch" : points == Item.Points ? "Richtig" : null;
+
+    private Task SetAsync(int? points) => OnSetPoints.InvokeAsync((Item.QuestionId, points));
+}

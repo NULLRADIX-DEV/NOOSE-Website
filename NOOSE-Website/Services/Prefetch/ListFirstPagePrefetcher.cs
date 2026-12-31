@@ -33,19 +33,25 @@ public sealed class ListFirstPagePrefetcher(
     /// <summary>First page, default sort, no search.</summary>
     public static ListRequest FirstPage(params ListSort[] sorts) => new(0, FirstPageSize, sorts, string.Empty);
 
+    /// <summary>The people list as it opens: its own page size and order.</summary>
     public static PersonListQuery PeopleQuery(ClaimsPrincipal user)
-        => new(FirstPage(new ListSort("gefaehrdung", true)), ArchiveFilter.Active, null, null, null, user.GetAgentId());
+        => new PersonListFilter().Query(PersonListOrders.FirstRequest(), user.GetAgentId());
 
-    public static FactionListQuery FactionsQuery()
-        => new(FirstPage(new ListSort("gefaehrdung", true)), ArchiveFilter.Active, null, null, false);
+    /// <summary>The faction list as it opens.</summary>
+    public static FactionListQuery FactionsQuery() => new FactionListFilter().Query(FactionListOrders.FirstRequest());
 
-    public static CaseListQuery CasesQuery() => new(FirstPage(), ArchiveFilter.Active, null, null, null);
+    /// <summary>The case list as it opens.</summary>
+    public static CaseListQuery CasesQuery() => new CaseListFilter().Query(CaseListOrders.FirstRequest());
 
-    public static OperationListQuery OperationsQuery() => new(FirstPage(), ArchiveFilter.Active, null, null, null);
+    /// <summary>The operation list as it opens.</summary>
+    public static OperationListQuery OperationsQuery()
+        => new OperationListFilter().Query(OperationListOrders.FirstRequest(), null);
 
-    public static GroupListQuery GroupsQuery() => new(FirstPage(), ArchiveFilter.Active, null);
+    /// <summary>The person group list as it opens.</summary>
+    public static GroupListQuery GroupsQuery() => new GroupListFilter().Query(OrgListOrders.FirstRequest());
 
-    public static PartyListQuery PartiesQuery() => new(FirstPage(), ArchiveFilter.Active);
+    /// <summary>The party list as it opens.</summary>
+    public static PartyListQuery PartiesQuery() => new PartyListFilter().Query(OrgListOrders.FirstRequest());
 
     public bool Matches(string relativePath) => Routes.Contains(relativePath);
 

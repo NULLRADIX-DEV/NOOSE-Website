@@ -1,163 +1,32 @@
 @page "/personengruppen"
-@using NOOSE_Website.Services.Prefetch
-@using NOOSE_Website.Models.Navigation
+@using NOOSE_Website.Components.Organisations.Nr
 @using NOOSE_Website.Models.Lists
+@using NOOSE_Website.Models.Organisations
 @using NOOSE_Website.Services.Lists
+@using NOOSE_Website.Services.Prefetch
+@implements IOrgListKind<GroupListRow, GroupListFilter>
+@inject IOrgListInsightService ListInsights
 @inject IPersonGroupService GroupService
-@inject PrefetchCache Prefetch
-@inject NavigationManager Nav
-@inject IJSRuntime JS
+@inject IDialogService DialogService
 
 <PageTitle>Personengruppen · FIB</PageTitle>
 
-@* no help button: the list never had one, and from 960px up the header keeps its old buttons *@
-<PageHeader Icon="@Icons.Material.Filled.Diversity3" Title="Personengruppen" ShowHelp="false"
-            Subtitle="Lose Zusammenschlüsse von Personen mit Einstufung, zugeteilten Agents und Erfassungsfortschritt.">
-    <MoreActions>
-        <ListExportButton T="GroupListRow" RecordType="@nameof(PersonGroup)" ItemsAsync="ExportRowsAsync" Columns="ExportColumns" Disabled="_loader.Loading" />
-        <AuthorizeView Policy="@Policies.Leadership">
-            <MudButton Href="/papierkorb?tab=personengruppen" Variant="Variant.Text" Color="Color.Default" StartIcon="@Icons.Material.Filled.Delete">Papierkorb</MudButton>
-        </AuthorizeView>
-    </MoreActions>
-    <MoreActionsMenu>
-        <ListExportButton AsMenuItem="true" T="GroupListRow" RecordType="@nameof(PersonGroup)" ItemsAsync="ExportRowsAsync" Columns="ExportColumns" Disabled="_loader.Loading" />
-        <AuthorizeView Policy="@Policies.Leadership">
-            <MudMenuItem Icon="@Icons.Material.Filled.Delete" Href="/papierkorb?tab=personengruppen">Papierkorb</MudMenuItem>
-        </AuthorizeView>
-    </MoreActionsMenu>
-    <Actions>
+<RecordListPage TExtras="OrgRowExtras" TRow="GroupListRow" TFilter="GroupListFilter" Kind="this" Title="Welche Gruppe?" Placeholder="Name oder Aktenzeichen"
+             FirstText="Lege die erste Personengruppe an, um Mitglieder, Beziehungen und Doks zu erfassen.">
+    <Actions Context="list">
         <AuthorizeView Policy="@Policies.WriteAccess" Context="schreib">
-            <MudButton Href="/personengruppen/neu" Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add">Neue Gruppe</MudButton>
+            <a class="knopf zwei" href="/personengruppen/neu">Neue Gruppe</a>
         </AuthorizeView>
+        <MoreMenu Down="true">
+            <ListExportButton T="GroupListRow" RecordType="@nameof(PersonGroup)" ItemsAsync="list.ExportRowsAsync" Columns="ExportColumns" />
+            <AuthorizeView Policy="@Policies.Leadership" Context="fuehrung">
+                <a href="/papierkorb?tab=personengruppen">Papierkorb</a>
+            </AuthorizeView>
+        </MoreMenu>
     </Actions>
-</PageHeader>
-
-<PageSwitch Current="personengruppen" />
-
-@if (_loader.Loading)
-{
-    <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
-}
-    <MudDataGrid @ref="_grid" T="GroupListRow" RowsPerPage="ListDefaults.RowsPerPage" ServerData="LoadPageAsync" Hover="true" Filterable="false" SortMode="SortMode.Multiple"
-                 Elevation="2" RowClick="@(args => Open(args.Item))" Dense="true"
-                 Breakpoint="Breakpoint.None" Class="noose-filterleiste">
-        <ToolBarContent>
-            <MudTextField Value="_search" ValueChanged="@((string v) => SearchChangedAsync(v))" Placeholder="Suchen (Name, Aktenzeichen)…" Immediate="true" DebounceInterval="300"
-                          Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.Search" IconSize="Size.Medium" Class="mt-0 noose-filter-feld" />
-            <MudButton Variant="Variant.Text" Color="Color.Default" StartIcon="@Icons.Material.Filled.FilterList" Class="noose-nur-handy"
-                       OnClick="@(() => _filtersOpen = !_filtersOpen)" aria-expanded="@(_filtersOpen ? "true" : "false")">Filter (@ActiveFilterCount)</MudButton>
-            <MudSpacer />
-            @* d-contents: the filters stay items of the toolbar row; on phones they fold behind the button above *@
-            <div class="@(_filtersOpen ? "d-contents" : "d-contents noose-filter-zu")">
-                <MudSelect T="GroupsKind?" Value="_kindFilter" ValueChanged="KindSelectedAsync" Clearable="true" Dense="true" Margin="Margin.Dense"
-                           Label="Kategorie" Variant="Variant.Outlined" Class="mt-0 noose-filter-feld" Style="max-width:240px;">
-                    @foreach (var a in GroupsKindDisplay.All)
-                    {
-                        <MudSelectItem T="GroupsKind?" Value="@((GroupsKind?)a)">@GroupsKindDisplay.Name(a)</MudSelectItem>
-                    }
-                </MudSelect>
-                <ClearanceFilter Value="_secrecy" ValueChanged="SecrecySelectedAsync" Class="ml-sm-2 noose-filter-feld" />
-                <MudSelect T="ArchiveFilter" Value="_archive" ValueChanged="ArchiveSelectedAsync" Label="Archiv" Dense="true"
-                           Variant="Variant.Outlined" Style="max-width:170px;" Margin="Margin.Dense" Class="ml-sm-2 noose-filter-feld">
-                    <MudSelectItem T="ArchiveFilter" Value="ArchiveFilter.Active">Aktiv</MudSelectItem>
-                    <MudSelectItem T="ArchiveFilter" Value="ArchiveFilter.Including">Mit Archiv</MudSelectItem>
-                    <MudSelectItem T="ArchiveFilter" Value="ArchiveFilter.Only">Nur Archiv</MudSelectItem>
-                </MudSelect>
-            </div>
-            <MobileColumnPicker ListKey="personengruppen" Columns="PhoneColumns" Defaults="PhoneDefaults"
-                                VisibleChanged="@(v => _phoneColumns = v)" />
-        </ToolBarContent>
-        <Columns>
-            <PropertyColumn Property="x => x.CaseNumber" Title="Aktenzeichen" HeaderClass="@Col("aktenzeichen")" CellClass="@Col("aktenzeichen")" />
-            <PropertyColumn Property="x => x.Name" Sortable="true" Title="Name" HeaderClass="@Col("name")" CellClass="@Col("name")">
-                <CellTemplate>
-                    <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2">
-                        @if (!string.IsNullOrEmpty(context.Item.TitleImagePhotoId))
-                        {
-                            <MudImage Src="@RecordAvatar.ThumbUrl(nameof(PersonGroup), context.Item.TitleImagePhotoId)" Alt="Titelbild"
-                                      Height="28" Width="28" ObjectFit="ObjectFit.Cover" Class="rounded" loading="lazy" decoding="async" />
-                        }
-                        else
-                        {
-                            <MudIcon Icon="@Icons.Material.Filled.Diversity3" Color="Color.Default" Size="Size.Small" />
-                        }
-                        @* Real link so middle/ctrl-click opens in new tab and stays keyboard-reachable *@
-                        <MudLink Href="@($"/personengruppen/{context.Item.Id}")" @onclick:stopPropagation="true">@context.Item.Name</MudLink>
-                        @if (context.Item.IsArchived)
-                        {
-                            <MudChip T="string" Size="Size.Small" Color="Color.Default" Variant="Variant.Outlined" Class="ml-2">Archiviert</MudChip>
-                        }
-                    </MudStack>
-                </CellTemplate>
-            </PropertyColumn>
-            <PropertyColumn Property="x => x.Kind" Sortable="true" Title="Kategorie" HeaderClass="@Col("kategorie")" CellClass="@Col("kategorie")">
-                <CellTemplate>
-                    <MudChip T="string" Size="Size.Small" Color="Color.Secondary" Variant="Variant.Outlined">@GroupsKindDisplay.Name(context.Item.Kind)</MudChip>
-                </CellTemplate>
-            </PropertyColumn>
-            <PropertyColumn Property="x => x.MemberCount" Title="Mitglieder" HeaderClass="@Col("mitglieder")" CellClass="@Col("mitglieder")" />
-            <PropertyColumn Property="x => x.Classification" Sortable="true" Title="Einstufung" HeaderClass="@Col("einstufung")" CellClass="@Col("einstufung")">
-                <CellTemplate>
-                    <ClassificationBadge Value="context.Item.Classification" />
-                </CellTemplate>
-            </PropertyColumn>
-            <PropertyColumn Property="x => x.SecrecyLevel" Sortable="true" Title="Freigabe" HeaderClass="@Col("verschluss")" CellClass="@Col("verschluss")">
-                <CellTemplate>
-                    <ClearanceChip Level="context.Item.SecrecyLevel" />
-                </CellTemplate>
-            </PropertyColumn>
-            <PropertyColumn Property="x => x.Level" Sortable="true" Title="Aktualität" HeaderClass="@Col("aktualitaet")" CellClass="@Col("aktualitaet")">
-                <CellTemplate>
-                    <RecencyIndicator Level="context.Item.Level" ReferenceDateUtc="context.Item.Reference" />
-                </CellTemplate>
-            </PropertyColumn>
-            <PropertyColumn Property="x => x.Reference" Sortable="true" Title="Zuletzt" HeaderClass="@Col("zuletzt")" CellClass="@Col("zuletzt")">
-                <CellTemplate>@context.Item.Reference.ToLocalTime().ToString("dd.MM.yyyy HH:mm")</CellTemplate>
-            </PropertyColumn>
-        </Columns>
-        <NoRecordsContent>
-            @if (_loader.LoadedOnce)
-            {
-                <MudStack AlignItems="AlignItems.Center" Spacing="2" Class="pa-6">
-                    <MudIcon Icon="@Icons.Material.Filled.Diversity3" Color="Color.Default" Size="Size.Large" />
-                    <AuthorizeView Policy="@Policies.PartnerView" Context="partnerEmpty">
-                        <Authorized>
-                            <MudText Typo="Typo.body2" Class="mud-text-secondary">Für Ihre Behörde wurde noch keine Personengruppe freigegeben.</MudText>
-                        </Authorized>
-                        <NotAuthorized>
-                            <MudText Typo="Typo.body2" Class="mud-text-secondary">Noch keine Personengruppen – lege die erste an.</MudText>
-                        </NotAuthorized>
-                    </AuthorizeView>
-                    <AuthorizeView Policy="@Policies.WriteAccess" Context="schreib">
-                        <MudButton Href="/personengruppen/neu" Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add">Neue Gruppe</MudButton>
-                    </AuthorizeView>
-                </MudStack>
-            }
-        </NoRecordsContent>
-        <PagerContent>
-            <MudDataGridPager Class="noose-pager-handy" T="GroupListRow" />
-        </PagerContent>
-    </MudDataGrid>
+</RecordListPage>
 
 @code {
-    [CascadingParameter] private Task<AuthenticationState> AuthStateTask { get; set; } = default!;
-
-    private MudDataGrid<GroupListRow>? _grid;
-
-    // property names
-    private static readonly IReadOnlyDictionary<string, string> SortKeys = new Dictionary<string, string>
-    {
-        [nameof(GroupListRow.CaseNumber)] = "aktenzeichen",
-        [nameof(GroupListRow.Name)] = "name",
-        [nameof(GroupListRow.Kind)] = "kategorie",
-        [nameof(GroupListRow.MemberCount)] = "mitglieder",
-        [nameof(GroupListRow.Classification)] = "einstufung",
-        [nameof(GroupListRow.SecrecyLevel)] = "verschluss",
-        [nameof(GroupListRow.Level)] = "aktualitaet",
-        [nameof(GroupListRow.Reference)] = "zuletzt",
-    };
-
-    /// <summary>The CSV export's columns: the grid's own, minus the image.</summary>
     private static readonly IReadOnlyList<ExportColumn<GroupListRow>> ExportColumns =
     [
         new("Aktenzeichen", r => r.CaseNumber),
@@ -171,116 +40,51 @@
         new("Zuletzt", r => ExportText.Stamp(r.Reference.ToLocalTime())),
     ];
 
-    /// <summary>The grid's columns for the phone column picker, in table order; keys in lower case without umlauts.</summary>
-    private static readonly IReadOnlyList<(string Key, string Label)> PhoneColumns =
+    public IOrgListInsightService Insights => ListInsights;
+    public string EntityType => nameof(PersonGroup);
+    public string Noun => "Personengruppe";
+    public string Plural => "Personengruppen";
+    public IReadOnlyList<ListPreset> Orders => OrgListOrders.All;
+    public string KnownOrder(string? key) => OrgListOrders.Known(key);
+    public IReadOnlyList<ListSort> Sorts(string order) => OrgListOrders.Sorts(order);
+    public GroupListFilter Everything => new();
+    public IReadOnlyList<FilterPreset<GroupListFilter>> PresetsFor(bool partner) => GroupListPresets.For(partner);
+
+    public IEnumerable<(string Name, string? Value)> FilterPairs(GroupListFilter filter) =>
     [
-        ("aktenzeichen", "Aktenzeichen"), ("name", "Name"), ("kategorie", "Kategorie"), ("mitglieder", "Mitglieder"),
-        ("einstufung", "Einstufung"), ("verschluss", "Freigabe"), ("aktualitaet", "Aktualität"), ("zuletzt", "Zuletzt"),
+        ("art", filter.Kind?.ToString()),
+        ("archiv", filter.Archive == ArchiveFilter.Active ? null : filter.Archive.ToString()),
+        ("freigabe", filter.Secrecy?.ToString()),
     ];
 
-    /// <summary>What a phone shows until the agent chooses: the name and the classification, the record's weight.</summary>
-    private static readonly IReadOnlyList<string> PhoneDefaults = ["name", "einstufung"];
+    public GroupListFilter ReadFilter(string query, ClaimsPrincipal user) => new(
+        QueryState.ReadEnum<GroupsKind>(query, "art"),
+        QueryState.ReadEnum<ArchiveFilter>(query, "archiv") ?? ArchiveFilter.Active,
+        ClearanceFilter.Readable(QueryState.ReadEnum<DocumentClassification>(query, "freigabe"), user));
 
-    // the defaults until the picker reports the stored choice, so even the first paint is narrow on a phone
-    private IReadOnlySet<string> _phoneColumns = MobileColumnSet.Resolve(PhoneColumns.Select(c => c.Key).ToList(), PhoneDefaults, null);
-
-    // below 600px only; from 600px up every column shows, as before
-    private string Col(string key) => MobileColumnSet.ClassFor(_phoneColumns, key);
-
-    // the filters behind "Filter (n)" on phones; from 600px up they always stand in the toolbar
-    private bool _filtersOpen;
-
-    private int ActiveFilterCount => (_kindFilter is null ? 0 : 1) + (_archive == ArchiveFilter.Active ? 0 : 1) + (_secrecy is null ? 0 : 1);
-
-    private readonly ServerGridLoader<GroupListRow> _loader;
-
-    public GroupsList()
+    public async Task<GroupListFilter?> PickAsync(GroupListFilter current, ClaimsPrincipal user)
     {
-        _loader = new ServerGridLoader<GroupListRow>(() => InvokeAsync(StateHasChanged));
+        IReadOnlyList<(string Key, string Label)> kinds =
+            [("", "Alle"), .. GroupsKindDisplay.All.Select(k => (k.ToString(), GroupsKindDisplay.Name(k)))];
+        var picked = await OrgFilterDialog.ShowAsync(DialogService, OrgFilterDraft.From(current),
+            ClearanceScope.From(user).ReadableOptions(), kinds);
+        return picked?.ToGroupFilter();
     }
 
-    private ArchiveFilter _archive = ArchiveFilter.Active;
-    private DocumentClassification? _secrecy;
-    private ClaimsPrincipal? _user;
-    private string _search = string.Empty;
-    private GroupsKind? _kindFilter;
+    public string PrefetchKey(GroupListFilter filter, ListRequest request)
+        => ListFirstPagePrefetcher.KeyFor(ListFirstPagePrefetcher.Groups, filter.Query(request));
 
-    protected override async Task OnInitializedAsync()
-    {
-        // restore from URL
-        var query = new Uri(Nav.Uri).Query;
-        _search = QueryState.Read(query, "q") ?? string.Empty;
-        _kindFilter = QueryState.ReadEnum<GroupsKind>(query, "art");
-        _archive = QueryState.ReadEnum<ArchiveFilter>(query, "archiv") ?? ArchiveFilter.Active;
-        _secrecy = ClearanceFilter.Readable(QueryState.ReadEnum<DocumentClassification>(query, "freigabe"), _user);
-        _user = (await AuthStateTask).User;
-        _secrecy = ClearanceFilter.Readable(_secrecy, _user);
-    }
+    public Task<ListPage<GroupListRow>> GetPageAsync(GroupListFilter filter, ListRequest request, ViewerScope scope,
+        CancellationToken cancellationToken)
+        => GroupService.GetPageAsync(filter.Query(request), scope, cancellationToken);
 
-    private GroupListQuery BuildQuery(GridState<GroupListRow>? state)
-    {
-        var request = state is null
-            ? new ListRequest(0, ListRequest.MaxPageSize, _loader.Sorts, _search)
-            : GridRequest.From(state, _search, SortKeys);
-        return new GroupListQuery(request, _archive, _kindFilter, Secrecy: _secrecy);
-    }
+    public Task<IReadOnlyList<GroupListRow>> GetExportAsync(GroupListFilter filter, ListRequest request, ViewerScope scope)
+        => GroupService.GetExportAsync(filter.Query(request), scope);
 
-    private Task<GridData<GroupListRow>> LoadPageAsync(GridState<GroupListRow> state, CancellationToken ct)
-    {
-        var query = BuildQuery(state);
-        return _loader.LoadAsync(async ct =>
-        {
-            var user = (await AuthStateTask).User;
-            var scope = ViewerScope.From(user);
-            return await Prefetch.TakeOrLoadAsync(
-                _loader.LoadedOnce ? null : ListFirstPagePrefetcher.KeyFor(ListFirstPagePrefetcher.Groups, query), scope,
-                c => GroupService.GetPageAsync(query, scope, c), ct);
-        }, query.Request.Sorts, ct);
-    }
+    public string IdOf(GroupListRow row) => row.Id;
 
-    private async Task<IEnumerable<GroupListRow>> ExportRowsAsync()
-    {
-        var user = (await AuthStateTask).User;
-        return await GroupService.GetExportAsync(BuildQuery(null), ViewerScope.From(user));
-    }
-
-    private Task ReloadAsync() => _loader.ReloadAsync(_grid);
-
-    private Task SearchChangedAsync(string value)
-    {
-        _search = value ?? string.Empty;
-        return ChangedAsync();
-    }
-
-    private Task KindSelectedAsync(GroupsKind? value)
-    {
-        _kindFilter = value;
-        return ChangedAsync();
-    }
-
-    private Task SecrecySelectedAsync(DocumentClassification? value)
-    {
-        _secrecy = value;
-        return ChangedAsync();
-    }
-
-    private Task ArchiveSelectedAsync(ArchiveFilter value)
-    {
-        _archive = value;
-        return ChangedAsync();
-    }
-
-    private async Task ChangedAsync()
-    {
-        await QueryState.WriteAsync(JS, Nav,
-        [
-            ("q", _search),
-            ("art", _kindFilter?.ToString()),
-            ("archiv", _archive == ArchiveFilter.Active ? null : _archive.ToString()),
-            ("freigabe", _secrecy?.ToString()),
-        ]);
-        await ReloadAsync();
-    }
-
-    private void Open(GroupListRow z) => Nav.NavigateTo($"/personengruppen/{z.Id}");
+    public RowView ToView(GroupListRow row, OrgRowExtras? extras, bool partner)
+        => OrgRows.View(new OrgRowSource(row.Id, $"/personengruppen/{row.Id}", row.Name, GroupsKindDisplay.Name(row.Kind),
+                row.MemberCount, row.Classification, row.SecrecyLevel, row.Level, row.Reference, row.IsArchived),
+            EntityType, extras, partner);
 }

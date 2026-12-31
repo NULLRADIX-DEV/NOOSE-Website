@@ -3,6 +3,7 @@ using System.Text.RegularExpressions;
 using NOOSE_Website.Data.Entities;
 using NOOSE_Website.Services;
 using NOOSE_Website.Services.Search;
+using NOOSE_Website.Tests.Infrastructure;
 
 namespace NOOSE_Website.Tests.Services;
 
@@ -84,6 +85,7 @@ public sealed partial class CommentTargetScanTests
                 && !f.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}"))
             .SelectMany(f => CommentPanel().Matches(File.ReadAllText(f)))
             .Select(m => m.Groups["clr"].Value)
+            .Concat(OrgRecordTypes.Placed(root, "CommentPanel"))
             .ToHashSet(StringComparer.Ordinal);
     }
 

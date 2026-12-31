@@ -4,6 +4,9 @@ namespace NOOSE_Website.Components.Pages.Legal;
 public static class LegalData
 {
     /// <summary>External imprint URL.</summary>
+    /// <summary>Who built the site.</summary>
+    public const string MakerUrl = "https://www.nullradix.de/";
+
     public const string ImprintUrl = "https://www.nullradix.de/impressum.html";
 
     /// <summary>Responsible party name.</summary>

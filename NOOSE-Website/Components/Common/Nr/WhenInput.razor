@@ -1,0 +1,75 @@
+@using System.Globalization
+
+<div class="@(Clock ? "reihe wann" : null)">
+    <MudDatePicker InputId="@Id" Label="@Label" Date="_day" DateChanged="PickAsync" MinDate="Min" Editable="true" Clearable="@Optional"
+                   DateFormat="dd.MM.yyyy" Placeholder="TT.MM.JJJJ" Variant="Variant.Outlined" />
+    @if (Clock)
+    {
+        <TimeInput Label="@(Label is null ? null : "Uhrzeit")" Time="_clock" TimeChanged="SetClockAsync" />
+    }
+</div>
+
+@code {
+    private const string DayField = "yyyy-MM-dd";
+
+    [Parameter] public string? Value { get; set; }
+
+    [Parameter] public EventCallback<string> ValueChanged { get; set; }
+
+    /// <summary>With a time of day.</summary>
+    [Parameter] public bool Clock { get; set; }
+
+    /// <summary>The time of day may stay empty; the text is then the day alone.</summary>
+    [Parameter] public bool ClockOptional { get; set; }
+
+    /// <summary>May be emptied.</summary>
+    [Parameter] public bool Optional { get; set; }
+
+    /// <summary>First day that can be picked.</summary>
+    [Parameter] public DateTime? Min { get; set; }
+
+    /// <summary>Id of the field, for its label.</summary>
+    [Parameter] public string? Id { get; set; }
+
+    /// <summary>Its own name where no label points at the field.</summary>
+    [Parameter] public string? Label { get; set; }
+
+    private string? _known;
+    private DateTime? _day;
+    private TimeSpan? _clock;
+
+    protected override void OnParametersSet()
+    {
+        if (Value == _known)
+        {
+            return;
+        }
+        _known = Value;
+        (_day, _clock) = (null, null);
+        if (DateTime.TryParse(Value, CultureInfo.InvariantCulture, DateTimeStyles.None, out var moment))
+        {
+            _day = moment.Date;
+            _clock = ClockOptional && !Value!.Contains('T') ? null : new TimeSpan(moment.Hour, moment.Minute, 0);
+        }
+    }
+
+    private Task PickAsync(DateTime? day)
+    {
+        _day = day;
+        return PushAsync();
+    }
+
+    private Task SetClockAsync(TimeSpan? clock)
+    {
+        _clock = clock;
+        return PushAsync();
+    }
+
+    // midnight unless optional
+    private Task PushAsync()
+    {
+        var day = _day?.ToString(DayField, CultureInfo.InvariantCulture) ?? string.Empty;
+        _known = Clock && day.Length > 0 && (_clock is not null || !ClockOptional) ? $"{day}T{ClockText.Write(_clock ?? TimeSpan.Zero)}" : day;
+        return ValueChanged.InvokeAsync(_known);
+    }
+}

@@ -20,8 +20,8 @@ public class EnumDisplayTests_B
     [InlineData(NotificationType.Account, "Konto")]
     [InlineData(NotificationType.RecordModified, "Beobachtete Akte geändert")]
     [InlineData(NotificationType.JobAssigned, "Aufgabe")]
-    [InlineData(NotificationType.Announcement, "Ankündigung")]
-    [InlineData(NotificationType.Followup, "Wiedervorlage fällig")]
+    [InlineData(NotificationType.Announcement, "Aushang")]
+    [InlineData(NotificationType.Followup, "Reminder")]
     [InlineData(NotificationType.AppointmentAssigned, "Termin")]
     [InlineData(NotificationType.AppointmentScheduled, "Neuer Termin")]
     [InlineData(NotificationType.AgentTerminated, "Kündigung")]
@@ -489,15 +489,6 @@ public class EnumDisplayTests_B
             Assert.False(string.IsNullOrEmpty(TestAttemptStateDisplay.Name(value)));
         }
     }
-
-    [Theory]
-    [InlineData(TestAttemptState.NotStarted, Color.Default)]
-    [InlineData(TestAttemptState.Running, Color.Info)]
-    // Warning, never Error: Error is the failed-verdict colour in the grading panel
-    [InlineData(TestAttemptState.Expired, Color.Warning)]
-    [InlineData(TestAttemptState.Submitted, Color.Success)]
-    public void TestAttemptStateChipColor_definedValue_mapsToColour(TestAttemptState state, Color expected)
-        => Assert.Equal(expected, TestAttemptStateDisplay.ChipColor(state));
 
     // ---------------------------------------------------------------------
     // AbsenceCategoryDisplay

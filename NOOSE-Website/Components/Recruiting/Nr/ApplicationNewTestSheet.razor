@@ -1,0 +1,32 @@
+<FormSheet Title="Test anlegen" Verb="Festhalten" Save="SaveAsync" Dirty="@(_title.Length > 0 || _description.Length > 0)">
+    <label class="zeig" for="t-titel">Titel</label>
+    <input class="feld" id="t-titel" autocomplete="off" maxlength="200" @bind="_title" @bind:event="oninput" />
+    <label class="zeig" for="t-zeit">Zeit in Minuten, leer heißt unbegrenzt</label>
+    <NumberInput Id="t-zeit" Min="1" Max="@TestDeadline.MaxMinutes" @bind-Value="_minutes" />
+    <label class="zeig" for="t-text">Beschreibung, sieht, wer den Test ablegt</label>
+    <textarea class="feld" id="t-text" @bind="_description" @bind:event="oninput"></textarea>
+    @if (_error is not null)
+    {
+        <p class="muted" role="alert">@_error</p>
+    }
+</FormSheet>
+
+@code {
+    [Parameter, EditorRequired] public Func<string, int?, string?, Task> Save { get; set; } = default!;
+
+    private string _title = string.Empty;
+    private int? _minutes;
+    private string _description = string.Empty;
+    private string? _error;
+
+    private async Task<bool> SaveAsync()
+    {
+        if (string.IsNullOrWhiteSpace(_title))
+        {
+            _error = "Ohne Titel geht es nicht.";
+            return false;
+        }
+        await Save(_title, _minutes, string.IsNullOrWhiteSpace(_description) ? null : _description);
+        return true;
+    }
+}

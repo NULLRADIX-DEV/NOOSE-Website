@@ -1,104 +1,94 @@
 @using NOOSE_Website.Models.Recruiting
+@implements IDisposable
 @inject IApplicationRatingService RatingService
 @inject BewerbungBroadcaster Broadcaster
 @inject ISnackbar Snackbar
-@implements IDisposable
 
-<SectionHeader Title="Bewertung" Icon="@Icons.Material.Filled.Leaderboard" />
+<UnsavedGuard IsDirty="() => _dirty" />
 
 @if (_view is null)
 {
-    <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
+    <BlankLines Count="3" />
 }
 else
 {
-    <MudStack Spacing="3">
-        @if (!_view.Revealed)
+    <p class="lead">@Lead</p>
+    @if (_view.Revealed && _view.Summary is { } summary)
+    {
+        <EntryList Items="Averages(summary)" />
+        @if (_view.Sheets is { Count: > 0 } sheets)
         {
-            <MudAlert Severity="Severity.Info" Variant="Variant.Outlined" Dense="true">
-                @RaterText(_view.RaterCount) Schnitt und Bögen der anderen siehst du, sobald du selbst bewertet hast.
-            </MudAlert>
+            <h3 class="klein">Wer wie bewertet hat</h3>
+            <ul class="eintraege">
+                @foreach (var sheet in sheets)
+                {
+                    <li @key="sheet.RaterId">
+                        <div class="eintrag">
+                            <span class="t"><AgentLabel Name="@sheet.RaterName" AgentId="@sheet.RaterId" /></span>
+                            <span class="s">@SheetWords(sheet, summary)</span>
+                        </div>
+                    </li>
+                }
+            </ul>
         }
-        else if (_view.Summary is { } summary)
-        {
-            <MudStack Row="true" AlignItems="AlignItems.Baseline" Spacing="2">
-                <MudText Typo="Typo.h5">@(summary.Total?.ToString("0.0") ?? "—")</MudText>
-                <MudText Typo="Typo.body2" Class="mud-text-secondary">von 10 · @RaterText(_view.RaterCount)</MudText>
-            </MudStack>
-            @foreach (var category in summary.Categories)
+    }
+
+    @if (_view.MayRate)
+    {
+        <h3 class="klein">@(_view.MySheet is null ? "Deine Bewertung" : "Deine Bewertung ändern")</h3>
+        <div class="stufen">
+            @for (var i = 0; i < Open.Count; i++)
             {
-                <div>
-                    <MudStack Row="true" Justify="Justify.SpaceBetween">
-                        <MudText Typo="Typo.body2">
-                            @category.Name
-                            @if (category.Archived)
-                            {
-                                <span class="mud-text-secondary"> (archiviert, zählt nicht)</span>
-                            }
-                        </MudText>
-                        <MudText Typo="Typo.body2"><b>@category.Average.ToString("0.0")</b></MudText>
-                    </MudStack>
-                    <MudProgressLinear Value="@(category.Average * 10)" Color="@(category.Archived ? Color.Default : Color.Primary)" Rounded="true" Size="Size.Small" />
+                var category = Open[i];
+                var at = i;
+                <div class="gruppe hoch" data-i="@at" data-szene="@Picture(at)" role="group" aria-label="@category.Name">
+                    <span class="t">@category.Name</span>
+                    <span class="noten">
+                        @for (var n = RatingRules.Min; n <= RatingRules.Max; n++)
+                        {
+                            var value = n;
+                            <button type="button" aria-pressed="@(Score(category.Id) == value ? "true" : "false")"
+                                    @onclick="() => SetScore(category.Id, value)">@value</button>
+                        }
+                    </span>
                 </div>
             }
-            @if (_view.Sheets is { Count: > 0 } sheets)
-            {
-                <MudSimpleTable Dense="true" Hover="true" Style="overflow-x:auto;">
-                    <thead>
-                        <tr>
-                            <th>Bewertet von</th>
-                            @foreach (var category in summary.Categories)
-                            {
-                                <th>@category.Name</th>
-                            }
-                        </tr>
-                    </thead>
-                    <tbody>
-                        @foreach (var sheet in sheets)
-                        {
-                            <tr>
-                                <td><AgentLabel Name="@sheet.RaterName" AgentId="@sheet.RaterId" /></td>
-                                @foreach (var category in summary.Categories)
-                                {
-                                    <td>@(sheet.Scores.TryGetValue(category.CategoryId, out var v) ? v.ToString() : "—")</td>
-                                }
-                            </tr>
-                        }
-                    </tbody>
-                </MudSimpleTable>
-            }
-        }
-
-        @if (_view.MayRate)
-        {
-            <MudText Typo="Typo.subtitle2">@(_view.MySheet is null ? "Deine Bewertung" : "Deine Bewertung ändern")</MudText>
-            @foreach (var category in _view.Categories.Where(c => !c.Archived))
-            {
-                <MudSelect T="int?" Label="@category.Name" Value="@Score(category.Id)" ValueChanged="@(v => SetScore(category.Id, v))"
-                           Dense="true" Variant="Variant.Outlined">
-                    @for (var i = RatingRules.Min; i <= RatingRules.Max; i++)
-                    {
-                        var value = i;
-                        <MudSelectItem T="int?" Value="@value">@value</MudSelectItem>
-                    }
-                </MudSelect>
-            }
-            <div>
-                <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Save"
-                           OnClick="SaveAsync" Disabled="@(_saving || !Complete)">Bewertung speichern</MudButton>
-            </div>
-        }
-    </MudStack>
+        </div>
+        <div class="taten">
+            <button class="knopf" type="button" @onclick="SaveAsync" disabled="@(_saving || !Complete)">Bewertung speichern</button>
+        </div>
+    }
 }
 
 @code {
     [Parameter, EditorRequired] public string BewerbungId { get; set; } = string.Empty;
     [Parameter, EditorRequired] public ClaimsPrincipal User { get; set; } = default!;
 
+    private static readonly System.Globalization.CultureInfo German = System.Globalization.CultureInfo.GetCultureInfo("de-DE");
+
     private ApplicationRatingView? _view;
     private Dictionary<string, int> _draft = new();
     private bool _saving;
     private bool _dirty;
+
+    private IReadOnlyList<RatingCategory> Open => _view?.Categories.Where(c => !c.Archived).ToList() ?? [];
+
+    private string Lead
+    {
+        get
+        {
+            if (_view is null)
+            {
+                return string.Empty;
+            }
+            if (!_view.Revealed)
+            {
+                return $"{RaterText(_view.RaterCount)} Schnitt und Bögen der anderen siehst du, sobald du selbst bewertet hast.";
+            }
+            var total = _view.Summary?.Total is { } t ? $"Im Schnitt {t.ToString("0.0", German)} von {RatingRules.Max}. " : string.Empty;
+            return $"{total}{RaterText(_view.RaterCount)}";
+        }
+    }
 
     protected override async Task OnInitializedAsync()
     {
@@ -143,21 +133,25 @@ else
 
     private int? Score(string categoryId) => _draft.TryGetValue(categoryId, out var v) ? v : null;
 
-    private void SetScore(string categoryId, int? value)
+    private void SetScore(string categoryId, int value)
     {
         _dirty = true;
-        if (value is { } v)
-        {
-            _draft[categoryId] = v;
-        }
-        else
-        {
-            _draft.Remove(categoryId);
-        }
+        _draft[categoryId] = value;
     }
 
-    private bool Complete => _view is not null
-        && _view.Categories.Where(c => !c.Archived).All(c => _draft.ContainsKey(c.Id));
+    private string Picture(int current)
+        => Scenes.Ratings(Open.Select(c => (c.Name, ((Score(c.Id) ?? 0) + 1) / 2)).ToList(), current).ToAttribute();
+
+    private static IReadOnlyList<EntryView> Averages(RatingSummary summary)
+        => summary.Categories
+            .Select(c => new EntryView(c.Name, c.Average.ToString("0.0", German), c.Archived ? "Archiviert, zählt nicht" : null))
+            .ToList();
+
+    private static string SheetWords(RatingSheetView sheet, RatingSummary summary)
+        => string.Join(", ", summary.Categories
+            .Select(c => $"{c.Name} {(sheet.Scores.TryGetValue(c.CategoryId, out var v) ? v.ToString() : "offen")}"));
+
+    private bool Complete => _view is not null && Open.All(c => _draft.ContainsKey(c.Id));
 
     private async Task SaveAsync()
     {

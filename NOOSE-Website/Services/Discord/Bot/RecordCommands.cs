@@ -435,6 +435,7 @@ public sealed class RecordCommands(
         var detail = await drugRoutes.GetDetailAsync(route.Id, call.Scope, call.Ct);
         parts.Add(DiscordCards.Text(DiscordCards.Fields(
             ("Aktenzeichen", route.CaseNumber),
+            ("Kategorie", route.Category is { } category ? DiscordCards.Inline(category.Name, 60) : null),
             ("Ware", DiscordCards.Inline(route.Substance, 60)),
             ("Stationen", route.Stations.Count == 0 ? null : string.Join(" → ", route.Stations
                 .OrderBy(s => s.SortOrder).Take(8).Select(s => DiscordCards.Inline(s.Location, 40)))),
@@ -465,7 +466,7 @@ public sealed class RecordCommands(
     public static ActionRowProperties? RecordActions(string type, string id, string? link)
         => DiscordCards.Row(
             link is null ? null : DiscordCards.Open(link, "Öffnen"),
-            DiscordCards.Button(BotIds.Make("fu", type, id), "Wiedervorlage", "⏰"),
+            DiscordCards.Button(BotIds.Make("fu", type, id), "Reminder", "⏰"),
             DiscordCards.Button(BotIds.Make("note", type, id), "Notiz", "📝"),
             DiscordCards.Button(BotIds.Make("watch", type, id), "Beobachten", "👁️"));
 

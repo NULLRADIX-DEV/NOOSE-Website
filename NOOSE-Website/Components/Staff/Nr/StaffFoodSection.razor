@@ -1,0 +1,67 @@
+@inject IFoodLimitService Limits
+@inject IFoodService FoodRequests
+@inject IDialogService DialogService
+@inject ISnackbar Snackbar
+
+<SectionPage Key="@Link.Slug" Name="@Link.Name" Heading="@Link.Question" Lead="@(_limit is null ? null : StaffEntries.Food(_limit))" Scene="@(_limit is null ? null : FoodRecord.Larder(_limit))">
+    @if (_limit is not { } limit)
+    {
+        <BlankLines Count="3" />
+    }
+    else
+    {
+        <FactGrid Facts="StaffEntries.FoodFacts(limit)" />
+        <EntryList Items="StaffEntries.FoodRequests(_requests)" Empty="Noch nichts angefordert." />
+        <div class="taten">
+            @if (_mayManage)
+            {
+                <button class="knopf" type="button" @onclick="OverrideAsync">Limits anpassen</button>
+            }
+            <a class="leise ganz" href="/verpflegung">Alle Verpflegung</a>
+        </div>
+    }
+</SectionPage>
+
+@code {
+    [Parameter, EditorRequired] public SectionLink Link { get; set; } = default!;
+    [Parameter, EditorRequired] public Agent Agent { get; set; } = default!;
+    [Parameter, EditorRequired] public ClaimsPrincipal User { get; set; } = default!;
+
+    private const int MaxRequests = 10;
+
+    private bool _mayManage;
+    private FoodLimitStatus? _limit;
+    private List<FoodRequestDisplay> _requests = [];
+
+    protected override Task OnInitializedAsync()
+    {
+        // supervision can't write
+        _mayManage = User.IsLeadership() && User.MayWrite();
+        return LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        var limit = await Limits.GetStatusAsync(Agent.Id);
+        _requests = await FoodRequests.GetForAgentAsync(Agent.Id, MaxRequests, User);
+        _limit = limit;
+    }
+
+    private async Task OverrideAsync()
+    {
+        if (await FoodLimitOverrideDialog.ShowAsync(DialogService, _limit!) is not { } entered)
+        {
+            return;
+        }
+        try
+        {
+            await Limits.SetOverrideAsync(Agent.Id, entered.Food, entered.Drink, User);
+            Snackbar.Add(entered.Food is null && entered.Drink is null ? "Limits auf den Rang-Standard zurückgesetzt." : "Individuelle Limits gesetzt.", Severity.Success);
+            await LoadAsync();
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or UnauthorizedAccessException)
+        {
+            Snackbar.Add(ex.Message, Severity.Error);
+        }
+    }
+}

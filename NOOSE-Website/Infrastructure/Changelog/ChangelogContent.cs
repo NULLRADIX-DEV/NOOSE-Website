@@ -1202,8 +1202,117 @@ public static class ChangelogContent
                 + "Gegenstände gefunden wurden, und lagerst sie mit einem Klick ein.", "Akten"),
             Fix("3.2.82-bibliothek-mehrere-dateien", "Lädst du mehrere Dateien auf einmal in die Bibliothek hoch, kommen "
                 + "jetzt alle an. Klappt eine nicht, steht dort, welche.", "Dokumente"),
-            Fix("3.2.83-fraktionsakte-absturz", "Fraktionsakten stürzen beim Öffnen nicht mehr gelegentlich ab.",
+        ]),
+        new("4.0.00", new DateTime(2026, 12, 31), "Ein neues Aussehen",
+        [
+            Besser("4.0.00-aussehen", "Am Bildschirm sieht alles neu aus: helle Schrift auf dunklem Grund, keine Kacheln und Kästen mehr, und "
+                + "auf vielen Seiten zeichnet sich daneben ein Bild aus Punkten.",
+                "Bedienung"),
+            Besser("4.0.01-kopfzeile", "Das Menü links ist weg. Oben stehen die Bereiche und darunter ihre Seiten, links wählst du, was die "
+                + "Seite zeigt. Am Handy öffnest du alles unten über Menü oder oben über Bereiche.",
+                "Bedienung"),
+            Besser("4.0.02-fussleiste", "Unten stehen jetzt Werkzeuge wie Schnellerfassung, Schusswaffengebrauch melden, Rechte des "
+                + "Beschuldigten, FIBI fragen, Favoriten, Hilfe und die Uhr. Ein Klick auf die Uhr blendet die Sekunden ein oder aus.",
+                "Bedienung"),
+            Besser("4.0.03-profil-meldungen", "Profil, Navigation anpassen und Abmelden liegen oben rechts hinter deinem Namen. Die Glocke heißt "
+                + "jetzt Meldungen, und ein laufender Einsatzalarm steht oben in der Kopfzeile.",
+                "Bedienung"),
+            Besser("4.0.04-hilfe", "Die Hilfe zur Seite, das Handbuch, das Gesetzbuch, die Dienstverordnung, den Funkplan und die "
+                + "Bibliothek findest du jetzt unten unter Hilfe.",
+                "Bedienung"),
+            Besser("4.0.05-dashboard", "Das Dashboard begrüßt dich mit dem, was jetzt wichtig ist. Die weiteren Themen wählst du links, und "
+                + "die Ehrungen findest du nun in deinem Profil unter Leistung und Ehrungen.",
+                "Bedienung"),
+            Besser("4.0.06-akten-ueberblick", "Akten öffnen mit einem Überblick aus Name, wichtigsten Angaben und Themen wie Zuletzt passiert. Die "
+                + "Abschnitte stehen links, dort kannst du auch in der Akte suchen.",
                 "Akten"),
+            Besser("4.0.07-akten-mehr", "Drucken, Löschen und viele andere Knöpfe, die bisher oben an der Akte standen, findest du jetzt "
+                + "unter Mehr.",
+                "Akten"),
+            Besser("4.0.08-listen", "In vielen Listen wählst du links unter Zeigen und Ordnen, was dasteht und in welcher Reihenfolge. "
+                + "Spalten wählst du nicht mehr aus, und die Listen der Personen und Fraktionen haben keine Verlaufskurve mehr.",
+                "Akten"),
+            Neu("4.0.09-personen", "Personen haben jetzt die Abschnitte Aussehen und Bekannte Orte, die Suche der Personenliste findet "
+                + "auch danach. Zusammengeführt wird auf einer eigenen Seite neben der Liste.",
+                "Akten"),
+            Neu("4.0.10-fotos-markieren", "Fotos in Personenakten lassen sich in der großen Ansicht mit Kreis, Pfeil oder Rechteck markieren. "
+                + "Das Foto selbst bleibt unverändert.",
+                "Akten"),
+            Neu("4.0.11-reminder", "Wiedervorlagen heißen jetzt Reminder. Sie haben auf Wunsch eine Uhrzeit, dann kommt die Meldung zur "
+                + "Zeit selbst oder 10 Minuten, eine Stunde oder einen Tag vorher. In Discord heißen die Befehle /reminder und "
+                + "/meine-reminder.",
+                "Bedienung"),
+            Besser("4.0.12-agentennamen", "Ein Klick auf den Namen eines Agenten führt an vielen Stellen direkt zu seiner Personalakte.",
+                "Personal"),
+            Neu("4.0.13-asservatenkammer", "Die Asservatenkammer ist am Rechner ein Raum mit Regalen, durch den du klickst. Als Liste zeigt "
+                + "alles untereinander, am Handy siehst du zuerst die Liste.",
+                "Asservate"),
+            Besser("4.0.14-gesetze-dokumente", "Gesetze stehen als Bücher im Regal und lassen sich durchblättern. Die Dienstverordnung zeigt zuerst, "
+                + "was für dich neu ist.",
+                "Dokumente"),
+            Besser("4.0.15-routen-bewerbungen", "Routen sind nach Kategorien geordnet, wer einen Vorgang leitet, heißt jetzt Vorgangsleitung, und eine "
+                + "entschiedene Bewerbung schließt ihren Vorgang von selbst.",
+                "Akten"),
+            Neu("4.0.16-taskforce-chat", "Deine eigenen Nachrichten im Taskforce-Chat kannst du jetzt ändern. Danach steht bearbeitet "
+                + "dabei, und die Führung kann die früheren Fassungen lesen.",
+                "Ermittlung"),
+            Neu("4.0.17-folien", "Präsentationen haben eine neue Vorlage und zusätzliche Folienarten wie Große Zahl, Zitat und "
+                + "Schlussfolie. Der Inhalt deiner Folien bleibt gleich.",
+                "Bedienung"),
+            Besser("4.0.18-brett-eingestuft", "Am Schwarzen Brett heißt eine Ankündigung jetzt Aushang, und statt zu quittieren bestätigst du ihn. "
+                + "Akten mit Freigabestufe nennen wir an vielen Stellen eingestuft statt Verschlusssache.",
+                "Bedienung"),
+            Besser("4.0.19-einstellungen", "Die Einstellungen haben eine Suche und sind in Bereiche geordnet. Die frei wählbaren Farben der "
+                + "Seite gibt es nicht mehr.",
+                "Bedienung"),
+            Besser("4.0.20-aktivitaeten-archiv", "Aktivitäten (Archiv) steht nicht mehr im Menü. Die alten Einträge findest du weiter über die "
+                + "Suche und an der Fraktion.",
+                "Bedienung"),
+            Besser("4.0.21-oeffentlich", "Die öffentliche Seite ist neu gestaltet, mit Bereichen und Seiten in zwei Zeilen oben. Die "
+                + "Startseite zeigt zuerst, was gerade wichtig ist.",
+                "Öffentlich"),
+            Besser("4.0.22-buergerbereich", "Bürger und Bewerber haben dieselbe neue Gestaltung. Neues zu ihren Anliegen steht für Bürger unter "
+                + "Mein Bereich bei Neu für Sie, und die Statusseite der Bewerbung hat keinen Knopf Details mehr.",
+                "Öffentlich"),
+            Fix("4.0.23-texte-ganz", "Lange Namen, Aktenzeichen und Uhrzeiten werden am Handy und am Rechner seltener abgeschnitten oder "
+                + "getrennt.",
+                "Bedienung"),
+            Besser("4.0.24-bewerbungen", "Eine Bewerbung zeigt auf einen Blick, wo sie steht und was als Nächstes zu tun ist. Das Anschreiben "
+                + "liegt daneben und öffnet sich mit einem Klick.",
+                "Bewerbungen"),
+            Neu("4.0.25-organigramm", "Das Organigramm ist jetzt ein Baum aus Board, Divisions und Departments. Links wählst du einen "
+                + "Teil davon aus.",
+                "Personal"),
+            Besser("4.0.26-wege", "FIB oben links führt jetzt zur öffentlichen Seite. Dort bringt dich der Knopf Dashboard von jeder "
+                + "Seite zurück.",
+                "Öffentlich"),
+            Besser("4.0.27-mitarbeiterseite", "Auf der öffentlichen Seite Mitarbeiter steht nur noch die Führung.", "Öffentlich"),
+            Neu("4.0.28-stellen", "Die Administration Division schreibt Stellen jetzt einzeln aus, mit Frist, Aufgaben und "
+                + "Anforderungen. Die Karriereseite zeigt alle offenen Stellen.",
+                "Bewerbungen"),
+            Neu("4.0.29-intern-bewerben", "Auch Agenten im Dienst können sich auf Stellen bewerben, die für sie ausgeschrieben sind.",
+                "Bewerbungen"),
+            Besser("4.0.30-schalter", "An und aus ist jetzt überall ein Schalter, und lange Auswahlen sind Listen, die alle gleich aussehen. "
+                + "Uhrzeiten wählst du mit zwei Klicks oder tippst sie ein.",
+                "Bedienung"),
+            Besser("4.0.31-nachschlagen", "Nachschlagen steht jetzt oben neben der Suche.", "Bedienung"),
+            Besser("4.0.32-lesen", "Die Dienstverordnung liest du in einem Zug von oben bis unten. Dokumente haben mehr Platz für den Text.",
+                "Bedienung"),
+            Besser("4.0.33-dollar", "Beträge haben das Dollarzeichen jetzt vorn, zum Beispiel $1.250.", "Bedienung"),
+            Neu("4.0.34-nachrichten-aendern", "Eigene Nachrichten kannst du jetzt in jeder Unterhaltung ändern. Sie tragen dann bearbeitet, "
+                + "und wer mit der Unterhaltung arbeitet, kann die frühere Fassung lesen.",
+                "Bedienung"),
+            Besser("4.0.35-beziehungsgraph", "Der Beziehungsgraph ordnet sich wieder wie früher an, und Namen liegen nicht mehr übereinander.",
+                "Analyse"),
+            Neu("4.0.36-drehen", "Bestände und Asservate siehst du jetzt als 3D-Modelle, die du drehen kannst.", "Akten"),
+            Besser("4.0.37-handbuch", "Das Handbuch ist neu geschrieben und passt wieder zur Seite.", "Bedienung"),
+            Besser("4.0.38-markierungen", "Markierungen auf Fotos bestehen jetzt aus vielen feinen Punkten.", "Bilder"),
+            Fix("4.0.39-doa-name", "Das Department DOA heißt jetzt überall Drug Observation Agency.", "Personal"),
+            Fix("4.0.40-fraktionsakte-absturz", "Fraktionsakten stürzen beim Öffnen nicht mehr gelegentlich ab.",
+                "Akten"),
+            Neu("4.0.41-intro", "Zur neuen Seite gibt es ein kurzes Intro mit Ton. Es begrüßt dich beim ersten Besuch, danach findest "
+                + "du es unten unter Hilfe.",
+                "Bedienung"),
         ]),
     ];
 }

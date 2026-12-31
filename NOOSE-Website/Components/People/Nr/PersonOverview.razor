@@ -1,0 +1,157 @@
+<RecordOverview Name="@Person.Name" Summary="@Summary" Facts="_split.Head" Scene="Picture.Portrait" Topics="@(NothingReleased ? [] : Topics)"
+                Loaded="Loaded" NothingReleased="NothingReleased" Notices="Notices" Actions="Actions" />
+
+@code {
+    /// <summary>Timeline entries the overview asks for.</summary>
+    public const int RecentShown = OverviewTopics.RowLimit;
+
+    [Parameter, EditorRequired] public Person Person { get; set; } = default!;
+
+    [Parameter, EditorRequired] public PersonSectionContext Context { get; set; } = default!;
+
+    /// <summary>The sections this viewer gets.</summary>
+    [Parameter, EditorRequired] public IReadOnlyList<SectionLink> Links { get; set; } = [];
+
+    [Parameter, EditorRequired] public PersonRecordData Data { get; set; } = default!;
+
+    [Parameter] public IReadOnlyList<PersonAffiliation> Affiliations { get; set; } = [];
+
+    /// <summary>Tags of the record, internal viewers only.</summary>
+    [Parameter] public IReadOnlyList<Tag> Tags { get; set; } = [];
+
+    [Parameter] public bool ProfileLoaded { get; set; }
+
+    [Parameter, EditorRequired] public IReadOnlyList<FactView> Facts { get; set; } = [];
+
+    /// <summary>Sentences above the facts.</summary>
+    [Parameter] public RenderFragment? Notices { get; set; }
+
+    [Parameter] public RenderFragment? Actions { get; set; }
+
+    private (IReadOnlyList<FactView> Head, IReadOnlyList<FactView> Others) _split = ([], []);
+
+    protected override void OnParametersSet() => _split = OverviewTopics.Split(Facts);
+
+    private bool Shows(string slug) => Links.Any(l => l.Slug == slug);
+
+    private bool Profile => Shows("steckbrief");
+
+    private bool NothingReleased => Context.IsPartner && Context.VisibleTabs is { Count: 0 };
+
+    private bool Loaded => ProfileLoaded && Data.Urgent is not null && (!Shows("historie") || Data.Timeline is not null);
+
+    private PersonPicture Picture => PersonPicture.For(Person, Links, ProfileLoaded);
+
+    private string? Summary => Profile && ProfileLoaded ? ListWording.Summary(Person.Description) : null;
+
+    private List<OverviewTopic> Topics
+    {
+        get
+        {
+            var topics = new List<OverviewTopic>();
+            if (Shows("historie"))
+            {
+                topics.Add(OverviewTopics.Happened(Data.Timeline is { } timeline ? RecordEntries.Recent(timeline) : null,
+                    Data.Failed.Contains("timeline") ? "Der Verlauf ließ sich nicht laden."
+                        : Context.MayWrite ? "Noch nichts passiert. Schreib den ersten Eintrag." : "Noch nichts passiert.",
+                    Picture.Portrait, Way("historie", "Ganzer Zeitstrahl")));
+            }
+            topics.Add(OverviewTopics.Waiting(Data.Urgent, _split.Others, Way("wiedervorlagen", "Alle Reminder")));
+            if (Shows("verknuepfungen") || Shows("zugehoerigkeit"))
+            {
+                var ties = Ties;
+                topics.Add(new OverviewTopic(OverviewTopics.Around, "Umfeld", ties,
+                    Data.Failed.Contains("ties") ? "Die Verbindungen ließen sich nicht laden."
+                        : Context.MayWrite ? "Noch keine Verbindungen. Verknüpfe die erste, sobald du eine kennst." : "Noch keine Verbindungen.",
+                    Around(ties), Way("verknuepfungen", "Alle Verknüpfungen") ?? Way("zugehoerigkeit", "Alle Zugehörigkeiten")));
+            }
+            if (Shows("fotos") || Shows("doks") || Shows("asservate") || Shows("anordnungen"))
+            {
+                var papers = Papers;
+                topics.Add(new OverviewTopic(OverviewTopics.Papers, "Unterlagen", papers,
+                    PapersFailed ? "Die Unterlagen ließen sich nicht laden." : "Noch keine Unterlagen.",
+                    papers?.FirstOrDefault()?.Scene ?? Picture.Portrait,
+                    Way("doks", "Alle Doks") ?? Way("fotos", "Alle Fotos") ?? Way("asservate", "Alle Asservate")
+                        ?? Way("anordnungen", "Alle Anordnungen")));
+            }
+            topics.Add(new OverviewTopic(OverviewTopics.Profile, "Steckbrief", ProfileEntries, "Noch keine Angaben.", Picture.Portrait,
+                Way("steckbrief", "Alle Angaben")));
+            return topics;
+        }
+    }
+
+    private SectionLink? Way(string slug, string name)
+        => Links.FirstOrDefault(l => l.Slug == slug) is { } link ? link with { Name = name } : null;
+
+    private List<EntryView>? ProfileEntries
+    {
+        get
+        {
+            if (!ProfileLoaded)
+            {
+                return null;
+            }
+            var entries = new List<EntryView>();
+            if (Profile)
+            {
+                if (PersonEntries.Appearance(Person.Id, Picture.Look, Context.MayWrite) is { } appearance)
+                {
+                    entries.Add(appearance with { Meta = "Aussehen" });
+                }
+                if (Person.Aliases.Count > 0)
+                {
+                    entries.Add(new EntryView(string.Join(", ", Person.Aliases.Select(a => a.AliasName)), "Deckname"));
+                }
+            }
+            entries.AddRange(OverviewTopics.Lines(_split.Others));
+            if (Profile)
+            {
+                entries.AddRange(PersonEntries.Things(Person));
+            }
+            if (PersonEntries.Tags(Tags) is { } tags)
+            {
+                entries.Add(tags);
+            }
+            return entries;
+        }
+    }
+
+    private List<EntryView>? Ties
+    {
+        get
+        {
+            var links = Shows("verknuepfungen");
+            if (links && (Data.Relations is null || Data.Links is null))
+            {
+                return null;
+            }
+            var ties = links ? PersonEntries.Ties(Data.Relations!, Data.Links!, PersonEntries.ChapterLimit) : [];
+            if (Shows("zugehoerigkeit"))
+            {
+                ties.AddRange(PersonEntries.Affiliations(Affiliations).Take(PersonEntries.ChapterLimit - ties.Count));
+            }
+            return ties;
+        }
+    }
+
+    private Scene Around(List<EntryView>? ties)
+        => ties is { Count: > 0 }
+            ? PersonEntries.Web(ties.Select(t => (t.Title, t.Href)).ToList(), -1)
+            : Picture.Portrait;
+
+    private List<EntryView>? Papers
+    {
+        get
+        {
+            if ((Shows("doks") && Data.Docs is null) || (Shows("asservate") && Data.Evidence is null)
+                || (Shows("anordnungen") && Data.Warrants is null))
+            {
+                return null;
+            }
+            return PersonEntries.Papers(Person.Id, Picture.Photos, Data.Docs ?? [], Data.Evidence ?? [], Data.Warrants ?? [],
+                OverviewTopics.RowLimit);
+        }
+    }
+
+    private bool PapersFailed => Data.Failed.Contains("docs") || Data.Failed.Contains("evidence") || Data.Failed.Contains("warrants");
+}

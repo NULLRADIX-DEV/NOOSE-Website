@@ -59,6 +59,7 @@ public sealed class AnnouncementRow
     public DateTime? AcknowledgmentDueAt { get; set; }
     public DateTime CreatedAt { get; set; }
     public string? CreatorCodename { get; set; }
+    public string? CreatorId { get; set; }
 
     /// <summary>The caller has an open acknowledgment for this announcement.</summary>
     public bool MustAcknowledge { get; set; }
@@ -80,4 +81,4 @@ public sealed class AnnouncementView
 }
 
 /// <summary>One acknowledgment-list row (codename + timestamp; null = still open).</summary>
-public sealed record AcknowledgmentRow(string Codename, DateTime? AcknowledgedAt);
+public sealed record AcknowledgmentRow(string Codename, DateTime? AcknowledgedAt, string? AgentId = null);

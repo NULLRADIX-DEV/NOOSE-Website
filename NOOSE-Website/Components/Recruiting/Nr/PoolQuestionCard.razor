@@ -1,0 +1,46 @@
+<section class="testfeld frage" id="@($"frage-{Number}")">
+    <header class="bogenkopf">
+        <span class="fragennr"><span class="visually-hidden">Frage </span>@Number</span>
+        @if (_problem is not null)
+        {
+            <span class="standwort alarm"><DotSign Kind="DotSign.Sign.Late" /> Unvollständig</span>
+        }
+        @foreach (var note in ApplicationProcess.PoolNotes(Question.Question))
+        {
+            <span>@note</span>
+        }
+        <span class="wert"><b>@Question.Question.Points</b>@(Question.Question.Points == 1 ? " Punkt" : " Punkte")</span>
+        @Tools
+    </header>
+    <h2>@(string.IsNullOrWhiteSpace(Question.Question.Prompt) ? "(ohne Fragetext)" : Question.Question.Prompt)</h2>
+    @if (_marks.Count > 0)
+    {
+        <AnswerKey Marks="_marks" Label="@($"Antworten auf Frage {Number}")" />
+    }
+    else if (ApplicationProcess.Solution(Question) is { Length: > 0 } solution)
+    {
+        <p class="muted">@solution</p>
+    }
+    @if (_problem is not null)
+    {
+        <p class="lead">@_problem</p>
+    }
+</section>
+
+@code {
+    [Parameter, EditorRequired] public TestQuestionEdit Question { get; set; } = default!;
+
+    /// <summary>Its place in the whole pool.</summary>
+    [Parameter, EditorRequired] public int Number { get; set; }
+
+    [Parameter] public RenderFragment? Tools { get; set; }
+
+    private IReadOnlyList<AnswerMark> _marks = [];
+    private string? _problem;
+
+    protected override void OnParametersSet()
+    {
+        _marks = AnswerMarks.Of(Question);
+        _problem = TestQuestionChecks.Problem(Question);
+    }
+}

@@ -1,0 +1,83 @@
+@implements IDisposable
+@using NOOSE_Website.Navigation
+@using NOOSE_Website.Navigation.Shell
+@inject NavigationManager Nav
+@inject NavBadgeState Badges
+@inject ShellPageState State
+
+<aside id="register" aria-label="Verzeichnis">
+    <nav aria-label="Seiten">
+        @foreach (var block in State.SideAlone ? [] : Blocks)
+        {
+            <section class="seiten">
+                @if (block.Title is not null)
+                {
+                    <h2>@block.Title</h2>
+                }
+                <ul>
+                    @foreach (var link in block.Links)
+                    {
+                        <li>
+                            @if (link.Slug is { } slug)
+                            {
+                                <a href="@link.Href" aria-current="@(link.Current ? "page" : null)"
+                                   @onclick="@(() => State.OpenAsync(slug))" @onclick:preventDefault>@Content(link)</a>
+                            }
+                            else
+                            {
+                                <a href="@link.Href" aria-current="@(link.Current ? "page" : null)">@Content(link)</a>
+                            }
+                        </li>
+                    }
+                </ul>
+            </section>
+        }
+        @State.Side
+    </nav>
+</aside>
+
+@code {
+    /// <summary>Rights and preferences of the viewer.</summary>
+    [Parameter, EditorRequired] public ShellViewer Viewer { get; set; } = ShellViewer.Closed;
+
+    private IReadOnlyList<SideBlock> Blocks
+    {
+        get
+        {
+            var path = Nav.ToBaseRelativePath(Nav.Uri);
+            var current = Viewer.PageAt(path);
+            IReadOnlyList<NavEntry> siblings = current is not null && NavAreaCatalog.BundleOf(current.Key) is { } bundle
+                ? NavAreaCatalog.Members(bundle, Viewer.Allowed)
+                : [];
+            return SideNavBuilder.Build(current, siblings, path, State.Sections, State.ActiveSlug,
+                e => Badges.Count(e.BadgeKey));
+        }
+    }
+
+    private static RenderFragment Content(SideLink link) => __builder =>
+    {
+        <span>@link.Label</span>
+        @if (link.Count is { } count)
+        {
+            <b class="@(count == 0 ? "null" : null)" data-fluid-zahl="true">@count</b>
+        }
+    };
+
+    protected override void OnInitialized()
+    {
+        State.Changed += OnChanged;
+        Badges.Changed += OnChanged;
+        Nav.LocationChanged += OnLocationChanged;
+    }
+
+    private void OnChanged() => _ = InvokeAsync(StateHasChanged);
+
+    private void OnLocationChanged(object? sender, LocationChangedEventArgs e) => OnChanged();
+
+    public void Dispose()
+    {
+        State.Changed -= OnChanged;
+        Badges.Changed -= OnChanged;
+        Nav.LocationChanged -= OnLocationChanged;
+    }
+}

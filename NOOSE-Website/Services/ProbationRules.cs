@@ -97,13 +97,6 @@ public static class ProbationRules
         _ => "",
     };
 
-    public static MudBlazor.Color LightColour(ProbationLight light) => light switch
-    {
-        ProbationLight.Green or ProbationLight.Passed => MudBlazor.Color.Success,
-        ProbationLight.Yellow => MudBlazor.Color.Warning,
-        _ => MudBlazor.Color.Error,
-    };
-
     /// <summary>Stage the plan should be at; past the end counts as due.</summary>
     public static ProbationReminderStage DesiredStage(DateTime endsAtUtc, DateTime nowUtc)
         => nowUtc >= endsAtUtc ? ProbationReminderStage.Due

@@ -1,0 +1,131 @@
+@using NOOSE_Website.Models.Organisations
+@inject ILinkService LinkService
+@inject IDialogService DialogService
+@inject ISnackbar Snackbar
+@inject IPartnerAgencyProfileService PartnerProfiles
+
+<SectionPage Key="@Link.Slug" Name="@Link.Name" Heading="@Link.Question" Notices="Notices" Scene="@_around">
+    @if (_load)
+    {
+        <BlankLines Count="4" />
+    }
+    else
+    {
+        <EntryList Items="_entries" Empty="Keine Konflikte und keine Bündnisse erfasst." Tools="@(_mayWrite ? Tools : null)" />
+    }
+    <RecordInvestigationLinks From="_entries.Count" EntityType="@EntityType" EntityId="@EntityId" User="User" MayWrite="_mayWrite" />
+    @if (_mayWrite)
+    {
+        <div class="taten">
+            <button class="knopf" type="button" @onclick="() => AddAsync(LinkKind.Conflict)">Konflikt hinzufügen</button>
+            <button class="leise" type="button" @onclick="() => AddAsync(LinkKind.Alliance)">Bündnis hinzufügen</button>
+        </div>
+    }
+    @if (_mayGraph)
+    {
+        <p class="weiter"><a href="@($"/graph?typ={EntityType}&id={EntityId}")">Im Beziehungsgraph anzeigen</a></p>
+    }
+</SectionPage>
+
+@code {
+    /// <summary>The types this section offers; the same list goes to the picker and to the service.</summary>
+    private static readonly string[] OrgTypes = [nameof(Faction), nameof(PersonGroup), nameof(Party)];
+
+    [Parameter, EditorRequired] public SectionLink Link { get; set; } = default!;
+
+    [Parameter, EditorRequired] public string EntityType { get; set; } = string.Empty;
+
+    [Parameter, EditorRequired] public string EntityId { get; set; } = string.Empty;
+
+    [Parameter, EditorRequired] public ClaimsPrincipal User { get; set; } = default!;
+
+    /// <summary>Runs after a change.</summary>
+    [Parameter] public EventCallback Changed { get; set; }
+
+    [Parameter] public RenderFragment? Notices { get; set; }
+
+    private bool _load = true;
+    private bool _mayWrite;
+    private bool _mayGraph;
+    private List<LinkDisplay> _conflicts = [];
+    private List<LinkDisplay> _alliances = [];
+    private List<EntryView> _entries = [];
+    private Scene _around = Scenes.Figure("gruppe");
+
+    protected override async Task OnInitializedAsync()
+    {
+        _mayWrite = User.MayWrite();
+        _mayGraph = !User.IsPartner() || await PartnerProfiles.HasFeatureAsync(User, PartnerFeature.Graph);
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        var byKind = await LinkService.GetForRecordByKindAsync(EntityType, EntityId, ViewerScope.From(User),
+            [LinkKind.Conflict, LinkKind.Alliance]);
+        _conflicts = byKind[LinkKind.Conflict];
+        _alliances = byKind[LinkKind.Alliance];
+        _entries = OrgEntries.Relations(_conflicts, _alliances);
+        _around = RecordEntries.Web(_conflicts.Concat(_alliances)
+            .Select(l => (l.Shown, Scene.LocalAddress(l.Href))).ToList(), -1);
+        _load = false;
+    }
+
+    private RenderFragment<int> Tools => index => __builder =>
+    {
+        var link = index < _conflicts.Count ? _conflicts[index] : _alliances[index - _conflicts.Count];
+        var noun = index < _conflicts.Count ? "Konflikt" : "Bündnis";
+        <MoreMenu Down="true" Label="@($"Mehr zu {link.Shown}")">
+            <button type="button" @onclick="() => RemoveAsync(link, noun)">@($"{noun} löschen")</button>
+        </MoreMenu>
+    };
+
+    private async Task AddAsync(LinkKind kind)
+    {
+        var noun = kind == LinkKind.Conflict ? "Konflikt" : "Bündnis";
+        var choice = await LinkDialog.ShowAsync(DialogService,
+            allowedTypes: OrgTypes,
+            excluded: LinkDialog.Exclusions([.. _conflicts, .. _alliances], EntityType, EntityId),
+            designation: noun,
+            labelCaption: "Notiz (optional)",
+            labelPlaceholder: kind == LinkKind.Conflict
+                ? "z. B. Revierkonflikt, langjährige Feindschaft"
+                : "z. B. Waffenbruderschaft, Nichtangriffspakt");
+        if (choice is null)
+        {
+            return;
+        }
+        try
+        {
+            await LinkService.CreateAsync(EntityType, EntityId, choice.TargetType, choice.TargetId, choice.Label, User, kind,
+                allowedTargetTypes: OrgTypes);
+            Snackbar.Add($"{noun} gespeichert.", Severity.Success);
+            await LoadAsync();
+            await Changed.InvokeAsync();
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Error);
+        }
+    }
+
+    private async Task RemoveAsync(LinkDisplay link, string noun)
+    {
+        if (!await ConfirmDialog.ShowAsync(DialogService, $"{noun} löschen?",
+                $"Die Beziehung zu „{link.Shown}“ wird entfernt."))
+        {
+            return;
+        }
+        try
+        {
+            await LinkService.RemoveAsync(link.LinkId, User);
+            Snackbar.Add($"{noun} gelöscht.", Severity.Success);
+            await LoadAsync();
+            await Changed.InvokeAsync();
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Error);
+        }
+    }
+}

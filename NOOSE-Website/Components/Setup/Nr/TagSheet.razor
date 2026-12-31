@@ -1,0 +1,36 @@
+<FormSheet Title="@Title" Verb="Speichern" Save="SaveAsync" Dirty="@(_name != (Name ?? string.Empty))">
+    <label class="zeig" for="t-name">Name</label>
+    <input class="feld" id="t-name" autocomplete="off" @bind="_name" @bind:event="oninput" />
+    @if (_error)
+    {
+        <p class="muted" role="alert">Der Tag braucht einen Namen.</p>
+    }
+</FormSheet>
+
+@code {
+    [Parameter, EditorRequired] public string Title { get; set; } = string.Empty;
+
+    [Parameter] public string? Name { get; set; }
+
+    /// <summary>Saves; true closes the sheet.</summary>
+    [Parameter, EditorRequired] public Func<string, Task<bool>> Run { get; set; } = default!;
+
+    private string _name = string.Empty;
+    private bool _error;
+
+    protected override void OnInitialized() => _name = Name ?? string.Empty;
+
+    private async Task<bool> SaveAsync()
+    {
+        _error = string.IsNullOrWhiteSpace(_name);
+        return !_error && await Run(_name.Trim());
+    }
+
+    public static Task ShowAsync(IDialogService dialog, string title, Func<string, Task<bool>> run, string? name = null)
+        => dialog.ShowAsync<TagSheet>(null, new DialogParameters<TagSheet>
+        {
+            { x => x.Title, title },
+            { x => x.Run, run },
+            { x => x.Name, name },
+        }, FormSheet.Options);
+}

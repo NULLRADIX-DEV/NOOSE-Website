@@ -308,7 +308,7 @@ public class LinkSuggestionService(IDbContextFactory<AppDbContext> dbFactory) : 
             var reasons = candidates[p.Id];
             result.Add(new LinkSuggestion(
                 nameof(Person), p.Id, p.Name, p.CaseNumber, $"/personen/{p.Id}",
-                string.Join(" · ", reasons), reasons.Count));
+                string.Join(", ", reasons), reasons.Count));
         }
 
         return result

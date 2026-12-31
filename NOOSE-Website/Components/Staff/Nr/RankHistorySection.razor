@@ -1,0 +1,43 @@
+@inject IPersonnelFileService PersonnelFileService
+
+<SectionPage Key="@Link.Slug" Name="@Link.Name" Heading="@Link.Question" Lead="@Lead" Scene="@Scene">
+    @if (_history is null)
+    {
+        <BlankLines Count="3" />
+    }
+    else
+    {
+        <EntryList Items="_entries" Empty="Noch keine Rangänderungen erfasst." Tools="Tools" />
+    }
+</SectionPage>
+
+@code {
+    [Parameter, EditorRequired] public SectionLink Link { get; set; } = default!;
+    [Parameter, EditorRequired] public Agent Agent { get; set; } = default!;
+    [Parameter, EditorRequired] public ClaimsPrincipal User { get; set; } = default!;
+
+    private List<AgentRankHistory>? _history;
+    private IReadOnlyList<EntryView> _entries = [];
+
+    private string? Lead => _history is not { Count: > 0 } rows ? null
+        : $"{StaffWords.Rank(Agent) ?? "Ohne Dienstgrad"} {ListWording.Since(rows.Max(r => r.Timestamp), DateTime.UtcNow)}.";
+
+    private Scene Scene => _entries.Count > 0 && _entries[0].Scene is { } ladder ? ladder : StaffWords.Picture(Agent);
+
+    protected override async Task OnInitializedAsync()
+    {
+        _history = await PersonnelFileService.GetRankHistoryAsync(Agent.Id);
+        _entries = StaffEntries.Ranks(_history);
+    }
+
+    private RenderFragment<int> Tools => index => __builder =>
+    {
+        if (_history?[index] is not { } row || DecorationRules.RankCertificateKind(row.Alt, row.New) is not { } kind
+            || !DecorationRules.MayPrint(User, Agent.Id, revoked: false))
+        {
+            return;
+        }
+        <a class="leise" href="@($"/urkunden/dienstgrad/{row.Id}")" target="_blank" rel="noopener"
+           aria-label="@(kind == CertificateKind.Appointment ? "Ernennungsurkunde drucken" : "Beförderungsurkunde drucken")">Urkunde</a>
+    };
+}

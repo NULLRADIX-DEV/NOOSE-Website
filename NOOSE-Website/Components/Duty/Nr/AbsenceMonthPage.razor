@@ -1,0 +1,150 @@
+@using NOOSE_Website.Components.Staff.Nr
+@using NOOSE_Website.Models.Analysis
+@using NOOSE_Website.Navigation.Shell
+@inject IAbsenceService AbsenceService
+@inject IDialogService DialogService
+@inject ISnackbar Snackbar
+@inject QuickActions Actions
+@inject NavigationManager Nav
+@inject IJSRuntime JS
+
+@{
+    var gaps = _rows is null ? null : AbsenceWords.OfMonth(_rows, _month, Today);
+    var pages = Math.Max(1, ((gaps?.Count ?? 0) + AbsenceWords.PageSize - 1) / AbsenceWords.PageSize);
+    var page = Math.Clamp(_page, 0, pages - 1);
+    var lines = gaps?.Skip(page * AbsenceWords.PageSize).Take(AbsenceWords.PageSize).ToList() ?? [];
+}
+
+<StaffSide Pages="Pages" Column="true" />
+
+<section class="kapitel seite auswertung" id="kapitel-monat" data-k="0" data-szene="@AbsenceWords.Strip(lines, _month, Today).ToAttribute()">
+    <h1 class="anker mittel">Wer fehlt gerade?</h1>
+    @if (gaps is null)
+    {
+        <BlankLines Count="5" />
+    }
+    else
+    {
+        <p class="kern">@(ThisMonth ? AbsenceWords.Sentence(_base ?? [], Today) : AbsenceWords.MonthSentence(gaps, _month, Today))</p>
+        <div class="taten monatswahl">
+            <button class="leise" type="button" aria-label="Vorheriger Monat" @onclick="() => TurnAsync(-1)">Früher</button>
+            <span class="t" aria-live="polite">@AbsenceWords.MonthName(_month)</span>
+            <button class="leise" type="button" aria-label="Nächster Monat" @onclick="() => TurnAsync(1)">Später</button>
+            @if (!ThisMonth)
+            {
+                <button class="leise" type="button" @onclick="() => ShowAsync(First(Today))">Heute</button>
+            }
+        </div>
+        @if (lines.Count > 0)
+        {
+            <ul class="eintraege knapp zahlen tage" @key="@($"{_month}:{page}")">
+                @for (var i = 0; i < lines.Count; i++)
+                {
+                    var (row, index) = (lines[i], i);
+                    <Entry @key="row.Id" Item="@(new EntryView(row.Codename, Scene: AbsenceWords.Strip(lines, _month, Today, index)))" Index="index" Still="true"
+                           Preview="Preview(row)" Body="@Line(row)" Tools="@(row.MayEdit && User.MayWrite() ? Menu(row) : null)" />
+                }
+            </ul>
+        }
+        <div class="taten">
+            @if (User.MayWrite())
+            {
+                <button class="knopf" type="button" @onclick="FileAsync">Abmelden</button>
+            }
+            @if (pages > 1)
+            {
+                <div class="blaettern" role="group" aria-label="Zeilen">
+                    <button type="button" class="leise" disabled="@(page == 0)" @onclick="() => _page = page - 1">Zurück</button>
+                    <button type="button" class="leise" disabled="@(page == pages - 1)" @onclick="() => _page = page + 1">Weitere</button>
+                </div>
+            }
+        </div>
+    }
+</section>
+
+@code {
+    private const string MonthKey = "monat";
+
+    [Parameter, EditorRequired] public IReadOnlyList<SideLink> Pages { get; set; } = [];
+
+    [Parameter, EditorRequired] public ClaimsPrincipal User { get; set; } = default!;
+
+    private IReadOnlyList<AbsenceRow>? _base;
+    private IReadOnlyList<AbsenceRow>? _rows;
+    private DateOnly _month;
+    private int _page;
+
+    private static DateOnly Today => MeetingTime.Day(DateTime.UtcNow);
+
+    private static DateOnly First(DateOnly day) => new(day.Year, day.Month, 1);
+
+    private bool ThisMonth => _month == First(Today);
+
+    protected override async Task OnInitializedAsync()
+    {
+        _month = AbsenceWords.ReadMonth(QueryState.Read(Nav, MonthKey), Today);
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        _base = await AbsenceService.GetListAsync(User, AbsenceViewScope.Team, First(Today));
+        _rows = await OfAsync(_month);
+    }
+
+    private async Task<IReadOnlyList<AbsenceRow>> OfAsync(DateOnly month)
+        => month >= First(Today) ? _base ?? [] : await AbsenceService.GetListAsync(User, AbsenceViewScope.Team, month, month.AddMonths(1).AddDays(-1));
+
+    private Task TurnAsync(int by) => ShowAsync(_month.AddMonths(by));
+
+    private async Task ShowAsync(DateOnly month)
+    {
+        var rows = await OfAsync(month);
+        (_month, _rows, _page) = (month, rows, 0);
+        await QueryState.WriteAsync(JS, Nav, (MonthKey, AbsenceWords.KeyOf(month, Today)));
+    }
+
+    private static PreviewView Preview(AbsenceRow row) => new($"{AbsenceWords.Heading(row, Today)}.", null,
+        [("Zeitraum", AbsenceWords.Span(row.FromDate, row.ToDate)), ("Dauer", NumberWords.Start(AbsenceWords.Days(row.Days))), ("Grund", AbsenceCategoryDisplay.Name(row.Category))]);
+
+    private static RenderFragment Line(AbsenceRow row) => __builder =>
+    {
+        <span class="d">@AbsenceWords.Span(row.FromDate, row.ToDate)</span>
+        <span class="t"><AgentLink Id="@row.AgentId" Name="@row.Codename" /></span>
+        <span class="m">@AbsenceCategoryDisplay.Name(row.Category)</span>
+    };
+
+    private RenderFragment Menu(AbsenceRow row) => __builder =>
+    {
+        <MoreMenu Label="@($"Mehr zu {row.Codename}")">
+            <button type="button" @onclick="() => EditAsync(row)">Bearbeiten</button>
+            <hr />
+            <button type="button" @onclick="() => DeleteAsync(row)">Löschen</button>
+        </MoreMenu>
+    };
+
+    private async Task FileAsync()
+    {
+        if (await Actions.FileAbsenceAsync(User))
+        {
+            await LoadAsync();
+        }
+    }
+
+    // notes stay private
+    private async Task EditAsync(AbsenceRow row)
+    {
+        if (await AbsenceChanges.EditAsync(DialogService, AbsenceService, Snackbar, User, row, showReason: row.AgentId == User.GetAgentId()))
+        {
+            await LoadAsync();
+        }
+    }
+
+    private async Task DeleteAsync(AbsenceRow row)
+    {
+        if (await AbsenceChanges.DeleteAsync(DialogService, AbsenceService, Snackbar, User, row))
+        {
+            await LoadAsync();
+        }
+    }
+}
