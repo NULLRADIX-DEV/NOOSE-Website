@@ -1310,8 +1310,8 @@ public static class ChangelogContent
             Fix("4.0.39-doa-name", "Das Department DOA heißt jetzt überall Drug Observation Agency.", "Personal"),
             Fix("4.0.40-fraktionsakte-absturz", "Fraktionsakten stürzen beim Öffnen nicht mehr gelegentlich ab.",
                 "Akten"),
-            Neu("4.0.41-intro", "Zur neuen Seite gibt es ein kurzes Intro. Es läuft beim ersten Besuch von selbst, danach findest du es "
-                + "unten unter Hilfe.",
+            Neu("4.0.41-intro", "Zur neuen Seite gibt es ein kurzes Intro mit Ton. Es begrüßt dich beim ersten Besuch, danach findest "
+                + "du es unten unter Hilfe.",
                 "Bedienung"),
         ]),
     ];

@@ -1,24 +1,18 @@
-@* The film about the new site: plays by itself once, later from the help menu. *@
+@* The film about the new site: fills the window, plays by itself once, later from the help menu. *@
 @implements IAsyncDisposable
 @inject IJSRuntime JS
+@inject NavigationManager Nav
 
 <MudDialog AriaLabelledBy="intro-titel">
     <DialogContent>
-        <div class="nr">
+        <div class="nr vorspann" @ref="_root">
             <h2 id="intro-titel" class="visually-hidden">Das Intro zur neuen Seite</h2>
-            <video class="intro" @ref="_video" controls playsinline preload="auto"
-                   src="@Assets[VideoPath]" poster="@Assets[PosterPath]" @onended="Ended"></video>
-            <div class="taten">
-                @if (_muted)
-                {
-                    <button class="knopf" type="button" @onclick="UnmuteAsync">Ton einschalten</button>
-                }
-                <button class="leise" type="button" @onclick="Close">@(FirstTime ? "Überspringen" : "Schließen")</button>
-                @if (FirstTime)
-                {
-                    <span class="muted">Du findest das Intro später unten unter Hilfe.</span>
-                }
-            </div>
+            <div class="grund"></div>
+            <video playsinline preload="auto" src="@Assets[VideoPath]" poster="@Assets[PosterPath]"></video>
+            <canvas aria-hidden="true"></canvas>
+            @* sound needs a click *@
+            <button class="los" type="button"><span class="visually-hidden">Willkommen. </span><b>Mit Ton starten</b></button>
+            <button class="ueberspringen" type="button" @onclick="SkipAsync">Überspringen</button>
         </div>
     </DialogContent>
 </MudDialog>
@@ -30,22 +24,27 @@
     /// <summary>The still shown until the film starts.</summary>
     public const string PosterPath = "video/fib-intro.webp";
 
+    /// <summary>Where the film ends.</summary>
+    public const string Destination = "/dashboard";
+
     [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = default!;
 
-    /// <summary>True when the film opened by itself; it then closes at its end.</summary>
+    /// <summary>True when the film opened by itself; it then waits for a click.</summary>
     [Parameter] public bool FirstTime { get; set; }
 
-    private ElementReference _video;
+    private ElementReference _root;
     private IJSObjectReference? _module;
-    private bool _muted;
+    private IJSObjectReference? _handle;
+    private DotNetObjectReference<IntroVideoDialog>? _self;
 
     private static readonly DialogOptions Options = new()
     {
         NoHeader = true,
         CloseOnEscapeKey = true,
         BackdropClick = false,
-        MaxWidth = MaxWidth.Large,
-        FullWidth = true,
+        FullScreen = true,
+        // it changes the page itself
+        CloseOnNavigation = false,
     };
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
@@ -56,49 +55,56 @@
         }
         try
         {
+            _self = DotNetObjectReference.Create(this);
             _module = await JS.InvokeAsync<IJSObjectReference>("import", ModuleImports.Intro);
-            _muted = await _module.InvokeAsync<bool>("start", _video);
-            if (_muted)
-            {
-                StateHasChanged();
-            }
+            _handle = await _module.InvokeAsync<IJSObjectReference>("start", _root, _self, FirstTime);
         }
         catch (Exception ex) when (ex is JSException or JSDisconnectedException or InvalidOperationException or TaskCanceledException)
         {
-            /* controls still work */
+            // never trap anyone
+            Done();
         }
     }
 
-    private async Task UnmuteAsync()
+    /// <summary>Shortly before the end: the page the film turns into.</summary>
+    [JSInvokable]
+    public void ToDashboard()
     {
-        _muted = false;
+        if (!string.Equals("/" + Nav.ToBaseRelativePath(Nav.Uri).Split('?', '#')[0].TrimEnd('/'), Destination, StringComparison.OrdinalIgnoreCase))
+        {
+            Nav.NavigateTo(Destination);
+        }
+    }
+
+    [JSInvokable]
+    public void Done() => MudDialog.Close(DialogResult.Ok(true));
+
+    private async Task SkipAsync()
+    {
         try
         {
-            if (_module is not null)
+            if (_handle is not null)
             {
-                await _module.InvokeVoidAsync("unmute", _video);
+                await _handle.InvokeVoidAsync("skip");
+                return;
             }
         }
         catch (Exception ex) when (ex is JSException or JSDisconnectedException or TaskCanceledException)
         {
-            /* controls still work */
+            /* closes below */
         }
+        Done();
     }
-
-    private void Ended()
-    {
-        if (FirstTime)
-        {
-            Close();
-        }
-    }
-
-    private void Close() => MudDialog.Close(DialogResult.Ok(true));
 
     public async ValueTask DisposeAsync()
     {
         try
         {
+            if (_handle is not null)
+            {
+                await _handle.InvokeVoidAsync("dispose");
+                await _handle.DisposeAsync();
+            }
             if (_module is not null)
             {
                 await _module.DisposeAsync();
@@ -108,6 +114,7 @@
         {
             /* circuit gone */
         }
+        _self?.Dispose();
     }
 
     /// <summary>Opens the film and returns once it is closed.</summary>

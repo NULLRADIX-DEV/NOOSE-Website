@@ -25,4 +25,16 @@ public sealed class IntroVideoTests
     [InlineData("Components/Pages/Changelog/Changelog.razor")]
     public void Film_can_be_watched_again(string page)
         => Assert.Contains("IntroVideoDialog.ShowAsync(Dialogs)", File.ReadAllText(Path.Combine(Web(), page)));
+
+    [Fact]
+    public void Film_that_opens_by_itself_waits_for_a_click()
+    {
+        var folder = Path.Combine(Web(), "Components", "Pages", "Changelog", "Shared");
+        var film = File.ReadAllText(Path.Combine(folder, "IntroVideoDialog.razor"));
+
+        Assert.Contains("firstTime: true", File.ReadAllText(Path.Combine(folder, "ChangelogNewsPrompt.razor")));
+        Assert.Contains("\"start\", _root, _self, FirstTime", film);
+        Assert.Contains("class=\"los\"", film);
+        Assert.DoesNotContain("controls", film);
+    }
 }

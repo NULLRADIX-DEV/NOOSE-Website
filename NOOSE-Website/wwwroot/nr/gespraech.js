@@ -11,7 +11,7 @@ export function attach(list) {
         kept.set(element, element.style.overflowAnchor);
         element.style.overflowAnchor = 'none';
     };
-    let [anchor, top, bottom, last, length] = [null, 0, false, null, 0];
+    let [anchor, top, bottom, last, length, edited] = [null, 0, false, null, 0, null];
 
     function box() {
         for (let at = list; at && at !== document.body; at = at.parentElement) {
@@ -53,14 +53,24 @@ export function attach(list) {
         }
         remember();
     }
+    // a field starts at its first line
+    function opened(own) {
+        const field = list.querySelector('.aendern:has(.ql-editor, textarea)');
+        if (field === edited) return false;
+        edited = field;
+        if (!field || !own) return false;
+        own.scrollBy({ top: field.getBoundingClientRect().top - edges(own).top, behavior: 'instant' });
+        return true;
+    }
     const observer = new MutationObserver(() => {
         if (!shown()) return;
         const own = box();
+        if (opened(own)) return remember();
         const moved = anchor?.isConnected ? anchor.getBoundingClientRect().top - top : 0;
         if (moved) (own ?? window).scrollBy({ top: moved, behavior: 'instant' });
         const [line, size] = newest();
         if (last && (line !== last || size !== length)) {
-            if (bottom) return toEnd();
+            if (bottom && !edited) return toEnd();
             if (line !== last && last.isConnected) frame?.setAttribute('data-neues', '');
         }
         remember();
