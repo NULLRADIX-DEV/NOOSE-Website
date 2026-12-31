@@ -15,7 +15,7 @@ namespace NOOSE_Website.Data.Migrations
                  Angebot, AnforderungenJson, Reihenfolge, ErstelltAm)
             SELECT '6d0c1f0e-52a7-4c1b-9d55-0f3a7b1e0167', 'ausbildung-zum-special-agent', 'Ausbildung zum Special Agent',
                 'Fundierte Ausbildung, spannende Ermittlungen und ein starkes Team.', 0, 1, 1, 'Los Santos', 'Bis zu einem Monat',
-                '3.000 $ pauschal',
+                '$3.000 pauschal',
                 'Ausbildung in Kriminaltechnik, Observation, Cyber-Ermittlungen und Strafrecht
             Praxiseinsätze in den Fachreferaten
             Taktisches Einsatztraining, Schießausbildung und Fahrtraining

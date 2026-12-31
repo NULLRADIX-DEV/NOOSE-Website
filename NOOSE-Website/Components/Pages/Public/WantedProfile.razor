@@ -101,7 +101,7 @@ else
 
     private IReadOnlyList<FactView> Facts => _entry is not { } entry ? [] :
     [
-        new(_bounty is { IsCap: true } ? "Belohnung bis zu" : "Belohnung", _bounty is null ? null : $"{_bounty.Total:N0}\u00a0$"),
+        new(_bounty is { IsCap: true } ? "Belohnung bis zu" : "Belohnung", _bounty is null ? null : Money.Format(_bounty.Total)),
         new("Zuletzt gesehen", entry.LastArea),
         new(entry.Kind == PublicWantedKind.Fahrzeug ? "Modell" : "Fahrzeug", entry.VehicleText),
         new("Gefahr", HazardLevelLogic.Name(entry.HazardLevel)),

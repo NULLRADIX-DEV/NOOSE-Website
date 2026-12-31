@@ -1,6 +1,7 @@
 using NOOSE_Website.Models.Enums;
 using NOOSE_Website.Models.Nr;
 using NOOSE_Website.Models.Scenes;
+using NOOSE_Website.Services;
 using NOOSE_Website.Services.Public;
 
 namespace NOOSE_Website.Models.Public;
@@ -14,7 +15,7 @@ public static class PublicRows
     public static string Day(DateTime utc) => utc.ToLocalTime().ToString("dd.MM.yyyy");
 
     /// <summary>One number, prefixed when it is a ceiling.</summary>
-    public static string Bounty(PublicBounty bounty) => $"{(bounty.IsCap ? "bis " : string.Empty)}{bounty.Total:N0}\u00a0$";
+    public static string Bounty(PublicBounty bounty) => $"{(bounty.IsCap ? "bis " : string.Empty)}{Money.Format(bounty.Total)}";
 
     /// <summary>A notice in a list; it leads to its own page.</summary>
     public static EntryView Notice(PublicWantedCard card, PublicBounty? bounty)

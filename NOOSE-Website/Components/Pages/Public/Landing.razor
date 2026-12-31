@@ -153,7 +153,7 @@
         }
         if (_numbers.RewardsPaid is { } paid)
         {
-            parts.Add($"Bisher haben wir {paid:N0}\u00a0$ an Hinweisgeber ausgezahlt.");
+            parts.Add($"Bisher haben wir {Money.Format(paid)} an Hinweisgeber ausgezahlt.");
         }
         return string.Join(' ', parts);
     }
