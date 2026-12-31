@@ -1,0 +1,21 @@
+@using NOOSE_Website.Infrastructure
+@inject TimeProvider Clock
+
+@if (!ReleaseCountdown.IsOver(_now))
+{
+    <div id="release-countdown" class="release-countdown no-print" role="timer" data-permanent data-nosnippet hidden
+         data-now="@_now.ToUnixTimeMilliseconds()"
+         data-from="@ReleaseCountdown.ShowFrom.ToUnixTimeMilliseconds()"
+         data-release="@ReleaseCountdown.ReleaseAt.ToUnixTimeMilliseconds()"
+         data-until="@ReleaseCountdown.HideFrom.ToUnixTimeMilliseconds()">
+        <strong data-countdown-title></strong>
+        <span data-countdown-hint></span>
+    </div>
+    <script src="@Assets["js/release-countdown.js"]"></script>
+}
+
+@code {
+    private DateTimeOffset _now;
+
+    protected override void OnInitialized() => _now = Clock.GetUtcNow();
+}
