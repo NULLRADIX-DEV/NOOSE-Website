@@ -1313,7 +1313,11 @@ public static class ChangelogContent
             Neu("4.0.41-intro", "Zur neuen Seite gibt es ein kurzes Intro mit Ton. Es begrüßt dich beim ersten Besuch, danach findest "
                 + "du es unten unter Hilfe.",
                 "Bedienung"),
-            Neu("4.0.42-karriere-film", "Wer die Karriereseite zum ersten Mal öffnet, sieht einen kurzen Film über das FIB. Danach lässt "
+            Neu("4.0.42-logo", "Das FIB hat ein neues Logo in Schwarz-Weiß, passend zum neuen Aussehen.",
+                "Bedienung"),
+            Besser("4.0.43-druck", "Gedruckte Akten, Ausweise, Fahndungsplakate und Urkunden sehen jetzt aus wie die neue Seite, schwarz auf weiß.",
+                "Bedienung"),
+            Neu("4.0.44-karriere-film", "Wer die Karriereseite zum ersten Mal öffnet, sieht einen kurzen Film über das FIB. Danach lässt "
                 + "er sich dort jederzeit noch einmal ansehen, solange eine Stelle für Bewerber von außen offen ist.",
                 "Öffentlich"),
         ]),
