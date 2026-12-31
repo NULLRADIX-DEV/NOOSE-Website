@@ -6,7 +6,7 @@ const LEAD = 2.5;
 const wait = ms => new Promise(done => setTimeout(done, ms));
 const clamp = (value, from = 0, to = 1) => Math.min(to, Math.max(from, value));
 const ease = u => u < 0.5 ? 4 * u * u * u : 1 - (-2 * u + 2) ** 3 / 2;
-const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches || !!document.querySelector('.nr.calm');
+const still = () => !!document.querySelector('.nr.calm');
 
 export function start(root, page, first) {
     const video = root.querySelector('video');
@@ -59,10 +59,11 @@ function gate(root, video) {
     root.dataset.wartet = '';
     button.focus({ preventScroll: true });
 
-    let [width, height, ctx, dots, sparks, mouse, fired] = [0, 0, null, [], [], null, 0];
+    let [width, height, ctx, dots, sparks, mouse, fired, heart] = [0, 0, null, [], [], null, 0, [0, 0]];
     function measure() {
-        [width, height] = [innerWidth, innerHeight];
+        [width, height] = [root.clientWidth, root.clientHeight];
         ctx = fit(canvas, width, height);
+        if (!fired) heart = middle();
         const size = Math.min(width * 0.155, height * 0.24, 210);
         const word = sheet(width, height);
         word.fillStyle = '#fff';
@@ -128,6 +129,14 @@ function gate(root, video) {
             if (!fired && !calm && now > next) {
                 next = now + 700 + Math.random() * 900;
                 rocket(width * (0.06 + Math.random() * 0.88), height * (0.08 + Math.random() * 0.7), 90, 330);
+            }
+            // the button beats
+            if (!fired && !calm) {
+                const beat = now % 1900 / 1900;
+                ctx.globalAlpha = 0.13 * (1 - beat) ** 2;
+                ctx.beginPath();
+                ctx.arc(...heart, 68 + 80 * (1 - (1 - beat) ** 3), 0, Math.PI * 2);
+                ctx.fill();
             }
             for (const dot of dots) {
                 if (fired) {
@@ -253,7 +262,7 @@ function words(width, height) {
 function turn(root, video) {
     const canvas = root.querySelector('canvas');
     const ground = root.querySelector('.grund');
-    const [width, height] = [innerWidth, innerHeight];
+    const [width, height] = [root.clientWidth, root.clientHeight];
     const ctx = fit(canvas, width, height);
 
     const limit = width < 900 ? 5000 : 13000;
@@ -284,6 +293,7 @@ function turn(root, video) {
         };
     });
 
+    video.style.transition = 'none';
     return new Promise(done => {
         let begun = 0;
         const guard = setTimeout(done, TURN + 3000);

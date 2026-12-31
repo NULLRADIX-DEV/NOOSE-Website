@@ -465,24 +465,24 @@ html:has(.nr) .mud-dialog:has(.vorspann) { width: 100vw; max-width: none; height
 html:has(.nr) .mud-dialog:has(.vorspann) .mud-dialog-content { margin: 0; padding: 0; overflow: hidden; }
 html:has(.nr) .mud-dialog-container:has(.vorspann) .mud-overlay, html:has(.nr) .mud-dialog-container:has(.vorspann) .mud-overlay-scrim { background: none; backdrop-filter: none; }
 html:has(.nr) .mud-dialog .vorspann { position: absolute; inset: 0; min-height: 0; overflow: hidden; background: none; }
-.vorspann > :is(.grund, video, canvas) { position: absolute; inset: 0; width: 100%; height: 100%; }
-.vorspann > .grund { background: #0b0b0c; }
-.vorspann > video { object-fit: contain; }
-@media (min-aspect-ratio: 8/5) and (max-aspect-ratio: 2/1) { .vorspann > video { object-fit: cover; } }
-.vorspann > canvas { pointer-events: none; }
-.vorspann > video { transition: opacity 0.7s var(--ease); }
-.vorspann[data-wartet] { cursor: pointer; }
-.vorspann[data-wartet] > video { opacity: 0; }
+:where(.nr).vorspann > :is(.grund, video, canvas) { position: absolute; inset: 0; width: 100%; height: 100%; }
+:where(.nr).vorspann > .grund { background: var(--void); }
+:where(.nr).vorspann > video { object-fit: contain; }
+@media (min-aspect-ratio: 8/5) and (max-aspect-ratio: 2/1) { :where(.nr).vorspann > video { object-fit: cover; } }
+:where(.nr).vorspann > canvas { pointer-events: none; }
+:where(.nr).vorspann > video { transition: opacity var(--slow) var(--ease); }
+:where(.nr).vorspann[data-wartet] { cursor: pointer; }
+:where(.nr).vorspann[data-wartet] > video { opacity: 0; }
 /* the white dot of the film, large enough to miss nothing */
-.vorspann > .los { position: absolute; top: 60%; left: 50%; display: none; width: 8.5rem; height: 8.5rem; padding: 0; border: 0; border-radius: 50%; outline: none; background: var(--near); box-shadow: 0 0 4rem 0.75rem rgb(250 250 250 / 0.35); cursor: pointer; translate: -50% -50%; animation: punkt-pocht 1.9s var(--ease) infinite; transition: scale var(--fast) var(--ease); }
-.vorspann[data-wartet] > .los { display: block; }
-.vorspann > .los:is(:hover, :focus-visible) { scale: 1.08; }
-.vorspann > .los::before { content: ""; position: absolute; inset: 0; background: var(--void); clip-path: polygon(39% 29%, 39% 71%, 72% 50%); }
-.vorspann > .los b { position: absolute; top: calc(100% + 1.75rem); left: 50%; color: var(--near); font: 640 1.25rem/1.2 var(--display); white-space: nowrap; translate: -50% 0; }
-@keyframes punkt-pocht { 0% { box-shadow: 0 0 4rem 0.75rem rgb(250 250 250 / 0.35), 0 0 0 0 rgb(250 250 250 / 0.5); } 100% { box-shadow: 0 0 4rem 0.75rem rgb(250 250 250 / 0.35), 0 0 0 4.5rem rgb(250 250 250 / 0); } }
-.vorspann > .ueberspringen { position: absolute; right: max(1rem, env(safe-area-inset-right)); bottom: max(0.75rem, env(safe-area-inset-bottom)); padding: 0.5rem; border: 0; background: none; color: var(--muted); font: 500 0.8125rem/1.2 var(--body); opacity: 0.55; cursor: pointer; transition: opacity var(--fast) var(--ease); }
-.vorspann > .ueberspringen:is(:hover, :focus-visible) { color: var(--near); opacity: 1; }
-.vorspann[data-ende] > .ueberspringen { display: none; }
+:where(.nr).vorspann > .los { position: absolute; top: 60%; left: 50%; display: none; width: 8.5rem; height: 8.5rem; padding: 0; border: 0; border-radius: 50%; outline: none; background: var(--near); box-shadow: 0 0 4rem 0.75rem rgb(250 250 250 / 0.35); cursor: pointer; translate: -50% -50%; transition: transform var(--fast) var(--ease); }
+:where(.nr).vorspann[data-wartet] > .los { display: block; }
+:where(.nr).vorspann > .los:is(:hover, :focus-visible) { transform: scale(1.08); }
+:where(.nr).vorspann > .los::before { content: ""; position: absolute; inset: 0; background: var(--void); clip-path: polygon(39% 29%, 39% 71%, 72% 50%); }
+:where(.nr).vorspann > .los b { position: absolute; top: calc(100% + 1.75rem); left: 50%; color: var(--near); font: 640 1.25rem/1.2 var(--display); white-space: nowrap; translate: -50% 0; }
+:where(.nr).vorspann > .ueberspringen { position: absolute; right: max(1rem, env(safe-area-inset-right)); bottom: max(0.75rem, env(safe-area-inset-bottom)); padding: 0.5rem; border: 0; background: none; color: var(--muted); font: 500 0.8125rem/1.2 var(--body); opacity: 0.55; cursor: pointer; transition: opacity var(--fast) var(--ease); }
+:where(.nr).vorspann > .ueberspringen:is(:hover, :focus-visible) { color: var(--near); opacity: 1; }
+:where(.nr).vorspann[data-ende] > .ueberspringen { display: none; }
+@media (max-width: 56rem) { :where(.nr).vorspann > .ueberspringen { min-width: 2.75rem; min-height: 2.75rem; } }
 html:has(.nr) .mud-dialog .nr .neues-liste .klein { margin: 1.25rem 0 0; color: var(--muted); font: 500 0.9375rem/1.4 var(--body); }
 /* a long name around the network ends in dots until it is chosen */
 :where(.nr) .lab.neben:not(.aktiv) { max-width: 14rem; overflow: hidden; text-overflow: ellipsis; }
