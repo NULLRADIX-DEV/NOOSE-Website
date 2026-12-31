@@ -1,0 +1,126 @@
+@using NOOSE_Website.Components.Organisations.Nr
+@using NOOSE_Website.Models.Organisations
+@inject IDialogService DialogService
+
+<RecordDetailsSection TField="FactionField" Link="Link" Scene="Picture.Image" EntityType="@nameof(Faction)" EntityId="@Faction.Id"
+                   User="User" BodyLoaded="BodyLoaded" MayInline="MayInline" Rows="Rows" Texts="Texts" CreatedAt="Faction.CreatedAt"
+                   ModifiedAt="Faction.ModifiedAt" Of="Of" Patch="Patch" FieldLabel="FactionFieldDisplay.Label" DraftPrefix="fraktion"
+                   EditHref="@($"/fraktionen/{Faction.Id}/bearbeiten")" Members="Members" AfterTexts="Ranks" AfterLeaders="Stand"
+                   Notices="Notices" />
+
+@code {
+    [Parameter, EditorRequired] public SectionLink Link { get; set; } = default!;
+
+    [Parameter, EditorRequired] public Faction Faction { get; set; } = default!;
+
+    /// <summary>What the viewer may see of the record.</summary>
+    [Parameter, EditorRequired] public FactionPicture Picture { get; set; } = default!;
+
+    [Parameter, EditorRequired] public ClaimsPrincipal User { get; set; } = default!;
+
+    [Parameter] public bool BodyLoaded { get; set; }
+
+    [Parameter] public bool MayInline { get; set; }
+
+    /// <summary>The stored value of a field.</summary>
+    [Parameter, EditorRequired] public Func<FactionField, string?> Of { get; set; } = default!;
+
+    [Parameter, EditorRequired] public Func<FactionField, string?, string?, Task<InlineSaveOutcome>> Patch { get; set; } = default!;
+
+    /// <summary>The sections this viewer gets, for the links of the stamps.</summary>
+    [Parameter, EditorRequired] public IReadOnlyList<SectionLink> Links { get; set; } = [];
+
+    [Parameter] public FactionFreshness? Freshness { get; set; }
+
+    /// <summary>Members, only with the member list shown.</summary>
+    [Parameter] public IReadOnlyList<OrgMember>? Members { get; set; }
+
+    [Parameter] public RenderFragment? Notices { get; set; }
+
+    private IReadOnlyList<DetailText<FactionField>> Texts =>
+    [
+        new(FactionField.Estate, Picture.Estate),
+        new(FactionField.Targets, Picture.Targets),
+        new(FactionField.Description, Picture.Description),
+    ];
+
+    private IReadOnlyList<DetailRow<FactionField>> Rows
+    {
+        get
+        {
+            var standing = Faction.IsStateFaction ? FactionFieldDisplay.Label(FactionStanding.State)
+                : Faction.IsBadFaction ? FactionFieldDisplay.Label(FactionStanding.Bad)
+                : null;
+            IReadOnlyList<(string Key, string Label)> standings =
+                Enum.GetValues<FactionStanding>().Select(s => (s.ToString(), FactionFieldDisplay.Label(s))).ToList();
+            return
+            [
+                new(FactionField.Name, "Name", Faction.Name, Optional: false, WritersOnly: true),
+                new(FactionField.Kind, "Art", Picture.Kind),
+                new(FactionField.Radio, "Funk", Picture.Radio),
+                new(FactionField.Darkchat, "Darkchat", Picture.Darkchat),
+                new(FactionField.IssuingTimes, "Aufstellungszeiten", Picture.IssuingTimes),
+                new(FactionField.RecognitionColor, "Erkennungsfarbe", Picture.Colour),
+                new(FactionField.Standing, "Kennzeichen", standing, Choices: standings),
+                new(FactionField.EstimatedMemberCount, "Geschätzte Mitgliederzahl",
+                    MayInline ? Faction.EstimatedMemberCount?.ToString() : null),
+            ];
+        }
+    }
+
+    private RenderFragment Ranks => __builder =>
+    {
+        <h2 class="klein">Ränge (@Picture.Ranks.Count)</h2>
+        @if (Picture.Ranks.Count == 0)
+        {
+            <p class="lead muted">Keine Ränge erfasst.</p>
+        }
+        else
+        {
+            <p class="lead">@string.Join(", ", Picture.Ranks)</p>
+        }
+        @if (MayInline)
+        {
+            <p class="weiter"><button type="button" class="leise" @onclick="EditRanksAsync">Ränge ändern</button></p>
+        }
+    };
+
+    private RenderFragment Stand => __builder =>
+    {
+        @if (Freshness is { } fresh)
+        {
+            <h2 class="klein">Stand der Akte</h2>
+            <p class="lead muted">Die älteste Angabe bestimmt, ob die Akte als veraltet gilt.</p>
+            <EntryList Items="Facets(fresh)" From="100" />
+        }
+    };
+
+    private List<EntryView> Facets(FactionFreshness fresh)
+        => fresh.Facets.Select(f => new EntryView(FactionRecencyFacetDisplay.Name(f.Facet), Age(f.RefreshedUtc),
+                string.Join(", ", new[] { RecencyLevelDisplay.Name(f.Level), f.IsOldest ? "bestimmt die Ampel" : null }
+                    .Where(x => x is not null)),
+                Href: Links.FirstOrDefault(l => l.Slug == FactionRecencyFacetDisplay.Slug(f.Facet))?.Href,
+                Urgent: f.Level == RecencyLevel.Stale))
+            .ToList();
+
+    private static string Age(DateTime utc)
+    {
+        var days = (int)Math.Floor((DateTime.UtcNow - utc).TotalDays);
+        return days <= 0 ? "heute" : days == 1 ? "vor 1 Tag" : $"vor {days} Tagen";
+    }
+
+    private Task EditRanksAsync()
+    {
+        Func<string?, string?, Task<InlineSaveOutcome>> save = (expected, value) => Patch(FactionField.Ranks, expected, value);
+        var parameters = new DialogParameters<FactionListSheet>
+        {
+            { x => x.Label, FactionFieldDisplay.Label(FactionField.Ranks) },
+            { x => x.Noun, "Rang" },
+            { x => x.Field, FactionField.Ranks },
+            { x => x.Current, Of(FactionField.Ranks) },
+            { x => x.Ordered, true },
+            { x => x.Save, save },
+        };
+        return DialogService.ShowAsync<FactionListSheet>(null, parameters, FormSheet.Options);
+    }
+}

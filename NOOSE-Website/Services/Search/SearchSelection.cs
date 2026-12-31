@@ -78,6 +78,6 @@ public static class SearchSelection
         {
             parts.Add(skipped == 1 ? "1 passt nicht dazu" : $"{skipped} passen nicht dazu");
         }
-        return parts.Count == 0 ? "Nichts geändert." : string.Join(" · ", parts);
+        return parts.Count == 0 ? "Nichts geändert." : string.Join(", ", parts);
     }
 }

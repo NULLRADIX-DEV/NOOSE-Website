@@ -1,0 +1,70 @@
+@using NOOSE_Website.Models.Lists
+@using NOOSE_Website.Models.WantedDesk
+@using NOOSE_Website.Navigation.Shell
+@inject IPublicWantedService WantedService
+@inject ISnackbar Snackbar
+
+@if (_rows is null || _kind is null)
+{
+    <ListLoading />
+}
+else
+{
+    <RecordListPage TRow="PublicWantedEdit" TFilter="PublicNoticeFilter" TExtras="PublicWantedEdit" Kind="_kind" Title="Was steht draußen?"
+                    Placeholder="Name oder Aktenzeichen" Pages="Pages"
+                    FirstText="Noch keine Ausschreibung. Angelegt wird sie in der Personenakte unter „Fahndung“.">
+        <Lead>
+            Jede Zeile ist der veröffentlichte Stand, nicht die lebende Akte. Sichtbar ist sie nur, solange das Modul „Gesucht“ läuft.
+        </Lead>
+        <Actions Context="list"></Actions>
+    </RecordListPage>
+}
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<SideLink> Pages { get; set; } = [];
+    [Parameter, EditorRequired] public ClaimsPrincipal User { get; set; } = default!;
+
+    private IReadOnlyList<PublicWantedEdit>? _rows;
+    private MemoryListKind<PublicWantedEdit, PublicNoticeFilter>? _kind;
+
+    protected override async Task OnInitializedAsync()
+    {
+        // mirrors Permission.RequirePublicWantedRead
+        var mayList = User.MayHighestClassification() || User.IsOnlyReader();
+        IReadOnlyList<PublicWantedEdit> rows = [];
+        if (mayList)
+        {
+            try
+            {
+                rows = await WantedService.GetAllAsync(User);
+            }
+            catch (Exception ex)
+            {
+                Snackbar.Add(ex.Message, Severity.Error);
+            }
+        }
+        _rows = rows;
+        _kind = new MemoryListKind<PublicWantedEdit, PublicNoticeFilter>
+        {
+            EntityType = "OeffentlicheFahndung",
+            Plural = "Ausschreibungen",
+            NoneFound = "Dazu gibt es keine Ausschreibung",
+            Nothing = () => mayList
+                ? null
+                : ("Diese Übersicht sieht Senior Special Agent aufwärts",
+                    "Eine einzelne Ausschreibung bearbeitest du in der Personenakte unter „Fahndung“."),
+            Orders = NoticeListRules.Orders,
+            Everything = new(),
+            Presets = NoticeListRules.Presets,
+            Pairs = filter => [("tab", WantedPages.Notices), ("status", filter.Stage)],
+            Read = query => NoticeListRules.Presets.Select(p => p.Filter)
+                .FirstOrDefault(f => f.Stage == QueryState.Read(query, "status")) ?? new(),
+            Source = (filter, search, order, _) => Task.FromResult(NoticeListRules.Ordered(
+                (_rows ?? []).Where(r => NoticeListRules.Matches(r, filter, search)), order)),
+            Counts = () => Task.FromResult<IReadOnlyDictionary<string, int>>(NoticeListRules.Presets.ToDictionary(p => p.Key,
+                p => (_rows ?? []).Count(r => NoticeListRules.Matches(r, p.Filter, null)), StringComparer.Ordinal)),
+            Id = row => row.Id,
+            View = (row, order) => NoticeListRules.View(row, order == "stand"),
+        };
+    }
+}

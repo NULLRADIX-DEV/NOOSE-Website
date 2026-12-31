@@ -141,7 +141,7 @@ public sealed class DiscordWantedCardPostTests
         var fields = embed.GetProperty("fields").EnumerateArray().ToList();
         Assert.Equal(["Aktenzeichen", "Gefahrenstufe", "Kopfgeld", "Auch bekannt als", "Warnhinweise"],
             fields.Select(f => f.GetProperty("name").GetString()));
-        Assert.Equal("bis 250.000 $", fields[2].GetProperty("value").GetString());
+        Assert.Equal("bis $250.000", fields[2].GetProperty("value").GetString());
         Assert.True(fields[0].GetProperty("inline").GetBoolean());
         Assert.False(fields[3].GetProperty("inline").GetBoolean());
         // the same shape the termination embed sends, and the same moment as the card

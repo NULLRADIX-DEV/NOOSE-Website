@@ -83,7 +83,7 @@ public sealed class PublicLeadershipServiceTests
     // ---- who appears, and how ----
 
     [Fact]
-    public async Task Leadership_is_a_chart_by_rank_and_everyone_else_a_list_by_name()
+    public async Task Leadership_is_a_chart_by_rank_and_nobody_else_is_named()
     {
         using var ctx = await SeededAsync();
         var service = NewService(ctx);
@@ -95,15 +95,13 @@ public sealed class PublicLeadershipServiceTests
         Assert.Equal("Zora Zett | Bert Berg | Albert Ast, Anna Alt",
             string.Join(" | ", roster.Leadership.Select(t => string.Join(", ", t.Cards.Select(c => c.Name)))));
         Assert.All(roster.Leadership.SelectMany(t => t.Cards), c => Assert.Null(c.Phone));
-        // German collation: Ä sorts with A, not after Z
-        Assert.Equal(["Ärne Ahorn", "Clara Cello"], roster.Members.Select(m => m.Name).ToList());
     }
 
     [Fact]
     public async Task Team_leads_partners_inactive_and_nameless_accounts_never_appear()
     {
         using var ctx = await SeededAsync(true,
-            Named("ok", Rank.SpecialAgent, "Erika Echt"),
+            Named("ok", Rank.SectionChief, "Erika Echt"),
             Named("tl", Rank.Director, "Theo Teamleitung", a => a.IsTeamLead = true),
             Named("tladmin", Rank.Director, "Tina Admin", a => { a.IsTeamLead = true; a.IsAdmin = true; }),
             Named("partner", Rank.Director, "Paul Partner", a => a.PartnerAgency = PartnerAgency.LSPD),
@@ -118,8 +116,7 @@ public sealed class PublicLeadershipServiceTests
 
         var roster = await service.GetPublicAsync();
 
-        Assert.Empty(roster.Leadership);
-        Assert.Equal(["Erika Echt"], roster.Members.Select(m => m.Name).ToList());
+        Assert.Equal("Erika Echt", Assert.Single(Assert.Single(roster.Leadership).Cards).Name);
     }
 
     [Fact]
@@ -129,7 +126,7 @@ public sealed class PublicLeadershipServiceTests
         Assert.Equal(["Name", "Phone", "PhotoUrl"],
             typeof(PublicLeadershipCard).GetProperties().Select(p => p.Name).ToArray());
         Assert.Equal(["Title", "Cards"], typeof(PublicLeadershipTier).GetProperties().Select(p => p.Name).ToArray());
-        Assert.Equal(["Name"], typeof(PublicRosterMember).GetProperties().Select(p => p.Name).ToArray());
+        Assert.Equal(["Leadership"], typeof(PublicRoster).GetProperties().Select(p => p.Name).ToArray());
     }
 
     [Fact]
@@ -141,7 +138,6 @@ public sealed class PublicLeadershipServiceTests
         var roster = await service.GetPublicAsync();
 
         Assert.Empty(roster.Leadership);
-        Assert.Empty(roster.Members);
     }
 
     [Fact]
@@ -158,7 +154,6 @@ public sealed class PublicLeadershipServiceTests
         var roster = await service.GetPublicAsync();
 
         Assert.Empty(roster.Leadership);
-        Assert.Empty(roster.Members);
     }
 
     // ---- phone numbers ----
@@ -421,7 +416,6 @@ public sealed class PublicLeadershipServiceTests
 
         var roster = await service.GetPublicAsync();
         Assert.Equal("Nora Neu", Assert.Single(Assert.Single(roster.Leadership).Cards).Name);
-        Assert.Empty(roster.Members);
     }
 
     [Fact]
@@ -441,13 +435,11 @@ public sealed class PublicLeadershipServiceTests
         Assert.Equal(["Assistant Director", "Section Chief"],
             roster.Leadership.Select(t => t.Title).ToList());
         var shown = string.Join(" | ", roster.Leadership.Select(t => t.Title)
-            .Concat(roster.Leadership.SelectMany(t => t.Cards.Select(c => c.Name)))
-            .Concat(roster.Members.Select(m => m.Name)));
+            .Concat(roster.Leadership.SelectMany(t => t.Cards.Select(c => c.Name))));
         foreach (var hrtTitle in RankDisplay.All.Select(r => RankDisplay.HrtTitle(r)).OfType<string>())
         {
             Assert.DoesNotContain(hrtTitle, shown);
         }
-        Assert.Equal(["Hanna Hrt", "Hedi Hrt"], roster.Members.Select(m => m.Name).ToList());
     }
 
     [Fact]
@@ -462,7 +454,6 @@ public sealed class PublicLeadershipServiceTests
 
         var roster = await service.GetPublicAsync();
         Assert.Equal(["Director", "Section Chief"], roster.Leadership.Select(t => t.Title).ToList());
-        Assert.Equal(["Ärne Ahorn"], roster.Members.Select(m => m.Name).ToList());
         Assert.True(await service.IsOwnHiddenAsync(Self("junior", Rank.Trainee)));
         Assert.False(await service.IsOwnHiddenAsync(Self("special", Rank.SpecialAgent)));
     }

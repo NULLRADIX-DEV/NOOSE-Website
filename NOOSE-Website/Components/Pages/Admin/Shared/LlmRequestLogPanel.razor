@@ -1,233 +1,107 @@
-@using System.Security.Claims
+@inherits SettingsSection
 @using NOOSE_Website.Models.Llm
 @inject ILlmRequestLogService Log
-@inject IDialogService Dialogs
 @inject NavigationManager Nav
 @inject IJSRuntime JS
-@inject ISnackbar Snackbar
 
-<MudText Typo="Typo.body2" Class="mud-text-secondary mb-3">
-    @if (_readsEveryText)
-    {
-        <text>Jede FIBI-Anfrage mit Eingabe, Antwort und Kosten. Der angehängte Akteninhalt wird bewusst nicht
-        mitgeschrieben — nur, welche Akten und Werkzeuge berührt wurden.</text>
-    }
-    else
-    {
-        <text>Jede FIBI-Anfrage mit ihren Kennzahlen. Eingabe, Antwort und berührte Akten fremder Anfragen sieht nur
-        das Board; der Volltext sucht deshalb nur in deinen eigenen Anfragen.</text>
-    }
-</MudText>
-
-@* phones: full text on top, the other filters fold behind "Filter (n)"; from 600px up the grid stands as before *@
-<MudGrid Spacing="2" Class="mb-2">
-    <MudItem xs="12" Class="noose-nur-handy">
-        <MudButton Variant="Variant.Text" Color="Color.Default" StartIcon="@Icons.Material.Filled.FilterList"
-                   OnClick="@(() => _filtersOpen = !_filtersOpen)">Filter (@ActiveFilterCount)</MudButton>
-    </MudItem>
-    <MudItem xs="12" sm="6" md="3" Class="@FilterClass">
-        <MudSelect T="string" @bind-Value="_filter.AgentId" Label="Agent" Clearable="true"
-                   Variant="Variant.Outlined" Margin="Margin.Dense">
-            @foreach (var agent in _options.Agents)
-            {
-                <MudSelectItem T="string" Value="@agent.Id">@agent.Codename</MudSelectItem>
-            }
-        </MudSelect>
-    </MudItem>
-    <MudItem xs="12" sm="6" md="2" Class="@FilterClass">
-        <MudSelect T="LlmFeature?" @bind-Value="_filter.Feature" Label="Funktion" Clearable="true"
-                   Variant="Variant.Outlined" Margin="Margin.Dense">
-            @foreach (var feature in LlmFeatureDisplay.All)
-            {
-                <MudSelectItem T="LlmFeature?" Value="@feature">@LlmFeatureDisplay.Name(feature)</MudSelectItem>
-            }
-        </MudSelect>
-    </MudItem>
-    <MudItem xs="12" sm="6" md="2" Class="@FilterClass">
-        <MudSelect T="bool?" @bind-Value="_filter.Success" Label="Status" Clearable="true"
-                   Variant="Variant.Outlined" Margin="Margin.Dense">
-            <MudSelectItem T="bool?" Value="@true">Erfolgreich</MudSelectItem>
-            <MudSelectItem T="bool?" Value="@false">Fehlgeschlagen</MudSelectItem>
-        </MudSelect>
-    </MudItem>
-    <MudItem xs="12" sm="6" md="2" Class="@FilterClass">
-        <MudDatePicker @bind-Date="_from" Label="Von" Variant="Variant.Outlined" Margin="Margin.Dense" />
-    </MudItem>
-    <MudItem xs="12" sm="6" md="2" Class="@FilterClass">
-        <MudDatePicker @bind-Date="_to" Label="Bis" Variant="Variant.Outlined" Margin="Margin.Dense" />
-    </MudItem>
-    <MudItem xs="12" sm="6" md="3">
-        <MudTextField @bind-Value="_filter.Text" Label="@(_readsEveryText ? "Volltext" : "Volltext (eigene Anfragen)")" Variant="Variant.Outlined" Margin="Margin.Dense" />
-    </MudItem>
-    <MudItem xs="12" sm="6" md="3" Class="@($"d-flex align-center {FilterClass}")">
-        <MudSwitch T="bool" @bind-Value="_filter.AnomalousOnly" Color="Color.Warning" Label="Nur Auffällige" />
-    </MudItem>
-    <MudItem xs="12" md="6" Class="d-flex align-center justify-end noose-kopf-umbruch" Style="gap:8px;">
-        <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="ApplyAsync" Disabled="_busy">Filtern</MudButton>
-        <MudButton Variant="Variant.Text" OnClick="ResetAsync" Disabled="_busy">Zurücksetzen</MudButton>
-    </MudItem>
-</MudGrid>
-
-<div class="d-flex align-center justify-space-between mb-1">
-    <MudText Typo="Typo.caption" Class="mud-text-secondary">
-        @_page.TotalCount Anfragen · @_page.TotalQuotaTokens.ToString("N0") Kontingent-Token
-        @if (_maySeeCost)
+<SettingsFrame Of="this" Slug="ki-anfragen" Heading="Was wurde gefragt?" Scene="@SettingsScenes.Slips(_page.Rows.Count)" Help="About" HelpTitle="Was wird gespeichert?" Lead="@Sentence">
+    <div class="suche">
+        <label class="visually-hidden" for="a-text">@Words</label>
+        <input class="feld" id="a-text" type="search" autocomplete="off" placeholder="@Words" value="@_filter.Text" @onchange="SearchAsync" />
+    </div>
+    <div class="taten oben">
+        <button type="button" class="leise" @onclick="FilterAsync">@(Active == 0 ? "Genauer filtern" : $"Genauer filtern ({Active})")</button>
+        @if (Active > 0 || !string.IsNullOrWhiteSpace(_filter.Text))
         {
-            <text> · @_page.TotalCostUsd.ToString("0.0000") $ echte Kosten</text>
+            <button type="button" class="leise" @onclick="@(() => ApplyAsync(new LlmRequestChoice()))">Alles zeigen</button>
         }
-    </MudText>
-</div>
-
-@if (_page.Capped)
-{
-    <MudAlert Severity="Severity.Info" Dense="true" Class="mb-2">
-        @_page.TotalCount Treffer insgesamt – es werden die neuesten @_page.Rows.Count angezeigt.
-    </MudAlert>
-}
-
-<MudTable Items="_page.Rows" RowsPerPage="ListDefaults.RowsPerPage" Hover="true" Dense="true" Breakpoint="Breakpoint.None" Elevation="0"
-          Loading="_busy" OnRowClick="@((TableRowClickEventArgs<LlmRequestRow> e) => OpenAsync(e.Item))"
-          RowStyle="cursor:pointer;">
-    <HeaderContent>
-        <MudTh>Zeitpunkt</MudTh>
-        <MudTh>Agent</MudTh>
-        <MudTh Class="noose-mobil-aus">Funktion</MudTh>
-        <MudTh Style="text-align:right" Class="noose-mobil-aus">Tokens</MudTh>
-        <MudTh Style="text-align:right" Class="noose-mobil-aus">Kontingent</MudTh>
-        @if (_maySeeCost)
-        {
-            <MudTh Style="text-align:right" Class="noose-mobil-aus">Kosten</MudTh>
-        }
-        <MudTh Style="text-align:right" Class="noose-mobil-aus">Dauer</MudTh>
-        <MudTh>Status</MudTh>
-    </HeaderContent>
-    <RowTemplate>
-        <MudTd DataLabel="Zeitpunkt">@context.TimestampUtc.ToLocalTime().ToString("dd.MM.yyyy HH:mm:ss")</MudTd>
-        <MudTd DataLabel="Agent">@(context.AgentName ?? "—")</MudTd>
-        <MudTd DataLabel="Funktion" Class="noose-mobil-aus">
-            <MudChip T="string" Size="Size.Small" Variant="Variant.Text" Icon="@LlmFeatureDisplay.Icon(context.Feature)">
-                @LlmFeatureDisplay.Name(context.Feature)
-            </MudChip>
-        </MudTd>
-        <MudTd DataLabel="Tokens" Style="text-align:right" Class="noose-mobil-aus">
-            @context.PromptTokens.ToString("N0") / @context.CompletionTokens.ToString("N0")
-        </MudTd>
-        <MudTd DataLabel="Kontingent" Style="text-align:right" Class="noose-mobil-aus">@context.QuotaTokens.ToString("N0")</MudTd>
-        @if (_maySeeCost)
-        {
-            <MudTd DataLabel="Kosten" Style="text-align:right" Class="noose-mobil-aus">@context.CostUsd.ToString("0.0000") $</MudTd>
-        }
-        <MudTd DataLabel="Dauer" Style="text-align:right" Class="noose-mobil-aus">@(context.DurationMs / 1000.0).ToString("0.0") s</MudTd>
-        <MudTd DataLabel="Status">
-            @if (!context.Success)
-            {
-                <MudChip T="string" Size="Size.Small" Color="Color.Error" Variant="Variant.Text">Fehler</MudChip>
-            }
-            @if (context.IsAnomalous && context.AnomalyKind is { } kind)
-            {
-                <MudChip T="string" Size="Size.Small" Color="Color.Warning" Variant="Variant.Outlined"
-                         Icon="@Icons.Material.Filled.PriorityHigh">@LlmAnomalyKindDisplay.Name(kind)</MudChip>
-            }
-        </MudTd>
-    </RowTemplate>
-    <NoRecordsContent>
-        <EmptyState Icon="@Icons.Material.Filled.Forum" Text="Keine Anfragen im gewählten Zeitraum." />
-    </NoRecordsContent>
-    <PagerContent>
-        <TablePager PageSizeOptions="new[] { 25, 50, 100 }" />
-    </PagerContent>
-</MudTable>
+    </div>
+    <SettingsRows TItem="LlmRequestRow" Items="_page.Rows" Key="r => r.Id" Row="Line" OnPick="OpenAsync" Empty="Dazu gibt es keine Anfrage." />
+</SettingsFrame>
 
 @code {
-    [CascadingParameter] private Task<AuthenticationState> AuthStateTask { get; set; } = default!;
-
-    private ClaimsPrincipal _user = new();
     private LlmRequestFilter _filter = new();
     private LlmRequestPage _page = new([], 0, 0, 0);
     private LlmRequestFilterOptions _options = new([], []);
     private DateTime? _from;
     private DateTime? _to;
-    private bool _busy = true;
-
-    // phones only: whether the filters under the full-text field are unfolded
-    private bool _filtersOpen;
-    private int ActiveFilterCount => new object?[] { _filter.AgentId, _filter.Feature, _filter.Success, _from, _to }.Count(v => v is not null)
-                                     + (_filter.AnomalousOnly ? 1 : 0);
-    private string FilterClass => _filtersOpen ? "" : "noose-filter-zu";
 
     /// <summary>Real money is the AI owner's alone. Counter-intelligence reads this log for behaviour, and
     /// behaviour is fully described by tokens.</summary>
     private bool _maySeeCost;
     private bool _readsEveryText;
 
-    protected override async Task OnInitializedAsync()
+    private int Active => new object?[] { _filter.AgentId, _filter.Feature, _filter.Success, _from, _to }.Count(v => v is not null) + (_filter.AnomalousOnly ? 1 : 0);
+
+    private string Words => _readsEveryText ? "In Fragen und Antworten suchen" : "In deinen eigenen Anfragen suchen";
+
+    private string Sentence => $"{_page.TotalCount:N0} {(_page.TotalCount == 1 ? "Anfrage" : "Anfragen")}, {_page.TotalQuotaTokens:N0} Token"
+        + (_maySeeCost ? $", ${_page.TotalCostUsd:0.0000} echte Kosten" : string.Empty)
+        + (_page.Capped ? $". Du siehst die neuesten {_page.Rows.Count:N0}." : ".");
+
+    private IReadOnlyList<string> About => _readsEveryText
+        ? ["Jede Anfrage mit Eingabe und Antwort. Der angehängte Akteninhalt wird bewusst nicht mitgeschrieben, nur welche Akten und Werkzeuge berührt wurden."]
+        : ["Jede Anfrage mit ihren Kennzahlen. Eingabe, Antwort und berührte Akten fremder Anfragen sieht nur das Board, deshalb sucht das Feld nur in deinen eigenen."];
+
+    protected override async Task PrepareAsync()
     {
-        _user = (await AuthStateTask).User;
-        _maySeeCost = _user.IsAiOwner();
-        _readsEveryText = ViewerScope.From(_user).Clearance.SeesAll;
-        // the rail recreates this panel on every section switch, so the filter lives in the URL
+        _maySeeCost = User.IsAiOwner();
+        _readsEveryText = ViewerScope.From(User).Clearance.SeesAll;
         ReadUrlState();
         try
         {
-            _options = await Log.GetFilterOptionsAsync(_user);
+            _options = await Log.GetFilterOptionsAsync(User);
         }
         catch (UnauthorizedAccessException) { /* section stays gated */ }
-        await ReloadAsync();
+    }
+
+    protected override async Task ReadAsync()
+    {
+        // Bis is inclusive
+        _filter.FromUtc = _from?.Date.ToUniversalTime();
+        _filter.ToUtc = _to?.Date.AddDays(1).ToUniversalTime();
+        _page = await Log.QueryAsync(_filter, User);
+    }
+
+    private EntryView Line(LlmRequestRow row) => new(row.AgentName ?? "Unbekannt", $"{row.TimestampUtc.ToLocalTime():dd.MM.yyyy HH:mm:ss}",
+        string.Join(", ", new[]
+        {
+            LlmFeatureDisplay.Name(row.Feature), $"{row.QuotaTokens:N0} Token", $"{row.DurationMs / 1000.0:0.0} s",
+            _maySeeCost ? $"${row.CostUsd:0.0000}" : null,
+            row.Success ? null : "gescheitert",
+            row is { IsAnomalous: true, AnomalyKind: { } kind } ? LlmAnomalyKindDisplay.Name(kind) : null,
+        }.Where(t => t is not null)), Urgent: !row.Success || row.IsAnomalous);
+
+    private Task SearchAsync(ChangeEventArgs e)
+    {
+        _filter.Text = string.IsNullOrWhiteSpace(e.Value as string) ? null : ((string)e.Value!).Trim();
+        return ReloadAsync();
+    }
+
+    private Task FilterAsync()
+        => LlmRequestFilterSheet.ShowAsync(DialogService, _options, new LlmRequestChoice(_filter.AgentId, _filter.Feature, _filter.Success, _filter.AnomalousOnly, _from, _to),
+            choice => ApplyAsync(choice, _filter.Text));
+
+    private Task ApplyAsync(LlmRequestChoice choice, string? text = null)
+    {
+        _filter = new LlmRequestFilter { AgentId = choice.AgentId, Feature = choice.Feature, Success = choice.Success, AnomalousOnly = choice.AnomalousOnly, Text = text };
+        (_from, _to) = (choice.From, choice.To);
+        return ReloadAsync();
     }
 
     private async Task ReloadAsync()
     {
-        _busy = true;
-        try
-        {
-            // pickers are local dates; treat "Bis" as an inclusive whole day
-            _filter.FromUtc = _from?.Date.ToUniversalTime();
-            _filter.ToUtc = _to?.Date.AddDays(1).ToUniversalTime();
-            _page = await Log.QueryAsync(_filter, _user);
-        }
-        catch (Exception ex)
-        {
-            Snackbar.Add(ex.Message, Severity.Error);
-        }
-        finally
-        {
-            _busy = false;
-        }
-    }
-
-    private async Task ApplyAsync()
-    {
         await WriteUrlStateAsync();
-        await ReloadAsync();
+        await LoadAsync();
     }
 
-    private async Task ResetAsync()
+    private Task OpenAsync(LlmRequestRow row) => RunAsync(async () =>
     {
-        _filter = new LlmRequestFilter();
-        _from = null;
-        _to = null;
-        await ApplyAsync();
-    }
-
-    private async Task OpenAsync(LlmRequestRow? row)
-    {
-        if (row is null)
+        if (await Log.GetAsync(row.Id, User) is { } detail)
         {
-            return;
+            await LlmRequestDetailDialog.ShowAsync(DialogService, detail, _maySeeCost);
         }
-        try
-        {
-            var detail = await Log.GetAsync(row.Id, _user);
-            if (detail is not null)
-            {
-                await LlmRequestDetailDialog.ShowAsync(Dialogs, detail, _maySeeCost);
-            }
-        }
-        catch (Exception ex)
-        {
-            Snackbar.Add(ex.Message, Severity.Error);
-        }
-    }
+    }, reload: false);
 
     private void ReadUrlState()
     {

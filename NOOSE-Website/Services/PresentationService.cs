@@ -18,6 +18,10 @@ public interface IPresentationService
     Task<List<PresentationListItem>> GetListAsync(ClaimsPrincipal actor, CancellationToken cancellationToken = default);
     Task<PresentationView?> GetAsync(string id, ClaimsPrincipal actor, CancellationToken cancellationToken = default);
 
+    /// <summary>First slide of the given presentations the actor may see, by presentation; the others are left out.</summary>
+    Task<Dictionary<string, PresentationCover>> GetCoversAsync(IReadOnlyCollection<string> ids, ClaimsPrincipal actor,
+        CancellationToken cancellationToken = default);
+
     /// <summary>The deck for the live page: as <see cref="GetAsync"/>, or for an agent invited to the running
     /// session only its slides without notes; null otherwise.</summary>
     Task<PresentationView?> GetForLiveAsync(string id, ClaimsPrincipal actor, CancellationToken cancellationToken = default);
@@ -72,6 +76,28 @@ public sealed partial class PresentationService(
             r.OwnerId, owners.GetValueOrDefault(r.OwnerId) ?? "—", r.Slides, r.Updated)).ToList();
     }
 
+    public async Task<Dictionary<string, PresentationCover>> GetCoversAsync(IReadOnlyCollection<string> ids, ClaimsPrincipal actor,
+        CancellationToken cancellationToken = default)
+    {
+        Permission.RequireInternalAgent(actor);
+        if (ids.Count == 0)
+        {
+            return new(StringComparer.Ordinal);
+        }
+        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        var visible = PresentationVisibility.OnlyVisible(db.Presentations.AsNoTracking(), db, ViewerScope.From(actor))
+            .Where(p => ids.Contains(p.Id))
+            .Select(p => p.Id);
+        var rows = await db.PresentationSlides.AsNoTracking()
+            .Where(s => visible.Contains(s.PresentationId)
+                && !db.PresentationSlides.Any(o => o.PresentationId == s.PresentationId && o.Sorting < s.Sorting))
+            .Select(s => new { s.PresentationId, s.Layout, s.Title, s.BodyHtml, s.ImageId })
+            .ToListAsync(cancellationToken);
+        return rows.DistinctBy(s => s.PresentationId).ToDictionary(s => s.PresentationId, s => new PresentationCover(s.PresentationId,
+            s.Layout, s.Title, PresentationRules.Lines(s.BodyHtml), PresentationDisplay.HasImage(s.Layout) ? s.ImageId : null),
+            StringComparer.Ordinal);
+    }
+
     public async Task<PresentationView?> GetAsync(string id, ClaimsPrincipal actor, CancellationToken cancellationToken = default)
     {
         Permission.RequireInternalAgent(actor);
@@ -93,7 +119,7 @@ public sealed partial class PresentationService(
         var taskforces = await TaskforceNamesAsync(db, [presentation.TargetId], cancellationToken);
         var imports = files.Select(f => new PresentationFileItem(f.Id, f.Title, f.PageCount, f.SourceKind, f.SourceId, f.ImportedAt,
             names.GetValueOrDefault(f.ImportedById ?? string.Empty) ?? "—",
-            slides.Count(s => s.PdfFileId == f.Id))).ToList();
+            slides.Count(s => s.PdfFileId == f.Id), f.ImportedById)).ToList();
         return new PresentationView(presentation, slides, invites, names.GetValueOrDefault(presentation.OwnerId) ?? "—",
             AccessLabel(presentation.Access, presentation.Audience, presentation.TargetId, presentation.MinRank, taskforces),
             actor.MayWrite() && PresentationVisibility.MayManage(actor, presentation), imports);

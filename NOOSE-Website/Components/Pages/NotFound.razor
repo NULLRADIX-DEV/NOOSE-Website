@@ -5,26 +5,21 @@
 
 <PageTitle>Nicht gefunden · FIB</PageTitle>
 
-<MudContainer MaxWidth="MaxWidth.Small" Class="mt-16">
-    <MudPaper Class="pa-8" Elevation="2">
-        <MudStack AlignItems="AlignItems.Center" Spacing="3">
-            <MudIcon Icon="@Icons.Material.Filled.SearchOff" Color="Color.Primary" Size="Size.Large" />
-            <MudText Typo="Typo.h5">Seite nicht gefunden</MudText>
-            <MudText Typo="Typo.body2" Class="mud-text-secondary" Align="Align.Center">
-                Der gesuchte Inhalt existiert nicht oder wurde verschoben.
-            </MudText>
-            @* this page answers EVERY 404, including a mistyped public URL, so the destination follows the
-               visitor: an anonymous one or a citizen has no business being sent into the internal area *@
-            <AuthorizeView Policy="@Policies.ActiveAgent">
-                <Authorized>
-                    <MudButton Href="/dashboard" Variant="Variant.Filled" Color="Color.Primary"
-                               StartIcon="@Icons.Material.Filled.Home">Zum Dashboard</MudButton>
-                </Authorized>
-                <NotAuthorized>
-                    <MudButton Href="/" Variant="Variant.Filled" Color="Color.Primary"
-                               StartIcon="@Icons.Material.Filled.Home">Zur Startseite</MudButton>
-                </NotAuthorized>
-            </AuthorizeView>
-        </MudStack>
-    </MudPaper>
-</MudContainer>
+@* also public 404s *@
+<AuthorizeView Policy="@Policies.ActiveAgent">
+    <Authorized>
+        <SectionPage Key="unbekannt" Name="Nicht gefunden" Heading="Seite nicht gefunden" Scene="@SearchScenes.Scattered("404")"
+                     Lead="Vielleicht wurde sie verschoben oder gelöscht. Über die Suche findest du fast alles.">
+            <div class="taten">
+                <a class="knopf" href="/dashboard">Zum Dashboard</a>
+                <a class="leise" href="/suche">Suchen</a>
+            </div>
+        </SectionPage>
+    </Authorized>
+    <NotAuthorized>
+        <SectionPage Key="unbekannt" Name="Nicht gefunden" Heading="Seite nicht gefunden" Scene="@Scenes.Figure("lupe")"
+                     Lead="Diese Seite gibt es nicht oder nicht mehr.">
+            <div class="taten"><a class="knopf" href="/">Zur Startseite</a></div>
+        </SectionPage>
+    </NotAuthorized>
+</AuthorizeView>

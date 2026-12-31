@@ -1,0 +1,15 @@
+@if (Items.Count > 1)
+{
+    <nav class="auswahl" aria-label="@Label">
+        @foreach (var item in Items)
+        {
+            <a href="@item.Href" data-name="@item.Label" aria-current="@(item.Current ? "true" : null)">@item.Label</a>
+        }
+    </nav>
+}
+
+@code {
+    [Parameter, EditorRequired] public string Label { get; set; } = string.Empty;
+
+    [Parameter, EditorRequired] public IReadOnlyList<NOOSE_Website.Navigation.Shell.PublicLink> Items { get; set; } = [];
+}

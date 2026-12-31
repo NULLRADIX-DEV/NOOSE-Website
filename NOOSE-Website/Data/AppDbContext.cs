@@ -87,6 +87,7 @@ public class AppDbContext : IdentityDbContext<Agent>
     public DbSet<NOOSE_Website.Data.Entities.Search.SearchPhoneticKey> SearchPhoneticKeys => Set<NOOSE_Website.Data.Entities.Search.SearchPhoneticKey>();
     public DbSet<NOOSE_Website.Data.Entities.Search.SearchStemToken> SearchStemTokens => Set<NOOSE_Website.Data.Entities.Search.SearchStemToken>();
     public DbSet<Comment> Comments => Set<Comment>();
+    public DbSet<MessageVersion> MessageVersions => Set<MessageVersion>();
     public DbSet<EnumLabelOverride> EnumLabelOverrides => Set<EnumLabelOverride>();
 
     // ---- links and relations ----
@@ -121,6 +122,7 @@ public class AppDbContext : IdentityDbContext<Agent>
 
     // drug routes
     public DbSet<DrugRoute> DrugRoutes => Set<DrugRoute>();
+    public DbSet<DrugRouteCategory> DrugRouteCategories => Set<DrugRouteCategory>();
     public DbSet<DrugRouteStation> DrugRouteStations => Set<DrugRouteStation>();
     public DbSet<DrugRouteSighting> DrugRouteSightings => Set<DrugRouteSighting>();
     public DbSet<DrugRoutePerson> DrugRoutePeople => Set<DrugRoutePerson>();
@@ -151,6 +153,7 @@ public class AppDbContext : IdentityDbContext<Agent>
     public DbSet<TaskforceAgent> TaskforceAgents => Set<TaskforceAgent>();
     public DbSet<TaskforcePartnerAgency> TaskforcePartnerAgencies => Set<TaskforcePartnerAgency>();
     public DbSet<TaskforceMessage> TaskforceMessages => Set<TaskforceMessage>();
+    public DbSet<TaskforceMessageVersion> TaskforceMessageVersions => Set<TaskforceMessageVersion>();
 
     // ---- observations ----
     public DbSet<Observation> Observations => Set<Observation>();
@@ -333,6 +336,7 @@ public class AppDbContext : IdentityDbContext<Agent>
     public DbSet<Bewerbung> Bewerbungen => Set<Bewerbung>();
     public DbSet<BewerbungMessage> BewerbungMessages => Set<BewerbungMessage>();
     public DbSet<Bewertungsbogen> Bewertungsboegen => Set<Bewertungsbogen>();
+    public DbSet<JobPosting> JobPostings => Set<JobPosting>();
     public DbSet<BewerbungTest> BewerbungTests => Set<BewerbungTest>();
     public DbSet<BewerbungTestQuestion> BewerbungTestQuestions => Set<BewerbungTestQuestion>();
     public DbSet<BewerbungTestOption> BewerbungTestOptions => Set<BewerbungTestOption>();
@@ -548,6 +552,7 @@ public class AppDbContext : IdentityDbContext<Agent>
 
         modelBuilder.Entity<Person>(b =>
         {
+            b.Property(p => p.Look).HasMaxLength(400);
             b.Property(p => p.CaseNumber).HasMaxLength(32).IsRequired();
             b.Property(p => p.Name).HasMaxLength(200).IsRequired();
             b.Property(p => p.ThreatDetailJson).HasColumnType("longtext");
@@ -889,6 +894,18 @@ public class AppDbContext : IdentityDbContext<Agent>
             b.HasIndex(k => new { k.EntityType, k.EntityId });
         });
 
+        modelBuilder.Entity<MessageVersion>(b =>
+        {
+            b.Property(v => v.Text).HasColumnType("longtext").IsRequired();
+            // purged along
+            b.HasOne<BewerbungMessage>().WithMany().HasForeignKey(v => v.ApplicationMessageId).OnDelete(DeleteBehavior.Cascade);
+            b.HasOne<TicketNachricht>().WithMany().HasForeignKey(v => v.TicketMessageId).OnDelete(DeleteBehavior.Cascade);
+            b.HasOne<HinweisNachricht>().WithMany().HasForeignKey(v => v.TipMessageId).OnDelete(DeleteBehavior.Cascade);
+            b.HasOne<AdministrationMessage>().WithMany().HasForeignKey(v => v.AdministrationMessageId).OnDelete(DeleteBehavior.Cascade);
+            b.HasOne<Comment>().WithMany().HasForeignKey(v => v.CommentId).OnDelete(DeleteBehavior.Cascade);
+            b.HasOne<Feedback>().WithMany().HasForeignKey(v => v.FeedbackId).OnDelete(DeleteBehavior.Cascade);
+        });
+
         modelBuilder.Entity<NOOSE_Website.Data.Entities.Search.SearchPhoneticKey>(b =>
         {
             b.Property(z => z.EntityType).HasMaxLength(128);
@@ -1133,6 +1150,8 @@ public class AppDbContext : IdentityDbContext<Agent>
 
             b.HasOne(d => d.Faction).WithMany()
                 .HasForeignKey(d => d.FactionId).OnDelete(DeleteBehavior.SetNull);
+            b.HasOne(d => d.Category).WithMany()
+                .HasForeignKey(d => d.CategoryId).OnDelete(DeleteBehavior.SetNull);
             b.HasMany(d => d.Stations).WithOne(s => s.DrugRoute!)
                 .HasForeignKey(s => s.DrugRouteId).OnDelete(DeleteBehavior.Cascade);
             b.HasMany(d => d.People).WithOne(p => p.DrugRoute!)
@@ -1140,6 +1159,8 @@ public class AppDbContext : IdentityDbContext<Agent>
             b.HasMany(d => d.Photos).WithOne(f => f.DrugRoute!)
                 .HasForeignKey(f => f.DrugRouteId).OnDelete(DeleteBehavior.Cascade);
         });
+
+        modelBuilder.Entity<DrugRouteCategory>(b => b.Property(c => c.Name).HasMaxLength(60).IsRequired());
 
         modelBuilder.Entity<DrugRouteStation>(b =>
         {
@@ -2175,6 +2196,14 @@ public class AppDbContext : IdentityDbContext<Agent>
                 .HasForeignKey(n => n.TaskforceId).OnDelete(DeleteBehavior.Cascade);
         });
 
+        modelBuilder.Entity<TaskforceMessageVersion>(b =>
+        {
+            b.Property(v => v.Text).HasMaxLength(4000).IsRequired();
+            b.HasIndex(v => new { v.MessageId, v.ReplacedAt });
+            b.HasOne(v => v.Message).WithMany()
+                .HasForeignKey(v => v.MessageId).OnDelete(DeleteBehavior.Cascade);
+        });
+
         modelBuilder.Entity<AgentRankHistory>(b =>
         {
             b.Property(v => v.ActorName).HasMaxLength(128);
@@ -2529,6 +2558,7 @@ public class AppDbContext : IdentityDbContext<Agent>
             b.Property(v => v.CoverLetter).HasColumnType("longtext");
             b.Property(v => v.ReferencesJson).HasColumnType("longtext");
             b.Property(v => v.ReliabilityJson).HasColumnType("longtext");
+            b.Property(v => v.Look).HasMaxLength(400);
             b.Property(v => v.AttachmentFileNameSaved).HasMaxLength(128);
             b.Property(v => v.AttachmentOriginalName).HasMaxLength(260);
             b.Property(v => v.AttachmentContentType).HasMaxLength(100);
@@ -2548,6 +2578,25 @@ public class AppDbContext : IdentityDbContext<Agent>
                 .HasForeignKey(v => v.LinkedPersonId).OnDelete(DeleteBehavior.Restrict);
             b.HasOne<Case>().WithMany()
                 .HasForeignKey(v => v.LinkedCaseId).OnDelete(DeleteBehavior.Restrict);
+            b.Property(v => v.PostingTitle).HasMaxLength(120);
+            b.HasOne<JobPosting>().WithMany()
+                .HasForeignKey(v => v.PostingId).OnDelete(DeleteBehavior.SetNull);
+        });
+
+        modelBuilder.Entity<JobPosting>(b =>
+        {
+            b.Property(p => p.Slug).HasMaxLength(64).IsRequired();
+            b.Property(p => p.Title).HasMaxLength(120).IsRequired();
+            b.Property(p => p.Summary).HasMaxLength(300);
+            b.Property(p => p.Unit).HasMaxLength(80);
+            b.Property(p => p.Location).HasMaxLength(80);
+            b.Property(p => p.Duration).HasMaxLength(80);
+            b.Property(p => p.Pay).HasMaxLength(80);
+            b.Property(p => p.Tasks).HasColumnType("longtext");
+            b.Property(p => p.Steps).HasColumnType("longtext");
+            b.Property(p => p.Offer).HasColumnType("longtext");
+            b.Property(p => p.RequirementsJson).HasColumnType("longtext");
+            b.HasIndex(p => p.Slug).IsUnique();
         });
 
         modelBuilder.Entity<Bewerbungssperre>(b =>

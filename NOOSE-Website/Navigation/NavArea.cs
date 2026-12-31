@@ -32,6 +32,12 @@ public static class NavAreaCatalog
         NavArea.Leitung,
     ];
 
+    /// <summary>Heading of the pages of the help menu to look something up in.</summary>
+    public const string LookUp = "Nachschlagen";
+
+    /// <summary>Heading of the pages of the help menu about this app itself.</summary>
+    public const string AboutTheApp = "Zur App";
+
     /// <summary>Areas rendered as app bar menus instead of drawer groups.</summary>
     public static readonly NavArea[] MenuAreas = [NavArea.Ich, NavArea.Hilfe];
 

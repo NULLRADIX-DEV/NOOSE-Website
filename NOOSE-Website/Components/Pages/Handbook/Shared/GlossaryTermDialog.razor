@@ -1,48 +1,45 @@
 @* Add or edit one glossary term. The short definition is the text the explain-bubbles will show. *@
 
-<MudDialog>
+<MudDialog AriaLabelledBy="@_headingId">
     <DialogContent>
-        <MudStack Spacing="3">
-            <MudTextField @bind-Value="_term" Label="Begriff" Variant="Variant.Outlined"
-                          Required="true" RequiredError="Der Begriff braucht einen Namen." MaxLength="120" />
-
-            <MudTextField @bind-Value="_synonyms" Label="Andere Schreibweisen (optional)" Variant="Variant.Outlined"
-                          MaxLength="400" Placeholder="Deckname, Alias"
-                          HelperText="Kommagetrennt. Wird mitgesucht — und später auch bei den Erklär-Blasen erkannt." />
-
-            <MudTextField @bind-Value="_shortDefinition" Label="Kurzerklärung" Variant="Variant.Outlined"
-                          Required="true" RequiredError="Der Begriff braucht eine kurze Erklärung."
-                          MaxLength="400" Counter="400" Lines="2"
-                          HelperText="Ein Satz, ohne Formatierung. Genau dieser Text steht später in der Erklär-Blase." />
-
-            <MudText Typo="Typo.subtitle2" Class="mt-2">Ausführlich (optional)</MudText>
+        <div class="nr">
+            <h2 id="@_headingId">@Title</h2>
+            <label class="zeig" for="b-wort">Begriff</label>
+            <input class="feld" id="b-wort" autocomplete="off" maxlength="120" @bind="_term" @bind:event="oninput" />
+            <label class="zeig" for="b-auch">Andere Schreibweisen (optional)</label>
+            <input class="feld" id="b-auch" autocomplete="off" maxlength="400" placeholder="Deckname, Alias" @bind="_synonyms" @bind:event="oninput" />
+            <p class="muted small">Kommagetrennt. Wird mitgesucht und auch bei den Erklär-Blasen erkannt.</p>
+            <label class="zeig" for="b-kurz">Kurzerklärung</label>
+            <textarea class="feld" id="b-kurz" maxlength="400" @bind="_shortDefinition" @bind:event="oninput"></textarea>
+            <p class="muted small">Ein Satz, ohne Formatierung. Genau dieser Text steht in der Erklär-Blase.</p>
+            <p class="zeig">Ausführlich (optional)</p>
             <RichTextEditor @ref="_explanationEditor" @bind-Value="_explanationHtml" MinHeight="140px"
                             DraftKey='@($"glossar:{(string.IsNullOrEmpty(EntityId) ? "neu" : EntityId)}")' />
-
-            <MudSelect T="string" @bind-Value="_articleId" Label="Vertiefender Artikel (optional)"
-                       Variant="Variant.Outlined" Clearable="true"
-                       HelperText="Erscheint als „mehr dazu“-Link am Begriff.">
-                <MudSelectItem T="string" Value="@(null as string)">— keiner —</MudSelectItem>
+            <label class="zeig" for="b-artikel">Vertiefender Artikel (optional)</label>
+            <select class="feld" id="b-artikel" @bind="_articleId">
+                <option value="">Keiner</option>
                 @foreach (var a in Articles)
                 {
-                    <MudSelectItem T="string" Value="@a.Id">@a.Title</MudSelectItem>
+                    <option value="@a.Id">@a.Title</option>
                 }
-            </MudSelect>
-
-            <MudSwitch T="bool" @bind-Value="_isVisible" Color="Color.Primary" Label="Sichtbar" />
-        </MudStack>
+            </select>
+            <p class="muted small">Erscheint als „mehr dazu“-Link am Begriff.</p>
+            <SwitchRow Label="Sichtbar" @bind-Value="_isVisible" />
+            <div class="taten">
+                <button class="knopf" type="button" disabled="@(string.IsNullOrWhiteSpace(_term) || string.IsNullOrWhiteSpace(_shortDefinition))" @onclick="Save">Speichern</button>
+                <button class="leise" type="button" @onclick="Cancel">Abbrechen</button>
+            </div>
+        </div>
     </DialogContent>
-    <DialogActions>
-        <MudButton OnClick="Cancel">Abbrechen</MudButton>
-        <MudButton Color="Color.Primary" Variant="Variant.Filled" OnClick="Save"
-                   Disabled="@(string.IsNullOrWhiteSpace(_term) || string.IsNullOrWhiteSpace(_shortDefinition))">
-            Speichern
-        </MudButton>
-    </DialogActions>
 </MudDialog>
 
 @code {
     [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = default!;
+
+    [Parameter] public string Title { get; set; } = string.Empty;
+
+    // names the dialog
+    private readonly string _headingId = $"blatt-{Guid.NewGuid():N}";
 
     [Parameter] public IReadOnlyList<HandbookArticle> Articles { get; set; } = [];
     [Parameter] public GlossaryTermInput? Preset { get; set; }
@@ -83,7 +80,7 @@
             _explanationHtml = await _explanationEditor.GetHtmlAsync();
         }
         MudDialog.Close(DialogResult.Ok(new GlossaryTermInput(
-            _term, _synonyms, _shortDefinition, _explanationHtml, _articleId, _isVisible)));
+            _term, _synonyms, _shortDefinition, _explanationHtml, _articleId.TrimToNull(), _isVisible)));
     }
 
     /// <summary>Shows the dialog; returns the input or null if cancelled.</summary>
@@ -96,12 +93,13 @@
     {
         var parameters = new DialogParameters<GlossaryTermDialog>
         {
+            { x => x.Title, title },
             { x => x.Articles, articles },
             { x => x.Preset, preset },
             { x => x.EntityId, entityId },
         };
         var reference = await dialog.ShowAsync<GlossaryTermDialog>(title, parameters,
-            new DialogOptions { MaxWidth = MaxWidth.Medium, FullWidth = true, CloseOnEscapeKey = true });
+            new DialogOptions { MaxWidth = MaxWidth.Medium, FullWidth = true, CloseOnEscapeKey = true, NoHeader = true });
         var result = await reference.Result;
         return result is { Canceled: false, Data: GlossaryTermInput e } ? e : null;
     }

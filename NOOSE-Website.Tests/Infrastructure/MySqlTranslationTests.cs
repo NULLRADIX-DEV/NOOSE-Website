@@ -73,6 +73,17 @@ public sealed class MySqlTranslationTests : IDisposable
     }
 
     [Fact]
+    public void The_last_correction_of_a_report_translates()
+    {
+        var sql = _db.Feedbacks.OrderByDescending(f => f.CreatedAt)
+            .Select(f => new { f.Id, EditedAt = _db.MessageVersions.Where(v => v.FeedbackId == f.Id).Max(v => (DateTime?)v.ReplacedAt) })
+            .ToQueryString();
+
+        Assert.Contains("MAX(", sql, StringComparison.Ordinal);
+        Assert.Contains("ErsetztAm", sql, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void Life_status_rank_translates()
     {
         var rank = NOOSE_Website.Services.Lists.ComputedColumns.LifeStatusRank<NOOSE_Website.Data.Entities.People.Person>(
@@ -1227,7 +1238,7 @@ public sealed class MySqlTranslationTests : IDisposable
             .OrderBy(m => m.CreatedAt)
             .Select(m => new TipMessageRow(m.Id, m.Audience, m.Text, m.AuthorIsCitizen,
                 m.AuthorAgent!.Codename, m.CreatedAt, m.ModifiedAt,
-                me != null && m.CreatedById != null && m.CreatedById == me))
+                me != null && m.CreatedById != null && m.CreatedById == me && !m.IsAutomatic))
             .ToQueryString();
 
         var ticket = _db.TicketNachrichten.AsNoTracking()
@@ -1235,7 +1246,7 @@ public sealed class MySqlTranslationTests : IDisposable
             .OrderBy(m => m.CreatedAt)
             .Select(m => new TicketMessageRow(m.Id, m.Audience, m.Text, m.AuthorIsCitizen,
                 m.AuthorAgent!.Codename, m.CreatedAt, m.ModifiedAt,
-                me != null && m.CreatedById != null && m.CreatedById == me,
+                me != null && m.CreatedById != null && m.CreatedById == me && !m.IsAutomatic,
                 m.AttachmentFileName != null, m.AttachmentOriginalName))
             .ToQueryString();
 
@@ -1791,7 +1802,7 @@ public sealed class MySqlTranslationTests : IDisposable
     {
         var now = new DateTime(2026, 12, 15, 12, 0, 0, DateTimeKind.Utc);
         var cutoffs = NOOSE_Website.Services.Lists.RecencyCutoffs.From(new RecencySettings(30, 90, false), false, now);
-        string[] keys = ["aktenzeichen", "titel", "agenten", "typ", "status", "beginn", "einstufung", "verschluss", "aktualitaet", "zuletzt"];
+        string[] keys = ["aktenzeichen", "titel", "agenten", "typ", "status", "beginn", "einstufung", "verschluss", "aktualitaet", "zuletzt", "phase", "datum"];
         var scopes = new[]
         {
             new ViewerScope(true, true, "me", null, MayRealName: true),
@@ -1806,7 +1817,9 @@ public sealed class MySqlTranslationTests : IDisposable
                 var request = new NOOSE_Website.Services.Lists.ListRequest(2, 25,
                     [new NOOSE_Website.Services.Lists.ListSort(key, true)], "a%b");
                 var q = new NOOSE_Website.Models.Lists.OperationListQuery(request, ArchiveFilter.Active,
-                    OperationStatus.Running, Classification.ReviewCase, RecencyLevel.Stale, DocumentClassification.Sap);
+                    OperationStatus.Running, Classification.ReviewCase, RecencyLevel.Stale, DocumentClassification.Sap,
+                    // partners get nothing
+                    NOOSE_Website.Models.Lists.OperationPhase.Open, scope.IsPartner ? null : "me");
                 var page = OperationService.ListQuery(_db, q, scope, cutoffs, ["a1"]).Skip(50).Take(25);
 
                 var sql = page.ToQueryString();
@@ -2246,6 +2259,22 @@ public sealed class MySqlTranslationTests : IDisposable
         Assert.Contains("`Substanz`", sql, StringComparison.Ordinal);
         Assert.DoesNotContain("Erkenntnisse", sql, StringComparison.Ordinal);
     }
+
+    [Fact]
+    public void DrugRoute_list_by_category_translates()
+    {
+        var request = NOOSE_Website.Models.Lists.DrugRouteListOrders.FirstRequest() with { Search = "geld" };
+        var query = DrugRouteService.ListQuery(_db, new NOOSE_Website.Models.Lists.DrugRouteListFilter(Category: "k1").Query(request),
+            TestScopes.Junior, PartnerContent.None);
+
+        Assert.Contains("`RoutenKategorien`", query.ToQueryString(), StringComparison.Ordinal);
+        Assert.Contains("GROUP BY", DrugRouteCategoryService.CountQuery(_db, TestScopes.Junior).ToQueryString(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Decided_applications_with_an_open_case_translate()
+        => Assert.Contains("NOT EXISTS", ApplicationCaseClosing.DecidedWithOpenCase(_db).ToQueryString().Replace("NOT (EXISTS", "NOT EXISTS",
+            StringComparison.Ordinal), StringComparison.Ordinal);
 
     [Fact]
     public void DrugRoute_sighting_comparison_translates()

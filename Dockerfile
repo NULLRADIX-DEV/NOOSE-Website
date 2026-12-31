@@ -1,7 +1,8 @@
 # NOOSE-Website als Container-Image (gebaut von .github/workflows/image.yml, Betrieb: deploy/compose.yml).
 # Konfiguration kommt komplett aus der Env-Datei auf dem Server, App_Data wird als Volume eingehängt.
 
-FROM mcr.microsoft.com/dotnet/sdk:10.0@sha256:1c547a334138af68cb39bc40ac7cb312d805818994691ac7bd4548340947a0fa AS build
+# Gebaut wird mit SDK 11, die App zielt weiter auf net10.0 und laeuft unten auf der Runtime 10.
+FROM mcr.microsoft.com/dotnet/sdk:11.0@sha256:d50f6bd1a60bcc7a16eb0ea542e5663a7ddba5308a35f106c53e5c4465873831 AS build
 WORKDIR /src
 # Restore erst zusammen mit allen Quellen, NICHT vorab nur mit der .csproj: Das Web-SDK entscheidet
 # anhand der .razor-Dateien, ob die Blazor-Framework-Skripte (_framework/blazor.web.js) dazukommen.

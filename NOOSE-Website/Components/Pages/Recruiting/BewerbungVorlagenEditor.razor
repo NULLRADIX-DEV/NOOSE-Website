@@ -7,56 +7,43 @@
 
 <PageTitle>@(_edit ? "Vorlage bearbeiten" : "Neue Vorlage") · FIB</PageTitle>
 
+<RecordSide Links="Links" />
+
 @if (_load)
 {
-    <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
+    <section class="kapitel start seite" aria-busy="true">
+        <h1 class="anker">&nbsp;</h1>
+        <BlankLines Count="4" />
+    </section>
 }
 else if (_edit && !_found)
 {
-    <MudAlert Severity="Severity.Warning" Variant="Variant.Outlined">Vorlage nicht gefunden.</MudAlert>
+    <section class="kapitel start seite">
+        <p class="lead" role="alert">Vorlage nicht gefunden.</p>
+    </section>
 }
 else
 {
-    @* Title row as before from 960px up (PageHeader would add space under it). Below 960px it wraps, the large icon
-       goes below 600px, and save and cancel move into the bar pinned to the bottom of the form (FormActions). *@
-    <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2" Class="mb-4 noose-kopf-umbruch">
-        <MudIconButton Icon="@Icons.Material.Filled.ArrowBack" OnClick="Cancel" aria-label="Zurück" />
-        <MudIcon Icon="@Icons.Material.Filled.MarkEmailRead" Color="Color.Primary" Size="Size.Large" Class="noose-mobil-aus" />
-        <MudText Typo="Typo.h4">@(_edit ? "Vorlage bearbeiten" : "Neue Vorlage")</MudText>
-        <MudSpacer />
-        <div class="d-contents noose-schmal-aus">
-            <MudButton OnClick="Cancel" Variant="Variant.Text" Color="Color.Default">Abbrechen</MudButton>
-            <MudButton OnClick="SaveAsync" Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Save" Disabled="_saves">Speichern</MudButton>
+    <SectionPage Key="vorlage" Name="Vorlage" Heading="@(_edit ? "Vorlage bearbeiten" : "Vorlage anlegen")"
+                 Scene="ApplicationProcess.Templates">
+        <div data-geladen="true">
+            <FieldRow Index="0" Label="Name der Vorlage" For="v-name" Error="@_nameError">
+                <input class="feld" id="v-name" autocomplete="off" @bind="_name" @bind:event="oninput" />
+            </FieldRow>
+            <FieldRow Index="1" Label="Kurz beschrieben" For="v-kurz">
+                <textarea class="feld" id="v-kurz" @bind="_description" @bind:event="oninput"></textarea>
+            </FieldRow>
+            <FieldRow Index="2">
+                <ChoiceChips Label="Stand" Choices="States" Value="@(_isActive ? "an" : "aus")" ValueChanged="PickState" />
+            </FieldRow>
+            <FieldRow Index="3">
+                <p class="muted">Platzhalter im Text: NAME (wird geschwärzt), DATUM, UHRZEIT und DIENSTGRAD.</p>
+                <RichTextEditor @ref="_editor" Value="@_contentHtml" Ai="TextAssistContext.RecruitingTemplate"
+                                DraftKey='@(_edit ? $"bewerbungs-vorlage:{Id}" : "bewerbungs-vorlage:neu")' />
+            </FieldRow>
+            <SaveBar Verb="Speichern" Save="SaveAsync" Busy="_saves" MaySave="_mayWrite" CancelHref="@ListHref" />
         </div>
-    </MudStack>
-
-    <MudPaper Class="pa-4" Elevation="2">
-        <MudStack Spacing="3">
-            <MudTextField @bind-Value="_name" Label="Name der Vorlage" Variant="Variant.Outlined" Required="true" AutoFocus="true" />
-            <MudTextField @bind-Value="_description" Label="Beschreibung (optional)" Lines="2" Variant="Variant.Outlined" />
-            <MudSwitch @bind-Value="_isActive" Color="Color.Primary" Label="Aktiv (einfügbar)" />
-
-            <MudAlert Severity="Severity.Info" Variant="Variant.Outlined" Dense="true">
-                <MudText Typo="Typo.body2" Class="mb-1">Platzhalter im Text:</MudText>
-                <MudStack Row="true" Wrap="Wrap.Wrap" Spacing="1">
-                    <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Color="Color.Warning">NAME (wird geschwärzt)</MudChip>
-                    <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Color="Color.Info">DATUM</MudChip>
-                    <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Color="Color.Info">UHRZEIT</MudChip>
-                    <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Color="Color.Info">DIENSTGRAD</MudChip>
-                </MudStack>
-            </MudAlert>
-
-            <MudText Typo="Typo.subtitle2">Vorlagen-Inhalt</MudText>
-            @* RecruitingTemplate, nicht Document: nur dieser Kontext prüft NAME/BEWERBER/… auf Anzahl UND
-               Groß-/Kleinschreibung — sonst schaltet eine „Korrektur" die Schwärzung still ab. *@
-            <RichTextEditor @ref="_editor" Value="@_contentHtml" Ai="TextAssistContext.RecruitingTemplate"
-                            DraftKey='@(_edit ? $"bewerbungs-vorlage:{Id}" : "bewerbungs-vorlage:neu")' />
-            <FormActions Busy="@_saves" Class="noose-nur-schmal">
-                <MudButton OnClick="Cancel" Variant="Variant.Text" Color="Color.Default">Abbrechen</MudButton>
-                <MudButton OnClick="SaveAsync" Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Save" Disabled="_saves">Speichern</MudButton>
-            </FormActions>
-        </MudStack>
-    </MudPaper>
+    </SectionPage>
 }
 
 @code {
@@ -65,13 +52,22 @@ else
     [CascadingParameter]
     private Task<AuthenticationState> AuthStateTask { get; set; } = default!;
 
+    private const string ListHref = "/bewerbungen?tab=vorlagen";
+
+    private static readonly (string Key, string Label)[] States = [("an", "Aktiv, einfügbar"), ("aus", "Inaktiv")];
+
+    private static readonly IReadOnlyList<SectionLink> Links =
+        [new SectionLink("zurueck", "Alle Vorlagen", string.Empty, string.Empty, ListHref)];
+
     private RichTextEditor _editor = default!;
     private ClaimsPrincipal _user = default!;
     private bool _load = true;
     private bool _edit;
     private bool _found;
     private bool _saves;
+    private bool _mayWrite;
     private string _name = string.Empty;
+    private string? _nameError;
     private string? _description;
     private bool _isActive = true;
     private string? _contentHtml;
@@ -79,6 +75,7 @@ else
     protected override async Task OnInitializedAsync()
     {
         _user = (await AuthStateTask).User;
+        _mayWrite = _user.MayStaffingWrite();
         _edit = !string.IsNullOrEmpty(Id);
         if (_edit)
         {
@@ -95,11 +92,13 @@ else
         _load = false;
     }
 
+    private void PickState(string key) => _isActive = key == "an";
+
     private async Task SaveAsync()
     {
-        if (string.IsNullOrWhiteSpace(_name))
+        _nameError = string.IsNullOrWhiteSpace(_name) ? "Bitte einen Namen angeben." : null;
+        if (_nameError is not null)
         {
-            Snackbar.Add("Bitte einen Namen angeben.", Severity.Warning);
             return;
         }
         _saves = true;
@@ -116,7 +115,7 @@ else
             }
             await _editor.MarkSavedAsync();
             Snackbar.Add("Vorlage gespeichert.", Severity.Success);
-            Nav.NavigateTo("/bewerbungen?tab=vorlagen");
+            Nav.NavigateTo(ListHref);
         }
         catch (Exception ex)
         {
@@ -127,6 +126,4 @@ else
             _saves = false;
         }
     }
-
-    private void Cancel() => Nav.NavigateTo("/bewerbungen?tab=vorlagen");
 }

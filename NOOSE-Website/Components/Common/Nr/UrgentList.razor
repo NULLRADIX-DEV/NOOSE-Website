@@ -1,0 +1,32 @@
+@if (Items.Count > 0)
+{
+    <section class="wichtig" aria-labelledby="wichtig-titel">
+        <h2 id="wichtig-titel">Jetzt wichtig</h2>
+        <ul>
+            @foreach (var entry in Items)
+            {
+                <li>
+                    @if (Scene.LocalAddress(entry.Href) is { } href)
+                    {
+                        <a href="@href" data-k="@entry.Chapter">@Inner(entry)</a>
+                    }
+                    else
+                    {
+                        <div>@Inner(entry)</div>
+                    }
+                </li>
+            }
+        </ul>
+    </section>
+}
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<UrgentView> Items { get; set; } = [];
+
+    private static RenderFragment Inner(UrgentView entry) => __builder =>
+    {
+        <i class="@(entry.Pressing ? "ja" : null)" aria-hidden="true"></i>
+        <span class="t">@if (entry.Pressing) {<span class="visually-hidden">Dringend </span>}@CaseNumberText.Of(entry.Title)</span>
+        <span class="s">@CaseNumberText.Of(entry.Sub)</span>
+    };
+}

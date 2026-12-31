@@ -1,6 +1,8 @@
 @page "/dienstverordnung/absatz/neu"
 @page "/dienstverordnung/absatz/{Id}/neue-fassung"
 @attribute [Authorize(Policy = Policies.LeadershipPage)]
+@using System.Globalization
+@using NOOSE_Website.Models.Organisations
 @inject IRegulationService RegulationService
 @inject ISnackbar Snackbar
 @inject NavigationManager Nav
@@ -8,78 +10,89 @@
 
 <PageTitle>@(IsVersion ? "Neue Fassung" : "Neuer Absatz") · FIB</PageTitle>
 
+<RecordSide Links="Links" />
+<UnsavedGuard @ref="_guard" IsDirty="Dirty" />
+
 @if (_load)
 {
-    <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
+    <section class="kapitel start seite" aria-busy="true">
+        <h1 class="anker">&nbsp;</h1>
+        <BlankLines Count="6" />
+    </section>
 }
 else if (_missing is not null)
 {
-    <MudAlert Severity="Severity.Warning" Variant="Variant.Outlined">
-        @_missing
-        <MudButton Href="@BackHref" Variant="Variant.Text" Color="Color.Primary" Class="ml-2">Zurück</MudButton>
-    </MudAlert>
+    <section class="kapitel start seite">
+        <p class="lead" role="alert">@_missing</p>
+        <p class="weiter"><a href="@BackHref">Zurück</a></p>
+    </section>
 }
 else
 {
-    <PageHeader Icon="@Icons.Material.Filled.Gavel"
-                Title="@(IsVersion ? $"Neue Fassung: {_current!.Row.Heading}" : $"Neuer Absatz in {_sectionCaption}")"
-                BackHref="@BackHref" />
+    <section class="kapitel seite schriftstueck" data-k="0" data-szene="@Sheet.ToAttribute()">
+        <h1 class="mittel">@(_step == 2 ? "Für wen gilt es und ab wann?" : IsVersion ? "Was ändert sich?" : "Was soll gelten?")</h1>
+        <ChoiceChips Label="@(IsVersion ? $"Neue Fassung von „{_current!.Row.Heading}“" : $"Neuer Absatz in {_sectionCaption}")" Choices="Steps" Value="@_step.ToString()" ValueChanged="v => _step = int.Parse(v)" />
 
-    <MudPaper Class="pa-4" Elevation="2">
-        <MudStack Spacing="3">
-            <MudGrid>
-                <MudItem xs="12" md="8">
-                    <MudTextField @bind-Value="_heading" Label="Überschrift" Variant="Variant.Outlined" Required="true"
-                                  RequiredError="Bitte eine Überschrift angeben." AutoFocus="true" Immediate="true"
-                                  MaxLength="RegulationRules.MaxHeading" Counter="RegulationRules.MaxHeading" />
-                </MudItem>
-                <MudItem xs="12" md="4">
-                    <MudSelect T="RegulationAudience" @bind-Value="_audience" Label="Zur Kenntnis nehmen muss"
-                               Variant="Variant.Outlined" Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.Groups"
-                               HelperText="Lesen dürfen alle Agenten. Die Zielgruppe bestimmt, wer quittieren muss.">
+        @* keeps editor alive *@
+        <div hidden="@(_step != 1)">
+            <FieldRow Index="0" Label="Überschrift" For="v-titel" Error="@_headingProblem">
+                <input class="feld" id="v-titel" autocomplete="off" maxlength="@RegulationRules.MaxHeading" @bind="_heading" @bind:event="oninput" />
+            </FieldRow>
+            <FieldRow Index="1" Label="Text">
+                <div data-mitlesen>
+                    <RichTextEditor @ref="_editor" @key="_editorRevision" Value="@_html" DraftKey="@TextKey" MinHeight="320px" />
+                </div>
+            </FieldRow>
+        </div>
+
+        <div hidden="@(_step != 2)">
+            <div class="paar">
+                <FieldRow Index="2" Label="Zur Kenntnis nehmen muss" For="v-ziel">
+                    <select class="feld" id="v-ziel" @bind="_audience">
                         @foreach (var option in _audienceOptions)
                         {
-                            <MudSelectItem T="RegulationAudience" Value="@option">@RegulationAudienceDisplay.Label(option)</MudSelectItem>
+                            <option value="@option">@RegulationAudienceDisplay.Label(option)</option>
                         }
-                    </MudSelect>
-                </MudItem>
-                <MudItem xs="12" md="4">
-                    <MudDatePicker @bind-Date="_validFrom" Label="Gültig ab" Variant="Variant.Outlined" DateFormat="dd.MM.yyyy"
-                                   MinDate="_minDate" Required="true" RequiredError="Bitte ein Datum wählen."
-                                   HelperText="Liegt der Tag in der Zukunft, gilt bis dahin die vorige Fassung." />
-                </MudItem>
-                <MudItem xs="12" md="8">
-                    <MudTextField @bind-Value="_changeNote" Label="Änderungsnotiz" Variant="Variant.Outlined" Required="true"
-                                  RequiredError="Bitte eine kurze Änderungsnotiz angeben." Immediate="true"
-                                  MaxLength="RegulationRules.MaxChangeNote" Counter="RegulationRules.MaxChangeNote"
-                                  HelperText="Eine Zeile: was ist neu oder anders?" />
-                </MudItem>
-            </MudGrid>
-
+                    </select>
+                </FieldRow>
+                <FieldRow Index="3" Label="Gültig ab" For="v-ab" Error="@_dayProblem">
+                    <WhenInput Id="v-ab" Value="@_validFrom?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)" ValueChanged="SetDay" Min="_minDate" />
+                </FieldRow>
+            </div>
+            <p class="muted">Lesen dürfen ihn alle Agenten. Liegt der Tag in der Zukunft, gilt bis dahin die vorige Fassung.</p>
+            <FieldRow Index="4" Label="Was ist neu oder anders?" For="v-notiz" Error="@_noteProblem">
+                <input class="feld" id="v-notiz" autocomplete="off" placeholder="Eine Zeile für den Verlauf" maxlength="@RegulationRules.MaxChangeNote" @bind="_changeNote" @bind:event="oninput" />
+            </FieldRow>
             @if (IsVersion)
             {
-                <div>
-                    <MudSwitch T="bool" @bind-Value="_requiresAcknowledgment" Color="Color.Primary" Label="Verlangt erneute Kenntnisnahme" />
-                    <MudText Typo="Typo.caption" Class="mud-text-secondary d-block">
-                        Für eine reine Schreibkorrektur ausschalten. Wer durch eine neue Zielgruppe dazukommt, muss den Absatz trotzdem zur Kenntnis nehmen.
-                    </MudText>
-                </div>
+                <SwitchRow Index="5" Label="Erneut zur Kenntnis nehmen lassen"
+                           Hint="Für eine reine Schreibkorrektur ausschalten. Wer durch eine neue Zielgruppe dazukommt, muss ihn trotzdem lesen."
+                           Value="_requiresAcknowledgment" ValueChanged="v => _requiresAcknowledgment = v" />
             }
+        </div>
 
-            <RichTextEditor @ref="_editor" @key="_editorRevision" Value="@_html" DraftKey="@TextKey" MinHeight="360px" />
-
-            <FormActions Busy="@_saves">
-                <MudButton Href="@BackHref" Variant="Variant.Text" Color="Color.Default">Abbrechen</MudButton>
+        @if (_problem is not null)
+        {
+            <p class="lead" role="alert">@_problem</p>
+        }
+        <div class="taten">
+            @if (_step == 1)
+            {
+                <button type="button" class="knopf" @onclick="() => _step = 2">Weiter</button>
+            }
+            else
+            {
                 <AuthorizeView Policy="@Policies.LeadershipWrite" Context="write">
                     @if (RegulationRules.MayManage(write.User) && _audienceOptions.Count > 0)
                     {
-                        <MudButton OnClick="SaveAsync" Variant="Variant.Filled" Color="Color.Primary"
-                                   StartIcon="@Icons.Material.Filled.Save" Disabled="_saves">Speichern</MudButton>
+                        <button type="button" class="knopf" disabled="@_saves" @onclick="SaveAsync">@(IsVersion ? "Fassung veröffentlichen" : "Absatz veröffentlichen")</button>
                     }
                 </AuthorizeView>
-            </FormActions>
-        </MudStack>
-    </MudPaper>
+                <button type="button" class="leise" @onclick="() => _step = 1">Zurück zum Text</button>
+            }
+            <a class="leise" href="@BackHref">Abbrechen</a>
+        </div>
+    </section>
 }
 
 @code {
@@ -90,8 +103,17 @@ else
 
     [CascadingParameter] private Task<AuthenticationState> AuthStateTask { get; set; } = default!;
 
+    private static readonly IReadOnlyList<(string Key, string Label)> Steps = [("1", "1. Der Text"), ("2", "2. Für wen und ab wann?")];
+
     private RichTextEditor? _editor;
-    private ClaimsPrincipal _user = default!;
+    private UnsavedGuard? _guard;
+    private int _step = 1;
+    private string? _headingProblem;
+    private string? _dayProblem;
+    private string? _noteProblem;
+    private string? _problem;
+    private string _start = string.Empty;
+    private ClaimsPrincipal _user = new();
     private bool _load = true;
     private bool _saves;
     private string? _loadedKey;
@@ -113,11 +135,24 @@ else
 
     private bool IsVersion => !string.IsNullOrEmpty(Id);
 
+    private IReadOnlyList<SectionLink> Links => [new(OrgSections.List,
+        IsVersion ? "Zum Absatz" : SectionId is null ? "Zur Dienstverordnung" : "Zum Abschnitt", string.Empty, string.Empty, BackHref)];
+
+    private string Snapshot => string.Join('\u001f', _heading, _audience, _validFrom, _changeNote, _requiresAcknowledgment);
+
+    private bool Dirty() => !_load && _missing is null && Snapshot != _start;
+
+    private Scene Sheet => Scenes.Follow("Dienstverordnung", string.IsNullOrWhiteSpace(_heading) ? "Noch ohne Überschrift" : _heading,
+        $"{(IsVersion ? $"Fassung {_expectedVersion + 1}" : "Fassung 1")}{(_validFrom is { } day ? $", gültig ab {day:dd.MM.yyyy}" : string.Empty)}");
+
+    private void SetDay(string value)
+        => _validFrom = DateTime.TryParse(value, CultureInfo.InvariantCulture, DateTimeStyles.None, out var day) ? day.Date : null;
+
     private string TextKey => $"dienstverordnung:{(Id ?? "neu:" + SectionId)}:text";
 
     private string BackHref => IsVersion
-        ? $"/dienstverordnung/absatz/{Id}"
-        : SectionId is { Length: > 0 } s ? RegulationPage.SectionHref(s) : "/dienstverordnung";
+        ? RegulationPages.Paragraph(Id!)
+        : SectionId is { Length: > 0 } s ? RegulationPages.OfSection(s) : RegulationPages.Route;
 
     protected override async Task OnInitializedAsync() => _user = (await AuthStateTask).User;
 
@@ -148,6 +183,9 @@ else
         _validFrom = today.ToDateTime(TimeOnly.MinValue);
         _changeNote = "Erstfassung";
         _requiresAcknowledgment = true;
+        _step = 1;
+        (_headingProblem, _dayProblem, _noteProblem, _problem) = (null, null, null, null);
+        _guard?.Arm();
 
         if (IsVersion)
         {
@@ -203,6 +241,7 @@ else
         }
 
         _editorRevision++;
+        _start = Snapshot;
         _load = false;
     }
 
@@ -212,19 +251,16 @@ else
         {
             return;
         }
-        if (string.IsNullOrWhiteSpace(_heading))
+        _problem = null;
+        _headingProblem = string.IsNullOrWhiteSpace(_heading) ? "Ohne Überschrift geht es nicht." : null;
+        _dayProblem = _validFrom is null ? "Wähle den Tag, ab dem er gilt." : null;
+        _noteProblem = string.IsNullOrWhiteSpace(_changeNote) ? "Sag in einer Zeile, was neu ist." : null;
+        if (_headingProblem is not null)
         {
-            Snackbar.Add("Bitte eine Überschrift angeben.", Severity.Warning);
-            return;
+            _step = 1;
         }
-        if (_validFrom is null)
+        if (_headingProblem is not null || _validFrom is null || _noteProblem is not null)
         {
-            Snackbar.Add("Bitte „Gültig ab“ wählen.", Severity.Warning);
-            return;
-        }
-        if (string.IsNullOrWhiteSpace(_changeNote))
-        {
-            Snackbar.Add("Bitte eine kurze Änderungsnotiz angeben.", Severity.Warning);
             return;
         }
 
@@ -252,16 +288,17 @@ else
                 await _editor.MarkSavedAsync();
             }
             Snackbar.Add(IsVersion ? "Neue Fassung gespeichert." : "Absatz gespeichert.", Severity.Success);
-            Nav.NavigateTo($"/dienstverordnung/absatz/{id}");
+            _guard?.Release();
+            Nav.NavigateTo(RegulationPages.Paragraph(id));
         }
         catch (Exception ex) when (ex is InvalidOperationException or UnauthorizedAccessException)
         {
-            Snackbar.Add(ex.Message, Severity.Error);
+            _problem = ex.Message;
         }
         catch (Exception ex)
         {
             Logger.LogError(ex, "Saving a regulation paragraph failed (paragraph={ParagraphId})", Id);
-            Snackbar.Add("Das Speichern ist fehlgeschlagen. Der Entwurf bleibt erhalten.", Severity.Error);
+            _problem = "Das Speichern ist fehlgeschlagen. Der Entwurf bleibt erhalten.";
         }
         finally
         {

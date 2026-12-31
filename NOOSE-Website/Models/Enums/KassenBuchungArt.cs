@@ -10,7 +10,7 @@ public enum KassenBuchungArt
     Korrektur = 2,
 }
 
-/// <summary>Display labels, icons, chip colors and the arithmetic sign per booking kind.</summary>
+/// <summary>Display labels, icons and the arithmetic sign per booking kind.</summary>
 public static class KassenBuchungArtDisplay
 {
     public static string Name(KassenBuchungArt kind) => kind switch
@@ -27,14 +27,6 @@ public static class KassenBuchungArtDisplay
         KassenBuchungArt.Auszahlung => Icons.Material.Filled.TrendingDown,
         KassenBuchungArt.Korrektur => Icons.Material.Filled.Tune,
         _ => Icons.Material.Filled.SwapVert,
-    };
-
-    public static Color ChipColor(KassenBuchungArt kind) => kind switch
-    {
-        KassenBuchungArt.Einzahlung => Color.Success,
-        KassenBuchungArt.Auszahlung => Color.Warning,
-        KassenBuchungArt.Korrektur => Color.Info,
-        _ => Color.Default,
     };
 
     /// <summary>"+" deposit, "−" withdrawal, "=" correction.</summary>

@@ -1,0 +1,244 @@
+@using System.Globalization
+@inject IInvestigationService Investigations
+@inject IJSRuntime JS
+
+<FormSheet Title="@(Initial is null ? "Neue Vernehmung" : "Vernehmung bearbeiten")" Verb="@(Initial is null ? "Eintragen" : "Speichern")"
+           Save="SaveAsync" Dirty="@_dirty">
+    <label class="zeig" for="v-liste">Person aus der Liste</label>
+    <select class="feld" id="v-liste" value="@_personRef" @onchange="PickPerson">
+        <option value="">Keine</option>
+        @foreach (var p in Detail.People)
+        {
+            <option value="@p.Id">@p.Name (@p.Role)</option>
+        }
+    </select>
+    <label class="zeig" for="v-name">Name</label>
+    <input class="feld" id="v-name" autocomplete="off" maxlength="200" @bind:get="_name" @bind:set="v => Set(ref _name, v)" @bind:event="oninput" />
+    <label class="zeig" for="v-rolle">Rolle</label>
+    <input class="feld" id="v-rolle" autocomplete="off" maxlength="100" @bind:get="_role" @bind:set="v => Set(ref _role, v)" @bind:event="oninput" />
+    <label class="zeig" for="v-ladung">Vorladung</label>
+    <input class="feld" id="v-ladung" autocomplete="off" maxlength="300" @bind:get="_summons" @bind:set="v => Set(ref _summons, v)" @bind:event="oninput" />
+    <label class="zeig" for="v-datum">Wann?</label>
+    <WhenInput Id="v-datum" Clock="true" ClockOptional="true" Optional="true" Value="@_date" ValueChanged="v => Set(ref _date, v)" />
+    @if (_choices.Count > 0)
+    {
+        <ChoiceChips Label="Vernehmende Beamte" Multiple="true" Choices="_choices" Values="_officers" Toggled="ToggleOfficer" />
+    }
+    <label class="zeig" for="v-staatsanwalt">Staatsanwalt anwesend</label>
+    <select class="feld" id="v-staatsanwalt" value="@_prosecutor" @onchange="e => Set(ref _prosecutor, e.Value as string)">
+        <option value="">Keiner</option>
+        @foreach (var name in _prosecutors)
+        {
+            <option value="@name">@name</option>
+        }
+    </select>
+    <label class="zeig" for="v-verweis">Verweis auf ein Protokoll (z. B. Dokumentnummer aus 5Net)</label>
+    <input class="feld" id="v-verweis" autocomplete="off" maxlength="500" @bind:get="_reference" @bind:set="v => Set(ref _reference, v)" @bind:event="oninput" />
+    <SwitchRow Label="Verwertbar" Value="_usable" ValueChanged="SetUsable" />
+    <MentionInput Text="@_summary" TextChanged="SummaryTyped" Label="Zusammenfassung" Lines="3"
+                  MaxLength="@InvestigationService.SummaryMaxLength" HelperText="@MentionInput.Hint"
+                  DraftKey="@DraftKeys.In(DraftScope, "zusammenfassung")" MentionSource="MentionSource.InvestigationField"
+                  MentionContext="@Detail.Id" />
+
+    <h2 class="klein">Schriftliches Protokoll</h2>
+    @if (_entries.Count > InvestigationProtocol.JumpFrom)
+    {
+        <InvestigationJumps Prefix="v-paar" Count="_entries.Count" />
+    }
+    <ol class="fragenfolge">
+    @for (var i = 0; i < _entries.Count; i++)
+    {
+        var number = i + 1;
+        var qa = _entries[i];
+        <li class="wortwechsel" id="@($"v-paar-{number}")" tabindex="-1" @key="qa">
+            <span class="ziffer" aria-hidden="true">@number</span>
+            <div class="stimme fragt">
+                <label class="wer" for="@($"v-frage-{number}")">Frage @number</label>
+                <textarea class="feld kurz" id="@($"v-frage-{number}")" rows="2" maxlength="2000" @bind:get="qa.Question" @bind:set="v => SetQuestion(qa, v)" @ref="qa.Field"
+                          @bind:event="oninput"></textarea>
+            </div>
+            <div class="stimme sagt">
+                <label class="wer" for="@($"v-antwort-{number}")">@(string.IsNullOrWhiteSpace(_name) ? $"Antwort {number}" : $"Antwort {number}, {_name}")</label>
+                <textarea class="feld kurz" id="@($"v-antwort-{number}")" rows="2" maxlength="4000" @bind:get="qa.Answer" @bind:set="v => SetAnswer(qa, v)"
+                          @bind:event="oninput"></textarea>
+                <button class="leise" type="button" @onclick="() => RemoveQuestion(qa)">Frage @number entfernen</button>
+            </div>
+        </li>
+    }
+    </ol>
+    <p class="weiter"><button class="leise" type="button" @onclick="AddQuestion">Frage hinzufügen</button></p>
+</FormSheet>
+
+@code {
+    [Parameter, EditorRequired] public InvestigationDetail Detail { get; set; } = default!;
+
+    [Parameter, EditorRequired] public ClaimsPrincipal User { get; set; } = default!;
+
+    [Parameter] public InvestigationInterrogationView? Initial { get; set; }
+
+    private sealed class Qa
+    {
+        public string Question { get; set; } = string.Empty;
+        public string Answer { get; set; } = string.Empty;
+        public ElementReference Field;
+    }
+
+    private string _personRef = string.Empty;
+    private string _name = string.Empty;
+    private string _role = "Zeuge";
+    private string _summons = string.Empty;
+    private string _date = string.Empty;
+    private HashSet<string> _officers = new(StringComparer.OrdinalIgnoreCase);
+    private List<(string Key, string Label)> _choices = [];
+    private string _prosecutor = string.Empty;
+    private List<string> _prosecutors = [];
+    private string _summary = string.Empty;
+    private string _reference = string.Empty;
+    private bool _usable = true;
+    private List<Qa> _entries = [];
+    private Qa? _added;
+    private bool _dirty;
+
+    private string DraftScope => $"ermittlung-vernehmung:{Detail.Id}:{Initial?.Id ?? "neu"}";
+
+    protected override void OnInitialized()
+    {
+        IReadOnlyList<string> stored = [];
+        if (Initial is { } v)
+        {
+            (_personRef, _name, _role) = (v.InvestigationPersonId ?? string.Empty, v.Name, v.Role);
+            (_summons, _prosecutor) = (v.Summons ?? string.Empty, v.ProsecutorPresent ?? string.Empty);
+            (_summary, _reference, _usable) = (v.Summary ?? string.Empty, v.ProtocolReference ?? string.Empty, v.Usable);
+            if (v.HeldAt is { } held)
+            {
+                _date = KnownTime.Field(held, KnownTime.Of(held, v.HasTime));
+            }
+            stored = InvestigationTexts.SplitOfficers(v.Officers);
+            _entries = v.Entries.Select(e => new Qa { Question = e.Question, Answer = e.Answer }).ToList();
+        }
+        else
+        {
+            _date = KnownTime.Field(DateTime.UtcNow, true);
+            stored = Detail.MyName is { } me ? [me] : [];
+            _entries = [new Qa()];
+        }
+        foreach (var name in stored)
+        {
+            _officers.Add(name);
+        }
+        _choices = InvestigationTexts.OfficerChoices(Detail, stored).Select(n => (n, n)).ToList();
+        // keep stored name
+        _prosecutors = Detail.Prosecutors.Where(n => n != "—")
+            .Concat(_prosecutor.Length == 0 ? [] : new[] { _prosecutor })
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToList();
+    }
+
+    private void Set(ref string field, string? value)
+    {
+        field = value ?? string.Empty;
+        _dirty = true;
+    }
+
+    private void PickPerson(ChangeEventArgs e)
+    {
+        Set(ref _personRef, e.Value as string);
+        if (Detail.People.FirstOrDefault(p => p.Id == _personRef) is { } p)
+        {
+            _name = p.Name;
+            _role = p.Role;
+        }
+    }
+
+    private void ToggleOfficer((string Key, bool On) change)
+    {
+        if (change.On)
+        {
+            _officers.Add(change.Key);
+        }
+        else
+        {
+            _officers.Remove(change.Key);
+        }
+        _dirty = true;
+    }
+
+    private void SetUsable(bool value)
+    {
+        _usable = value;
+        _dirty = true;
+    }
+
+    private void SummaryTyped(string value)
+    {
+        _summary = value;
+        _dirty = true;
+    }
+
+    private void SetQuestion(Qa qa, string? value)
+    {
+        qa.Question = value ?? string.Empty;
+        _dirty = true;
+    }
+
+    private void SetAnswer(Qa qa, string? value)
+    {
+        qa.Answer = value ?? string.Empty;
+        _dirty = true;
+    }
+
+    private void AddQuestion()
+    {
+        _entries.Add(_added = new Qa());
+        _dirty = true;
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (_added is not { } qa)
+        {
+            return;
+        }
+        _added = null;
+        try
+        {
+            await qa.Field.FocusAsync();
+        }
+        catch (Exception ex) when (ex is JSDisconnectedException or JSException or InvalidOperationException)
+        {
+            /* works without focus */
+        }
+    }
+
+    private void RemoveQuestion(Qa qa)
+    {
+        _entries.Remove(qa);
+        _dirty = true;
+    }
+
+    private async Task<bool> SaveAsync()
+    {
+        var held = KnownTime.Read(_date, Initial?.HeldAt);
+        // order as offered
+        var officers = _choices.Select(c => c.Key).Where(_officers.Contains).ToList();
+        await Investigations.SaveInterrogationAsync(Detail.Id, new InvestigationInterrogationInput(Initial?.Id,
+            _personRef.Length == 0 ? null : _personRef, _name, _role, _summons, held?.Utc, InvestigationTexts.JoinOfficers(officers),
+            _prosecutor.Length == 0 ? null : _prosecutor, _summary, _reference, _usable,
+            _entries.Select(e => new InvestigationQa(e.Question, e.Answer)).ToList(), held?.HasTime), User);
+        await TextDraft.DiscardScopeAsync(JS, User.GetAgentId(), DraftScope);
+        return true;
+    }
+
+    public static async Task<bool> ShowAsync(IDialogService dialog, InvestigationDetail detail, ClaimsPrincipal user,
+        InvestigationInterrogationView? initial)
+    {
+        var parameters = new DialogParameters<InvestigationInterrogationSheet>
+        {
+            { x => x.Detail, detail },
+            { x => x.User, user },
+            { x => x.Initial, initial },
+        };
+        var reference = await dialog.ShowAsync<InvestigationInterrogationSheet>(null, parameters, FormSheet.Options);
+        return await reference.Result is { Canceled: false };
+    }
+}

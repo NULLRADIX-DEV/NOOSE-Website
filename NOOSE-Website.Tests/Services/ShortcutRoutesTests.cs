@@ -84,6 +84,10 @@ public class ShortcutRoutesTests
         => Assert.Null(ShortcutRoutes.EditRouteFor("personen/neu"));
 
     [Fact]
+    public void EditStaysSilentOnTheMergePage()
+        => Assert.Null(ShortcutRoutes.EditRouteFor("personen/zusammenfuehren"));
+
+    [Fact]
     public void EditStaysSilentOnAListAndOnATypeWithoutAnEditor()
     {
         Assert.Null(ShortcutRoutes.EditRouteFor("personen"));

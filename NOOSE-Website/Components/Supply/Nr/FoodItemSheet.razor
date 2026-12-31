@@ -1,0 +1,131 @@
+@inject IFoodCatalogService Catalog
+@inject IEvidenceService Evidence
+@inject ISnackbar Snackbar
+
+<FormSheet Title="@(Row is null ? "Was soll es zu essen geben?" : "Was hat sich geändert?")" Hint="Ausgegeben wird aus dem Bestand der Asservatenkammer."
+           Verb="Speichern" Save="SaveAsync" Dirty="@(Snapshot != _start)">
+    <MudAutocomplete T="EvidenceItemDisplay" @bind-Value="_picked" Label="Gegenstand der Asservatenkammer" SearchFunc="SearchItemsAsync"
+                     ToStringFunc="@(i => i is null ? string.Empty : i.Item.Name)" MinCharacters="0"
+                     Clearable="true" ResetValueOnEmptyText="true" CoerceText="false" CoerceValue="false"
+                     MaxItems="@MaxSuggestions" Variant="Variant.Outlined" form="kein">
+        <ItemTemplate Context="item">
+            <span>@item.Item.Name <span class="muted">@($"{item.OnHand} auf Lager")</span></span>
+        </ItemTemplate>
+        <NoItemsTemplate>
+            <span class="muted">Nichts Passendes. Was schon im Katalog steht, fehlt hier.</span>
+        </NoItemsTemplate>
+    </MudAutocomplete>
+    <ChoiceChips Label="Art" Choices="Kinds" Value="@_input.Kind.ToString()" ValueChanged="v => _input.Kind = Enum.Parse<FoodKind>(v)" />
+    <div class="paar">
+        <div>
+            <label class="zeig" for="p-menge">Höchstens je Anforderung</label>
+            <NumberInput Id="p-menge" Min="1" @bind-Value="_input.MaxQuantity" Immediate="true" />
+        </div>
+        <div>
+            <label class="zeig" for="p-platz">Platz in der Liste</label>
+            <NumberInput Id="p-platz" Min="0" @bind-Value="_input.Sorting" />
+        </div>
+    </div>
+    <label class="zeig" for="p-text">Hinweis (optional)</label>
+    <textarea class="feld" id="p-text" rows="2" maxlength="1000" @bind="_input.Description" @bind:event="oninput"></textarea>
+    <SwitchRow Label="Zu haben" Hint="Nur dann kann man es anfordern." Value="_input.IsActive" ValueChanged="v => _input.IsActive = v" />
+    @if (_problem is not null)
+    {
+        <p class="lead" role="alert">@_problem</p>
+    }
+</FormSheet>
+
+@code {
+    /// <summary>Null for a new one.</summary>
+    [Parameter] public FoodItemDisplay? Row { get; set; }
+
+    /// <summary>Items other positions already book out of; one position per item.</summary>
+    [Parameter] public IReadOnlySet<string> Taken { get; set; } = new HashSet<string>();
+
+    [Parameter, EditorRequired] public ClaimsPrincipal User { get; set; } = default!;
+
+    private const int MaxSuggestions = 20;
+
+    private static readonly IReadOnlyList<(string Key, string Label)> Kinds = FoodKindDisplay.All.Select(k => (k.ToString(), FoodKindDisplay.Name(k))).ToList();
+
+    private FoodItemInput _input = new();
+    private IReadOnlyList<EvidenceItemDisplay> _items = [];
+    private EvidenceItemDisplay? _picked;
+    private string _start = string.Empty;
+    private string? _problem;
+
+    private string Snapshot => string.Join('\u001f', _picked?.Item.Id, _input.Kind, _input.MaxQuantity, _input.Sorting, _input.Description, _input.IsActive);
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (Row?.Item is { } item)
+        {
+            _input = new FoodItemInput
+            {
+                EvidenceItemId = item.EvidenceItemId,
+                Kind = item.Kind,
+                Description = item.Description,
+                MaxQuantity = item.MaxQuantity,
+                IsActive = item.IsActive,
+                Sorting = item.Sorting,
+            };
+        }
+        _start = Snapshot;
+        _items = await Evidence.GetItemsAsync();
+        _picked ??= _items.FirstOrDefault(i => i.Item.Id == _input.EvidenceItemId);
+        _start = Snapshot;
+    }
+
+    private Task<IEnumerable<EvidenceItemDisplay>> SearchItemsAsync(string value, CancellationToken token)
+    {
+        var pool = _items.Where(i => !Taken.Contains(i.Item.Id));
+        var term = value?.Trim();
+        if (!string.IsNullOrEmpty(term))
+        {
+            pool = pool.Where(i => i.Item.Name.Contains(term, StringComparison.OrdinalIgnoreCase)
+                || (i.Item.Category?.Contains(term, StringComparison.OrdinalIgnoreCase) ?? false));
+        }
+        return Task.FromResult(pool.Take(MaxSuggestions));
+    }
+
+    private async Task<bool> SaveAsync()
+    {
+        _problem = null;
+        if (_picked is null)
+        {
+            _problem = "Wähle einen Gegenstand der Asservatenkammer.";
+            return false;
+        }
+        _input.EvidenceItemId = _picked.Item.Id;
+        // input ignores bounds
+        _input.MaxQuantity = Math.Max(1, _input.MaxQuantity);
+        _input.Sorting = Math.Max(0, _input.Sorting);
+        try
+        {
+            if (Row is null)
+            {
+                await Catalog.CreateAsync(_input, User);
+                Snackbar.Add("Position angelegt.", Severity.Success);
+            }
+            else
+            {
+                await Catalog.UpdateAsync(Row.Item.Id, _input, User);
+                Snackbar.Add("Position geändert.", Severity.Success);
+            }
+            return true;
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or UnauthorizedAccessException)
+        {
+            _problem = ex.Message;
+            return false;
+        }
+    }
+
+    /// <summary>Shows the sheet; true once something was saved.</summary>
+    public static async Task<bool> ShowAsync(IDialogService dialog, FoodItemDisplay? row, IReadOnlySet<string> taken, ClaimsPrincipal user)
+    {
+        var parameters = new DialogParameters<FoodItemSheet> { { x => x.Row, row }, { x => x.Taken, taken }, { x => x.User, user } };
+        var reference = await dialog.ShowAsync<FoodItemSheet>(null, parameters, FormSheet.Options);
+        return await reference.Result is { Canceled: false };
+    }
+}

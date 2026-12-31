@@ -1,58 +1,34 @@
-﻿@* The FAQ of /faq: main sections that fold open, each holding the questions as sections of their own. *@
-@*
-   Native <details>/<summary>, not MudExpansionPanels: this page carries [ExcludeFromInteractiveRouting], so it
-   renders without a circuit and a click handler would never run — the same dead affordance as a print button on
-   the wanted poster. The open state is therefore decided on the server and shipped in the markup.
-*@
-
 @if (!Snapshot.IsEmpty)
 {
-    <div class="faq">
-        @foreach (var rubrik in Snapshot.Rubriken)
+    <ul class="eintraege">
+        @for (var i = 0; i < Snapshot.Rubriken.Count; i++)
         {
-            <details class="faq-rubrik" open="@rubrik.OpensFor(Open)">
-                <summary class="faq-kopf">
-                    <MudIcon Icon="@rubrik.Icon" Size="Size.Small" Class="faq-icon" />
-                    <span class="faq-titel">@rubrik.Title</span>
-                    @if (rubrik.Hidden)
-                    {
-                        <span class="faq-marke">versteckt</span>
-                    }
-                    <span class="faq-anzahl">@rubrik.Entries.Count</span>
-                </summary>
-                <div class="faq-inhalt">
-                    @if (!string.IsNullOrWhiteSpace(rubrik.Description))
-                    {
-                        @* plain text, deliberately: a section heading carries no markup a sanitizer would have to trust *@
-                        <p class="faq-beschreibung">@rubrik.Description</p>
-                    }
-                    @if (rubrik.Entries.Count == 0)
-                    {
-                        <p class="faq-beschreibung">Zu diesem Abschnitt ist noch keine Frage veröffentlicht.</p>
-                    }
-                    @foreach (var entry in rubrik.Entries)
-                    {
-                        @* the id is the anchor the search hit scrolls to; anchors are validated slugs *@
-                        <details class="faq-frage" id="@entry.Anchor" open="@IsOpen(entry.Anchor)">
-                            <summary class="faq-kopf">
-                                <span class="faq-titel">@entry.Question</span>
-                                @if (entry.Hidden)
-                                {
-                                    <span class="faq-marke">versteckt</span>
-                                }
-                            </summary>
-                            @* raw markup, not RichHtml: that component resolves mention tokens and would print
-                               internal record names outside *@
-                            <div class="faq-antwort dokument-html">@((MarkupString)entry.Html)</div>
-                        </details>
-                    }
-                </div>
-            </details>
+            var rubrik = Snapshot.Rubriken[i];
+            <Fold Title="@rubrik.Title" Meta="@Count(rubrik)" Sub="@rubrik.Description" Index="i" Open="@rubrik.OpensFor(Open)">
+                @if (rubrik.Entries.Count == 0)
+                {
+                    <p class="muted">Zu diesem Abschnitt ist noch keine Frage veröffentlicht.</p>
+                }
+                else
+                {
+                    <ul class="eintraege">
+                        @foreach (var entry in rubrik.Entries)
+                        {
+                            @* search scroll target *@
+                            <Fold Title="@entry.Question" Meta="@(entry.Hidden ? Hidden : null)" Anchor="@entry.Anchor" Open="@IsOpen(entry.Anchor)">
+                                <PublicText Html="@entry.Html" />
+                            </Fold>
+                        }
+                    </ul>
+                }
+            </Fold>
         }
-    </div>
+    </ul>
 }
 
 @code {
+    private const string Hidden = "versteckt";
+
     [Parameter, EditorRequired]
     public PublicFaqSnapshot Snapshot { get; set; } = PublicFaqSnapshot.Empty;
 
@@ -62,4 +38,10 @@
 
     private bool IsOpen(string anchor)
         => !string.IsNullOrEmpty(Open) && string.Equals(anchor, Open, StringComparison.OrdinalIgnoreCase);
+
+    private static string Count(PublicFaqRubrikView rubrik)
+    {
+        var questions = rubrik.Entries.Count == 1 ? "1 Frage" : $"{rubrik.Entries.Count} Fragen";
+        return rubrik.Hidden ? $"{questions}, {Hidden}" : questions;
+    }
 }

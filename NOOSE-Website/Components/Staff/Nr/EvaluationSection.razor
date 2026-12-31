@@ -1,0 +1,80 @@
+@inject IPersonnelFileService PersonnelFileService
+@inject IDialogService DialogService
+@inject ISnackbar Snackbar
+
+<SectionPage Key="@Link.Slug" Name="@Link.Name" Heading="@Link.Question" Lead="@(_rows is null ? null : StaffEntries.EvaluationLead(_rows, DateTime.Now))" Scene="@StaffScenes.Grades(_rows)">
+    @if (_rows is null)
+    {
+        <BlankLines Count="3" />
+    }
+    else
+    {
+        <FoldingEntries Items="_entries" Empty="Noch steht hier nichts." Text="Words" Tools="@(_mayWrite ? Tools : null)" />
+        @if (_mayWrite)
+        {
+            <div class="taten">
+                <button class="knopf" type="button" @onclick="AddAsync">Beurteilung schreiben</button>
+            </div>
+        }
+    }
+</SectionPage>
+
+@code {
+    [Parameter, EditorRequired] public SectionLink Link { get; set; } = default!;
+    [Parameter, EditorRequired] public Agent Agent { get; set; } = default!;
+    [Parameter, EditorRequired] public ClaimsPrincipal User { get; set; } = default!;
+
+    private List<AgentEvaluation>? _rows;
+    private IReadOnlyList<EntryView> _entries = [];
+    private bool _mayWrite;
+
+    protected override Task OnInitializedAsync()
+    {
+        _mayWrite = EvaluationRules.MayWrite(User);
+        return LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        _rows = await PersonnelFileService.GetEvaluationsAsync(Agent.Id, User);
+        _entries = StaffEntries.Evaluations(_rows);
+    }
+
+    private RenderFragment<int> Words => index => __builder =>
+    {
+        <div class="lesen"><RichHtml Html="@_rows![index].Text" /></div>
+    };
+
+    private RenderFragment<int> Tools => index => __builder =>
+    {
+        <MoreMenu Down="true" Label="@($"Mehr zu {_rows![index].Title}")">
+            <button type="button" @onclick="() => DeleteAsync(_rows![index])">Löschen</button>
+        </MoreMenu>
+    };
+
+    private async Task AddAsync()
+    {
+        if (await EvaluationSheet.ShowAsync(DialogService, Agent.Id))
+        {
+            Snackbar.Add("Beurteilung eingetragen.", Severity.Success);
+            await LoadAsync();
+        }
+    }
+
+    private async Task DeleteAsync(AgentEvaluation row)
+    {
+        if (!await ConfirmDialog.ShowAsync(DialogService, "Beurteilung löschen?", $"„{row.Title}“ wird entfernt."))
+        {
+            return;
+        }
+        try
+        {
+            await PersonnelFileService.EvaluationDeleteAsync(row.Id, User);
+            await LoadAsync();
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Error);
+        }
+    }
+}

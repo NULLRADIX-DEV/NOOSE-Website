@@ -560,7 +560,7 @@ public class CaseService(
         if (!isFF)
         {
             throw new UnauthorizedAccessException(
-                "Agents zuteilen oder entfernen dürfen nur die Führung oder ein Fallführer dieser Akte.");
+                "Agents zuteilen oder entfernen dürfen nur die Führung oder die Vorgangsleitung dieser Akte.");
         }
     }
 

@@ -13,7 +13,8 @@ public sealed record InformantDisplay(
     bool MayEdit);
 
 /// <summary>A logged meeting for display.</summary>
-public sealed record InformantMeetingDisplay(string Id, DateTime MeetingDate, string? Location, string? Content, string? AuthorName);
+public sealed record InformantMeetingDisplay(string Id, DateTime MeetingDate, string? Location, string? Content, string? AuthorName, string? AuthorId = null,
+    bool HasTime = false);
 
 /// <summary>Create/update input for an informant. Either <paramref name="PersonId"/> or <paramref name="RealName"/> must be set.</summary>
 public sealed record InformantInput(
@@ -22,7 +23,7 @@ public sealed record InformantInput(
     string HandlerId, string? ContactInfo, string? Notes);
 
 /// <summary>Create input for a meeting.</summary>
-public sealed record InformantMeetingInput(DateTime MeetingDate, string? Location, string? Content);
+public sealed record InformantMeetingInput(DateTime MeetingDate, string? Location, string? Content, bool HasTime = true);
 
 /// <summary>An agent selectable as an informant handler.</summary>
 public sealed record InformantHandlerOption(string Id, string Name);

@@ -2,15 +2,9 @@
 @inject IDialogService DialogService
 @inject ISnackbar Snackbar
 
-<MudDialog>
-    <DialogContent>
-        <SapAgentSelect Draft="Draft" Disabled="_busy" />
-    </DialogContent>
-    <DialogActions>
-        <MudButton OnClick="Cancel" Disabled="_busy">Abbrechen</MudButton>
-        <MudButton Color="Color.Primary" Variant="Variant.Filled" OnClick="SaveAsync" Disabled="_busy">Speichern</MudButton>
-    </DialogActions>
-</MudDialog>
+<FormSheet Title="Wer darf mitlesen?" Verb="Speichern" Save="SaveAsync">
+    <SapAgentSelect Draft="Draft" />
+</FormSheet>
 
 @code {
     [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = default!;
@@ -20,34 +14,21 @@
     [Parameter, EditorRequired] public ClearanceDraft Draft { get; set; } = default!;
     [Parameter, EditorRequired] public ClaimsPrincipal User { get; set; } = default!;
 
-    private bool _busy;
-
-    private async Task SaveAsync()
+    private async Task<bool> SaveAsync()
     {
         const DocumentClassification level = DocumentClassification.Sap;
         if (await ClearancePrompt.BeforeSaveAsync(DialogService, Snackbar, Draft, level) is null)
         {
-            return;
+            return false;
         }
         if (Draft.ListToSend(level) is not { } agents || Draft.StoredIds is not { } before)
         {
-            Cancel();
-            return;
+            MudDialog.Cancel();
+            return false;
         }
-        _busy = true;
-        try
-        {
-            await Grants.UpdateAsync(EntityType, EntityId, before, agents, User);
-            MudDialog.Close(DialogResult.Ok(true));
-        }
-        catch (Exception ex)
-        {
-            Snackbar.Add(ex.Message, Severity.Error);
-            _busy = false;
-        }
+        await Grants.UpdateAsync(EntityType, EntityId, before, agents, User);
+        return true;
     }
-
-    private void Cancel() => MudDialog.Cancel();
 
     /// <summary>Shows the dialog; true once a change was saved.</summary>
     public static async Task<bool> ShowAsync(IDialogService dialog, string entityType, string entityId, ClearanceDraft draft,
@@ -60,8 +41,7 @@
             { x => x.Draft, draft },
             { x => x.User, user },
         };
-        var reference = await dialog.ShowAsync<SapMembersDialog>("SAP-Liste ändern", parameters,
-            new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true, CloseOnEscapeKey = true, BackdropClick = false });
+        var reference = await dialog.ShowAsync<SapMembersDialog>(null, parameters, FormSheet.Options);
         var result = await reference.Result;
         return result is { Canceled: false, Data: true };
     }

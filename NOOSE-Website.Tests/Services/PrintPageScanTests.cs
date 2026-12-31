@@ -19,6 +19,8 @@ public sealed class PrintPageScanTests
         (Path.Combine("Llm", "Tools", "ReadRecordTool.cs"), null),
         // no page calls
         ("CalendarFeedService.cs", null),
+        ("DemoDataServiceAnalysis.cs", null),
+        ("RecordUrgencyService.cs", null),
     ];
 
     private static readonly string[] LoggingCalls = Writers.Where(w => w.PageCall is not null).Select(w => w.PageCall!).ToArray();

@@ -1,0 +1,106 @@
+@using NOOSE_Website.Components.Recruiting.Nr
+@using NOOSE_Website.Models.Recruiting
+@inject IJobPostingService Postings
+@inject IDialogService DialogService
+@inject ISnackbar Snackbar
+@inject NavigationManager Nav
+
+<ApplicationProcessPage Key="stellen" Name="Stellen" Heading="Welche Stellen schreiben wir aus?"
+                        Lead="Was ausgeschrieben ist, steht sofort auf der Karriereseite." Scene="ApplicationProcess.Requirements"
+                        Loaded="!_load">
+    <EntryList Items="_rows" Empty="Noch keine Stelle angelegt." Tools="@(_mayWrite ? Tools : null)" />
+    @if (_mayWrite)
+    {
+        <div class="taten"><a class="knopf" href="@JobPostingRows.NewRoute">Stelle anlegen</a></div>
+    }
+    <p class="weiter"><a href="/karriere" target="_blank" rel="noopener">Karriereseite ansehen</a></p>
+</ApplicationProcessPage>
+
+@code {
+    [CascadingParameter] private Task<AuthenticationState> AuthStateTask { get; set; } = default!;
+
+    [Parameter] public EventCallback<int> CountChanged { get; set; }
+
+    private ClaimsPrincipal _user = default!;
+    private bool _load = true;
+    private bool _busy;
+    private bool _mayWrite;
+    private IReadOnlyList<(JobPosting Posting, int Applications)> _postings = [];
+    private List<EntryView> _rows = [];
+
+    protected override async Task OnInitializedAsync()
+    {
+        _user = (await AuthStateTask).User;
+        _mayWrite = _user.MayStaffingWrite();
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        _postings = await Postings.ListAsync(_user);
+        _rows = _postings.Select(p => JobPostingRows.Kept(p.Posting, p.Applications, DateTime.Now)).ToList();
+        _load = false;
+        await CountChanged.InvokeAsync(_postings.Count(p => JobPostingRules.IsOpen(p.Posting, DateTime.Now)));
+    }
+
+    private RenderFragment<int> Tools => index => __builder =>
+    {
+        var posting = _postings[index].Posting;
+        var published = posting.Status == JobPostingStatus.Published;
+        <MoreMenu Down="true">
+            @if (published)
+            {
+                <button type="button" disabled="@_busy" @onclick="() => RunAsync(() => Postings.SetStatusAsync(posting.Id, JobPostingStatus.Closed, _user))">Schließen</button>
+            }
+            else
+            {
+                <button type="button" disabled="@_busy" @onclick="() => RunAsync(() => Postings.SetStatusAsync(posting.Id, JobPostingStatus.Published, _user))">Ausschreiben</button>
+            }
+            <button type="button" disabled="@_busy" @onclick="() => CopyAsync(posting.Id)">Kopieren</button>
+            <button type="button" disabled="@(_busy || index == 0)" @onclick="() => RunAsync(() => Postings.MoveAsync(posting.Id, -1, _user))">Nach oben</button>
+            <button type="button" disabled="@(_busy || index == _postings.Count - 1)" @onclick="() => RunAsync(() => Postings.MoveAsync(posting.Id, 1, _user))">Nach unten</button>
+            @if (!published)
+            {
+                <hr />
+                <button type="button" disabled="@_busy" @onclick="() => RemoveAsync(posting)">Stelle löschen</button>
+            }
+        </MoreMenu>
+    };
+
+    private async Task CopyAsync(string id)
+    {
+        string? copy = null;
+        await RunAsync(async () => copy = await Postings.CopyAsync(id, _user));
+        if (copy is not null)
+        {
+            Nav.NavigateTo(JobPostingRows.EditRoute(copy));
+        }
+    }
+
+    private async Task RemoveAsync(JobPosting posting)
+    {
+        if (await ConfirmDialog.ShowAsync(DialogService, "Stelle löschen?",
+                $"„{posting.Title}“ verschwindet für immer. Bewerbungen darauf bleiben erhalten."))
+        {
+            await RunAsync(() => Postings.RemoveAsync(posting.Id, _user));
+        }
+    }
+
+    private async Task RunAsync(Func<Task> write)
+    {
+        _busy = true;
+        try
+        {
+            await write();
+            await LoadAsync();
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or UnauthorizedAccessException)
+        {
+            Snackbar.Add(ex.Message, Severity.Error);
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+}

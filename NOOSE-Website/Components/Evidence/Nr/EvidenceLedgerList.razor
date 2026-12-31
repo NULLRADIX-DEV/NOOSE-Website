@@ -1,0 +1,120 @@
+@using NOOSE_Website.Models.Lists
+@using NOOSE_Website.Services.Lists
+@implements IRecordListKind<EvidenceEntryDisplay, EvidenceLedgerFilter, EvidenceEntryDisplay>
+@inject IEvidenceService Evidence
+@inject IProfileSuggestionService SuggestionService
+@inject IDialogService DialogService
+
+@if (_rows is null)
+{
+    <section class="kapitel start seite" aria-busy="true">
+        <h1 class="anker">&nbsp;</h1>
+        <BlankLines Count="4" />
+    </section>
+}
+else
+{
+    <RecordListPage TRow="EvidenceEntryDisplay" TFilter="EvidenceLedgerFilter" TExtras="EvidenceEntryDisplay" Kind="this"
+                    Title="Was wurde bewegt?" Placeholder="Gegenstand, Besitzer oder Aktenzeichen"
+                    Pages="EvidenceRoomSections.Pages(true)" FirstText="Noch nichts ein- oder ausgelagert.">
+        <Actions Context="list">
+            @if (_mayWrite)
+            {
+                <a class="knopf zwei" href="/asservatenkammer/eintrag/neu">Neuer Eintrag</a>
+            }
+            <AuthorizeView Policy="@Policies.LeadershipPage" Context="fuehrung">
+                <MoreMenu Down="true">
+                    <a href="/papierkorb?tab=asservate-eintraege">Papierkorb</a>
+                </MoreMenu>
+            </AuthorizeView>
+        </Actions>
+    </RecordListPage>
+}
+
+@code {
+    [CascadingParameter] private Task<AuthenticationState> AuthStateTask { get; set; } = default!;
+
+    private List<EvidenceEntryDisplay>? _rows;
+    private IReadOnlyList<string> _categories = [];
+    private readonly Dictionary<string, List<EvidenceEntryDisplay>> _byCategory = new(StringComparer.Ordinal);
+    private bool _mayWrite;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var user = (await AuthStateTask).User;
+        _mayWrite = user.MayWrite();
+        _categories = await SuggestionService.GetAsync(SuggestionType.EvidenceCategory);
+        _rows = await Evidence.GetEntriesAsync(ViewerScope.From(user));
+    }
+
+    public string EntityType => nameof(EvidenceEntry);
+    public string Plural => "Einträge";
+    public string NoneFound => "Dazu gibt es keinen Eintrag";
+    public string NoneReleased => "Für Ihre Behörde ist die Kammer nicht freigegeben.";
+
+    public IReadOnlyList<ListPreset> Orders => EvidenceLedger.Orders;
+    public string KnownOrder(string? key) => EvidenceLedger.KnownOrder(key);
+    public IReadOnlyList<ListSort> Sorts(string order) => [new ListSort(order, false)];
+    public EvidenceLedgerFilter Everything => new();
+    public IReadOnlyList<FilterPreset<EvidenceLedgerFilter>> PresetsFor(bool partner) => EvidenceLedger.Presets;
+
+    public IEnumerable<(string Name, string? Value)> FilterPairs(EvidenceLedgerFilter filter) =>
+    [
+        ("tab", EvidenceRoomSections.EntriesTab),
+        ("art", filter.Type?.ToString()),
+        ("kategorie", EvidenceStock.CategoryKey(filter.Category)),
+    ];
+
+    public EvidenceLedgerFilter ReadFilter(string query, ClaimsPrincipal user)
+        => new(QueryState.ReadEnum<EvidenceEntryType>(query, "art"), EvidenceStock.CategoryOf(QueryState.Read(query, "kategorie")));
+
+    public async Task<EvidenceLedgerFilter?> PickAsync(EvidenceLedgerFilter current, ClaimsPrincipal user)
+        => await EvidenceFilterDialog.ShowAsync(DialogService, _categories, current.Category, null) is { } picked
+            ? current with { Category = picked.Category }
+            : null;
+
+    public string? PrefetchKey(EvidenceLedgerFilter filter, ListRequest request) => null;
+
+    public async Task<ListPage<EvidenceEntryDisplay>> GetPageAsync(EvidenceLedgerFilter filter, ListRequest request, ViewerScope scope,
+        CancellationToken cancellationToken)
+    {
+        var all = await FilteredAsync(filter, request, scope, cancellationToken);
+        return new ListPage<EvidenceEntryDisplay>(all.Skip(request.Skip).Take(ListRequest.Clamp(request.PageSize)).ToList(), all.Count);
+    }
+
+    public Task<IReadOnlyList<EvidenceEntryDisplay>> GetExportAsync(EvidenceLedgerFilter filter, ListRequest request, ViewerScope scope)
+        => FilteredAsync(filter, request, scope, CancellationToken.None);
+
+    // category from positions
+    private async Task<IReadOnlyList<EvidenceEntryDisplay>> FilteredAsync(EvidenceLedgerFilter filter, ListRequest request,
+        ViewerScope scope, CancellationToken cancellationToken)
+    {
+        var source = _rows ?? [];
+        if (filter.Category is { } category)
+        {
+            if (!_byCategory.TryGetValue(category, out var cached))
+            {
+                cached = await Evidence.GetEntriesAsync(scope, null, null, category, cancellationToken);
+                _byCategory[category] = cached;
+            }
+            source = cached;
+        }
+        return EvidenceLedger.Ordered(source.Where(r => EvidenceLedger.Matches(r, filter, request.Search)),
+            request.Sorts.Count > 0 ? request.Sorts[0].Key : EvidenceLedger.DefaultOrder);
+    }
+
+    public string IdOf(EvidenceEntryDisplay row) => row.Entry.Id;
+
+    public Task<IReadOnlyDictionary<string, EvidenceEntryDisplay>> GetExtrasAsync(IReadOnlyList<string> ids, ViewerScope scope,
+        CancellationToken cancellationToken)
+        => Task.FromResult<IReadOnlyDictionary<string, EvidenceEntryDisplay>>(new Dictionary<string, EvidenceEntryDisplay>());
+
+    public Task<IReadOnlyDictionary<string, int>> GetPresetCountsAsync(ViewerScope scope)
+    {
+        var counts = EvidenceLedger.Presets.ToDictionary(p => p.Key,
+            p => (_rows ?? []).Count(r => EvidenceLedger.Matches(r, p.Filter, null)), StringComparer.Ordinal);
+        return Task.FromResult<IReadOnlyDictionary<string, int>>(counts);
+    }
+
+    public RowView ToView(EvidenceEntryDisplay row, EvidenceEntryDisplay? extras, bool partner) => EvidenceLedger.View(row);
+}

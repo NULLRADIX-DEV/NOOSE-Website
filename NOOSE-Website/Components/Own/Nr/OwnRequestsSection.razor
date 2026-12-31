@@ -1,0 +1,37 @@
+@inject IMentionService Mentions
+
+<SectionPage Key="@Link.Slug" Name="@Link.Name" Heading="@Link.Question" Scene="@Scenes.Figure("schild")">
+    <p class="kern">@Sentence</p>
+    <EntryList Items="_entries" Below="Note" />
+</SectionPage>
+
+@code {
+    [Parameter, EditorRequired] public SectionLink Link { get; set; } = default!;
+
+    [Parameter, EditorRequired] public IReadOnlyList<Request> Requests { get; set; } = [];
+
+    [Parameter, EditorRequired] public ClaimsPrincipal User { get; set; } = default!;
+
+    private IReadOnlyList<EntryView> _entries = [];
+    private IReadOnlyList<string?> _notes = [];
+
+    private RenderFragment? Note(int index)
+        => _notes[index] is { } note ? @<p class="muted umbruch">@note</p> : null;
+
+    private string Sentence
+    {
+        get
+        {
+            var open = Requests.Count(r => r.Status == RequestStatus.Requested);
+            return open == 0 ? "Alle sind entschieden."
+                : $"{NumberWords.Start(NumberWords.Count(open, "ein Antrag", "Anträge"))} auf „Gesichert staatsgefährdend“ {NumberWords.Verb(open, "ist", "sind")} noch offen.";
+        }
+    }
+
+    protected override async Task OnParametersSetAsync()
+    {
+        _notes = await MentionWords.LinesAsync(Mentions, Requests.Select(r => r.DecisionNote).ToList(), ViewerScope.From(User));
+        _entries = Requests.Select((r, i) => new EntryView(r.TargetDesignation, RequestStatusDisplay.Name(r.Status), $"gestellt am {MonthWords.Local(r.CreatedAt):dd.MM.yyyy}",
+            Urgent: r.Status == RequestStatus.Rejected, Scene: Scenes.Figure(r.Status switch { RequestStatus.Approved => "haken", RequestStatus.Rejected => "schloss", _ => "schild" }))).ToList();
+    }
+}

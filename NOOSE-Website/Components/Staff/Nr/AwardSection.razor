@@ -1,0 +1,202 @@
+@inject IDecorationService Decorations
+@inject IDialogService DialogService
+@inject ISnackbar Snackbar
+@inject IJSRuntime JS
+
+<SectionPage Key="@Link.Slug" Name="@Link.Name" Heading="@Link.Question" Scene="@Scenes.Figure("schild")">
+    @if (_awards is null)
+    {
+        <BlankLines Count="3" />
+    }
+    else
+    {
+        <FoldingEntries Items="_entries" Empty="Noch keine Ehrung." Text="Words" Tools="Tools" />
+        <div class="taten">
+            @if (_rights.Award)
+            {
+                <button class="knopf" type="button" disabled="@_busy" @onclick="AwardAsync">Ehrenzeichen verleihen</button>
+            }
+            @if (_rights.Propose)
+            {
+                <button class="@(_rights.Award ? "leise" : "knopf")" type="button" disabled="@_busy" @onclick="ProposeAsync">Für eine Ehrung vorschlagen</button>
+            }
+        </div>
+    }
+</SectionPage>
+
+@code {
+    [Parameter, EditorRequired] public SectionLink Link { get; set; } = default!;
+    [Parameter, EditorRequired] public Agent Agent { get; set; } = default!;
+    [Parameter, EditorRequired] public ClaimsPrincipal User { get; set; } = default!;
+
+    private IReadOnlyList<DecorationAwardView>? _awards;
+    private IReadOnlyList<EntryView> _entries = [];
+    private StaffRights _rights = default!;
+    private bool _busy;
+
+    private string Codename => StaffWords.Name(Agent);
+
+    // mirrors service guards
+    private bool MayManage => User.MayPersonnelWrite() && !string.Equals(User.GetAgentId(), Agent.Id, StringComparison.Ordinal);
+
+    protected override Task OnInitializedAsync()
+    {
+        _rights = StaffRights.Of(User, Agent);
+        return LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        try
+        {
+            _awards = await Decorations.GetForAgentAsync(Agent.Id, User);
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Ehrenzeichen konnten nicht geladen werden: {ex.Message}", Severity.Error);
+            _awards ??= [];
+        }
+        _entries = StaffEntries.Awards(_awards);
+    }
+
+    private RenderFragment<int> Words => index => __builder =>
+    {
+        var award = _awards![index];
+        <p class="lead brief">@award.Citation</p>
+        @if (award.IsRevoked)
+        {
+            <p class="lead brief"><span class="alarm">Aberkannt</span> am @StaffRows.Date(MonthWords.Local(award.RevokedAt!.Value))@(string.IsNullOrWhiteSpace(award.RevokedByName) ? null : $" durch {award.RevokedByName}")@(string.IsNullOrWhiteSpace(award.RevocationReason) ? "." : $": {award.RevocationReason}")</p>
+        }
+    };
+
+    private RenderFragment<int> Tools => index => __builder =>
+    {
+        var award = _awards![index];
+        var mayPrint = DecorationRules.MayPrint(User, Agent.Id, award.IsRevoked);
+        var mayChange = MayManage && !award.IsRevoked;
+        if (!mayPrint && !mayChange)
+        {
+            return;
+        }
+        <MoreMenu Down="true" Label="@($"Mehr zu {award.DecorationName}")">
+            @if (mayPrint)
+            {
+                <a href="@($"/urkunden/ehrung/{award.Id}")" target="_blank" rel="noopener">Urkunde drucken</a>
+            }
+            @if (mayChange)
+            {
+                <button type="button" disabled="@_busy" @onclick="() => EditAsync(award)">Korrigieren</button>
+                <hr />
+                <button type="button" disabled="@_busy" @onclick="() => RevokeAsync(award)">Aberkennen</button>
+            }
+        </MoreMenu>
+    };
+
+    private async Task AwardAsync()
+    {
+        if (await CatalogAsync() is not { } catalog)
+        {
+            return;
+        }
+        if (!catalog.Any(d => d.IsActive))
+        {
+            Snackbar.Add("Es gibt noch kein aktives Ehrenzeichen. Lege eines unter Einstellungen, Ehrenzeichen an.", Severity.Info);
+            return;
+        }
+        if (await AwardSheet.ShowAsync(DialogService, Agent.Id, Codename, catalog, User) is not { } input)
+        {
+            return;
+        }
+        await RunAsync(async () =>
+        {
+            await Decorations.AwardAsync(input, User);
+            await DiscardDraftAsync(AwardSheet.DraftScopeFor(Agent.Id, null));
+            Snackbar.Add($"Ehrenzeichen an {Codename} verliehen.", Severity.Success);
+        });
+    }
+
+    private async Task EditAsync(DecorationAwardView award)
+    {
+        if (await CatalogAsync() is not { } catalog
+            || await AwardSheet.ShowAsync(DialogService, Agent.Id, Codename, catalog, User, award) is not { } input)
+        {
+            return;
+        }
+        await RunAsync(async () =>
+        {
+            await Decorations.UpdateAsync(award.Id, input, User);
+            await DiscardDraftAsync(AwardSheet.DraftScopeFor(Agent.Id, award.Id));
+            Snackbar.Add("Ehrung korrigiert.", Severity.Success);
+        });
+    }
+
+    private async Task RevokeAsync(DecorationAwardView award)
+    {
+        var reason = await ReasonDialog.ShowAsync(DialogService, "Ehrung aberkennen",
+            $"„{award.DecorationName}“ vom {award.AwardedOn:dd.MM.yyyy} wird aberkannt. Sie bleibt mit deinem Grund "
+            + "in der Personalakte stehen und verschwindet aus Profil, Organigramm "
+            + "und Bestenliste. Der Eintrag am Schwarzen Brett wandert in den Papierkorb.",
+            confirmText: "Aberkennen", label: "Grund", mandatoryReason: true,
+            maxLength: DecorationRules.MaxReasonLength);
+        if (reason is null)
+        {
+            return;
+        }
+        await RunAsync(async () =>
+        {
+            await Decorations.RevokeAsync(award.Id, reason, User);
+            Snackbar.Add("Ehrung aberkannt.", Severity.Success);
+        });
+    }
+
+    private async Task ProposeAsync()
+    {
+        if (await AwardProposalSheet.ShowAsync(DialogService, Agent.Id, Codename))
+        {
+            Snackbar.Add("Vorschlag eingereicht. Die Administration entscheidet.", Severity.Success);
+        }
+    }
+
+    private async Task<IReadOnlyList<DecorationView>?> CatalogAsync()
+    {
+        try
+        {
+            return await Decorations.GetCatalogAsync(User);
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Ehrenzeichen konnten nicht geladen werden: {ex.Message}", Severity.Error);
+            return null;
+        }
+    }
+
+    private async Task RunAsync(Func<Task> action)
+    {
+        _busy = true;
+        try
+        {
+            await action();
+            await LoadAsync();
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Error);
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private async Task DiscardDraftAsync(string scope)
+    {
+        try
+        {
+            await TextDraft.DiscardScopeAsync(JS, User.GetAgentId(), scope);
+        }
+        catch
+        {
+            /* best effort */
+        }
+    }
+}

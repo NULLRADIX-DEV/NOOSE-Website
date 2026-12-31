@@ -65,17 +65,6 @@ public static class PublicSituationLevelDisplay
     /// <summary>Text on a filled level chip.</summary>
     public const string OnHex = "#1C1C1C";
 
-    /// <summary>Level colour as text or icon colour.</summary>
-    public static string TextStyle(PublicSituationLevel level) => $"color:{Hex(level)};";
-
-    /// <summary>Filled chip: level colour behind dark text.</summary>
-    public static string FilledStyle(PublicSituationLevel level)
-        => $"background-color:{Hex(level)};color:{OnHex};";
-
-    /// <summary>Outlined chip: level colour on text and border.</summary>
-    public static string OutlineStyle(PublicSituationLevel level)
-        => $"color:{Hex(level)};border-color:{Hex(level)};";
-
     /// <summary>One short line describing what the level means for a reader.</summary>
     public static string Hint(PublicSituationLevel level) => level switch
     {

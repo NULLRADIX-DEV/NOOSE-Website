@@ -1,346 +1,115 @@
-﻿@* The FAQ of /faq: sections, the questions under them, and what is switched on. *@
+@inherits SettingsSection
 @inject IPublicFaqService FaqService
-@inject IDialogService DialogService
-@inject ISnackbar Snackbar
 
-<MudText Typo="Typo.body2" Class="mud-text-secondary mb-4">
-    Die Fragen erscheinen als aufklappbare Abschnitte unter dem Text der eigenen Seite <code>/faq</code>. Ein Abschnitt
-    gruppiert Fragen, jede Frage klappt einzeln auf. Anders als bei den redaktionellen Seiten gibt es hier keinen
-    Veröffentlichen-Schritt: <em>Speichern wirkt sofort</em>, und was noch nicht hinaus soll, bleibt über den
-    Schalter „sichtbar“ aus. Gelöschte Fragen landen in keinem Papierkorb.
-</MudText>
-
-@if (_load)
-{
-    <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
-}
-else
-{
-    @if (!_view.ModuleIsOn)
+<SettingsFrame Of="this" Slug="oeffentliche-faq" Heading="Was fragen Bürger oft?" Help="@(_openEntry is null ? About : [])" Lead="@(_openEntry is null ? Sentence : null)"
+               Scene="@SettingsScenes.Slips(Rubrik?.Entries.Count ?? 0)">
+    @if (_openEntry is { } open)
     {
-        <MudAlert Severity="Severity.Warning" Variant="Variant.Outlined" Dense="true" Class="mb-3">
-            Das Modul „Häufige Fragen“ ist abgeschaltet — <code>/faq</code> ist derzeit für niemanden erreichbar.
-            <MudLink Href="/einstellungen?tab=oeffentliche-module" Typo="Typo.body2">Module &amp; Not-Aus</MudLink>
-        </MudAlert>
-    }
-    else if (!_view.PageIsPublished)
-    {
-        <MudAlert Severity="Severity.Warning" Variant="Variant.Outlined" Dense="true" Class="mb-3">
-            Die Seite <code>faq</code> ist nicht veröffentlicht — sie liefert Überschrift und Einleitungstext
-            von <code>/faq</code>, also ist das FAQ nach außen unsichtbar, egal wie viele Fragen hier stehen.
-            <MudLink Href="/einstellungen?tab=oeffentliche-seiten" Typo="Typo.body2">Öffentliche Seiten</MudLink>
-        </MudAlert>
-    }
-
-    <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2" Class="mb-3">
-        <MudButton Href="/faq?vorschau=1" Target="_blank" Variant="Variant.Text" Color="Color.Default"
-                   StartIcon="@Icons.Material.Filled.Visibility">Vorschau</MudButton>
-        <MudSpacer />
-        @if (_mayEdit)
+        <DraftHead All="Alle Fragen" Title="Frage bearbeiten" OnBack="LeaveAsync" />
+        <SettingsText Id="fq-frage" Label="Frage" Value="@_editQuestion" ValueChanged="v => _editQuestion = v ?? string.Empty" Max="@PublicFaqRules.MaxQuestion" Disabled="!_mayEdit" />
+        @if (_mayEdit && _view.Rubriken.Count > 1)
         {
-            <MudButton OnClick="RubrikNewAsync" Variant="Variant.Filled" Color="Color.Primary"
-                       StartIcon="@Icons.Material.Filled.Add">Neuer Abschnitt</MudButton>
+            <SettingsField Label="Abschnitt" For="fq-abschnitt">
+                <select class="feld" id="fq-abschnitt" @bind="_editRubrikId">
+                    @foreach (var choice in _view.Rubriken)
+                    {
+                        <option value="@choice.Id">@choice.Title</option>
+                    }
+                </select>
+            </SettingsField>
         }
-    </MudStack>
-
-    @if (_view.Rubriken.Count == 0)
-    {
-        <MudPaper Outlined="true" Class="pa-6">
-            <MudStack Spacing="2" AlignItems="AlignItems.Center">
-                <MudIcon Icon="@Icons.Material.Filled.QuestionAnswer" Size="Size.Large" Color="Color.Default" />
-                <MudText Typo="Typo.body2" Class="mud-text-secondary">
-                    Noch kein Abschnitt angelegt. Fang mit einer Gruppe wie „Hinweise &amp; Meldungen“ an.
-                </MudText>
-            </MudStack>
-        </MudPaper>
+        @* no mentions outward *@
+        <RichTextEditor @ref="_answerEditor" @key="open.Id" Value="@_editAnswer" MinHeight="240px" DraftKey='@($"faq:{open.Id}")' />
+        <SaveBar Verb="Frage speichern" Save="EntrySaveAsync" Busy="Busy" MaySave="_mayEdit" />
+        <p class="muted">Die Frage liegt unter /faq?frage=@open.Anchor</p>
     }
     else
     {
-        @* multi-expansion at the top level: an editor keeps its section open while the neighbour is compared *@
-        <MudExpansionPanels MultiExpansion="true" Dense="true" Elevation="1">
-            @for (var i = 0; i < _view.Rubriken.Count; i++)
-            {
-                var rubrik = _view.Rubriken[i];
-                var index = i;
-                <MudExpansionPanel @key="rubrik.Id" Expanded="@_openRubriken.Contains(rubrik.Id)"
-                                   ExpandedChanged="@(open => RubrikToggledAsync(rubrik.Id, open))">
-                    <TitleContent>
-                        <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2" Class="flex-wrap">
-                            <MudText Typo="Typo.body2" Class="mud-text-secondary">@(index + 1).</MudText>
-                            <MudIcon Icon="@PublicModules.IconFor(rubrik.IconName, PublicFaq.RubrikDefaultIcon)"
-                                     Size="Size.Small" />
-                            <MudText Typo="Typo.body1">@rubrik.Title</MudText>
-                            <MudChip T="string" Size="Size.Small" Variant="Variant.Text">
-                                @rubrik.Entries.Count Fragen
-                            </MudChip>
-                            @if (!rubrik.IsVisible)
-                            {
-                                <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Color="Color.Warning">
-                                    versteckt
-                                </MudChip>
-                            }
-                            @if (rubrik.DefaultOpen)
-                            {
-                                <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Color="Color.Default">
-                                    offen
-                                </MudChip>
-                            }
-                            @if (_mayEdit)
-                            {
-                                @* stopPropagation, or every button press also toggles the panel *@
-                                <div @onclick:stopPropagation="true">
-                                    <MudSwitch T="bool" Value="@rubrik.IsVisible" Color="Color.Primary"
-                                               Size="Size.Small"
-                                               ValueChanged="@(v => RubrikVisibleAsync(rubrik, v))" />
-                                    <MudIconButton Icon="@Icons.Material.Filled.ArrowUpward" Size="Size.Small"
-                                                   Disabled="@(index == 0)"
-                                                   OnClick="@(() => RubrikMoveAsync(rubrik.Id, -1))"
-                                                   aria-label="Abschnitt nach oben" />
-                                    <MudIconButton Icon="@Icons.Material.Filled.ArrowDownward" Size="Size.Small"
-                                                   Disabled="@(index == _view.Rubriken.Count - 1)"
-                                                   OnClick="@(() => RubrikMoveAsync(rubrik.Id, 1))"
-                                                   aria-label="Abschnitt nach unten" />
-                                    <MudIconButton Icon="@Icons.Material.Filled.Edit" Size="Size.Small"
-                                                   Color="Color.Primary"
-                                                   OnClick="@(() => RubrikEditAsync(rubrik))"
-                                                   aria-label="Abschnitt bearbeiten" />
-                                    <MudIconButton Icon="@Icons.Material.Filled.Delete" Size="Size.Small"
-                                                   Color="Color.Error"
-                                                   OnClick="@(() => RubrikRemoveAsync(rubrik))"
-                                                   aria-label="Abschnitt löschen" />
-                                </div>
-                            }
-                        </MudStack>
-                    </TitleContent>
-                    <ChildContent>
-                        @if (_openRubriken.Contains(rubrik.Id))
-                        {
-                            @if (!string.IsNullOrWhiteSpace(rubrik.Description))
-                            {
-                                <MudText Typo="Typo.body2" Class="mud-text-secondary mb-2">@rubrik.Description</MudText>
-                            }
-
-                            @* single expansion inside: only one answer editor may be mounted at a time, and the
-                               auto-save on collapse relies on the previous one closing *@
-                            <MudExpansionPanels MultiExpansion="false" Dense="true" Elevation="0">
-                                @for (var q = 0; q < rubrik.Entries.Count; q++)
-                                {
-                                    var entry = rubrik.Entries[q];
-                                    var position = q;
-                                    <MudExpansionPanel @key="entry.Id" Expanded="@(_openEntryId == entry.Id)"
-                                                       ExpandedChanged="@(open => EntryToggledAsync(entry, open))">
-                                        <TitleContent>
-                                            <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2" Class="flex-wrap">
-                                                <MudText Typo="Typo.body2">@entry.Question</MudText>
-                                                @if (!entry.HasAnswer)
-                                                {
-                                                    <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined"
-                                                             Color="Color.Warning">ohne Antwort</MudChip>
-                                                }
-                                                @if (!entry.IsVisible)
-                                                {
-                                                    <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined"
-                                                             Color="Color.Warning">versteckt</MudChip>
-                                                }
-                                                @if (_mayEdit)
-                                                {
-                                                    <div @onclick:stopPropagation="true">
-                                                        <MudSwitch T="bool" Value="@entry.IsVisible"
-                                                                   Size="Size.Small" Color="Color.Primary"
-                                                                   ValueChanged="@(v => EntryVisibleAsync(entry, v))" />
-                                                        <MudIconButton Icon="@Icons.Material.Filled.ArrowUpward"
-                                                                       Size="Size.Small" Disabled="@(position == 0)"
-                                                                       OnClick="@(() => EntryMoveAsync(entry.Id, -1))"
-                                                                       aria-label="Frage nach oben" />
-                                                        <MudIconButton Icon="@Icons.Material.Filled.ArrowDownward"
-                                                                       Size="Size.Small"
-                                                                       Disabled="@(position == rubrik.Entries.Count - 1)"
-                                                                       OnClick="@(() => EntryMoveAsync(entry.Id, 1))"
-                                                                       aria-label="Frage nach unten" />
-                                                        <MudIconButton Icon="@Icons.Material.Filled.Delete"
-                                                                       Size="Size.Small" Color="Color.Error"
-                                                                       OnClick="@(() => EntryRemoveAsync(entry))"
-                                                                       aria-label="Frage löschen" />
-                                                    </div>
-                                                }
-                                            </MudStack>
-                                        </TitleContent>
-                                        <ChildContent>
-                                            @if (_openEntryId == entry.Id)
-                                            {
-                                                <MudStack Spacing="3">
-                                                    <MudTextField @bind-Value="_editQuestion" Label="Frage"
-                                                                  Variant="Variant.Outlined"
-                                                                  MaxLength="@PublicFaqRules.MaxQuestion"
-                                                                  Counter="@PublicFaqRules.MaxQuestion"
-                                                                  Disabled="@(!_mayEdit)" />
-                                                    @if (_mayEdit && _rubrikChoices.Count > 1)
-                                                    {
-                                                        <MudSelect T="string" @bind-Value="_editRubrikId"
-                                                                   Label="Abschnitt" Variant="Variant.Outlined">
-                                                            @foreach (var choice in _rubrikChoices)
-                                                            {
-                                                                <MudSelectItem T="string" Value="@choice.Id">
-                                                                    @choice.Title
-                                                                </MudSelectItem>
-                                                            }
-                                                        </MudSelect>
-                                                    }
-                                                    <div>
-                                                        <MudText Typo="Typo.subtitle2" Class="mb-1">Antwort</MudText>
-                                                        @* no Ai and no Mentions: this is outward text, and a
-                                                           resolved mention would print an internal record name *@
-                                                        <RichTextEditor @ref="_answerEditor" @key="entry.Id"
-                                                                        Value="@_editAnswer" MinHeight="240px"
-                                                                        DraftKey='@($"faq:{entry.Id}")' />
-                                                    </div>
-                                                    <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2" Class="noose-eintrag">
-                                                        <MudText Typo="Typo.caption" Class="mud-text-secondary noose-eintrag-titel">
-                                                            Adresse: <code>/faq?frage=@entry.Anchor</code>
-                                                        </MudText>
-                                                        <MudSpacer />
-                                                        @if (_mayEdit)
-                                                        {
-                                                            <MudButton Size="Size.Small" Color="Color.Primary"
-                                                                       Variant="Variant.Filled" Disabled="@_saving"
-                                                                       OnClick="@(() => EntrySaveAsync(entry))">
-                                                                Frage speichern
-                                                            </MudButton>
-                                                        }
-                                                    </MudStack>
-                                                </MudStack>
-                                            }
-                                        </ChildContent>
-                                    </MudExpansionPanel>
-                                }
-                            </MudExpansionPanels>
-
-                            @if (_mayEdit)
-                            {
-                                <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2" Class="mt-3 noose-eintrag">
-                                    <MudTextField @bind-Value="_newQuestion" Label="Neue Frage"
-                                                  Variant="Variant.Outlined" Margin="Margin.Dense" Immediate="true"
-                                                  MaxLength="@PublicFaqRules.MaxQuestion" />
-                                    <MudButton OnClick="@(() => EntryAddAsync(rubrik))" Variant="Variant.Outlined"
-                                               Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add"
-                                               Disabled="@(_saving || string.IsNullOrWhiteSpace(_newQuestion))">
-                                        Hinzufügen
-                                    </MudButton>
-                                </MudStack>
-                            }
-                        }
-                    </ChildContent>
-                </MudExpansionPanel>
-            }
-        </MudExpansionPanels>
+        @if (Rubrik is { } rubrik)
+        {
+            <SettingsField Label="Abschnitt" For="f-abschnitt" Hint="@RubrikNote(rubrik)">
+                <select class="feld" id="f-abschnitt" value="@rubrik.Id" @onchange="e => _picked = e.Value as string">
+                    @foreach (var choice in _view.Rubriken)
+                    {
+                        <option value="@choice.Id">@($"{choice.Title} ({choice.Entries.Count})")</option>
+                    }
+                </select>
+            </SettingsField>
+            <SettingsRows TItem="PublicFaqEntryRow" Items="rubrik.Entries" Key="e => e.Id" OnPick="OpenAsync" Tools="@(_mayEdit ? EntryTools : null)" Empty="In diesem Abschnitt steht noch keine Frage."
+                          Row="@(e => new EntryView(e.Question, e.IsVisible ? e.HasAnswer ? "Öffentlich" : "Ohne Antwort" : "Ausgeblendet", Urgent: e.IsVisible && !e.HasAnswer))" />
+        }
+        @if (_mayEdit)
+        {
+            <div class="taten">
+                @if (Rubrik is { } own)
+                {
+                    <button type="button" class="knopf" @onclick="() => EntryAddAsync(own)">Frage hinzufügen</button>
+                    <MoreMenu Title="Abschnitt">
+                        <button type="button" @onclick="() => RubrikEditAsync(own)">Bearbeiten</button>
+                        <button type="button" @onclick="() => RubrikVisibleAsync(own, !own.IsVisible)">@(own.IsVisible ? "Ausblenden" : "Öffentlich zeigen")</button>
+                        <button type="button" disabled="@(At(own) == 0)" @onclick="() => RubrikMoveAsync(own.Id, -1)">Nach oben</button>
+                        <button type="button" disabled="@(At(own) == _view.Rubriken.Count - 1)" @onclick="() => RubrikMoveAsync(own.Id, 1)">Nach unten</button>
+                        <hr />
+                        <button type="button" @onclick="() => RubrikRemoveAsync(own)">Löschen</button>
+                    </MoreMenu>
+                }
+                <button type="button" class="@(Rubrik is null ? "knopf" : "leise")" @onclick="RubrikNewAsync">Neuer Abschnitt</button>
+            </div>
+        }
+        <p class="weiter"><a href="/faq?vorschau=1" target="_blank">Seite ansehen</a></p>
     }
-}
+</SettingsFrame>
 
 @code {
-    [CascadingParameter]
-    private Task<AuthenticationState> AuthStateTask { get; set; } = default!;
+    private static readonly IReadOnlyList<string> About =
+    [
+        "Die Fragen stehen aufklappbar unter dem Text der Seite /faq, nach Abschnitten geordnet. Einen Schritt zum Veröffentlichen gibt es nicht: Speichern wirkt sofort. Was noch nicht hinaus soll, bleibt ausgeblendet.",
+        "Gelöschte Fragen landen in keinem Papierkorb.",
+    ];
 
-    private ClaimsPrincipal _user = default!;
     private bool _mayEdit;
-    private bool _load = true;
-    private bool _saving;
-
     private PublicFaqAdminView _view = PublicFaqAdminView.Empty;
-    private readonly HashSet<string> _openRubriken = new(StringComparer.Ordinal);
-    private bool _firstLoad = true;
-    private List<PublicFaqRubrikRow> _rubrikChoices = new();
+    private string? _picked;
 
     private RichTextEditor? _answerEditor;
-    private string? _openEntryId;
+    private PublicFaqEntryRow? _openEntry;
     private string _editQuestion = string.Empty;
     private string _editRubrikId = string.Empty;
     private string _editAnswer = string.Empty;
-    private string? _newQuestion;
 
-    protected override async Task OnInitializedAsync()
+    private PublicFaqRubrikRow? Rubrik => _view.Rubriken.FirstOrDefault(r => r.Id == _picked) ?? _view.Rubriken.FirstOrDefault();
+
+    private int At(PublicFaqRubrikRow rubrik) => _view.Rubriken.ToList().FindIndex(r => r.Id == rubrik.Id);
+
+    private static string Shown(int questions) => questions == 1 ? "1 Frage ist" : $"{questions} Fragen sind";
+
+    private string Sentence => !_view.ModuleIsOn
+        ? "Gerade sieht sie niemand: Das Modul „Häufige Fragen“ ist aus."
+        : !_view.PageIsPublished
+            ? "Gerade sieht sie niemand: Die Seite „faq“ mit Überschrift und Einleitung ist nicht veröffentlicht."
+            : _view.Rubriken.Count == 0 ? "Noch kein Abschnitt. Fang mit einer Gruppe wie „Hinweise und Meldungen“ an."
+            : $"{Shown(_view.Rubriken.Where(r => r.IsVisible).Sum(r => r.Entries.Count(e => e.IsVisible)))} öffentlich. Speichern wirkt sofort.";
+
+    private static string RubrikNote(PublicFaqRubrikRow rubrik) => string.Join(" ", new[]
     {
-        _user = (await AuthStateTask).User;
-        _mayEdit = _user.IsLeadership() && _user.MayWrite();
-        await LoadAsync();
+        rubrik.Description, rubrik.IsVisible ? null : "Ausgeblendet.", rubrik.DefaultOpen ? "Von Anfang an aufgeklappt." : null,
+    }.Where(t => !string.IsNullOrWhiteSpace(t)));
+
+    protected override Task PrepareAsync()
+    {
+        _mayEdit = User.IsLeadership() && User.MayWrite();
+        return Task.CompletedTask;
     }
 
-    private async Task LoadAsync()
-    {
-        _load = true;
-        try
-        {
-            _view = await FaqService.GetAllAsync(_user);
-            _rubrikChoices = _view.Rubriken.ToList();
-            // first paint opens the first section: a rail of closed headings shows nothing to work on. Only
-            // once, so a save does not re-open what the editor has just folded away
-            if (_firstLoad && _view.Rubriken.Count > 0)
-            {
-                _openRubriken.Add(_view.Rubriken[0].Id);
-            }
-            _firstLoad = false;
-        }
-        catch (Exception ex)
-        {
-            Snackbar.Add(ex.Message, Severity.Error);
-        }
-        finally
-        {
-            _load = false;
-        }
-    }
-
-    /// <summary>Runs a write, reports it, and reloads; the service's German message is surfaced verbatim.</summary>
-    private async Task RunAsync(Func<Task> write, string done)
-    {
-        _saving = true;
-        try
-        {
-            await write();
-            Snackbar.Add(done, Severity.Success);
-            await LoadAsync();
-        }
-        catch (Exception ex)
-        {
-            Snackbar.Add(ex.Message, Severity.Error);
-        }
-        finally
-        {
-            _saving = false;
-        }
-    }
+    protected override async Task ReadAsync() => _view = await FaqService.GetAllAsync(User);
 
     // ---- sections ----
 
-    private async Task RubrikToggledAsync(string rubrikId, bool open)
-    {
-        if (open)
-        {
-            _openRubriken.Add(rubrikId);
-            return;
-        }
-        // the answer editor lives inside, so save it before the section unmounts it - but only when the open
-        // question is one of THIS section's; a question open in a neighbour must not be closed from here
-        if (_openEntryId is { } openId
-            && _view.Rubriken.Any(r => r.Id == rubrikId && r.Entries.Any(e => e.Id == openId)))
-        {
-            await EntryCloseAsync();
-        }
-        _openRubriken.Remove(rubrikId);
-    }
+    private Task RubrikNewAsync()
+        => PublicFaqRubrikDialog.ShowAsync(DialogService, "Neuer Abschnitt", input => RunAsync(() => FaqService.SaveRubrikAsync(input, User), "Abschnitt angelegt."));
 
-    private async Task RubrikNewAsync()
-    {
-        var input = await PublicFaqRubrikDialog.ShowAsync(DialogService, "Neuer Abschnitt");
-        if (input is null)
-        {
-            return;
-        }
-        await RunAsync(() => FaqService.SaveRubrikAsync(input, _user), "Abschnitt angelegt.");
-    }
-
-    private async Task RubrikEditAsync(PublicFaqRubrikRow row)
-    {
-        var input = await PublicFaqRubrikDialog.ShowAsync(DialogService, "Abschnitt bearbeiten",
+    private Task RubrikEditAsync(PublicFaqRubrikRow row)
+        => PublicFaqRubrikDialog.ShowAsync(DialogService, "Abschnitt bearbeiten", input => RunAsync(() => FaqService.SaveRubrikAsync(input, User), "Abschnitt gespeichert."),
             new PublicFaqRubrikInput
             {
                 Id = row.Id,
@@ -350,181 +119,113 @@ else
                 IsVisible = row.IsVisible,
                 DefaultOpen = row.DefaultOpen,
             });
-        if (input is null)
-        {
-            return;
-        }
-        await RunAsync(() => FaqService.SaveRubrikAsync(input, _user), "Abschnitt gespeichert.");
-    }
 
     private Task RubrikVisibleAsync(PublicFaqRubrikRow row, bool visible)
-        => RunAsync(() => FaqService.SetRubrikVisibleAsync(row.Id, visible, _user),
-            visible ? "Abschnitt ist öffentlich sichtbar." : "Abschnitt ist ausgeblendet.");
+        => RunAsync(() => FaqService.SetRubrikVisibleAsync(row.Id, visible, User), visible ? "Abschnitt ist öffentlich sichtbar." : "Abschnitt ist ausgeblendet.");
 
     private Task RubrikMoveAsync(string id, int delta)
-        => RunAsync(() => FaqService.MoveRubrikAsync(id, delta, _user), "Reihenfolge geändert.");
+    {
+        _picked = id;
+        return RunAsync(() => FaqService.MoveRubrikAsync(id, delta, User), "Reihenfolge geändert.");
+    }
 
     private async Task RubrikRemoveAsync(PublicFaqRubrikRow row)
     {
-        var ok = await ConfirmDialog.ShowAsync(DialogService, "Abschnitt löschen?",
-            $"„{row.Title}“ wird endgültig gelöscht — es gibt für das FAQ keinen Papierkorb.");
-        if (!ok)
+        if (await ConfirmDialog.ShowAsync(DialogService, "Abschnitt löschen?", $"„{row.Title}“ wird endgültig gelöscht, für das FAQ gibt es keinen Papierkorb."))
         {
-            return;
+            await RunAsync(() => FaqService.DeleteRubrikAsync(row.Id, User), "Abschnitt gelöscht.");
         }
-        await RunAsync(() => FaqService.DeleteRubrikAsync(row.Id, _user), "Abschnitt gelöscht.");
     }
 
     // ---- questions ----
 
-    // load first, flip state last: the editor reads Value only in OnAfterRenderAsync(firstRender)
-    private async Task EntryToggledAsync(PublicFaqEntryRow entry, bool open)
+    private RenderFragment<PublicFaqEntryRow> EntryTools => entry => __builder =>
     {
-        if (!open)
-        {
-            // only while this panel is still the open one: with single expansion the collapse of the previous
-            // panel can arrive after the next one has already opened, and closing then would shut that one
-            if (_openEntryId == entry.Id)
-            {
-                await EntryCloseAsync();
-            }
-            return;
-        }
-        await EntryCloseAsync();
-        try
-        {
-            _editAnswer = await FaqService.GetAnswerAsync(entry.Id, _user) ?? string.Empty;
-        }
-        catch (Exception ex)
-        {
-            Snackbar.Add(ex.Message, Severity.Error);
-            return;
-        }
+        var entries = Rubrik?.Entries.ToList() ?? [];
+        var at = entries.FindIndex(e => e.Id == entry.Id);
+        <MoreMenu Down="true" Label="@($"Mehr zu: {entry.Question}")">
+            <button type="button" @onclick="() => OpenAsync(entry)">Bearbeiten</button>
+            <button type="button" @onclick="() => EntryVisibleAsync(entry, !entry.IsVisible)">@(entry.IsVisible ? "Ausblenden" : "Öffentlich zeigen")</button>
+            <button type="button" disabled="@(at <= 0)" @onclick="() => EntryMoveAsync(entry.Id, -1)">Nach oben</button>
+            <button type="button" disabled="@(at == entries.Count - 1)" @onclick="() => EntryMoveAsync(entry.Id, 1)">Nach unten</button>
+            <hr />
+            <button type="button" @onclick="() => EntryRemoveAsync(entry)">Löschen</button>
+        </MoreMenu>
+    };
+
+    // editor reads once
+    private Task OpenAsync(PublicFaqEntryRow entry) => RunAsync(async () =>
+    {
+        _editAnswer = await FaqService.GetAnswerAsync(entry.Id, User) ?? string.Empty;
         _editQuestion = entry.Question;
         _editRubrikId = _view.Rubriken.FirstOrDefault(r => r.Entries.Any(e => e.Id == entry.Id))?.Id ?? string.Empty;
-        _openEntryId = entry.Id;
+        _openEntry = entry;
+    }, reload: false);
+
+    /// <summary>Back to the list; asks when the text differs from what was loaded.</summary>
+    private async Task LeaveAsync()
+    {
+        if (_mayEdit && _openEntry is { } entry && _answerEditor is { } editor)
+        {
+            // compare sanitized forms
+            var dirty = !string.Equals(HtmlCleanup.Clean(await editor.GetHtmlAsync()), _editAnswer, StringComparison.Ordinal)
+                || !string.Equals(_editQuestion.Trim(), entry.Question, StringComparison.Ordinal);
+            if (dirty && !await ConfirmDialog.ShowAsync(DialogService, "Ohne Speichern zurück?", "Die Änderungen an dieser Frage sind noch nicht öffentlich.",
+                    confirmText: "Zurück zur Liste", cancelText: "Weiter bearbeiten"))
+            {
+                return;
+            }
+        }
+        Close();
     }
 
-    /// <summary>Closes the open question, saving first when the text differs from what was loaded.</summary>
-    /// <remarks>
-    /// Without this the typed answer is gone the moment the panel collapses, and nothing says so.
-    /// </remarks>
-    private async Task EntryCloseAsync()
+    private void Close()
     {
-        var id = _openEntryId;
-        if (id is null)
-        {
-            _answerEditor = null;
-            return;
-        }
-
-        var entry = _view.Rubriken.SelectMany(r => r.Entries).FirstOrDefault(e => e.Id == id);
-        if (_mayEdit && entry is not null && _answerEditor is { } editor)
-        {
-            try
-            {
-                var html = await editor.GetHtmlAsync();
-                // the loaded value is already sanitized, so compare on the sanitized form to avoid false dirties
-                var dirty = !string.Equals(HtmlCleanup.Clean(html), _editAnswer, StringComparison.Ordinal)
-                    || !string.Equals(_editQuestion.Trim(), entry.Question, StringComparison.Ordinal);
-                if (dirty)
-                {
-                    await SaveEntryAsync(entry, html);
-                    // before the editor unmounts: its teardown would write the stored answer back as a draft
-                    await editor.MarkSavedAsync();
-                    Snackbar.Add("Frage automatisch gespeichert.", Severity.Info);
-                    await LoadAsync();
-                }
-            }
-            catch (Exception ex)
-            {
-                Snackbar.Add(ex.Message, Severity.Error);
-            }
-        }
-
-        _openEntryId = null;
+        _openEntry = null;
         _answerEditor = null;
-        _editAnswer = string.Empty;
-        _editQuestion = string.Empty;
+        (_editAnswer, _editQuestion) = (string.Empty, string.Empty);
     }
 
-    private async Task EntrySaveAsync(PublicFaqEntryRow entry)
+    private Task EntrySaveAsync() => _openEntry is not { } entry ? Task.CompletedTask : RunAsync(async () =>
     {
-        // held across the save: LoadAsync may clear the field while we still need the instance
-        var editor = _answerEditor;
-        var html = editor is null ? _editAnswer : await editor.GetHtmlAsync();
-        _saving = true;
-        try
-        {
-            await SaveEntryAsync(entry, html);
-            if (editor is not null)
-            {
-                // only once the row is stored: a failed save must keep the browser draft
-                await editor.MarkSavedAsync();
-            }
-            // the new baseline only after it stored: a failed save must still count as unsaved on collapse
-            _editAnswer = HtmlCleanup.Clean(html);
-            Snackbar.Add("Frage gespeichert.", Severity.Success);
-            await LoadAsync();
-        }
-        catch (Exception ex)
-        {
-            Snackbar.Add(ex.Message, Severity.Error);
-        }
-        finally
-        {
-            _saving = false;
-        }
-    }
-
-    private Task SaveEntryAsync(PublicFaqEntryRow entry, string html)
-        => FaqService.SaveEntryAsync(new PublicFaqEntryInput
+        var html = _answerEditor is null ? _editAnswer : await _answerEditor.GetHtmlAsync();
+        await FaqService.SaveEntryAsync(new PublicFaqEntryInput
         {
             Id = entry.Id,
             RubrikId = _editRubrikId,
             Question = _editQuestion,
             AnswerHtml = html,
             IsVisible = entry.IsVisible,
-        }, _user);
-
-    private async Task EntryAddAsync(PublicFaqRubrikRow rubrik)
-    {
-        var question = (_newQuestion ?? string.Empty).Trim();
-        if (question.Length == 0)
+        }, User);
+        if (_answerEditor is not null)
         {
-            return;
+            // keep failed draft
+            await _answerEditor.MarkSavedAsync();
         }
-        // hidden on arrival: a question without an answer must not go outside just because someone typed a heading
-        await RunAsync(() => FaqService.SaveEntryAsync(new PublicFaqEntryInput
+        _picked = _editRubrikId;
+        Close();
+    }, "Frage gespeichert.");
+
+    // hidden until answered
+    private Task EntryAddAsync(PublicFaqRubrikRow rubrik)
+        => NameSheet.ShowAsync(DialogService, "Neue Frage", question => RunAsync(() => FaqService.SaveEntryAsync(new PublicFaqEntryInput
         {
             RubrikId = rubrik.Id,
             Question = question,
             AnswerHtml = string.Empty,
             IsVisible = false,
-        }, _user), "Frage angelegt — sie ist noch ausgeblendet.");
-        _newQuestion = null;
-    }
+        }, User), "Frage angelegt, sie ist noch ausgeblendet."), hint: "Sie bleibt ausgeblendet, bis du sie beantwortet hast und zeigst.", label: "Frage", verb: "Anlegen", max: PublicFaqRules.MaxQuestion);
 
     private Task EntryVisibleAsync(PublicFaqEntryRow entry, bool visible)
-        => RunAsync(() => FaqService.SetEntryVisibleAsync(entry.Id, visible, _user),
-            visible ? "Frage ist öffentlich sichtbar." : "Frage ist ausgeblendet.");
+        => RunAsync(() => FaqService.SetEntryVisibleAsync(entry.Id, visible, User), visible ? "Frage ist öffentlich sichtbar." : "Frage ist ausgeblendet.");
 
-    private Task EntryMoveAsync(string id, int delta)
-        => RunAsync(() => FaqService.MoveEntryAsync(id, delta, _user), "Reihenfolge geändert.");
+    private Task EntryMoveAsync(string id, int delta) => RunAsync(() => FaqService.MoveEntryAsync(id, delta, User), "Reihenfolge geändert.");
 
     private async Task EntryRemoveAsync(PublicFaqEntryRow entry)
     {
-        var ok = await ConfirmDialog.ShowAsync(DialogService, "Frage löschen?",
-            $"„{entry.Question}“ wird mitsamt der Antwort endgültig gelöscht — es gibt für das FAQ keinen Papierkorb.");
-        if (!ok)
+        if (await ConfirmDialog.ShowAsync(DialogService, "Frage löschen?", $"„{entry.Question}“ wird mitsamt der Antwort endgültig gelöscht, für das FAQ gibt es keinen Papierkorb."))
         {
-            return;
+            await RunAsync(() => FaqService.DeleteEntryAsync(entry.Id, User), "Frage gelöscht.");
         }
-        if (_openEntryId == entry.Id)
-        {
-            _openEntryId = null;
-            _answerEditor = null;
-        }
-        await RunAsync(() => FaqService.DeleteEntryAsync(entry.Id, _user), "Frage gelöscht.");
     }
 }

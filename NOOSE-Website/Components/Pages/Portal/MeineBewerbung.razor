@@ -1,10 +1,10 @@
-﻿@page "/portal"
+@page "/portal"
 @layout ApplicantPortalLayout
 @attribute [AllowAnonymous]
 @using NOOSE_Website.Models.Recruiting
 @inject IBewerbungService BewerbungService
 @inject ISourcesStorageService AttachmentStore
-@inject ICareerRequirementsService Requirements
+@inject IJobPostingService Postings
 @inject IRecruitingAutomationService Automation
 @inject IBewerbungssperreService SperreService
 @inject IDiscordMembershipCheck MembershipCheck
@@ -16,190 +16,174 @@
 
 @if (_blocked && _ban is not null)
 {
-    <MudPaper Elevation="4" Class="pa-4 pa-sm-8">
+    <SectionPage Key="bewerbung" Name="Bewerbung" Scene="@Scenes.Figure("schild")">
         <BewerbungssperreCard IsBlacklist="_ban.IsBlacklist" BannedUntil="_ban.BannedUntil" DecisionStatus="_lastStatus" />
-    </MudPaper>
+    </SectionPage>
 }
 else if (_ready)
 {
-    <MudPaper Elevation="4" Class="pa-4 pa-sm-8">
-        <MudStack Spacing="4">
-            <MudText Typo="Typo.h4">@(_oral ? "Deine mündliche Bewerbung" : "Deine Bewerbung")</MudText>
-            <MudText Typo="Typo.body2" Class="mud-text-secondary">
-                @if (_oral)
-                {
-                    <text>Du bewirbst dich mündlich: ohne Anschreiben und ohne Eignungstest. Nach dem Absenden laden wir
-                    dich zu einem persönlichen Gespräch ein.</text>
-                }
-                Bitte fülle die folgenden Angaben sorgfältig aus. Nach dem Absenden kannst du den Status hier im
-                Portal verfolgen und mit der Administration Division kommunizieren.
-            </MudText>
-            @if (_oralClosed)
+    <SectionPage Key="bewerbung" Name="Bewerbung" Heading="@(_oral ? "Ihre mündliche Bewerbung" : "Ihre Bewerbung")"
+                 Scene="JobPostingRows.Course(_posting.Steps)">
+        <p class="kern">@_posting.Title</p>
+        @if (_oral)
+        {
+            <p class="lead">Sie bewerben sich mündlich: ohne Anschreiben und ohne Eignungstest. Nach dem Absenden laden wir Sie zu einem persönlichen Gespräch ein.</p>
+        }
+        <p class="lead">Den Stand sehen Sie danach hier, und dort schreiben Sie auch mit der Administration Division.</p>
+        @if (_oralClosed)
+        {
+            <p class="kern">Mündliche Bewerbungen sind derzeit nicht möglich. Sie können sich hier schriftlich bewerben.</p>
+        }
+        @if (NotMember)
+        {
+            <div role="status">
+                <p class="kern">Sie sind noch nicht auf unserem Discord-Server.</p>
+                <p class="lead">Bewerbungen nehmen wir nur von Mitgliedern an.</p>
+                <div class="taten">
+                    <a class="knopf" href="@_inviteLink" target="_blank" rel="noopener noreferrer">Discord beitreten</a>
+                    <button type="button" class="knopf zwei" disabled="@_checking" @onclick="RecheckAsync">Erneut prüfen</button>
+                </div>
+            </div>
+        }
+
+        @if (_posting.Requirements.Count > 0)
+        {
+            <h2 class="klein">Das müssen Sie mitbringen</h2>
+            <p class="lead">Sie müssen alle diese Anforderungen erfüllen.</p>
+            <RequirementPoints Items="_posting.Requirements" />
+        }
+
+        <div class="meldung-form">
+            <h2 class="klein">Wer sind Sie?</h2>
+            @if (_agent)
             {
-                <MudAlert Severity="Severity.Info" Variant="Variant.Outlined" Dense="true">
-                    Mündliche Bewerbungen sind derzeit nicht möglich. Du kannst dich hier schriftlich bewerben.
-                </MudAlert>
+                <div class="gruppe hoch">
+                    <label for="name">Name (Pflicht)</label>
+                    <input class="feld" id="name" autocomplete="name" aria-required="true" @bind="_model.Name" />
+                </div>
+            }
+            else
+            {
+                <div class="gruppe hoch">
+                    <label for="grad">Akademischer Grad (freiwillig)</label>
+                    <input class="feld" id="grad" autocomplete="honorific-prefix" @bind="_model.AcademicDegree" />
+                </div>
+                <div class="paar">
+                    <div class="gruppe hoch">
+                        <label for="name">Name (Pflicht)</label>
+                        <input class="feld" id="name" autocomplete="name" aria-required="true" @bind="_model.Name" />
+                    </div>
+                    <div class="gruppe hoch">
+                        <label for="geburt">Geburtsdatum</label>
+                        <MudDatePicker InputId="geburt" @bind-Date="_model.BirthDate" MaxDate="DateTime.Today"
+                                       DateFormat="dd.MM.yyyy" Variant="Variant.Outlined" />
+                    </div>
+                </div>
+                <div class="gruppe hoch">
+                    <label for="arbeitgeber">Arbeitgeber</label>
+                    <input class="feld" id="arbeitgeber" @bind="_model.Employer" />
+                </div>
             }
 
-            @if (NotMember)
-            {
-                <MudAlert Severity="Severity.Warning" Variant="Variant.Outlined">
-                    <MudStack Spacing="3">
-                        <MudText>
-                            Du bist noch nicht auf unserem Discord-Server. Bewerbungen nehmen wir nur von Mitgliedern an.
-                        </MudText>
-                        <MudStack Row="true" Spacing="2" Wrap="Wrap.Wrap">
-                            <MudButton Variant="Variant.Filled" Color="Color.Warning" Href="@_inviteLink" Target="_blank"
-                                       rel="noopener noreferrer" StartIcon="@Icons.Material.Filled.OpenInNew">
-                                Discord beitreten
-                            </MudButton>
-                            <MudButton Variant="Variant.Outlined" Color="Color.Warning" OnClick="RecheckAsync"
-                                       Disabled="_checking" StartIcon="@Icons.Material.Filled.Refresh">
-                                Erneut prüfen
-                            </MudButton>
-                        </MudStack>
-                    </MudStack>
-                </MudAlert>
-            }
-
-            @if (_requirements.Count > 0)
-            {
-                <MudAlert Severity="Severity.Warning" Variant="Variant.Outlined">
-                    <MudStack Spacing="2">
-                        <MudText Typo="Typo.body1">
-                            Bevor du dich bewirbst: Du musst <b>alle</b> diese Anforderungen erfüllen.
-                        </MudText>
-                        @foreach (var item in _requirements)
-                        {
-                            <MudStack Row="true" Spacing="2" AlignItems="AlignItems.Start">
-                                <MudIcon Icon="@Icons.Material.Filled.CheckCircleOutline" Size="Size.Small"
-                                         Style="margin-top:3px;flex:0 0 auto;" />
-                                <MudStack Spacing="1">
-                                    <MudText Typo="Typo.body2">@item.Text</MudText>
-                                    @foreach (var alternative in item.Alternatives)
-                                    {
-                                        <MudStack Row="true" Spacing="2" AlignItems="AlignItems.Baseline">
-                                            <MudText Typo="Typo.overline" Style="flex:0 0 auto;">ODER</MudText>
-                                            <MudText Typo="Typo.body2">@alternative</MudText>
-                                        </MudStack>
-                                    }
-                                </MudStack>
-                            </MudStack>
-                        }
-                    </MudStack>
-                </MudAlert>
-            }
-
-            <MudTextField @bind-Value="_model.AcademicDegree" Label="Akademischer Grad (optional)" Variant="Variant.Outlined" />
-            <MudTextField @bind-Value="_model.Name" Label="Name" Required="true" Variant="Variant.Outlined" />
-            <MudDatePicker @bind-Date="_model.BirthDate" Label="Geburtsdatum" Variant="Variant.Outlined"
-                           MaxDate="DateTime.Today" />
-            <MudTextField @bind-Value="_model.Employer" Label="Arbeitgeber" Variant="Variant.Outlined" />
-            <MudTextField @bind-Value="_model.PriorExperience" Label="Vorerfahrung" Variant="Variant.Outlined"
-                          Lines="3" Placeholder="z. B. 05.10.2024 – 14.06.2026 LSPD" />
+            <h2 class="klein">@(_agent ? "Warum diese Stelle?" : "Warum wollen Sie zu uns?")</h2>
+            <div class="gruppe hoch">
+                <label for="vorerfahrung">Vorerfahrung</label>
+                <textarea class="feld" id="vorerfahrung" rows="3" placeholder="z. B. 05.10.2024 bis 14.06.2026 LSPD" @bind="_model.PriorExperience"></textarea>
+            </div>
             @if (!_oral)
             {
-                <MudTextField @bind-Value="_model.CoverLetter" Label="Anschreiben" Variant="Variant.Outlined"
-                              Lines="15" Sizing="InputSizing.Auto" MaxLines="40" Placeholder="Deine Motivation und weitere Angaben …" />
+                <div class="gruppe hoch">
+                    <label for="anschreiben">Anschreiben</label>
+                    <textarea class="feld" id="anschreiben" rows="12" placeholder="Ihre Motivation und weitere Angaben" @bind="_model.CoverLetter"></textarea>
+                </div>
+                <div class="gruppe hoch">
+                    <div class="bildzeile" data-einfuegen-zone="1">
+                        <label>Anhang wählen (freiwillig)<InputFile id="anhang" OnChange="OnFile" accept=".pdf,.doc,.docx,.png,.jpg,.jpeg,.webp,.gif" /></label>
+                        <PasteImageButton OnPasted="@(p => OnFile(new InputFileChangeEventArgs([p.ToBrowserFile()])))" MaxBytes="MaxBytes"
+                                          IsAllowedType="AttachmentStore.IsAllowedType" Disabled="_busy" />
+                        @if (_file is not null)
+                        {
+                            <span class="datei">@_file.Name</span>
+                        }
+                    </div>
+                </div>
             }
 
-            <MudStack Spacing="2">
-                <MudText Typo="Typo.subtitle2">Referenzpersonen</MudText>
-                <MudText Typo="Typo.body2" Class="mud-text-secondary">
-                    Personen, mit denen du dich gut verstehst und die etwas über dich sagen können. Mindestens eine
-                    ist Pflicht, jeweils mit Name und Telefonnummer.
-                </MudText>
-                @foreach (var reference in _model.References)
+            @if (!_agent)
+            {
+                <h2 class="klein">Wer kann etwas über Sie sagen?</h2>
+                <p class="lead">Personen, mit denen Sie sich gut verstehen. Mindestens eine ist Pflicht, jeweils mit Name und Telefonnummer.</p>
+                @for (var i = 0; i < _model.References.Count; i++)
                 {
-                    <MudStack Row="true" Spacing="2" AlignItems="AlignItems.Center" Wrap="Wrap.Wrap">
-                        <MudTextField @bind-Value="reference.Name" Label="Name" Variant="Variant.Outlined" Required="true"
-                                      MaxLength="ApplicationReferences.MaxNameLength" Style="min-width:200px;flex:2 1 200px;" />
-                        <MudDatePicker @bind-Date="reference.BirthDate" Label="Geburtsdatum" Variant="Variant.Outlined"
-                                       MaxDate="DateTime.Today" Style="min-width:160px;flex:1 1 160px;" />
-                        <MudTextField @bind-Value="reference.Phone" Label="Telefonnummer" Variant="Variant.Outlined" Required="true"
-                                      MaxLength="ApplicationReferences.MaxPhoneLength" Style="min-width:160px;flex:1 1 160px;" />
-                        <MudIconButton Icon="@Icons.Material.Filled.Delete" aria-label="Referenzperson entfernen"
-                                       Disabled="@(_model.References.Count <= 1)"
-                                       OnClick="@(() => _model.References.Remove(reference))" />
-                    </MudStack>
+                    var reference = _model.References[i];
+                    var id = $"referenz-{i}";
+                    <div @key="reference">
+                        <div class="gruppe hoch">
+                            <label for="@id">Name der Referenzperson</label>
+                            <input class="feld" id="@id" maxlength="@ApplicationReferences.MaxNameLength" aria-required="true" @bind="reference.Name" />
+                        </div>
+                        <div class="paar">
+                            <div class="gruppe hoch">
+                                <label for="@($"{id}-geburt")">Geburtsdatum</label>
+                                <MudDatePicker InputId="@($"{id}-geburt")" @bind-Date="reference.BirthDate" MaxDate="DateTime.Today"
+                                               DateFormat="dd.MM.yyyy" Variant="Variant.Outlined" />
+                            </div>
+                            <div class="gruppe hoch">
+                                <label for="@($"{id}-telefon")">Telefonnummer</label>
+                                <input class="feld" id="@($"{id}-telefon")" maxlength="@ApplicationReferences.MaxPhoneLength" aria-required="true" @bind="reference.Phone" />
+                            </div>
+                        </div>
+                        @if (_model.References.Count > 1)
+                        {
+                            <button type="button" class="leise" aria-label="Referenzperson entfernen" @onclick="@(() => _model.References.Remove(reference))">Entfernen</button>
+                        }
+                    </div>
                 }
                 @if (_model.References.Count < ApplicationReferences.MaxCount)
                 {
-                    <div>
-                        <MudButton Variant="Variant.Text" StartIcon="@Icons.Material.Filled.PersonAdd"
-                                   OnClick="@(() => _model.References.Add(new ApplicationReference()))">
-                            Referenzperson hinzufügen
-                        </MudButton>
-                    </div>
+                    <button type="button" class="leise" @onclick="@(() => _model.References.Add(new ApplicationReference()))">Referenzperson hinzufügen</button>
                 }
-            </MudStack>
 
-            <MudStack Spacing="2">
-                <MudText Typo="Typo.subtitle2">Zuverlässigkeit</MudText>
-                <MudText Typo="Typo.body2" Class="mud-text-secondary">
-                    Bitte beantworte alle Fragen ehrlich. Wenn du mit Ja antwortest, gib kurz an, worum es geht.
-                </MudText>
+                <h2 class="klein">Gibt es etwas, das wir wissen sollten?</h2>
+                <p class="lead">Bitte beantworten Sie alle Fragen ehrlich. Wenn Sie mit Ja antworten, geben Sie kurz an, worum es geht.</p>
                 @foreach (var answer in _model.Reliability)
                 {
                     var question = ReliabilityQuestions.Find(answer.Key)!;
-                    <MudStack Spacing="0">
-                        <MudText Typo="Typo.body2">@question.Question</MudText>
-                        <MudRadioGroup T="bool?" @bind-Value="answer.Answer">
-                            <MudRadio T="bool?" Value="true" Color="Color.Error">Ja</MudRadio>
-                            <MudRadio T="bool?" Value="false" Color="Color.Success">Nein</MudRadio>
-                        </MudRadioGroup>
+                    <div class="gruppe hoch" @key="answer.Key">
+                        <fieldset class="arten">
+                            <legend>@question.Question</legend>
+                            <label><input type="radio" name="@answer.Key" checked="@(answer.Answer == true)" @onchange="@(() => answer.Answer = true)" />Ja</label>
+                            <label><input type="radio" name="@answer.Key" checked="@(answer.Answer == false)" @onchange="@(() => answer.Answer = false)" />Nein</label>
+                        </fieldset>
                         @if (answer.Answer == true)
                         {
-                            <MudTextField @bind-Value="answer.Details" Label="Bitte angeben" Variant="Variant.Outlined"
-                                          Required="true" Lines="2" MaxLength="ReliabilityQuestions.MaxDetailsLength" />
+                            <label for="@($"angabe-{answer.Key}")">Bitte angeben (Pflicht)</label>
+                            <textarea class="feld" id="@($"angabe-{answer.Key}")" rows="2" maxlength="@ReliabilityQuestions.MaxDetailsLength" aria-required="true" @bind="answer.Details"></textarea>
                         }
-                    </MudStack>
+                    </div>
                 }
-            </MudStack>
-
-            <MudStack Spacing="1">
-                <MudText Typo="Typo.subtitle2">Darf deine Bewerbung gestreamt werden?</MudText>
-                <MudText Typo="Typo.body2" Class="mud-text-secondary">
-                    Gemeint ist, ob die Bearbeitung deiner Bewerbung, etwa das Vorstellungsgespräch, live gestreamt
-                    werden darf. Deine Wahl hat keinen Einfluss auf die Entscheidung.
-                </MudText>
-                <MudRadioGroup T="bool?" @bind-Value="_model.StreamConsent">
-                    <MudRadio T="bool?" Value="true" Color="Color.Primary">Ja, das ist okay</MudRadio>
-                    <MudRadio T="bool?" Value="false" Color="Color.Primary">Nein, bitte nicht</MudRadio>
-                </MudRadioGroup>
-            </MudStack>
-
-            @if (!_oral)
-            {
-                <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="3" Class="noose-eintrag" data-einfuegen-zone="1">
-                    <PasteImageButton OnPasted="@(p => OnFile(new InputFileChangeEventArgs([p.ToBrowserFile()])))" MaxBytes="MaxBytes"
-                                      IsAllowedType="AttachmentStore.IsAllowedType" Disabled="_busy" />
-                    <MudButton HtmlTag="label" Variant="Variant.Outlined" Color="Color.Default"
-                               StartIcon="@Icons.Material.Filled.AttachFile" for="anhang">
-                        Anhang wählen (optional)
-                    </MudButton>
-                    <InputFile id="anhang" OnChange="OnFile" accept=".pdf,.doc,.docx,.png,.jpg,.jpeg,.webp,.gif" style="display:none;" />
-                    @if (_file is not null)
-                    {
-                        <MudText Typo="Typo.body2" Class="noose-eintrag-titel">@_file.Name</MudText>
-                    }
-                </MudStack>
+                <div class="gruppe hoch">
+                    <fieldset class="arten">
+                        <legend>Darf Ihre Bewerbung gestreamt werden?</legend>
+                        <label><input type="radio" name="stream" checked="@(_model.StreamConsent == true)" @onchange="@(() => _model.StreamConsent = true)" />Ja, das ist okay</label>
+                        <label><input type="radio" name="stream" checked="@(_model.StreamConsent == false)" @onchange="@(() => _model.StreamConsent = false)" />Nein, bitte nicht</label>
+                    </fieldset>
+                    <p class="muted small">Gemeint ist, ob die Bearbeitung, etwa das Vorstellungsgespräch, live gestreamt werden darf. Ihre Wahl hat keinen Einfluss auf die Entscheidung.</p>
+                </div>
             }
 
-            @if (_requirements.Count > 0)
+            @if (_posting.Requirements.Count > 0)
             {
-                <MudCheckBox T="bool" @bind-Value="_requirementsConfirmed" Color="Color.Primary">
-                    Ich erfülle <b>alle</b> oben genannten Anforderungen. Mir ist bewusst, dass meine Bewerbung
-                    sonst ohne Prüfung abgelehnt wird.
-                </MudCheckBox>
+                <label class="gruppe um">
+                    <input class="schalter" type="checkbox" role="switch" @bind="_requirementsConfirmed" />
+                    <span class="t">Ich erfülle alle oben genannten Anforderungen. Mir ist bewusst, dass meine Bewerbung sonst ohne Prüfung abgelehnt wird.</span>
+                </label>
             }
-
-            <MudStack Row="true" Justify="Justify.FlexEnd">
-                <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Send"
-                           OnClick="SubmitAsync" Disabled="@(_busy || NotMember)">Bewerbung absenden</MudButton>
-            </MudStack>
-        </MudStack>
-    </MudPaper>
+            <div class="taten">
+                <button type="button" class="knopf" disabled="@(_busy || NotMember)" @onclick="SubmitAsync">Bewerbung absenden</button>
+            </div>
+        </div>
+    </SectionPage>
 }
 
 @code {
@@ -207,6 +191,7 @@ else if (_ready)
     private Task<AuthenticationState> AuthStateTask { get; set; } = default!;
 
     private const long MaxBytes = 15 * 1024 * 1024;
+
     private ClaimsPrincipal _user = default!;
     private bool _ready;
     private bool _blocked;
@@ -219,10 +204,16 @@ else if (_ready)
     private BewerbungStatus? _lastStatus;
     private readonly BewerbungSubmitModel _model = new() { References = [new ApplicationReference()] };
     private IBrowserFile? _file;
-    private IReadOnlyList<CareerRequirement> _requirements = Array.Empty<CareerRequirement>();
+    private PublicJobPosting _posting = default!;
+    // no references, no check questions: the house knows them
+    private bool _agent;
     private bool _requirementsConfirmed;
     private bool _oral;
     private bool _oralClosed;
+
+    /// <summary>Address segment of the job.</summary>
+    [SupplyParameterFromQuery(Name = "stelle")]
+    public string? Stelle { get; set; }
 
     [SupplyParameterFromQuery(Name = "art")]
     public string? Art { get; set; }
@@ -237,7 +228,10 @@ else if (_ready)
         }
         var own = await BewerbungService.GetOwnAsync(_user);
         _lastStatus = own?.Status;
-        if (own is not null && own.Status != BewerbungStatus.Abgelehnt && own.Status != BewerbungStatus.Geschlossen)
+        _agent = _user.AppliesInternally();
+        // most agents came in through an accepted application
+        if (own is not null && !(_agent && own.Status == BewerbungStatus.Angenommen)
+            && own.Status != BewerbungStatus.Abgelehnt && own.Status != BewerbungStatus.Geschlossen)
         {
             // an open or accepted application already exists
             Nav.NavigateTo("/portal/status");
@@ -250,7 +244,14 @@ else if (_ready)
             _blocked = true;
             return;
         }
-        _requirements = (await Requirements.GetAsync()).Items;
+        if (await Postings.GetOpenAsync(Stelle) is not { } posting || !JobPostingRules.Admits(posting.Audience, _agent))
+        {
+            // the job says why, the list offers others
+            Nav.NavigateTo(string.IsNullOrWhiteSpace(Stelle) ? "/karriere" : JobPostingRows.PublicRoute(Uri.EscapeDataString(Stelle)), forceLoad: true);
+            return;
+        }
+        _posting = posting;
+        _model.PostingSlug = posting.Slug;
         if (string.Equals(Art, "muendlich", StringComparison.OrdinalIgnoreCase))
         {
             _oral = (await Automation.GetAsync()).OralEnabled;
@@ -278,7 +279,7 @@ else if (_ready)
         await CheckMembershipAsync();
         if (NotMember)
         {
-            Snackbar.Add("Wir finden dich noch nicht auf dem Server.", Severity.Info);
+            Snackbar.Add("Wir finden Sie noch nicht auf dem Server.", Severity.Info);
         }
     }
 
@@ -310,27 +311,27 @@ else if (_ready)
     {
         if (string.IsNullOrWhiteSpace(_model.Name))
         {
-            Snackbar.Add("Bitte gib deinen Namen an.", Severity.Warning);
+            Snackbar.Add("Bitte geben Sie Ihren Namen an.", Severity.Warning);
             return;
         }
-        if (ApplicationReferences.Validate(_model.References) is { } referenceProblem)
+        if (!_agent && ApplicationReferences.Validate(_model.References) is { } referenceProblem)
         {
             Snackbar.Add(referenceProblem, Severity.Warning);
             return;
         }
-        if (ReliabilityQuestions.Validate(_model.Reliability) is { } reliabilityProblem)
+        if (!_agent && ReliabilityQuestions.Validate(_model.Reliability) is { } reliabilityProblem)
         {
             Snackbar.Add(reliabilityProblem, Severity.Warning);
             return;
         }
-        if (_model.StreamConsent is null)
+        if (!_agent && _model.StreamConsent is null)
         {
-            Snackbar.Add("Bitte gib an, ob deine Bewerbung gestreamt werden darf.", Severity.Warning);
+            Snackbar.Add("Bitte geben Sie an, ob Ihre Bewerbung gestreamt werden darf.", Severity.Warning);
             return;
         }
-        if (_requirements.Count > 0 && !_requirementsConfirmed)
+        if (_posting.Requirements.Count > 0 && !_requirementsConfirmed)
         {
-            Snackbar.Add("Bitte bestätige, dass du alle Anforderungen erfüllst.", Severity.Warning);
+            Snackbar.Add("Bitte bestätigen Sie, dass Sie alle Anforderungen erfüllen.", Severity.Warning);
             return;
         }
         _busy = true;
@@ -345,7 +346,7 @@ else if (_ready)
             {
                 await BewerbungService.SubmitAsync(_model, null, null, null, _user);
             }
-            Snackbar.Add("Deine Bewerbung wurde eingereicht.", Severity.Success);
+            Snackbar.Add("Ihre Bewerbung wurde eingereicht.", Severity.Success);
             // full reload guarantees the status page re-evaluates the freshly created application
             Nav.NavigateTo("/portal/status", forceLoad: true);
         }

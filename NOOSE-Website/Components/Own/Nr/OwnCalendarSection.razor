@@ -1,0 +1,137 @@
+@inject ICalendarFeedService Feed
+@inject ISnackbar Snackbar
+@inject IDialogService DialogService
+@inject IJSRuntime JS
+@inject ILogger<OwnCalendarSection> Log
+
+<SectionPage Key="@Link.Slug" Name="@Link.Name" Heading="@Link.Question" Scene="@Scenes.Figure("telefon")">
+    @if (_load)
+    {
+        <BlankLines Count="3" />
+    }
+    else
+    {
+        <p class="kern">@(_status.Active ? $"Dein Link ist aktiv{(_status.CreatedAtUtc is { } at ? $", seit dem {MonthWords.Local(at):dd.MM.yyyy}" : null)}." : "Mit einem Link holt sich deine Kalender-App alle Termine selbst.")</p>
+        @if (_freshUrl is not null)
+        {
+            <label class="zeig" for="kalender-link">Dein Link steht nur jetzt hier. Kopiere ihn in deine Kalender-App.</label>
+            <div class="reihe">
+                <input class="feld" id="kalender-link" readonly value="@_freshUrl" />
+                <button class="knopf zwei" type="button" @onclick="CopyAsync">Kopieren</button>
+            </div>
+        }
+        <SwitchRow Label="Titel neutral halten" Value="_status.NeutralTitles" ValueChanged="NeutralChangedAsync" Disabled="@(!_mayWrite || _busy)"
+                   Hint="Im Abo steht dann nur „Termin“ oder „Besprechung“." />
+        <ul class="folgen">
+            <li>Wer den Link kennt, sieht deinen Kalender, auch ohne Anmeldung. Gib ihn nie weiter.</li>
+            <li>Die Einträge liegen danach beim Anbieter der App, etwa bei Google oder Apple.</li>
+            <li>Observationen, Doks, Aktivitäten und Abmeldungen anderer stehen nie darin, Operationen und Reminder nur ohne Titel.</li>
+        </ul>
+        @if (_mayWrite)
+        {
+            <div class="taten">
+                @if (_status.Active)
+                {
+                    <button class="knopf zwei" type="button" disabled="@_busy" @onclick="RotateAsync">Neuen Link erzeugen</button>
+                    <button class="leise" type="button" disabled="@_busy" @onclick="RevokeAsync">Widerrufen</button>
+                }
+                else
+                {
+                    <button class="knopf" type="button" disabled="@_busy" @onclick="IssueAsync">Link erstellen</button>
+                }
+            </div>
+        }
+    }
+</SectionPage>
+
+@code {
+    [Parameter, EditorRequired] public SectionLink Link { get; set; } = default!;
+
+    [Parameter, EditorRequired] public ClaimsPrincipal User { get; set; } = default!;
+
+    private bool _load = true;
+    private bool _busy;
+    private bool _mayWrite;
+    private CalendarFeedStatus _status = new(false, null, false);
+    // never stored
+    private string? _freshUrl;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _mayWrite = User.MayWrite();
+        try
+        {
+            _status = await Feed.GetStatusAsync(User);
+        }
+        catch (Exception ex)
+        {
+            Log.LogError(ex, "Calendar feed state failed to load");
+        }
+        _load = false;
+    }
+
+    private async Task RotateAsync()
+    {
+        if (await ConfirmDialog.ShowAsync(DialogService, "Neuen Link erzeugen?",
+                "Der bisherige Link hört sofort auf zu funktionieren. Du musst den neuen in deiner Kalender-App eintragen.", "Neu erzeugen"))
+        {
+            await IssueAsync();
+        }
+    }
+
+    private Task IssueAsync() => RunAsync(async () => _freshUrl = (await Feed.CreateAsync(User)).Url, "Kalender-Link erzeugt.");
+
+    private async Task RevokeAsync()
+    {
+        if (await ConfirmDialog.ShowAsync(DialogService, "Link widerrufen?",
+                "Der Link hört sofort auf zu funktionieren. Deine Kalender-App zeigt die Einträge nicht mehr an.", "Widerrufen"))
+        {
+            await RunAsync(async () =>
+            {
+                await Feed.RevokeAsync(User);
+                _freshUrl = null;
+            }, "Kalender-Link widerrufen.");
+        }
+    }
+
+    private Task NeutralChangedAsync(bool neutral) => RunAsync(() => Feed.SetNeutralTitlesAsync(neutral, User), null);
+
+    private async Task RunAsync(Func<Task> write, string? done)
+    {
+        _busy = true;
+        try
+        {
+            await write();
+            _status = await Feed.GetStatusAsync(User);
+            if (done is not null)
+            {
+                Snackbar.Add(done, Severity.Success);
+            }
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Error);
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private async Task CopyAsync()
+    {
+        if (_freshUrl is null)
+        {
+            return;
+        }
+        try
+        {
+            await JS.InvokeVoidAsync("navigator.clipboard.writeText", _freshUrl);
+            Snackbar.Add("Link kopiert.", Severity.Success);
+        }
+        catch
+        {
+            /* clipboard unavailable */
+        }
+    }
+}

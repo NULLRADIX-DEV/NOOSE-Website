@@ -1,234 +1,61 @@
-@* Discord bot: switch, live board and command list channels, share channels, link preview, gateway status and command registration. Admins edit, leadership reads. *@
+@inherits SettingsSection
 @using NOOSE_Website.Services.Discord.Bot
 @inject IDiscordBotSettingsService BotSettings
-@inject IRegulationTestPost RegulationTest
 @inject DiscordBotStatus BotStatus
 @inject IServiceProvider Services
-@inject ISnackbar Snackbar
 
-<MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2" Class="mt-10 mb-2">
-    <MudIcon Icon="@Icons.Material.Filled.SmartToy" Color="Color.Primary" />
-    <MudText Typo="Typo.h5">Discord-Bot</MudText>
-</MudStack>
-<MudText Typo="Typo.body2" Class="mud-text-secondary mb-4">
-    Der FIB-Bot bringt Akten, Dienstverordnung, FIBI, die eigene Schicht und Erfassung als Slash-Befehle nach Discord
-    (<code>/fib</code>, <code>/akte</code>, <code>/alarm</code> …). Er antwortet nur verknüpften, aktiven Agenten und immer mit
-    deren Rechten. Antworten sieht nur, wer fragt; mit <em>teilen</em> geht die Karte in den Kanal.
-</MudText>
-
-@if (_load)
+@if (!Loaded)
 {
-    <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
+    <BlankLines Count="3" />
 }
 else
 {
-    <MudStack Spacing="4">
-        <dl class="noose-kennzahlen">
-            <div>
-                <dt>Verbindung</dt>
-                <dd class="@(BotStatus.Connected ? "mud-success-text" : "mud-warning-text")">
-                    @(BotStatus.Connected ? $"verbunden als {BotStatus.BotName}" : "nicht verbunden")
-                </dd>
-            </div>
-            <div>
-                <dt>Befehle</dt>
-                <dd>@(BotStatus.RegisteredAt is { } at ? $"{BotStatus.RegisteredCommands}, registriert {at.ToLocalTime():dd.MM. HH:mm}" : "nicht registriert")</dd>
-            </div>
-            <div>
-                <dt>Letzter Fehler</dt>
-                <dd class="@(BotStatus.LastError is null ? null : "mud-error-text")">@(BotStatus.LastError ?? "keiner")</dd>
-            </div>
-        </dl>
-        @if (!BotStatus.Configured)
-        {
-            <MudAlert Severity="Severity.Info" Dense="true" Variant="Variant.Outlined">
-                Ohne Bot-Token auf dem Server startet der Bot nicht. Nach dem Eintragen den Container neu erstellen.
-            </MudAlert>
-        }
-        else if (!BotStatus.Connected)
-        {
-            <MudAlert Severity="Severity.Info" Dense="true" Variant="Variant.Outlined">
-                Der Bot hat ein Token, ist aber gerade nicht mit Discord verbunden. Kurz nach einer Neuverbindung ist das normal; bleibt es so, steht der Grund unter „Letzter Fehler“ oder im Log des Containers.
-            </MudAlert>
-        }
-
-        <section class="noose-karte noose-karte-akzent">
-            <SectionHeader Title="Schalter" Icon="@Icons.Material.Filled.ToggleOn" Class="mb-2" />
-            <MudSwitch T="bool" @bind-Value="_enabled" Disabled="@(!_mayEdit)" Color="Color.Primary" Label="Bot aktiv" />
-            <MudText Typo="Typo.caption" Class="mud-text-secondary d-block mb-4">
-                Aus: Befehle antworten nur „abgeschaltet“, Tafeln und Status ruhen.
-            </MudText>
-
-            <MudSwitch T="bool" @bind-Value="_linkPreview" Disabled="@(!_mayEdit)" Color="Color.Primary"
-                       Label="Link-Vorschau für Akten" />
-            <MudText Typo="Typo.caption" Class="mud-text-secondary d-block">
-                Postet ein Agent einen Link auf eine Personen- oder Fraktionsakte, antwortet der Bot mit der Karte, wenn
-                der Poster die Akte sehen darf und sie offen oder FAP ist. Bei einer eingestuften Akte steht dort nur „Eingestufte Akte“. Braucht im Discord-Entwicklerportal den Schalter <em>Message Content Intent</em>; ist er dort aus, muss auf dem Server <code>Discord__MessageContent=false</code> stehen, sonst verbindet sich der Bot nicht.
-            </MudText>
-        </section>
-
-        <section class="noose-karte">
-            <SectionHeader Title="Kanäle" Icon="@Icons.Material.Filled.Tag" Class="mb-3" />
-            <MudTextField T="string" @bind-Value="_alarmChannel" Label="Alarmkanal (leer = Kanal des Alarm-Webhooks)" Variant="Variant.Outlined"
-                          Disabled="@(!_mayEdit)" MaxLength="20" Class="mb-1" />
-            <MudText Typo="Typo.caption" Class="mud-text-secondary d-block mb-4">
-                Jeder Einsatzalarm und jeder Ping erscheint dort als eine Karte mit „Komme“/„Komme nicht“, die die Gerufenen anpingt und sich bei jeder Antwort aktualisiert.
-            </MudText>
-            <MudTextField T="string" @bind-Value="_secretAlarmChannel" Label="Alarmkanal für HRT und Verschlusssachen" Variant="Variant.Outlined"
-                          Disabled="@(!_mayEdit)" MaxLength="20" Class="mb-1" />
-            <MudText Typo="Typo.caption" Class="mud-text-secondary d-block mb-4">
-                Alarme und Pings mit Ziel HRT oder mit dem Haken „Verschlusssache“ gehen hierhin statt in den Alarmkanal. Leer heißt: HRT-Alarme bleiben im Alarmkanal, Verschlusssachen gehen gar nicht nach Discord.
-            </MudText>
-            <MudTextField T="string" @bind-Value="_wantedChannel" Label="Kanal-ID der Fahndungstafel" Variant="Variant.Outlined"
-                          Disabled="@(!_mayEdit)" MaxLength="20" Class="mb-1" />
-            <MudText Typo="Typo.caption" Class="mud-text-secondary d-block mb-4">
-                Eine angepinnte Nachricht mit den Gesuchten (ohne eingestufte Akten) und den höchsten Kopfgeldern, alle zwei Minuten aktuell.
-            </MudText>
-            <MudTextField T="string" @bind-Value="_factionChannel" Label="Fraktionstafel (leer = Kanal der Gefahrenlage)" Variant="Variant.Outlined"
-                          Disabled="@(!_mayEdit)" MaxLength="20" Class="mb-1" />
-            <MudText Typo="Typo.caption" Class="mud-text-secondary d-block mb-4">
-                Eine angepinnte Nachricht mit der gefährlichsten Fraktion und den fünf dahinter, nur mit Fraktionen über dem Schwellenwert der Gefahrenlage (ohne eingestufte Akten, Staatsfraktionen und Archiv), alle zwei Minuten aktuell. Sie ersetzt die Gefahrenlage des Webhooks: Dessen Nachricht wird gelöscht, sobald die Tafel des Bots in diesem Kanal steht. Kann der Bot dort nicht schreiben, bleibt die Gefahrenlage des Webhooks bestehen.
-            </MudText>
-            <MudTextField T="string" @bind-Value="_commandsChannel" Label="Kanal-ID der Befehlsliste" Variant="Variant.Outlined"
-                          Disabled="@(!_mayEdit)" MaxLength="20" Class="mb-1" />
-            <MudText Typo="Typo.caption" Class="mud-text-secondary d-block mb-4">
-                Alle Befehle mit Aufruf, Zweck und Feldern, nach Bereichen getrennt. Ändert sich ein Befehl, passt der Bot die Liste von selbst an.
-            </MudText>
-            <MudTextField T="string" @bind-Value="_dvoChannel" Label="Kanal für DVO-Änderungen" Variant="Variant.Outlined"
-                          Disabled="@(!_mayEdit)" MaxLength="20" Class="mb-1" />
-            <MudText Typo="Typo.caption" Class="mud-text-secondary d-block mb-4">
-                Geänderte, neue und aufgehobene Absätze der Dienstverordnung, gesammelt 15 Minuten nach der letzten Änderung in einem Beitrag, mit Ping der Ankündigungsrolle. Korrekturen stehen kurz unter „Sonstiges“. Leer heißt: aus.
-                „Beispiel senden“ postet einen als Test markierten Beitrag in den gespeicherten Kanal, ohne jemanden zu pingen.
-            </MudText>
-            @if (_mayEdit)
-            {
-                <MudButton Variant="Variant.Text" Color="Color.Primary" Size="Size.Small" StartIcon="@Icons.Material.Filled.Send"
-                           OnClick="SendRegulationSampleAsync" Disabled="_busy" Class="mb-4">Beispiel senden</MudButton>
-            }
-            <MudTextField T="string" @bind-Value="_shareChannels" Label="Teilen nur in diesen Kanälen" Variant="Variant.Outlined"
-                          Disabled="@(!_mayEdit)" Lines="2" Class="mb-1" />
-            <MudText Typo="Typo.caption" Class="mud-text-secondary d-block">
-                Kanal-IDs durch Komma getrennt. Leer heißt: in jedem Kanal des FIB-Servers. Eine geteilte Karte sieht jeder im Kanal.
-            </MudText>
-        </section>
-
-        @if (_mayEdit)
-        {
-            <MudStack Row="true" Justify="Justify.FlexEnd" Spacing="2" Wrap="Wrap.Wrap">
-                <MudButton Variant="Variant.Outlined" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Sync"
-                           OnClick="RegisterAsync" Disabled="@(_busy || !BotStatus.Connected)">Befehle neu registrieren</MudButton>
-                <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Save"
-                           OnClick="SaveAsync" Disabled="_busy">Speichern</MudButton>
-            </MudStack>
-        }
-    </MudStack>
+    <p class="lead">Der Bot bringt Akten, Dienstverordnung, FIBI und Schicht als Befehle nach Discord. Er antwortet nur verknüpften Agenten, mit deren Rechten.</p>
+    <dl class="fakten">
+        <div><dt>Verbindung</dt><dd class="@(BotStatus.Connected ? null : "alarm")">@(BotStatus.Connected ? $"Als {BotStatus.BotName}" : "Nicht verbunden")</dd></div>
+        <div><dt>Befehle</dt><dd>@(BotStatus.RegisteredAt is { } at ? $"{BotStatus.RegisteredCommands} seit {at.ToLocalTime():dd.MM. HH:mm}" : "Nicht registriert")</dd></div>
+        <div><dt>Letzter Fehler</dt><dd class="@(BotStatus.LastError is null ? null : "alarm")">@(BotStatus.LastError ?? "Keiner")</dd></div>
+    </dl>
+    @if (!BotStatus.Configured)
+    {
+        <p class="stand">Ohne Bot-Token auf dem Server startet der Bot nicht. Nach dem Eintragen den Container neu erstellen.</p>
+    }
+    else if (!BotStatus.Connected)
+    {
+        <p class="stand">Der Bot hat ein Token, ist aber gerade nicht verbunden. Kurz nach einer Neuverbindung ist das normal. Bleibt es so, steht der Grund unter „Letzter Fehler“ oder im Log des Containers.</p>
+    }
+    <SwitchRow Label="Bot" Hint="Aus: Befehle antworten nur „abgeschaltet“, Tafeln und Status ruhen." @bind-Value="_enabled" Disabled="!_mayEdit" />
+    <SwitchRow Label="Vorschau für Links auf Akten" @bind-Value="_linkPreview" Disabled="!_mayEdit"
+               Hint="Postet ein Agent einen Link auf eine Person oder Fraktion, antwortet der Bot mit der Karte. Nur wenn er die Akte sehen darf und sie offen oder FAP ist, sonst steht dort „Eingestufte Akte“." />
+    <SettingsBar Of="this" Save="SaveAsync" MayEdit="_mayEdit" Closed="Ändern können das nur Admins.">
+        <button type="button" class="leise" disabled="@(Busy || !BotStatus.Connected)" @onclick="RegisterAsync">Befehle neu registrieren</button>
+    </SettingsBar>
+    <p class="muted">Die Vorschau braucht im Discord-Entwicklerportal den Schalter „Message Content Intent“. Ist er dort aus, muss auf dem Server <code>Discord__MessageContent=false</code> stehen, sonst verbindet sich der Bot nicht.</p>
 }
 
 @code {
-    [CascadingParameter] private Task<AuthenticationState> AuthStateTask { get; set; } = default!;
-
-    private ClaimsPrincipal _user = new();
     // twin of the service guards (write access, then admin)
     private bool _mayEdit;
-    private bool _load = true;
-    private bool _busy;
     private bool _enabled;
     private bool _linkPreview;
-    private string? _alarmChannel;
-    private string? _wantedChannel;
-    private string? _shareChannels;
-    private string? _commandsChannel;
-    private string? _factionChannel;
-    private string? _dvoChannel;
-    private string? _secretAlarmChannel;
 
-    protected override async Task OnInitializedAsync()
+    protected override string State => Shape(_enabled, _linkPreview);
+
+    protected override Task PrepareAsync()
     {
-        _user = (await AuthStateTask).User;
-        _mayEdit = _user.IsAdmin() && _user.MayWrite();
-        await LoadAsync();
+        _mayEdit = User.IsAdmin() && User.MayWrite();
+        return Task.CompletedTask;
     }
 
-    private async Task LoadAsync()
+    protected override async Task ReadAsync()
     {
-        _load = true;
-        try
-        {
-            var settings = await BotSettings.GetAsync();
-            _enabled = settings.Enabled;
-            _linkPreview = settings.LinkPreview;
-            _alarmChannel = settings.AlarmChannelId?.ToString();
-            _wantedChannel = settings.WantedChannelId?.ToString();
-            _shareChannels = string.Join(", ", settings.ShareChannelIds);
-            _commandsChannel = settings.CommandsChannelId?.ToString();
-            _factionChannel = settings.FactionChannelId?.ToString();
-            _dvoChannel = settings.DvoChannelId?.ToString();
-        _secretAlarmChannel = settings.SecretAlarmChannelId?.ToString();
-        }
-        catch (Exception ex)
-        {
-            Snackbar.Add(ex.Message, Severity.Error);
-        }
-        finally
-        {
-            _load = false;
-        }
+        var settings = await BotSettings.GetAsync();
+        (_enabled, _linkPreview) = (settings.Enabled, settings.LinkPreview);
     }
 
-    private async Task SaveAsync()
-    {
-        if (!_mayEdit)
-        {
-            return;
-        }
-        _busy = true;
-        try
-        {
-            await BotSettings.SaveAsync(new DiscordBotSettings(_enabled,
-                DiscordBotSettingsService.ParseId(_alarmChannel), DiscordBotSettingsService.ParseId(_wantedChannel),
-                DiscordBotSettingsService.ParseIds(_shareChannels), _linkPreview,
-                DiscordBotSettingsService.ParseId(_commandsChannel), DiscordBotSettingsService.ParseId(_factionChannel),
-                DiscordBotSettingsService.ParseId(_dvoChannel), DiscordBotSettingsService.ParseId(_secretAlarmChannel)), _user);
-            Snackbar.Add("Gespeichert.", Severity.Success);
-            await LoadAsync();
-        }
-        catch (Exception ex)
-        {
-            Snackbar.Add(ex.Message, Severity.Error);
-        }
-        finally
-        {
-            _busy = false;
-        }
-    }
-
-    private async Task SendRegulationSampleAsync()
-    {
-        if (!_mayEdit)
-        {
-            return;
-        }
-        _busy = true;
-        try
-        {
-            var outcome = await RegulationTest.SendAsync(_user);
-            var (text, severity) = outcome switch
-            {
-                RegulationTestOutcome.Sent => ("Beispiel gesendet. Niemand wurde gepingt.", Severity.Success),
-                RegulationTestOutcome.NoChannel => ("Kein DVO-Kanal gespeichert (erst speichern).", Severity.Warning),
-                _ => ("Der Bot ist aus oder läuft nicht.", Severity.Warning),
-            };
-            Snackbar.Add(text, severity);
-        }
-        catch (Exception ex)
-        {
-            Snackbar.Add(ex.Message, Severity.Error);
-        }
-        finally
-        {
-            _busy = false;
-        }
-    }
+    // channels saved elsewhere
+    private Task SaveAsync() => !_mayEdit ? Task.CompletedTask : RunAsync(async () =>
+        await BotSettings.SaveAsync(await BotSettings.GetAsync() with { Enabled = _enabled, LinkPreview = _linkPreview }, User), "Gespeichert.");
 
     private async Task RegisterAsync()
     {
@@ -242,19 +69,16 @@ else
             Snackbar.Add("Der Bot läuft nicht.", Severity.Warning);
             return;
         }
-        _busy = true;
-        try
+        await RunAsync(async () =>
         {
-            var count = await registrar.RegisterAsync(_user, CancellationToken.None);
-            Snackbar.Add($"{count} Befehle registriert.", Severity.Success);
-        }
-        catch (Exception ex)
-        {
-            Snackbar.Add($"Registrieren fehlgeschlagen ({ex.GetType().Name}).", Severity.Error);
-        }
-        finally
-        {
-            _busy = false;
-        }
+            try
+            {
+                Snackbar.Add($"{await registrar.RegisterAsync(User, CancellationToken.None)} Befehle registriert.", Severity.Success);
+            }
+            catch (Exception ex)
+            {
+                Snackbar.Add($"Registrieren fehlgeschlagen ({ex.GetType().Name}).", Severity.Error);
+            }
+        }, reload: false);
     }
 }

@@ -1285,8 +1285,9 @@ public sealed class BewerbungTestServiceTests
         using var ctx = new SqliteTestContext();
         var (svc, _, _) = Build(ctx);
 
-        // an active HRB agent is not an applicant
-        await Assert.ThrowsAsync<UnauthorizedAccessException>(() => svc.GetAssignedForApplicantAsync("as1", Hrb()));
+        // a citizen applies first
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() => svc.GetAssignedForApplicantAsync("as1",
+            ClaimsPrincipalBuilder.Agent("me").WithStatus(AgentStatus.Civilian).Build()));
     }
 
     // ---------- SubmitAnswersAsync ----------
@@ -1501,6 +1502,7 @@ public sealed class BewerbungTestServiceTests
         var (svc, _, _) = Build(ctx);
 
         await Assert.ThrowsAsync<UnauthorizedAccessException>(
-            () => svc.SubmitAnswersAsync("as1", 1, new List<TestAnswerInput>(), Hrb()));
+            () => svc.SubmitAnswersAsync("as1", 1, new List<TestAnswerInput>(),
+                ClaimsPrincipalBuilder.Agent("me").WithStatus(AgentStatus.Civilian).Build()));
     }
 }

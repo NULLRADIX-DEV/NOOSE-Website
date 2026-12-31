@@ -70,8 +70,8 @@ public static class TipHandoverDisplay
     /// <summary>Label of the location field; it asks a different question per state.</summary>
     public static string LocationLabel(TipHandover handover) => handover switch
     {
-        TipHandover.Festgehalten => "Wo hältst du die Person fest?",
-        TipHandover.Uebergeben => "Wo oder wem hast du die Person übergeben?",
+        TipHandover.Festgehalten => "Wo halten Sie die Person fest?",
+        TipHandover.Uebergeben => "Wo oder wem haben Sie die Person übergeben?",
         _ => "Ort",
     };
 

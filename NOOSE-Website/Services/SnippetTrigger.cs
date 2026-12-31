@@ -1,4 +1,5 @@
 using System.Text.RegularExpressions;
+using NOOSE_Website.Models.Nr;
 
 namespace NOOSE_Website.Services;
 
@@ -31,7 +32,7 @@ public static partial class SnippetTrigger
     public static string Preview(string? text)
     {
         var flat = (text ?? string.Empty).ReplaceLineEndings(" ").Trim();
-        return flat.Length <= 70 ? flat : flat[..70] + "…";
+        return PageText.Cut(flat, 70);
     }
 
     /// <summary>Replaces the asking slash and its query with the snippet; appends when nothing is asking.</summary>

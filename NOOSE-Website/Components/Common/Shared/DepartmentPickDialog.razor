@@ -1,33 +1,15 @@
-<MudDialog>
-    <DialogContent>
-        <MudStack Spacing="3">
-            <MudText Typo="Typo.body2">@Text</MudText>
-            <DepartmentSelect @bind-Value="_department" Required="true" />
-        </MudStack>
-    </DialogContent>
-    <DialogActions>
-        <MudButton OnClick="Cancel">Abbrechen</MudButton>
-        <MudButton Color="Color.Primary" Variant="Variant.Filled" OnClick="Confirm"
-                   Disabled="@(_department is null)">Weiter</MudButton>
-    </DialogActions>
-</MudDialog>
+<FormSheet Title="Welches Department?" Hint="@Text" Verb="Weiter" Save="@(() => Task.FromResult(_department is not null))"
+           Blocked="@(_department is null)" Result="@(() => _department)">
+    <ChoiceChips Label="Department" Choices="Choices" Value="@_department?.ToString()" ValueChanged="@(v => _department = Enum.Parse<Department>(v))" />
+</FormSheet>
 
 @code {
-    [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = default!;
-
     [Parameter] public string? Text { get; set; }
 
+    private static IReadOnlyList<(string Key, string Label)> Choices
+        => DepartmentDisplay.All.Select(d => (d.ToString(), DepartmentDisplay.Name(d))).ToList();
+
     private Department? _department;
-
-    private void Confirm()
-    {
-        if (_department is { } department)
-        {
-            MudDialog.Close(DialogResult.Ok(department));
-        }
-    }
-
-    private void Cancel() => MudDialog.Cancel();
 
     /// <summary>Asks for a department when a rank write needs one; outside the Administration it stays open.</summary>
     public static async Task<(bool Proceed, Department? Department)> AskIfNeededAsync(IDialogService dialog, Agent? agent, Rank target,
@@ -48,7 +30,7 @@
         {
             { x => x.Text, $"{codename} wird {RankDisplay.Name(target)}. Unterhalb der Führung gehört ab {RankDisplay.DefaultName(DepartmentRules.MinimumRank)} jeder Agent zu einem Department, bitte eines wählen." },
         };
-        var reference = await dialog.ShowAsync<DepartmentPickDialog>("Department wählen", parameters);
+        var reference = await dialog.ShowAsync<DepartmentPickDialog>(null, parameters, FormSheet.Options);
         var result = await reference.Result;
         return result is { Canceled: false, Data: Department department } ? department : null;
     }

@@ -29,11 +29,10 @@ public static class PublicVisibility
         new Dictionary<string, string>(StringComparer.Ordinal)
         {
             ["OeffentlichesModul"] = "Nur Beschriftung, Icon und Reihenfolge eines Nav-Eintrags; kein Aktenbezug.",
-            ["Agent"] = "Die Mitarbeiterliste auf /fuehrung, solange das Modul läuft: der Klarname jedes "
-                + "auswählbaren Agenten (aktiv, keine Teamleitung, kein Partner) mit hinterlegtem Klarnamen, der "
+            ["Agent"] = "Die Mitarbeiterliste auf /fuehrung, solange das Modul läuft: Klarname und "
+                + "Dienstgradbezeichnung der Führung ab Deputy Section Chief (aktiv, keine Teamleitung, kein Partner), wenn der Agent "
                 + "sich selbst eingeschaltet hat (`HiddenFromPublicRoster` ist standardmäßig gesetzt; die Seite "
-                + "verrät nicht, dass jemand fehlt), und nur für die Führung ab Deputy Section Chief zusätzlich die "
-                + "Dienstgradbezeichnung. "
+                + "verrät nicht, dass jemand fehlt). Wer darunter steht, wird nie genannt. "
                 + "Ein noch nicht bestätigter Klarname geht nicht mit. Codename, Dienstnummer, Abteilung (ID, HRT), Department (DOA, GIU, CIU), Administration Division, "
                 + "Profilbild, Discord-Daten, Kennungen und Flags verlassen das Haus nie, und ohne laufendes "
                 + "Modul bleibt jeder Agent anonym.",
@@ -47,9 +46,11 @@ public static class PublicVisibility
                 + "ihrer Karte im Organigramm der Mitarbeiterliste, nur solange der Agent zur Führung zählt; das "
                 + "Foto wird nur dann über /fuehrung/foto ausgeliefert. Das eigene Profilbild des Agenten und wer "
                 + "die Karte gepflegt hat, bleiben drinnen.",
-            ["SystemSetting"] = "Sechs Zeilen, nicht mehr: die vier der Gefahrenlage (Stufe, Einschätzung, "
-                + "Seit-Datum, zuvor gesetzte Stufe), die Anforderungsliste der Karriereseite "
-                + "(KarriereAnforderungen) und die Logo-Metadaten (LogoFileName, LogoContentType), die der "
+            ["JobPosting"] = "Eine ausgeschriebene Stelle bis zum Ende ihrer Frist, solange das Modul Karriere läuft: Titel, "
+                + "Kurztext, Art, Zielgruppe, Einheit, Standort, Dauer, Vergütung, Frist, Aufgaben, Auswahlschritte, Angebot und "
+                + "Anforderungen. Entwürfe, geschlossene Stellen, wer sie schrieb und wie viele sich bewarben, bleiben drinnen.",
+            ["SystemSetting"] = "Fünf Zeilen, nicht mehr: die vier der Gefahrenlage (Stufe, Einschätzung, "
+                + "Seit-Datum, zuvor gesetzte Stufe) und die Logo-Metadaten (LogoFileName, LogoContentType), die der "
                 + "anonyme Endpoint /system/logo ausliefert. Abgegrenzt wird nach Bereich, nicht nach "
                 + "Beispielen: alles, was die interne Konfiguration steuert — Discord-Webhooks, Wartungstext, "
                 + "Theme-Farben, Demo-Modus, Not-Aus, Worker-Stempel — verlässt das Haus nie. Die Tabelle steht "
@@ -153,6 +154,7 @@ public static class PublicVisibility
             ["PartyAgent"] = Assignment,
             ["PartyPhoto"] = "Bilddatei der Akte; nach außen nur über den geprüften Publikations-Pfad.",
             ["DrugRoute"] = InternalRecord,
+            ["DrugRouteCategory"] = Operational,
             ["DrugRouteStation"] = Operational,
             ["DrugRouteSighting"] = Operational,
             ["DrugRoutePerson"] = "Liste der beteiligten Personen; nach außen nie.",
@@ -176,6 +178,8 @@ public static class PublicVisibility
             ["Taskforce"] = Operational,
             ["TaskforceAgent"] = Assignment,
             ["TaskforceMessage"] = "Interner Einheiten-Chat; nach außen nie.",
+            ["TaskforceMessageVersion"] = "Frühere Fassung einer Nachricht im Einheiten-Chat; nach außen nie.",
+            ["MessageVersion"] = "Frühere Fassung einer Nachricht; nach außen sieht sie nur, wer sie selbst geschrieben hat.",
             ["TaskforcePartnerAgency"] = "Welche Behörde an einer Taskforce mitarbeitet; Zugangssteuerung, nach außen nie.",
             ["Investigation"] = "Ermittlungsakte mit der DoJ; nur für Beteiligte, nach außen nie.",
             ["InvestigationParticipant"] = Assignment,
@@ -209,7 +213,7 @@ public static class PublicVisibility
             ["ErrorDay"] = "Technische Fehler der Seite; nach außen nie.",
             ["WatchlistEntry"] = "Persönliche Merkliste eines Agenten; nach außen nie.",
             ["LeadDismissal"] = Operational,
-            ["Followup"] = "Wiedervorlage an einer Akte; nach außen nie.",
+            ["Followup"] = "Reminder an einer Akte; nach außen nie.",
 
             // --- attachments to records ---
             ["Source"] = "Quellenangabe an einer Akte; nach außen nie.",
@@ -281,7 +285,7 @@ public static class PublicVisibility
             ["AppointmentAssignment"] = Assignment,
             ["Meeting"] = "Besprechung im Haus; nach außen nie.",
             ["MeetingAgendaItem"] = "Tagesordnungspunkt; nach außen nie.",
-            ["MeetingMeasure"] = "Zeiger eines Tagesordnungspunkts auf Aufgabe oder Wiedervorlage; nach außen nie.",
+            ["MeetingMeasure"] = "Zeiger eines Tagesordnungspunkts auf Aufgabe oder Reminder; nach außen nie.",
             ["MeetingSignOff"] = Assignment,
             ["MeetingAttendance"] = Assignment,
             ["Announcement"] = "Mitteilung an die Belegschaft; nach außen geht stattdessen eine Pressemitteilung.",

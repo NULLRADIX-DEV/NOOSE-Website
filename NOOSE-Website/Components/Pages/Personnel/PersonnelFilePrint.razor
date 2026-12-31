@@ -220,9 +220,9 @@ else
     /// <summary>The sheet's plain counts in the order the tab shows them; the access figures only when present.</summary>
     private static IEnumerable<(string Label, SupervisionFigure Figure)> PrintedFigures(SupervisionSheet s)
     {
-        yield return ("Wiedervorlagen pünktlich erledigt", s.FollowupsOnTime);
-        yield return ("Wiedervorlagen verspätet erledigt", s.FollowupsLate);
-        yield return ("Wiedervorlagen offen überfällig", s.FollowupsOverdue);
+        yield return ("Reminder pünktlich erledigt", s.FollowupsOnTime);
+        yield return ("Reminder verspätet erledigt", s.FollowupsLate);
+        yield return ("Reminder offen überfällig", s.FollowupsOverdue);
         yield return ("Besprechungen anwesend", s.MeetingsPresent);
         yield return ("Besprechungen abgemeldet", s.MeetingsSignedOff);
         yield return ("Besprechungen gefehlt", s.MeetingsMissing);

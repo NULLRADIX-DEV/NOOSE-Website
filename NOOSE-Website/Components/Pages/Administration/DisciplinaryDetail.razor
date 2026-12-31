@@ -1,6 +1,10 @@
 @page "/administration/disziplinar/{Id}"
+@using NOOSE_Website.Components.Recruiting.Nr
+@using NOOSE_Website.Components.Workspace.Nr
 @using NOOSE_Website.Data.Entities.Administration
 @using NOOSE_Website.Models.Administration
+@using NOOSE_Website.Models.Workspace
+@using NOOSE_Website.Navigation
 @using NOOSE_Website.Services.Administration
 @inject IDisciplinaryService Disciplinary
 @inject IDialogService DialogService
@@ -10,192 +14,121 @@
 
 <PageTitle>@(_view?.Row.CaseNumber ?? "Disziplinarverfahren") · FIB</PageTitle>
 
+<RecordSide Links="_links" Active="@Section.Slug" />
+<SectionScroll Shown="@Section.Slug" />
+
 @if (_load)
 {
-    <RecordHeadSkeleton />
+    <ListLoading />
 }
-else if (_view is null)
+else if (_view is not { } view)
 {
-    <MudAlert Severity="Severity.Warning" Variant="Variant.Outlined">
-        Verfahren nicht gefunden oder für dich nicht einsehbar.
-    </MudAlert>
+    <section class="kapitel start seite">
+        <p class="lead" role="alert">Dieses Verfahren gibt es nicht, oder du darfst es nicht sehen.</p>
+        <p class="weiter"><a href="/dashboard">Zum Dashboard</a></p>
+    </section>
+}
+else if (Section.Slug == ProceedingPage.Sources)
+{
+    <SourcesPanel Section="Section" Notices="Whose" EntityType="@nameof(DisciplinaryProceeding)" EntityId="@view.Row.Id" User="_user" />
+}
+else if (Section.Slug == ProceedingPage.Notes)
+{
+    <CommentPanel Section="Section" Notices="Whose" EntityType="@nameof(DisciplinaryProceeding)" EntityId="@view.Row.Id" User="_user" />
+}
+else if (Section.Slug == ProceedingPage.Reminders)
+{
+    <FollowupPanel Section="Section" Notices="Whose" EntityType="@nameof(DisciplinaryProceeding)" EntityId="@view.Row.Id" User="_user" />
+}
+else if (Section.Slug == ProceedingPage.History)
+{
+    <TimelinePanel Section="Section" Notices="Whose" EntityType="@nameof(DisciplinaryProceeding)" EntityId="@view.Row.Id" User="_user" @key="_historyKey" />
 }
 else
 {
-    var row = _view.Row;
-    <RecordHead Kind="Disziplinarverfahren" Title="@_view.Codename" CaseNumber="@row.CaseNumber"
-                Subline="@(_view.Name == _view.Codename ? null : _view.Name)" Stripe="@Stripe(row)">
-        <Picture>
-            <MudIcon Icon="@Icons.Material.Filled.Gavel" />
-        </Picture>
-        <Markers>
-            <MudChip T="string" Size="Size.Small" Color="@AdministrationDisplay.Color(row.Status)" Variant="Variant.Outlined" Class="ma-0">
-                @AdministrationDisplay.Name(row.Status)
-            </MudChip>
-            @if (row.Simplified)
-            {
-                <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Class="ma-0">Vereinfachte Anhörung</MudChip>
-            }
-            @if (row.ProvisionallySuspended)
-            {
-                <MudChip T="string" Size="Size.Small" Color="Color.Error" Variant="Variant.Outlined" Class="ma-0"
-                         Icon="@Icons.Material.Filled.Block">Vorläufig suspendiert</MudChip>
-            }
-        </Markers>
-        <Actions>
-            @if (_own)
-            {
-                <MudButton Variant="Variant.Text" StartIcon="@Icons.Material.Filled.ArrowBack"
-                           Href="@($"/personal/{row.AgentId}")">Zur Personalakte</MudButton>
-            }
-            <ActionDrops>
-                @if (DisciplinaryRules.IsClosed(row.Status))
+    var row = view.Row;
+    var pending = DisciplinaryRules.IsPending(row.Status);
+    var texts = ProceedingPage.Texts(row, _own);
+    var shown = texts.Any(t => t.Name == _text) ? texts.First(t => t.Name == _text) : texts.FirstOrDefault();
+    <section class="kapitel start seite verfahren" id="kapitel-verfahren" data-k="0" data-szene="@WorkspaceScenes.Scale(row.Status).ToAttribute()">
+        <h1 class="anker @(OverviewTopics.Long(view.Codename) ? "lang" : null)">@view.Codename</h1>
+        <p class="alias">@CaseNumberText.Of($"{(view.Name == view.Codename ? null : $"{view.Name}, ")}Verfahren {row.CaseNumber}")</p>
+        <ApplicationCourseBar Label="Stand des Verfahrens" Steps="ProceedingPage.Course(row)" />
+        <p class="kern">@ProceedingPage.Sentence(row, _own)</p>
+        <FactGrid Facts="ProceedingPage.Facts(view)" />
+        @if (texts.Count > 1)
+        {
+            <div class="sichten" role="tablist" aria-label="Texte">
+                @foreach (var (name, _, _) in texts)
                 {
-                    <ActionDrop Icon="@Icons.Material.Filled.Print" Label="Drucken" Target="_blank"
-                                Href="@($"/administration/disziplinar/{row.Id}/druck")" />
-                }
-                @if (_view.MayHandle && DisciplinaryRules.IsPending(row.Status))
-                {
-                    <ActionDrop Icon="@(row.Status == DisciplinaryStatus.Suspended ? Icons.Material.Filled.PlayArrow : Icons.Material.Filled.Pause)"
-                                Label="@(row.Status == DisciplinaryStatus.Suspended ? "Fortsetzen" : "Aussetzen")"
-                                OnClick="ToggleSuspendAsync" Disabled="_reloads" />
-                }
-                @if (_view.MayHandle)
-                {
-                    <ActionDrop Icon="@Icons.Material.Filled.Delete" Label="Löschen" Color="Color.Error"
-                                OnClick="DeleteAsync" Disabled="_reloads" />
-                }
-            </ActionDrops>
-            @if (_view.MayHandle && DisciplinaryRules.IsPending(row.Status))
-            {
-                <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.TaskAlt"
-                           OnClick="@(() => _closing = !_closing)" Disabled="_reloads">Abschließen</MudButton>
-            }
-        </Actions>
-        <Facts>
-            <RecordFact Label="Eingeleitet" Icon="@Icons.Material.Filled.Event">
-                <span>@row.OpenedAt.ToLocalTime().ToString("dd.MM.yyyy")</span>
-            </RecordFact>
-            @if (_view.CurrentRank is { } rank)
-            {
-                <RecordFact Label="Dienstgrad" Icon="@Icons.Material.Filled.MilitaryTech">
-                    <span>@RankDisplay.Name(rank)</span>
-                </RecordFact>
-            }
-            @if (row.ClosedAt is { } closed)
-            {
-                <RecordFact Label="Abgeschlossen" Icon="@Icons.Material.Filled.TaskAlt">
-                    <span>@closed.ToLocalTime().ToString("dd.MM.yyyy")@(string.IsNullOrWhiteSpace(row.DecidedByName) ? null : $" von {row.DecidedByName}")</span>
-                </RecordFact>
-            }
-            @if (row.Measure is { } headMeasure)
-            {
-                <RecordFact Label="Maßnahme" Icon="@Icons.Material.Filled.Rule" IconColour="Color.Error">
-                    <b>@AdministrationDisplay.Name(headMeasure)</b>
-                </RecordFact>
-            }
-        </Facts>
-    </RecordHead>
-
-    @if (_closing && _view.MayHandle)
-    {
-        <section class="noose-karte noose-karte-warnung mb-4">
-            <MudStack Spacing="2">
-                <SectionHeader Title="Verfahren abschließen" Icon="@Icons.Material.Filled.TaskAlt" />
-                <MudRadioGroup T="bool" @bind-Value="_decide">
-                    <MudRadio T="bool" Value="false">Einstellen (kein Dienstvergehen oder keine Ahndung geboten)</MudRadio>
-                    <MudRadio T="bool" Value="true">Disziplinarverfügung erlassen</MudRadio>
-                </MudRadioGroup>
-                @if (_decide)
-                {
-                    <MudSelect T="DisciplinaryMeasure?" @bind-Value="_measure" Label="Maßnahme" Variant="Variant.Outlined" Margin="Margin.Dense">
-                        @foreach (var m in AdministrationDisplay.Measures)
-                        {
-                            <MudSelectItem T="DisciplinaryMeasure?" Value="@m">@AdministrationDisplay.Name(m)</MudSelectItem>
-                        }
-                    </MudSelect>
-                    <MudText Typo="Typo.subtitle2">Sachverhalt</MudText>
-                    <RichTextEditor @ref="_factsEditor" @bind-Value="_facts" MinHeight="140px" DraftKey="@($"disziplinar:{Id}:sachverhalt")" />
-                }
-                <MudText Typo="Typo.subtitle2">Begründung</MudText>
-                <RichTextEditor @ref="_reasonEditor" @bind-Value="_reasoning" MinHeight="140px" DraftKey="@($"disziplinar:{Id}:begruendung")" />
-                @if (_decide)
-                {
-                    <TextDraft @ref="_noticeDraft" DraftKey="@($"disziplinar:{Id}:belehrung")" OnRestore="@(t => _notice = t)">
-                        <MudTextField @bind-Value="_notice" Label="Belehrung" Variant="Variant.Outlined" Lines="3" Immediate="true" />
-                    </TextDraft>
-                }
-                <MudStack Row="true" Spacing="2" Justify="Justify.FlexEnd">
-                    <MudButton Variant="Variant.Text" OnClick="@(() => _closing = false)">Abbrechen</MudButton>
-                    <MudButton Variant="Variant.Filled" Color="@(_decide ? Color.Error : Color.Success)" OnClick="CloseAsync" Disabled="@(_saves || _reloads)">
-                        @(_decide ? "Verfügung erlassen" : "Einstellen")
-                    </MudButton>
-                </MudStack>
-            </MudStack>
-        </section>
-    }
-
-    <RecordSectionRail>
-        <RecordSection Group="Verfahren" Slug="verfahren" Label="Verfahren" Icon="@Icons.Material.Filled.Gavel">
-            <div class="noose-karte-stapel">
-                @if (!_own)
-                {
-                    @Block("Anlass", Icons.Material.Filled.Flag, row.Grounds)
-                }
-                @if (!string.IsNullOrWhiteSpace(row.Facts))
-                {
-                    @Block("Sachverhalt", Icons.Material.Filled.Description, row.Facts)
-                }
-                @if (!string.IsNullOrWhiteSpace(row.Reasoning))
-                {
-                    @Block("Begründung", Icons.Material.Filled.Notes, row.Reasoning)
-                }
-                @if (!string.IsNullOrWhiteSpace(row.RightsNotice) && row.Status == DisciplinaryStatus.Decided)
-                {
-                    <RecordTextBlock Label="Belehrung" Icon="@Icons.Material.Filled.Info" Text="@row.RightsNotice" />
+                    <button type="button" role="tab" id="@($"text-{name}")" aria-controls="text" aria-selected="@(name == shown.Name ? "true" : "false")" @key="name" @onclick="() => _text = name"><span data-name="@name">@name</span></button>
                 }
             </div>
-        </RecordSection>
-        @if (!_own)
-        {
-            <RecordSection Group="Akte" Slug="quellen" Label="Quellen" Icon="@Icons.Material.Filled.AttachFile">
-                <SourcesPanel EntityType="@nameof(DisciplinaryProceeding)" EntityId="@row.Id" User="_user" />
-            </RecordSection>
-            <RecordSection Group="Verlauf" Slug="kommentare" Label="Ermittlungsnotizen" Icon="@Icons.Material.Filled.StickyNote2">
-                <CommentPanel EntityType="@nameof(DisciplinaryProceeding)" EntityId="@row.Id" User="_user" />
-            </RecordSection>
-            <RecordSection Group="Verlauf" Slug="wiedervorlagen" Label="Wiedervorlagen" Icon="@Icons.Material.Filled.EventRepeat">
-                <FollowupPanel EntityType="@nameof(DisciplinaryProceeding)" EntityId="@row.Id" User="_user" />
-            </RecordSection>
-            <RecordSection Group="Verlauf" Slug="historie" Label="Zeitstrahl" Icon="@Icons.Material.Filled.Timeline">
-                <TimelinePanel EntityType="@nameof(DisciplinaryProceeding)" EntityId="@row.Id" User="_user" @key="_historyKey" />
-            </RecordSection>
         }
-    </RecordSectionRail>
+        else if (texts.Count == 1)
+        {
+            <h2 class="klein">@shown.Name</h2>
+        }
+        @if (texts.Count > 0)
+        {
+            <div class="lesen verfahrenstext" id="text" role="@(texts.Count > 1 ? "tabpanel" : null)" aria-labelledby="@(texts.Count > 1 ? $"text-{shown.Name}" : null)" tabindex="0" @key="shown.Name">
+                @if (shown.Html)
+                {
+                    <RichHtml Html="@shown.Text" User="_user" />
+                }
+                else
+                {
+                    <MentionDisplay Text="@shown.Text" />
+                }
+            </div>
+        }
+        <div class="taten">
+            @if (view.MayHandle && pending)
+            {
+                <button class="knopf" type="button" disabled="@_reloads" @onclick="CloseAsync">Abschließen</button>
+            }
+            @if (DisciplinaryRules.IsClosed(row.Status))
+            {
+                <a class="knopf zwei" href="@($"{DisciplinaryService.Href(row.Id)}/druck")" target="_blank" rel="noopener">Drucken</a>
+            }
+            @if (_own)
+            {
+                <a class="leise" href="@($"/personal/{row.AgentId}")">Zur Personalakte</a>
+            }
+            @if (view.MayHandle)
+            {
+                <MoreMenu>
+                    @if (pending)
+                    {
+                        <button type="button" disabled="@_reloads" @onclick="ToggleSuspendAsync">@(row.Status == DisciplinaryStatus.Suspended ? "Fortsetzen" : "Aussetzen")</button>
+                        <hr />
+                    }
+                    <button type="button" disabled="@_reloads" @onclick="DeleteAsync">Löschen</button>
+                </MoreMenu>
+            }
+        </div>
+    </section>
 }
 
 @code {
     [Parameter] public string Id { get; set; } = string.Empty;
+    [SupplyParameterFromQuery(Name = "tab")] public string? Tab { get; set; }
     [CascadingParameter] private Task<AuthenticationState> AuthStateTask { get; set; } = default!;
+
+    private static readonly SectionLink Nothing = new(ProceedingPage.Overview, "Überblick", string.Empty, string.Empty, "/administration");
 
     private ClaimsPrincipal _user = new();
     private DisciplinaryView? _view;
+    private IReadOnlyList<SectionLink> _links = [];
     private bool _load = true;
     private bool _own;
-    private bool _closing;
-    private bool _saves;
     private bool _reloads;
-    private bool _decide;
-    private DisciplinaryMeasure? _measure;
-    private string? _facts;
-    private string? _reasoning;
-    private string? _notice = DisciplinaryRules.DefaultRightsNotice;
-    private RichTextEditor? _factsEditor;
-    private RichTextEditor? _reasonEditor;
-    private TextDraft? _noticeDraft;
+    private string? _text;
     private string? _loadedId;
     private int _historyKey;
     private RecordPhases _phases = default!;
+
+    private SectionLink Section => _links.FirstOrDefault(l => l.Slug == Tab && l.Slug != ProceedingPage.List) ?? _links.FirstOrDefault() ?? Nothing;
 
     protected override void OnInitialized() => _phases = new RecordPhases(() => InvokeAsync(StateHasChanged));
 
@@ -211,16 +144,11 @@ else
         _loadedId = Id;
         _load = true;
         _view = null;
-        _closing = false;
-        _decide = false;
-        _measure = null;
-        _facts = null;
-        _reasoning = null;
-        _notice = DisciplinaryRules.DefaultRightsNotice;
+        _links = [];
+        _text = null;
         await LoadAsync();
     }
 
-    // rail stays mounted
     private async Task LoadAsync()
     {
         var run = _phases.Begin();
@@ -247,10 +175,7 @@ else
         }
         _view = view;
         _own = view is not null && string.Equals(view.Row.AgentId, _user.GetAgentId(), StringComparison.OrdinalIgnoreCase);
-        if (view?.Row.RightsNotice is { Length: > 0 } notice)
-        {
-            _notice = notice;
-        }
+        _links = view is null ? [] : ProceedingPage.Sections(view.Row, _own);
         _historyKey++;
         _load = false;
         _reloads = false;
@@ -258,19 +183,9 @@ else
 
     public void Dispose() => _phases.Dispose();
 
-    private static string Stripe(DisciplinaryProceeding row)
-        => row.ProvisionallySuspended || row.Status == DisciplinaryStatus.Decided ? "noose-karte-fehler"
-            : DisciplinaryRules.IsPending(row.Status) ? "noose-karte-warnung" : "noose-karte-erfolg";
-
-    private RenderFragment Block(string label, string icon, string html) => __builder =>
+    private RenderFragment Whose => __builder =>
     {
-        <section class="noose-aktentext">
-            <span class="noose-aktenkopf-label">
-                <MudIcon Icon="@icon" Size="Size.Small" />
-                @label
-            </span>
-            <div class="noose-htmlblock"><RichHtml Html="@html" User="_user" /></div>
-        </section>
+        <p class="muted">@CaseNumberText.Of($"Verfahren {_view?.Row.CaseNumber} gegen {_view?.Codename}")</p>
     };
 
     private async Task ToggleSuspendAsync()
@@ -288,44 +203,10 @@ else
 
     private async Task CloseAsync()
     {
-        var title = _decide ? "Disziplinarverfügung erlassen?" : "Verfahren einstellen?";
-        if (!await ConfirmDialog.ShowAsync(DialogService, title,
-                "Der Betroffene sieht danach das Ergebnis in seiner Personalakte und bekommt eine Benachrichtigung.",
-                _decide ? "Erlassen" : "Einstellen"))
+        if (await ProceedingCloseSheet.ShowAsync(DialogService, Id, _view?.Row.RightsNotice))
         {
-            return;
-        }
-        _saves = true;
-        try
-        {
-            await Disciplinary.CloseAsync(Id, new DisciplinaryCloseInput
-            {
-                Decide = _decide,
-                Measure = _measure,
-                Facts = _decide ? _facts ?? "" : "",
-                Reasoning = _reasoning ?? "",
-                RightsNotice = _notice ?? "",
-            }, _user);
-            if (_factsEditor is not null)
-            {
-                await _factsEditor.MarkSavedAsync();
-            }
-            if (_reasonEditor is not null)
-            {
-                await _reasonEditor.MarkSavedAsync();
-            }
-            if (_noticeDraft is not null)
-            {
-                await _noticeDraft.MarkSavedAsync();
-            }
-            _closing = false;
             await LoadAsync();
         }
-        catch (Exception ex)
-        {
-            Snackbar.Add(ex.Message, Severity.Error);
-        }
-        _saves = false;
     }
 
     private async Task DeleteAsync()

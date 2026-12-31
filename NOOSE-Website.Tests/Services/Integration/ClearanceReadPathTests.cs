@@ -312,7 +312,7 @@ public sealed class ClearanceReadPathTests
             await new CalendarService(ctx.Factory).GetEntriesAsync(Now.AddDays(-1), Now.AddDays(1), Viewer(viewer), CalendarMode.My),
             e => e.Source == CalendarSource.Followup);
 
-        Assert.Equal("Wiedervorlage fällig", (await For("dsc")).Title);
+        Assert.Equal("Reminder fällig", (await For("dsc")).Title);
         var shown = (await For(OnList)).Title;
         Assert.Contains("Nadel Person L5", shown);
         Assert.Contains("Falke anrufen", shown);
@@ -337,8 +337,8 @@ public sealed class ClearanceReadPathTests
             (await new CalendarService(ctx.Factory).GetEntriesAsync(Now.AddDays(-1), Now.AddDays(1), Viewer(viewer), CalendarMode.My))
             .Where(e => e.Source == CalendarSource.Followup).Select(e => e.Title));
 
-        Assert.Equal(["Wiedervorlage fällig · Falke anrufen", "Wiedervorlage fällig · Rückruf Bürger"], await For(OnList));
-        Assert.Equal(["Wiedervorlage fällig", "Wiedervorlage fällig · Rückruf Bürger"], await For("sa-giu"));
+        Assert.Equal(["Reminder fällig · Falke anrufen", "Reminder fällig · Rückruf Bürger"], await For(OnList));
+        Assert.Equal(["Reminder fällig", "Reminder fällig · Rückruf Bürger"], await For("sa-giu"));
     }
 
     // ---- sources ----

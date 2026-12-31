@@ -8,30 +8,20 @@ public sealed class RecordFixWaveScanTests
 {
     public static TheoryData<string> LeadPages => new()
     {
-        Path.Combine("Components", "Pages", "Factions", "FactionDetail.razor"),
-        Path.Combine("Components", "Pages", "Groups", "GroupDetail.razor"),
-        Path.Combine("Components", "Pages", "Parties", "PartyDetail.razor"),
-        Path.Combine("Components", "Pages", "Cases", "CaseDetail.razor"),
-        Path.Combine("Components", "Pages", "Operations", "OperationDetail.razor"),
         Path.Combine("Components", "Pages", "Taskforces", "TaskforceDetail.razor"),
     };
 
     public static TheoryData<string> HistoryPages => new()
     {
         PageOf("People", "PersonDetail"),
-        PageOf("Factions", "FactionDetail"),
-        PageOf("Groups", "GroupDetail"),
-        PageOf("Parties", "PartyDetail"),
-        PageOf("Cases", "CaseDetail"),
+        Path.Combine("Components", "Organisations", "Nr", "OrgRecordFrame.razor"),
+        Path.Combine("Components", "Records", "Nr", "FileRecordFrame.razor"),
         PageOf("Operations", "OperationDetail"),
-        PageOf("DrugRoutes", "DrugRouteDetail"),
     };
 
     public static TheoryData<string> NoHeaderForPartnerPages => new()
     {
-        PageOf("Parties", "PartyDetail"),
-        PageOf("Cases", "CaseDetail"),
-        PageOf("DrugRoutes", "DrugRouteDetail"),
+        Path.Combine("Components", "Records", "Nr", "FileRecordFrame.razor"),
         PageOf("Taskforces", "TaskforceDetail"),
     };
 
@@ -41,7 +31,7 @@ public sealed class RecordFixWaveScanTests
 
     private static readonly string FactionPage = Path.Combine("Components", "Pages", "Factions", "FactionDetail.razor");
 
-    public static TheoryData<string> BannerPages => new() { PersonPage, FactionPage };
+    public static TheoryData<string> BannerPages => new() { PersonPage };
 
     private static string Root([CallerFilePath] string here = "")
         => Path.GetFullPath(Path.Combine(Path.GetDirectoryName(here)!, "..", "..", "NOOSE-Website"));
@@ -84,9 +74,12 @@ public sealed class RecordFixWaveScanTests
     [Fact]
     public void Faction_banner_stays_internal_only()
     {
-        var load = Method(Page(FactionPage), "private async Task LoadAsync()");
+        var own = Method(Page(FactionPage), "public async Task<Action> BeforeShownAsync(");
+        var load = Method(Page(Path.Combine("Components", "Organisations", "Nr", "OrgRecordFrame.razor")), "private async Task LoadAsync()");
 
-        Assert.Contains("var banner = _isPartner ? null : await", load, StringComparison.Ordinal);
+        Assert.Contains("var banner = partner ? null : await BannerAsync(id, cancellationToken);", own, StringComparison.Ordinal);
+        Assert.Matches(@"ownTask = Kind\.BeforeShownAsync\(id, _isPartner, run\);\s*await Task\.WhenAll\(sinceTask, ownTask\);\s*if \(run\.IsCancellationRequested\)\s*\{\s*return;\s*\}", load);
+        Assert.True(load.IndexOf("apply();", StringComparison.Ordinal) < load.IndexOf("_load = false", StringComparison.Ordinal));
     }
 
     [Theory]
@@ -98,34 +91,8 @@ public sealed class RecordFixWaveScanTests
         Assert.Contains("private bool _leadLoaded;", text, StringComparison.Ordinal);
         Assert.Contains("_leadLoaded = false;", Method(text, "protected override async Task OnParametersSetAsync()"), StringComparison.Ordinal);
         Assert.Matches(@"_leadLoaded = true;", text);
-        var loading = Regex.IsMatch(text, @"(Loading|LeadLoading)=""@\(!_isPartner && !_leadLoaded\)""");
-        Assert.True(loading, "card does not get the loading flag");
-    }
-
-    [Fact]
-    public void Lead_display_renders_a_still_skeleton_while_loading()
-    {
-        var text = Page(Path.Combine("Components", "Common", "Shared", "InvestigationLeadDisplay.razor"));
-        var card = Page(Path.Combine("Components", "Pages", "Taskforces", "Shared", "TaskforceCard.razor"));
-
-        Assert.Contains("[Parameter] public bool Loading", text, StringComparison.Ordinal);
-        Assert.Contains("Animation=\"Animation.False\"", text, StringComparison.Ordinal);
-        Assert.Contains("[Parameter] public bool LeadLoading", card, StringComparison.Ordinal);
-        Assert.Contains("Animation=\"Animation.False\"", card, StringComparison.Ordinal);
-    }
-
-    [Theory]
-    [InlineData("Factions", "FactionCard", "Loading")]
-    [InlineData("Groups", "GroupCard", "Loading")]
-    [InlineData("Parties", "PartyCard", "Loading")]
-    [InlineData("Cases", "CaseCard", "Loading")]
-    [InlineData("Operations", "OperationCard", "Loading")]
-    public void Card_passes_the_flag_to_the_lead_display(string folder, string card, string flag)
-    {
-        var text = Page(Path.Combine("Components", "Pages", folder, "Shared", card + ".razor"));
-
-        Assert.Matches($@"<InvestigationLeadDisplay [^>]*{flag}=""LeadLoading""", text);
-        Assert.Contains("[Parameter] public bool LeadLoading", text, StringComparison.Ordinal);
+        Assert.Contains("Loaded=\"@(RecordLoaded", text, StringComparison.Ordinal);
+        Assert.Contains("(_isPartner || _leadLoaded)", text, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -143,7 +110,7 @@ public sealed class RecordFixWaveScanTests
     {
         var text = Page(Path.Combine("Components", "Pages", "Taskforces", "TaskforceDetail.razor"));
 
-        Assert.Contains("var chatId = _taskforce.Id;", text, StringComparison.Ordinal);
+        Assert.Contains("var chatId = record.Id;", text, StringComparison.Ordinal);
         Assert.Contains("Read=\"@(() => ChatRead(chatId))\"", text, StringComparison.Ordinal);
         var callback = Method(text, "private void ChatRead(string taskforceId)");
         Assert.True(text.IndexOf("private int _chatUnread;", StringComparison.Ordinal) < text.IndexOf("private void ChatRead(", StringComparison.Ordinal));
@@ -163,8 +130,8 @@ public sealed class RecordFixWaveScanTests
     }
 
     [Theory]
-    [InlineData("ParliamentDetail.razor", new[] { "OnClick=\"WithdrawAsync\" Disabled=\"_reloads\"", "OnClick=\"AssignMeAsync\" Disabled=\"_reloads\"", "_saves || _reloads" })]
-    [InlineData("DisciplinaryDetail.razor", new[] { "OnClick=\"ToggleSuspendAsync\" Disabled=\"_reloads\"", "OnClick=\"DeleteAsync\" Disabled=\"_reloads\"", "_saves || _reloads", "Disabled=\"_reloads\">Abschließen" })]
+    [InlineData("ParliamentDetail.razor", new[] { "disabled=\"@_reloads\" @onclick=\"WithdrawAsync\"", "disabled=\"@_reloads\" @onclick=\"AssignMeAsync\"", "_saves || _reloads" })]
+    [InlineData("DisciplinaryDetail.razor", new[] { "disabled=\"@_reloads\" @onclick=\"ToggleSuspendAsync\"", "disabled=\"@_reloads\" @onclick=\"DeleteAsync\"", "disabled=\"@_reloads\" @onclick=\"CloseAsync\">Abschließen" })]
     public void Action_buttons_are_off_while_the_record_reloads(string file, string[] disabled)
     {
         var text = Page(Path.Combine("Components", "Pages", "Administration", file));
@@ -260,9 +227,21 @@ public sealed class RecordFixWaveScanTests
     }
 
     [Fact]
+    public void A_party_shows_partners_no_header_block()
+    {
+        var frame = Page(Path.Combine("Components", "Organisations", "Nr", "OrgRecordFrame.razor"));
+        var source = Page(Path.Combine("Components", "Organisations", "Nr", "PartyRecordSource.cs"));
+
+        Assert.Matches(@"if \(!_isPartner \|\| Kind\.HeaderForPartners\)\s*\{\s*parts\.Add\(HeaderPart\(id\)", frame);
+        Assert.Contains("HeaderForPartners => false;", source, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void Faction_routes_load_through_the_faction_service()
     {
-        var parts = PartsOf(FactionPage);
+        var text = Page(FactionPage);
+        var parts = text[text.IndexOf("public IEnumerable<RecordPart> Parts(", StringComparison.Ordinal)..
+            text.IndexOf("public IEnumerable<RecordPart> ReloadParts(", StringComparison.Ordinal)];
 
         Assert.Contains("FactionService.GetRoutesAsync(id, scope, c)", parts, StringComparison.Ordinal);
         Assert.DoesNotContain("DrugRouteService.GetForFactionAsync", parts, StringComparison.Ordinal);

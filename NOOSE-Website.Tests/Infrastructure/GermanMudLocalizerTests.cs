@@ -55,16 +55,15 @@ public partial class GermanMudLocalizerTests
     }
 
     [Fact]
-    public void Table_pagers_go_through_the_German_wrapper()
+    public void No_table_pager_skips_German_texts()
     {
         // parameters, not keys
         var offenders = Directory.EnumerateFiles(ComponentsRoot(), "*.razor", SearchOption.AllDirectories)
-            .Where(f => Path.GetFileName(f) != "TablePager.razor")
             .Where(f => File.ReadAllText(f).Contains("<MudTablePager", StringComparison.Ordinal))
             .Select(Path.GetFileName)
             .ToList();
 
-        Assert.True(offenders.Count == 0, "<TablePager /> statt <MudTablePager>: " + string.Join(", ", offenders));
+        Assert.True(offenders.Count == 0, "MudTablePager mit englischen Texten: " + string.Join(", ", offenders));
     }
 
     private static Dictionary<string, string> EnglishTexts()

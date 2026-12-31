@@ -1,0 +1,158 @@
+@typeparam TRecord where TRecord : class, IClassifiableRecord
+@typeparam TField where TField : struct, Enum
+@using NOOSE_Website.Data.Entities.Common
+@using NOOSE_Website.Data.Entities.People
+@using NOOSE_Website.Models.Abstractions
+@using NOOSE_Website.Models.Organisations
+@implements IOrgRecordKind<TRecord>
+@inject IDialogService DialogService
+@inject ISnackbar Snackbar
+@inject ISapGrantService SapGrants
+
+<OrgRecordFrame TRecord="TRecord" Kind="this" Id="@Id" Tab="@Tab" />
+
+@code {
+    [Parameter, EditorRequired] public PlainOrgSource<TRecord, TField> Source { get; set; } = default!;
+
+    [Parameter, EditorRequired] public string Id { get; set; } = default!;
+
+    [Parameter] public string? Tab { get; set; }
+
+    private OrgTexts? _texts;
+
+    public string EntityType => Source.EntityType;
+    public string Noun => Source.Noun;
+    public string ShortNoun => Source.ShortNoun;
+    public string ListAddress => Source.ListAddress;
+    public IReadOnlyList<SectionDefinition<OrgSectionContext>> Sections => Source.Sections;
+    public IReadOnlyList<string> NeverSearched => OrgSections.PlainNeverSearched;
+    public bool HeaderForPartners => Source.HeaderForPartners;
+    public bool Compromisable => Source.Compromisable;
+    public bool BodyLoaded => _texts is not null;
+
+    public OrgRecordData NewData() => new();
+
+    public void Reset() => _texts = null;
+
+    public void Reloading()
+    {
+    }
+
+    public IEnumerable<RecordPart> Parts(string id, ViewerScope scope)
+        => [RecordPart.Of(c => Source.GetTextsAsync(id, scope, c), texts => _texts = texts)];
+
+    public IEnumerable<RecordPart> ReloadParts(string id, ViewerScope scope) => [];
+
+    public Task<Action> BeforeShownAsync(string id, bool partner, CancellationToken cancellationToken)
+        => Task.FromResult<Action>(() => { });
+
+    public Task<TRecord?> GetHeadAsync(string id, ViewerScope scope, CancellationToken cancellationToken)
+        => Source.GetHeadAsync(id, scope, cancellationToken);
+
+    public OrgHead Head(TRecord record) => Source.Head(record);
+
+    public OrgPicture Picture(TRecord record, IReadOnlyList<SectionLink> links, OrgRecordData data, bool partner)
+        => Source.Picture(record, _texts, links, partner, data.Members?.Count);
+
+    public OrgHeadFacts Facts(TRecord record, OrgPicture picture, OrgRecordData data, IReadOnlyList<NamedAgent> leads, bool partner)
+        => OrgFacts.For(Source.Head(record), picture, data.Recency, leads, partner, DateTime.UtcNow);
+
+    public Dictionary<string, int> Counts(OrgPicture picture, OrgRecordData data, IReadOnlyList<ClassificationHistory>? history,
+        IReadOnlyList<SectionLink> links)
+        => OrgRecordEntries.Counts(picture, data, history, links);
+
+    public IReadOnlyList<SectionEntries> SearchSections(OrgPicture picture, OrgRecordData data,
+        IReadOnlyList<ClassificationHistory>? history, IReadOnlyList<Tag> tags, IReadOnlyList<SectionLink> links)
+        => OrgRecordEntries.BySection(picture, data, history, tags, links);
+
+    public Task<List<OrgMember>> GetMembersAsync(string id, ViewerScope scope, CancellationToken cancellationToken)
+        => Source.GetMembersAsync(id, scope, cancellationToken);
+
+    public Task<List<OrgAgent>> GetAgentsAsync(string id, CancellationToken cancellationToken)
+        => Source.GetAgentsAsync(id, cancellationToken);
+
+    public Task<List<NamedAgent>> GetLeadsAsync(string id, ViewerScope scope, CancellationToken cancellationToken)
+        => Source.GetLeadsAsync(id, scope, cancellationToken);
+
+    public Task<List<ClassificationHistory>> GetClassificationHistoryAsync(string id, ViewerScope scope, CancellationToken cancellationToken)
+        => Source.GetClassificationHistoryAsync(id, scope, cancellationToken);
+
+    public Task ClassificationSetAsync(string id, Classification value, string? justification, ClaimsPrincipal actor)
+        => Source.ClassificationSetAsync(id, value, justification, actor);
+
+    public Task<bool> EditClearanceAsync(string id, DocumentClassification shown, ClaimsPrincipal actor)
+        => InlineRecord.EditClearanceAsync(DialogService, Snackbar, SapGrants, Source.EntityType, id, shown, Source.SecrecyField,
+            actor, (patch, reason, list) => Source.PatchAsync(id, patch, reason, actor, list));
+
+    public Task ArchiveAsync(string id, string? reason, ClaimsPrincipal actor) => Source.ArchiveAsync(id, reason, actor);
+
+    public Task UnarchiveAsync(string id, ClaimsPrincipal actor) => Source.UnarchiveAsync(id, actor);
+
+    public Task DeleteAsync(string id, string reason, ClaimsPrincipal actor) => Source.DeleteAsync(id, reason, actor);
+
+    public Task AgentAllocateAsync(string id, string agentId, bool asLead, ClaimsPrincipal actor)
+        => Source.AgentAllocateAsync(id, agentId, asLead, actor);
+
+    public Task LeadSetAsync(string allocationId, bool lead, ClaimsPrincipal actor) => Source.LeadSetAsync(allocationId, lead, actor);
+
+    public Task AgentRemoveAsync(string allocationId, ClaimsPrincipal actor) => Source.AgentRemoveAsync(allocationId, actor);
+
+    public string PhotoType => Source.PhotoType;
+
+    public long MaxPhotoBytes => Source.MaxPhotoBytes;
+
+    public bool IsAllowedPhoto(string contentType) => Source.IsAllowedPhoto(contentType);
+
+    public Task PhotoAddAsync(string id, Stream content, string name, string contentType, long size, ClaimsPrincipal actor)
+        => Source.PhotoAddAsync(id, content, name, contentType, size, actor);
+
+    public Task TitleSetAsync(string photoId, ClaimsPrincipal actor) => Source.TitleSetAsync(photoId, actor);
+
+    public Task PhotoRemoveAsync(string photoId, ClaimsPrincipal actor) => Source.PhotoRemoveAsync(photoId, actor);
+
+    public Task RefreshPhotosAsync(TRecord record) => Source.RefreshPhotosAsync(record);
+
+    public RenderFragment? OwnNotices(TRecord record) => null;
+
+    public RenderFragment? Section(OrgSectionArgs<TRecord> args)
+        => args.Link.Slug is "stammdaten" or "mitglieder" ? Own(args) : null;
+
+    private RenderFragment Own(OrgSectionArgs<TRecord> args) => __builder =>
+    {
+        var record = args.Record;
+        var id = record.Id;
+        if (args.Link.Slug == OrgSections.Master)
+        {
+            <RecordDetailsSection TField="TField" Link="args.Link" Scene="args.Picture.Image" EntityType="@Source.EntityType" EntityId="@id"
+                               User="args.User" BodyLoaded="BodyLoaded" MayInline="args.MayInline"
+                               Rows="Source.Rows(record, args.Picture, args.MayInline)" Texts="Source.Texts(args.Picture)"
+                               CreatedAt="Source.CreatedAt(record)" ModifiedAt="Source.ModifiedAt(record)"
+                               Of="field => Source.Of(record, _texts, field)"
+                               Patch="(field, expected, value) => PatchFieldAsync(args, field, expected, value)"
+                               FieldLabel="Source.FieldLabel" DraftPrefix="@Source.DraftPrefix"
+                               EditHref="@($"{Source.ListAddress}/{id}/bearbeiten")"
+                               Members="@(args.Picture.Members ? args.Data.Members : null)" EmptyTexts="Keine weiteren Stammdaten erfasst."
+                               Freshness="FreshnessOf(record, args.Data)" Notices="args.Notices" />
+        }
+        else
+        {
+            <OrgRoleMembersSection Link="args.Link" User="args.User" Owner="@($"der {Source.ShortNoun}")" Roles="Source.Roles"
+                                   Example="@Source.RoleExample" Preloaded="args.Data.Members"
+                                   Load="() => Source.GetMembersAsync(id, ViewerScope.From(args.User), default)"
+                                   Add="input => Source.MemberAddAsync(id, input, args.User)"
+                                   Change="(memberId, role, lead) => Source.MemberChangeAsync(memberId, role, lead, args.User)"
+                                   Remove="memberId => Source.MemberRemoveAsync(memberId, args.User)" Changed="args.MembersChanged"
+                                   Notices="args.Notices" />
+        }
+    };
+
+    private OrgFreshness? FreshnessOf(TRecord record, OrgRecordData data)
+        => data.Recency is { } settings ? OrgFreshness.For(Source.Head(record), settings, DateTime.UtcNow) : null;
+
+    private async Task<InlineSaveOutcome> PatchFieldAsync(OrgSectionArgs<TRecord> args, TField field, string? expected, string? value)
+    {
+        var result = await Source.PatchAsync(args.Record.Id, new FieldPatch<TField>(field, expected, value), null, args.User, null);
+        await args.Changed();
+        return InlineRecord.Outcome(result);
+    }
+}

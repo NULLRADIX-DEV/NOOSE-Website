@@ -2,66 +2,52 @@
 @inject ISnackbar Snackbar
 @inject IDialogService DialogService
 
-<div class="mb-4">
-    <MudText Typo="Typo.subtitle1" Class="mb-2"><b>@(Assignment.Test?.Title ?? "Test")</b></MudText>
+<h3 class="klein">@(Assignment.Test?.Title ?? "Test")</h3>
 
-    @if (Assignment.CompletedAt is null)
+@if (Assignment.CompletedAt is null)
+{
+    @if (Assignment.StartedAt is null)
     {
-        @if (Assignment.StartedAt is null)
-        {
-            <MudAlert Severity="Severity.Info" Variant="Variant.Outlined" Dense="true">
-                Test wurde zugewiesen und wartet auf die Beantwortung durch den Bewerber.
-            </MudAlert>
-            <MudText Typo="Typo.caption" Class="mud-text-secondary d-block mt-2">@Zeitbudget</MudText>
-        }
-        else if (!Ueberfaellig)
-        {
-            <MudAlert Severity="Severity.Info" Variant="Variant.Outlined" Dense="true">
-                Der Bewerber bearbeitet den Test seit
-                @Assignment.StartedAt.Value.ToLocalTime().ToString("dd.MM.yyyy HH:mm")@Restzeittext@Zusatztext
-            </MudAlert>
-        }
-        else
-        {
-            <MudAlert Severity="Severity.Warning" Variant="Variant.Outlined" Dense="true">
-                Zeit abgelaufen. Die Abgabe wird gerade abgeschlossen; die Auswertung erscheint in Kürze.
-            </MudAlert>
-        }
+        <p class="lead">Der Test ist zugewiesen und wartet auf den Bewerber.</p>
+        <p class="muted">@Zeitbudget</p>
     }
-    else if (_eval is not null)
+    else if (!Ueberfaellig)
     {
-        <TestGradingView Evaluation="_eval" Attempt="Assignment" CanWrite="CanWrite" Busy="_busy"
-                         OnSetPoints="@(p => SetPointsAsync(p.QuestionId, p.Points))"
-                         OnComplete="CompleteAsync" OnReopen="ReopenAsync" />
+        <p class="lead">Der Bewerber bearbeitet den Test seit @Assignment.StartedAt.Value.ToLocalTime().ToString("dd.MM.yyyy HH:mm")@Restzeittext@Zusatztext.</p>
     }
+    else
+    {
+        <p class="lead"><span class="alarm">Zeit abgelaufen</span> Die Abgabe wird gerade abgeschlossen, die Auswertung erscheint in Kürze.</p>
+    }
+}
+else if (_eval is not null)
+{
+    <TestGradingView Evaluation="_eval" Attempt="Assignment" CanWrite="CanWrite" Busy="_busy"
+                     OnSetPoints="@(p => SetPointsAsync(p.QuestionId, p.Points))"
+                     OnComplete="CompleteAsync" OnReopen="ReopenAsync" />
+}
 
-    @if (CanWrite)
-    {
-        <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2" Wrap="Wrap.Wrap" Class="mt-3">
-            @if (Assignment.GradedAt is null && Verlaengerbar)
-            {
-                @* additive and in the applicant's favour, so no confirmation; fixed steps beat a free field
-                   that invites a typo'd 100 *@
-                <MudMenu Label="Zeit verlängern" Icon="@Icons.Material.Filled.MoreTime" Dense="true"
-                         Variant="Variant.Outlined" Size="Size.Small" Disabled="_busy">
-                    <MudMenuItem OnClick="@(() => ExtendAsync(5))">+ 5 Minuten</MudMenuItem>
-                    <MudMenuItem OnClick="@(() => ExtendAsync(10))">+ 10 Minuten</MudMenuItem>
-                    <MudMenuItem OnClick="@(() => ExtendAsync(15))">+ 15 Minuten</MudMenuItem>
-                    <MudMenuItem OnClick="@(() => ExtendAsync(30))">+ 30 Minuten</MudMenuItem>
-                </MudMenu>
-            }
-            <MudButton Variant="Variant.Outlined" Color="Color.Warning" Size="Size.Small"
-                       StartIcon="@Icons.Material.Filled.RestartAlt" OnClick="ResetAsync"
-                       Disabled="@(_busy || Assignment.GradedAt is not null)">
-                Test neu freigeben
-            </MudButton>
-            @if (Assignment.GradedAt is not null)
-            {
-                <MudText Typo="Typo.caption" Class="mud-text-secondary">Korrektur zuerst wieder öffnen.</MudText>
-            }
-        </MudStack>
-    }
-</div>
+@if (CanWrite)
+{
+    <div class="taten">
+        @if (Assignment.GradedAt is null && Verlaengerbar)
+        {
+            <MoreMenu Title="Zeit verlängern">
+                <button type="button" disabled="@_busy" @onclick="() => ExtendAsync(5)">5 Minuten</button>
+                <button type="button" disabled="@_busy" @onclick="() => ExtendAsync(10)">10 Minuten</button>
+                <button type="button" disabled="@_busy" @onclick="() => ExtendAsync(15)">15 Minuten</button>
+                <button type="button" disabled="@_busy" @onclick="() => ExtendAsync(30)">30 Minuten</button>
+            </MoreMenu>
+        }
+        <button type="button" class="leise" disabled="@(_busy || Assignment.GradedAt is not null)" @onclick="ResetAsync">
+            Test neu freigeben
+        </button>
+        @if (Assignment.GradedAt is not null)
+        {
+            <span class="muted">Korrektur zuerst wieder öffnen.</span>
+        }
+    </div>
+}
 
 @code {
     /// <summary>One attempt with its test attached; the parent reloads it on every broadcast.</summary>
@@ -112,7 +98,7 @@
             "Die bisherigen Antworten und der Zwischenstand dieses Bewerbers in diesem Test werden verworfen. "
             + "Der Test gilt wieder als nicht begonnen; die Bearbeitungszeit startet erneut, sobald der Bewerber "
             + "ihn startet. Eine bereits erfolgte Korrektur wird verworfen.",
-            confirmText: "Neu freigeben", label: "Begründung", mandatoryReason: true, colour: Color.Warning);
+            confirmText: "Neu freigeben", label: "Begründung", mandatoryReason: true);
         if (reason is null)
         {
             return;
@@ -140,17 +126,17 @@
                 return "Bearbeitungszeit: unbegrenzt.";
             }
             var extra = Assignment.ExtraMinutes > 0 ? $" Verlängert um {Assignment.ExtraMinutes} Min." : "";
-            return $"Bearbeitungszeit: {minutes} Minuten. Die Uhr startet, sobald der Bewerber den Test startet.{extra}";
+            return $"Bearbeitungszeit: {(minutes == 1 ? "1 Minute" : $"{minutes} Minuten")}. Die Uhr startet, sobald der Bewerber den Test startet.{extra}";
         }
     }
 
     /// <summary>"ca." on purpose: the panel reloads on a broadcast, not on a ticker.</summary>
     private string Restzeittext => TestAttemptLogic.RemainingMinutes(Assignment.DeadlineAt, DateTime.UtcNow) is { } left
-        ? $" · Restzeit ca. {left} Min"
+        ? $", Restzeit etwa {(left == 1 ? "1 Minute" : $"{left} Minuten")}"
         : Assignment.DeadlineAt is null ? " (ohne Bearbeitungszeit)" : string.Empty;
 
     private string Zusatztext => Assignment is { ExtraMinutes: > 0 }
-        ? $" · verlängert um {Assignment.ExtraMinutes} Min"
+        ? $", verlängert um {(Assignment.ExtraMinutes == 1 ? "1 Minute" : $"{Assignment.ExtraMinutes} Minuten")}"
         : string.Empty;
 
     private async Task RunAsync(Func<Task> action)

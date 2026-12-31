@@ -1,0 +1,36 @@
+<FormSheet Title="@Title" Verb="Speichern" Save="() => Run(Input)" Dirty="@(Input != Current)">
+    <SwitchRow Label="Akten veralten" @bind-Value="_ages" />
+    @if (_ages)
+    {
+        <label class="zeig" for="v-gelb">Wird älter ab Tag</label>
+        <NumberInput Id="v-gelb" @bind-Value="_warning" Min="0" Max="3650" />
+        <label class="zeig" for="v-rot">Veraltet ab Tag</label>
+        <NumberInput Id="v-rot" @bind-Value="_stale" Min="0" Max="3650" />
+        <p class="muted">Die zweite Zahl ist mindestens so groß wie die erste, sonst wird sie beim Speichern angeglichen.</p>
+    }
+</FormSheet>
+
+@code {
+    [Parameter, EditorRequired] public string Title { get; set; } = string.Empty;
+
+    [Parameter, EditorRequired] public RecencySettings Current { get; set; } = default!;
+
+    /// <summary>Saves; true closes the sheet.</summary>
+    [Parameter, EditorRequired] public Func<RecencySettings, Task<bool>> Run { get; set; } = default!;
+
+    private int _warning;
+    private int _stale;
+    private bool _ages;
+
+    private RecencySettings Input => new(_warning, _stale, !_ages);
+
+    protected override void OnInitialized() => (_warning, _stale, _ages) = (Current.WarningDays, Current.StaleDays, !Current.AgingDisabled);
+
+    public static Task ShowAsync(IDialogService dialog, string title, RecencySettings current, Func<RecencySettings, Task<bool>> run)
+        => dialog.ShowAsync<RecencySheet>(null, new DialogParameters<RecencySheet>
+        {
+            { x => x.Title, title },
+            { x => x.Current, current },
+            { x => x.Run, run },
+        }, FormSheet.Options);
+}

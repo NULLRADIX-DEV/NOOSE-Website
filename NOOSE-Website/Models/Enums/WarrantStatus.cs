@@ -21,7 +21,7 @@ public enum WarrantState
     Cancelled = 4,
 }
 
-/// <summary>Display labels and chip colours per warrant state.</summary>
+/// <summary>Display labels per warrant state.</summary>
 public static class WarrantStateDisplay
 {
     public static string Name(WarrantState state) => state switch
@@ -32,16 +32,6 @@ public static class WarrantStateDisplay
         WarrantState.Expired => "Abgelaufen",
         WarrantState.Cancelled => "Aufgehoben",
         _ => "—",
-    };
-
-    public static Color ChipColor(WarrantState state) => state switch
-    {
-        WarrantState.Requested => Color.Info,
-        WarrantState.Valid => Color.Success,
-        WarrantState.Rejected => Color.Error,
-        WarrantState.Expired => Color.Default,
-        WarrantState.Cancelled => Color.Warning,
-        _ => Color.Default,
     };
 
     public static string Icon(WarrantState state) => state switch

@@ -24,6 +24,7 @@ using NOOSE_Website.Data.Entities.Taskforces;
 using NOOSE_Website.Models.Activities;
 using NOOSE_Website.Models.Common;
 using NOOSE_Website.Models.Informants;
+using NOOSE_Website.Models.Nr;
 using NOOSE_Website.Models.Warrants;
 using NOOSE_Website.Models.Enums;
 using NOOSE_Website.Services.Public;
@@ -218,7 +219,7 @@ public static class TrashProjection
         => new("gesetzbuecher", x.Id, null, $"{x.Abbreviation} – {x.Name}", x.Description, x.DeletedAt);
 
     private static string Snippet(string text)
-        => text.Length <= 40 ? text : string.Concat(text.AsSpan(0, 40), "…");
+        => PageText.Cut(text, 40);
 
     private static string Moment(DateTime value) => value.ToLocalTime().ToString("dd.MM.yyyy HH:mm");
 

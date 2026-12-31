@@ -1,25 +1,22 @@
 @* End date of a partner release: quick presets or a day of your own; the value is a UTC instant, null = unlimited. *@
-<MudStack Spacing="1">
-    <MudSelect T="PartnerShareDuration" Value="_preset" ValueChanged="OnPresetAsync" Label="@Label" Dense="true"
-               Variant="Variant.Outlined" Margin="Margin.Dense" Disabled="Disabled"
-               ToStringFunc="@(d => Name(d))">
+<div class="frist">
+    <label class="zeig" for="@_id">@Label</label>
+    <select class="feld" id="@_id" disabled="@Disabled" @bind:get="_preset" @bind:set="OnPresetAsync">
         @foreach (var d in Options)
         {
-            <MudSelectItem T="PartnerShareDuration" Value="d">@Name(d)</MudSelectItem>
+            <option value="@d">@Name(d)</option>
         }
-    </MudSelect>
+    </select>
     @if (_preset == PartnerShareDuration.Custom)
     {
         <MudDatePicker Date="_day" DateChanged="OnDayAsync" Label="Gilt bis einschließlich" Variant="Variant.Outlined"
-                       Margin="Margin.Dense" DateFormat="dd.MM.yyyy" MinDate="DateTime.Today" Disabled="Disabled" />
+                       DateFormat="dd.MM.yyyy" MinDate="DateTime.Today" Disabled="Disabled" />
     }
     @if (Value is { } until)
     {
-        <MudText Typo="Typo.caption" Class="mud-text-secondary">
-            Zugriff endet @PartnerShareExpiry.Describe(until, DateTime.UtcNow)
-        </MudText>
+        <p class="muted small">Zugriff endet @PartnerShareExpiry.Describe(until, DateTime.UtcNow)</p>
     }
-</MudStack>
+</div>
 
 @code {
     [Parameter] public DateTime? Value { get; set; }
@@ -33,6 +30,7 @@
         PartnerShareDuration.ThirtyDays, PartnerShareDuration.Custom,
     ];
 
+    private readonly string _id = $"frist-{Guid.NewGuid():N}";
     private PartnerShareDuration _preset;
     private DateTime? _day;
     private DateTime? _lastValue;

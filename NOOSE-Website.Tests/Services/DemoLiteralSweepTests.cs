@@ -1,6 +1,5 @@
 using System.Runtime.CompilerServices;
 using NOOSE_Website.Infrastructure;
-using NOOSE_Website.Models.Recruiting;
 using NOOSE_Website.Services.Decorations;
 using NOOSE_Website.Services.Public;
 
@@ -48,14 +47,6 @@ public class DemoLiteralSweepTests
     [Fact]
     public void TheTicketSenderIsWhatTheSweepMakesOfTheStoredSender()
         => Assert.Equal(TicketRules.AgencySender, BrandSweep.Apply("NOOSE – Führungsebene"));
-
-    [Fact]
-    public void TheCareerRequirementIsWhatTheSweepMakesOfTheStoredOne()
-        => Assert.Equal(
-            BrandSweep.Apply("Mindestens 3 Monate durchgängige Zugehörigkeit beim Los Santos Police Department, "
-                + "ehemals Federal Investigation Bureau oder beim Department of Justice mit Erfahrung "
-                + "in einer Position mit Führungsverantwortung"),
-            CareerRequirementsConfig.Default().Items[0].Text);
 
     [Fact]
     public void TheCertificatePlaceNamesTheTowerNotTheOldSite()

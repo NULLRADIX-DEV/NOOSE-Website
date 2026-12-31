@@ -1,5 +1,6 @@
 using System.Runtime.CompilerServices;
 using System.Text.RegularExpressions;
+using NOOSE_Website.Models.Operations;
 
 namespace NOOSE_Website.Tests.Services;
 
@@ -8,15 +9,17 @@ public sealed class OperationEvidenceScanTests
 {
     private static readonly string Detail = Source("OperationDetail.razor");
     private static readonly string Print = Source("OperationPrint.razor");
-    private static readonly string Panel = Source("Shared", "OperationEvidencePanel.razor");
+    private static readonly string Panel = Source("..", "..", "Operations", "Nr", "OperationEvidenceSection.razor");
     private static readonly string Dialog = Source("Shared", "OperationEvidenceDialog.razor");
 
     [Fact]
     public void TheSection_IsInternalOnly()
     {
-        Assert.Matches(@"@if \(!_isPartner\)\s*\{\s*<RecordSection Group=""Akte"" Slug=""beweisprotokolle"" Label=""Beweismittelprotokolle""", Detail);
-        Assert.Matches(@"InternalOnly = new\(\) \{[^}]*""beweisprotokolle""", Detail);
-        Assert.Matches(@"_tabs =\s*\{[^}]*""beweisprotokolle""", Detail);
+        var partner = OperationSections.For(new OperationSectionContext("op", "Zugriff", IsPartner: true));
+        Assert.DoesNotContain(partner, l => l.Slug == OperationSections.Protocols);
+        // partners get none
+        Assert.Matches(@"if \(_isPartner\)\s*\{\s*return parts;\s*\}[\s\S]*Evidence\.GetAsync", Detail);
+        Assert.Single(Regex.Matches(Detail, @"Evidence\.GetAsync"));
     }
 
     [Fact]
@@ -77,7 +80,7 @@ public sealed class OperationEvidenceScanTests
     public void AHolder_IsSetOnlyByAClick()
     {
         Assert.Single(Regex.Matches(Dialog, @"TakeHolder\("));
-        Assert.Matches(@"OnClick=""@\(\(\) => _form\.TakeHolder\(holder\)\)""", Dialog);
+        Assert.Matches(@"@onclick=""\(\) => _form\.TakeHolder\(holder\)""", Dialog);
     }
 
     [Fact]
@@ -102,7 +105,7 @@ public sealed class OperationEvidenceScanTests
     [Fact]
     public void Reloading_AsksBeforeItDiscards()
     {
-        Assert.Matches(@"@if \(_error == OperationEvidenceRules\.Changed\)[\s\S]*?OnClick=""ReloadAsync""", Dialog);
+        Assert.Matches(@"@if \(_error == OperationEvidenceRules\.Changed\)[\s\S]*?@onclick=""ReloadAsync""", Dialog);
 
         var method = Method(Dialog, "ReloadAsync");
         var question = method.IndexOf("ConfirmDialog.ShowAsync(", StringComparison.Ordinal);
@@ -112,10 +115,10 @@ public sealed class OperationEvidenceScanTests
     [Fact]
     public void Cards_OfferEditingByRight()
     {
-        Assert.Matches(@"@if \(p\.MayEdit\)\s*\{\s*<MudMenuItem [^\n]*EditAsync\(p\)", Panel);
-        Assert.Matches(@"@if \(p\.MayDelete\)\s*\{\s*<MudMenuItem [^\n]*DeleteAsync\(p\)", Panel);
-        Assert.Matches(@"@if \(MayCreate\)\s*\{\s*<MudButton ", Panel);
-        Assert.Matches(@"@if \(EvidenceProtocolText\.MayDeposit\(p\)\)\s*\{\s*<MudButton [\s\S]*?eintrag/neu\?protokoll=\{p\.Id\}", Panel);
+        Assert.Matches(@"@if \(protocol\.MayEdit\)\s*\{\s*<button [^\n]*EditAsync\(protocol\)", Panel);
+        Assert.Matches(@"@if \(protocol\.MayDelete\)\s*\{\s*<hr />\s*<button [^\n]*DeleteAsync\(protocol\)", Panel);
+        Assert.Matches(@"@if \(MayCreate\)\s*\{\s*<div class=""taten"">\s*<button ", Panel);
+        Assert.Matches(@"@if \(EvidenceProtocolText\.MayDeposit\(p\)\)\s*\{[\s\S]*?eintrag/neu\?protokoll=\{p\.Id\}", Panel);
     }
 
     private static string Method(string razor, string name)

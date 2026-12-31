@@ -1,0 +1,142 @@
+@implements IDisposable
+@using NOOSE_Website.Navigation
+@using NOOSE_Website.Navigation.Shell
+@inject NavigationManager Nav
+@inject NavBadgeState Badges
+
+<header class="kopf" id="kopf">
+    <a class="marke" href="/" title="Zur öffentlichen Seite" aria-label="FIB, zur öffentlichen Seite">FIB</a>
+    <AuthorizeView Policy="@Policies.ActiveAgent" Context="zeilen">
+        <Authorized>
+            <nav id="nav" aria-label="Hauptnavigation" data-offen="@(_state.Opened is null ? null : "")" @onkeydown="KeyDown">
+                <div class="navzeile" id="zeile-1">
+                    @foreach (var tab in Menu.FirstRow(_state))
+                    {
+                        @Tab(tab, 1)
+                    }
+                </div>
+                <div class="navzeile" id="zeile-2">
+                    @foreach (var tab in Menu.SecondRow(_state))
+                    {
+                        @Tab(tab, 2)
+                    }
+                </div>
+            </nav>
+        </Authorized>
+    </AuthorizeView>
+    <div class="kopf-rechts">
+        <AuthorizeView Context="auth">
+            <Authorized>
+                <AuthorizeView Policy="@Policies.InternalAgent" Context="nachschlagen">
+                    <LookUpMenu />
+                </AuthorizeView>
+                <AuthorizeView Policy="@Policies.ActiveAgent" Context="suche">
+                    <Authorized>
+                        <a id="suchen" class="suchknopf" href="/suche"><span>Suchen</span><kbd>/</kbd></a>
+                    </Authorized>
+                </AuthorizeView>
+                <NotificationBell User="auth.User" />
+                <ShellAccount AvatarUrl="@AvatarUrl" HasLogo="HasLogo" IsPartner="IsPartner" OnCustomize="OnCustomize" />
+                <button id="bereiche" type="button" aria-expanded="false" aria-controls="register">Bereiche</button>
+            </Authorized>
+        </AuthorizeView>
+    </div>
+    <EmergencyAlarmBanner />
+</header>
+
+@code {
+    [CascadingParameter] private Task<AuthenticationState> AuthStateTask { get; set; } = default!;
+
+    /// <summary>Rights and preferences of the viewer.</summary>
+    [Parameter, EditorRequired] public ShellViewer Viewer { get; set; } = ShellViewer.Closed;
+
+    [Parameter] public string? AvatarUrl { get; set; }
+    [Parameter] public bool HasLogo { get; set; }
+    [Parameter] public bool IsPartner { get; set; }
+
+    /// <summary>Opens the navigation customizer.</summary>
+    [Parameter] public EventCallback OnCustomize { get; set; }
+
+    private readonly ShellNavState _state = new();
+
+    private ShellNav Menu => new(Viewer.Allowed, Viewer.Prefs, Viewer.PartnerEntries);
+
+    protected override async Task OnInitializedAsync()
+    {
+        _state.Navigate(Nav.ToBaseRelativePath(Nav.Uri));
+        Nav.LocationChanged += OnLocationChanged;
+        Badges.Changed += OnBadgesChanged;
+        // prerender subscribes nothing
+        await Badges.InitializeAsync((await AuthStateTask).User, RendererInfo.IsInteractive);
+    }
+
+    private void OnLocationChanged(object? sender, LocationChangedEventArgs e)
+        => _ = InvokeAsync(() =>
+        {
+            var before = (_state.Path, _state.Opened);
+            _state.Navigate(Nav.ToBaseRelativePath(e.Location));
+            if (before != (_state.Path, _state.Opened))
+            {
+                StateHasChanged();
+            }
+        });
+
+    private void OnBadgesChanged() => _ = InvokeAsync(StateHasChanged);
+
+    private void KeyDown(KeyboardEventArgs e)
+    {
+        if (e.Key == "Escape")
+        {
+            _state.Close();
+        }
+    }
+
+    private int CountOf(ShellTab tab)
+    {
+        if (tab.Entry is { } entry)
+        {
+            return Badges.Count(entry, Viewer.Allowed);
+        }
+        return tab.Opens is { } area && !tab.Selected
+            ? Viewer.Entries(area).Sum(e => Badges.Count(e, Viewer.Allowed))
+            : 0;
+    }
+
+    private RenderFragment Label(ShellTab tab, int count) => __builder =>
+    {
+        <span data-name="@tab.Label">@tab.Label</span>
+        @if (count > 0)
+        {
+            <b data-fluid-zahl="true">@count<span class="visually-hidden"> offen</span></b>
+        }
+    };
+
+    private RenderFragment Tab(ShellTab tab, int row) => __builder =>
+    {
+        var css = tab.Selected ? "an" : null;
+        var count = CountOf(tab);
+        if (tab.Opens is { } area)
+        {
+            if (!RendererInfo.IsInteractive && NavAreaCatalog.HubRoute(area) is { } hub)
+            {
+                <a href="@hub" class="@css">@Label(tab, count)</a>
+            }
+            else
+            {
+                <button type="button" class="@css" aria-expanded="@(tab.Selected ? "true" : "false")" aria-controls="zeile-2"
+                        @onclick="@(() => _state.Toggle(area))">@Label(tab, count)</button>
+            }
+        }
+        else
+        {
+            var here = tab.Selected || (row == 1 && tab.Entry?.Key == _state.CurrentKey);
+            <a href="@tab.Href" class="@css" aria-current="@(here ? "page" : null)">@Label(tab, count)</a>
+        }
+    };
+
+    public void Dispose()
+    {
+        Nav.LocationChanged -= OnLocationChanged;
+        Badges.Changed -= OnBadgesChanged;
+    }
+}

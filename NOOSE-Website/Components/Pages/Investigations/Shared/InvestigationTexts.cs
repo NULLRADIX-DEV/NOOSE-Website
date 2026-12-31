@@ -73,10 +73,6 @@ public static class InvestigationTexts
     /// <summary>The element id a deep link scrolls to; the prefix also keeps a GUID that starts with a digit a valid selector.</summary>
     public static string Anchor(string entryId) => $"eintrag-{entryId}";
 
-    /// <summary>Background of the entry a deep link points at, as on the radio plan.</summary>
-    public static string? HighlightStyle(string entryId, string? highlight)
-        => highlight is not null && entryId == highlight ? "background:var(--mud-palette-action-default-hover);" : null;
-
     /// <summary>The tab holding this entry in what the viewer reads, or null when the viewer's file has no such entry.</summary>
     /// <remarks>Only ids already in the filtered detail count, so a hidden, deleted or made-up id leads nowhere and says nothing.</remarks>
     public static string? TabOf(InvestigationDetail d, string? entryId)

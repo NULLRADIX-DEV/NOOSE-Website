@@ -1,0 +1,147 @@
+@inject IProfileSuggestionService Suggestions
+
+<FormSheet Title="@($"{Label} ändern")" Verb="Speichern" Save="SaveAsync" Class="noose-dialog-lang" Dirty="@(Packed() != _start)">
+    @for (var i = 0; i < _rows.Count; i++)
+    {
+        var index = i;
+        var row = _rows[index];
+        <div class="reihe" @key="row">
+            @if (Catalogue is null)
+            {
+                <input class="feld" autocomplete="off" maxlength="200" aria-label="@($"{Noun} {index + 1}")" placeholder="@Noun"
+                       @bind:get="row.Name" @bind:set="v => row.Name = v ?? string.Empty" @bind:event="oninput" />
+            }
+            else
+            {
+                <SuggestInput Label="@($"{Noun} {index + 1}")" Placeholder="@Noun" Value="@row.Name" ValueChanged="v => row.Name = v"
+                              Suggestions="_suggestions" Taken="@_rows.Where(r => r != row).Select(r => r.Name)" />
+            }
+            @if (Ordered)
+            {
+                <button type="button" class="leise" disabled="@(index == 0)" aria-label="@($"{row.Name} nach oben")" @onclick="() => Move(index, -1)">Nach oben</button>
+                <button type="button" class="leise" disabled="@(index == _rows.Count - 1)" aria-label="@($"{row.Name} nach unten")" @onclick="() => Move(index, 1)">Nach unten</button>
+            }
+            else
+            {
+                <input class="feld" autocomplete="off" maxlength="100" aria-label="@($"Menge {index + 1}")" placeholder="Menge (optional)"
+                       @bind:get="row.Extra" @bind:set="v => row.Extra = v" @bind:event="oninput" />
+            }
+            <button type="button" class="leise" aria-label="@($"{Noun} entfernen")" @onclick="() => _rows.Remove(row)">Entfernen</button>
+        </div>
+    }
+    <p><button type="button" class="leise" @onclick="() => _rows.Add(new Row())">@($"{Noun} hinzufügen")</button></p>
+    @if (_error is not null)
+    {
+        <p class="muted" role="alert">@_error</p>
+    }
+</FormSheet>
+
+@code {
+    [Parameter, EditorRequired] public string Label { get; set; } = string.Empty;
+
+    /// <summary>One row in words, for placeholder and buttons.</summary>
+    [Parameter, EditorRequired] public string Noun { get; set; } = string.Empty;
+
+    /// <summary>Which field the rows are.</summary>
+    [Parameter, EditorRequired] public FactionField Field { get; set; }
+
+    /// <summary>The stored packed value the edit starts from.</summary>
+    [Parameter] public string? Current { get; set; }
+
+    /// <summary>Ranks have an order instead of a quantity; their extra is the id and stays hidden.</summary>
+    [Parameter] public bool Ordered { get; set; }
+
+    /// <summary>Saves the new value against the expected one.</summary>
+    [Parameter, EditorRequired] public Func<string?, string?, Task<InlineSaveOutcome>> Save { get; set; } = default!;
+
+    private sealed class Row
+    {
+        public string Name { get; set; } = string.Empty;
+        public string? Extra { get; set; }
+    }
+
+    private SuggestionType? Catalogue => Field switch
+    {
+        FactionField.WeaponStock => SuggestionType.Weapon,
+        FactionField.Inventory => SuggestionType.Inventory,
+        _ => null,
+    };
+
+    private List<Row> _rows = [];
+    private List<string> _held = [];
+    private IReadOnlyList<string> _suggestions = [];
+    private string? _start;
+    private string? _expected;
+    private string? _error;
+
+    protected override void OnInitialized()
+    {
+        _rows = FieldList.Unpack(Current).Select(r => new Row { Name = r.Main, Extra = r.Extra }).ToList();
+        _held = _rows.Select(r => r.Name).ToList();
+        _start = Packed();
+        _expected = Current;
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (Catalogue is { } type)
+        {
+            _suggestions = await Suggestions.GetAsync(type);
+        }
+    }
+
+    // service compares this
+    private string? Packed()
+    {
+        var input = new FactionInput();
+        if (Field == FactionField.Ranks)
+        {
+            input.Ranks = _rows.Select(r => new RankInput { Designation = r.Name, Id = r.Extra }).ToList();
+        }
+        else
+        {
+            var stock = _rows.Select(r => new StockInput { Designation = r.Name, Quantity = r.Extra }).ToList();
+            if (Field == FactionField.WeaponStock)
+            {
+                input.WeaponStock = stock;
+            }
+            else
+            {
+                input.Inventory = stock;
+            }
+        }
+        return FactionFieldFormat.Of(Field, input);
+    }
+
+    private void Move(int index, int delta)
+    {
+        var target = index + delta;
+        if (target >= 0 && target < _rows.Count)
+        {
+            (_rows[index], _rows[target]) = (_rows[target], _rows[index]);
+        }
+    }
+
+    private async Task<bool> SaveAsync()
+    {
+        if (Catalogue is not null
+            && FactionEditorRules.RepeatedProblem(_rows.Select(r => r.Name), _held) is { } repeated)
+        {
+            _error = repeated;
+            return false;
+        }
+        _error = null;
+        var outcome = await Save(InlineEditingRules.Normalize(_expected), InlineEditingRules.Normalize(Packed()));
+        if (outcome.Saved)
+        {
+            return true;
+        }
+        if (!outcome.Cancelled)
+        {
+            // next save overwrites
+            _expected = outcome.Current;
+            _error = "Jemand anderes hat den Wert gerade geändert. Speichere erneut, um ihn zu überschreiben.";
+        }
+        return false;
+    }
+}

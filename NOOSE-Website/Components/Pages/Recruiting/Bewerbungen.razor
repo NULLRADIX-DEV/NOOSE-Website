@@ -1,36 +1,107 @@
 @page "/bewerbungen"
+@using NOOSE_Website.Components.Recruiting.Nr
+@using NOOSE_Website.Models.Lists
+@using NOOSE_Website.Navigation.Shell
+@using NOOSE_Website.Services.Lists
+@implements IDisposable
+@inject IApplicationListInsightService Insights
+@inject IBewerbungssperreService SperreService
+@inject IBewerbungTemplateService TemplateService
+@inject IBewerbungTestService TestService
+@inject IJobPostingService Postings
+@inject BewerbungBroadcaster Broadcaster
+@inject ILogger<Bewerbungen> Logger
 @attribute [Authorize(Policy = Policies.Staffing)]
 
 <PageTitle>Bewerbungen · FIB</PageTitle>
 
-<PageHeader Icon="@Icons.Material.Filled.HowToReg"
-            Title="Bewerbungen"
-            Subtitle="Eingang, Sperren, Anschreiben-Vorlagen, Eignungstests, Anforderungen und Bewertungskategorien." />
 
-<PageSwitch Current="bewerbungen" />
-
-<RecordSectionRail>
-    <RecordSection Group="Verfahren" Slug="eingang" Label="Eingang" Icon="@Icons.Material.Filled.Inbox">
-        <BewerbungenPanel />
+<RecordSectionRail Linked="Correction">
+    <RecordSection Group="Verfahren" Slug="eingang" Label="Eingang" Badge="_open">
+        <ApplicationList />
     </RecordSection>
-    <RecordSection Group="Verfahren" Slug="sperren" Label="Sperren" Icon="@Icons.Material.Filled.Block">
-        <SperrenPanel />
+    <RecordSection Group="Verfahren" Slug="sperren" Label="Sperren" Badge="_bans">
+        <SperrenPanel CountChanged="@(n => _bans = n)" />
     </RecordSection>
 
-    <RecordSection Group="Material" Slug="vorlagen" Label="Anschreiben-Vorlagen" Icon="@Icons.Material.Filled.MarkEmailRead">
-        <VorlagenPanel />
+    <RecordSection Group="Material" Slug="stellen" Label="Stellen" Badge="_postings">
+        <StellenPanel CountChanged="@(n => _postings = n)" />
     </RecordSection>
-    <RecordSection Group="Material" Slug="tests" Label="Eignungstests" Icon="@Icons.Material.Filled.Quiz">
-        <TestsPanel />
+    <RecordSection Group="Material" Slug="vorlagen" Label="Vorlagen" Badge="_templates">
+        <VorlagenPanel CountChanged="@(n => _templates = n)" />
     </RecordSection>
-    <RecordSection Group="Material" Slug="anforderungen" Label="Anforderungen" Icon="@Icons.Material.Filled.Checklist">
-        <AnforderungenPanel />
+    <RecordSection Group="Material" Slug="tests" Label="Tests" Badge="_tests">
+        <ApplicationTestsSection CountChanged="@(n => _tests = n)" />
     </RecordSection>
-    <RecordSection Group="Material" Slug="bewertung" Label="Bewertungskategorien" Icon="@Icons.Material.Filled.Leaderboard">
+    <RecordSection Group="Material" Slug="bewertung" Label="Bewertung">
         <BewertungskategorienPanel />
     </RecordSection>
 
-    <RecordSection Group="Konfiguration" Slug="automatik" Label="Automatik" Icon="@Icons.Material.Filled.AutoMode">
+    <RecordSection Group="Konfiguration" Slug="automatik" Label="Automatik">
         <AutomatikPanel />
     </RecordSection>
 </RecordSectionRail>
+
+@code {
+    [CascadingParameter] private Task<AuthenticationState> AuthStateTask { get; set; } = default!;
+
+    private ClaimsPrincipal _user = new();
+    private bool _disposed;
+    private int? _open;
+    private int? _toGrade;
+    private int? _bans;
+    private int? _templates;
+    private int? _postings;
+    private int? _tests;
+
+    private PageSection Correction => new("korrektur", "Korrektur", null, _toGrade is > 0 ? _toGrade : null,
+        ApplicationProcess.CorrectionRoute);
+
+    protected override async Task OnInitializedAsync()
+    {
+        _user = (await AuthStateTask).User;
+        Broadcaster.Modified += OnModified;
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            await CountAsync();
+            StateHasChanged();
+        }
+    }
+
+    private async Task CountAsync()
+    {
+        try
+        {
+            var presets = await Insights.GetPresetCountsAsync(ViewerScope.From(_user));
+            _open = presets.TryGetValue("offen", out var open) ? open : null;
+            _toGrade = (await TestService.GetBlindQueueAsync(_user)).Count;
+            _bans = (await SperreService.ListActiveAsync(_user)).Count;
+            _postings = (await Postings.ListAsync(_user)).Count(p => JobPostingRules.IsOpen(p.Posting, DateTime.Now));
+            _templates = (await TemplateService.ListAsync(_user)).Count;
+            _tests = (await TestService.GetCatalogAsync(_user)).Count(r => TestUsageDisplay.ForApplicants(r.Test.Usage));
+        }
+        catch (Exception ex)
+        {
+            Logger.LogWarning(ex, "Zahlen der Bewerbungsseiten ließen sich nicht laden.");
+        }
+    }
+
+    private void OnModified(string id) => _ = InvokeAsync(async () =>
+    {
+        if (!_disposed)
+        {
+            await CountAsync();
+            StateHasChanged();
+        }
+    });
+
+    public void Dispose()
+    {
+        _disposed = true;
+        Broadcaster.Modified -= OnModified;
+    }
+}

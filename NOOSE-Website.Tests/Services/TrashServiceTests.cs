@@ -1,11 +1,13 @@
 ﻿using System.Security.Claims;
 using NSubstitute;
+using NOOSE_Website.Data;
 using NOOSE_Website.Data.Entities;
 using NOOSE_Website.Data.Entities.Cases;
 using NOOSE_Website.Data.Entities.Operations;
 using NOOSE_Website.Data.Entities.People;
 using NOOSE_Website.Data.Entities.Personnel;
 using NOOSE_Website.Models.Enums;
+using NOOSE_Website.Models.LeadDesk;
 using NOOSE_Website.Models.Regulation;
 using NOOSE_Website.Navigation;
 using NOOSE_Website.Services;
@@ -26,7 +28,7 @@ public class TrashServiceTests
     private readonly IRegulationService _regulation = Substitute.For<IRegulationService>();
     private readonly IOperationEvidenceService _evidence = Substitute.For<IOperationEvidenceService>();
 
-    private TrashService Build() => new(
+    private TrashService Build(IDbContextFactory<AppDbContext>? factory = null) => new(
         _people,
         Substitute.For<IFactionService>(),
         Substitute.For<IPersonGroupService>(),
@@ -69,7 +71,55 @@ public class TrashServiceTests
         Substitute.For<NOOSE_Website.Services.Administration.IDisciplinaryService>(),
         Substitute.For<NOOSE_Website.Services.Administration.IServiceReferenceService>(),
         Substitute.For<NOOSE_Website.Services.Administration.IParliamentService>(),
-        _regulation);
+        _regulation,
+        factory ?? Substitute.For<IDbContextFactory<AppDbContext>>());
+
+    [Fact]
+    public void Every_kind_stands_in_exactly_one_group_of_the_page()
+        => Assert.Equal(MergedPageSections.Trash.Order(StringComparer.Ordinal), TrashRows.Known.Order(StringComparer.Ordinal));
+
+    [Fact]
+    public async Task All_kinds_come_together_with_who_deleted_them_in_one_query()
+    {
+        using var ctx = new SqliteTestContext();
+        using (var db = ctx.NewContext())
+        {
+            db.Users.Add(Seed.Agent("a1", configure: a => a.Codename = "Falke"));
+            db.Users.Add(Seed.Agent("leitung", configure: a => (a.Codename, a.IsTeamLead) = ("Uhu", true)));
+            db.Users.Add(Seed.Agent("buerger", status: AgentStatus.Civilian, configure: a => a.Codename = "Jemand"));
+            db.SaveChanges();
+        }
+        _people.GetTrashAsync(Arg.Any<ViewerScope>(), Arg.Any<CancellationToken>()).Returns(
+        [
+            new Person { Id = "p1", Name = "Alt", DeletedAt = new DateTime(2026, 1, 1), DeletedById = "a1" },
+            new Person { Id = "p2", Name = "Neu", DeletedAt = new DateTime(2026, 5, 1), DeletedById = "leitung" },
+            new Person { Id = "p3", Name = "Fremd", DeletedAt = new DateTime(2026, 2, 1), DeletedById = "buerger" },
+        ]);
+        _cases.GetTrashAsync(Arg.Any<ViewerScope>(), Arg.Any<CancellationToken>()).Returns(
+            [new Case { Id = "v1", Title = "Vorgang", DeletedAt = new DateTime(2026, 3, 1), DeletedById = "a1" }]);
+        var counter = new QueryCounter();
+
+        var stock = await Build(counter.FactoryFor(ctx)).GetAllAsync(new ClaimsPrincipal());
+
+        Assert.Equal(["p2", "v1", "p3", "p1"], stock.Items.Select(i => i.Id));
+        // stay unnamed
+        Assert.Equal(new string?[] { null, "Falke", null, "Falke" }, stock.Items.Select(i => i.DeletedBy));
+        Assert.Equal(1, counter.Commands);
+    }
+
+    [Fact]
+    public async Task A_kind_that_cannot_be_read_hides_no_other()
+    {
+        _people.GetTrashAsync(Arg.Any<ViewerScope>(), Arg.Any<CancellationToken>())
+            .Returns(Task.FromException<List<Person>>(new InvalidOperationException("kaputt")));
+        _cases.GetTrashAsync(Arg.Any<ViewerScope>(), Arg.Any<CancellationToken>()).Returns([new Case { Id = "v1", Title = "Vorgang" }]);
+
+        var stock = await Build().GetAllAsync(new ClaimsPrincipal());
+
+        Assert.Equal("v1", Assert.Single(stock.Items).Id);
+        Assert.Contains("personen", stock.Failed);
+        Assert.DoesNotContain("vorgaenge", stock.Failed);
+    }
 
     [Fact]
     public void Kind_keys_are_unique()

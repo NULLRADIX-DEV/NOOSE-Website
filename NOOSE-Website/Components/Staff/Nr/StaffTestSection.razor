@@ -1,0 +1,22 @@
+@inject IAgentTestService AgentTests
+
+<SectionPage Key="@Link.Slug" Name="@Link.Name" Heading="@Link.Question" Scene="@Scenes.Figure("stift")">
+    @if (_rows is null)
+    {
+        <BlankLines Count="3" />
+    }
+    else
+    {
+        <EntryList Items="StaffEntries.Tests(_rows, DateTime.UtcNow)" Empty="Noch wurde kein interner Test zugewiesen." />
+    }
+</SectionPage>
+
+@code {
+    [Parameter, EditorRequired] public SectionLink Link { get; set; } = default!;
+    [Parameter, EditorRequired] public Agent Agent { get; set; } = default!;
+    [Parameter, EditorRequired] public ClaimsPrincipal User { get; set; } = default!;
+
+    private List<AgentTestRow>? _rows;
+
+    protected override async Task OnInitializedAsync() => _rows = await AgentTests.GetForAgentAsync(Agent.Id, User);
+}

@@ -1,0 +1,329 @@
+@typeparam TRow
+@using NOOSE_Website.Services.Lists
+@implements IAsyncDisposable
+@inject IJSRuntime JS
+@inject ILogger<DataTable<TRow>> Logger
+
+<p class="visually-hidden" role="status">@_announcement</p>
+<div @ref="_box" data-geladen="@(_steps?.Offset ?? 0)">
+    @if (_steps is { Failed: true })
+    {
+        <div class="leer" role="alert">
+            <h2>Die Liste ließ sich nicht laden</h2>
+            <p class="muted">Vielleicht hat die Verbindung kurz gehakt.</p>
+            <button class="leise" type="button" @onclick="ReloadAsync">Noch einmal versuchen</button>
+        </div>
+    }
+    else if (_steps?.Rows is { Count: 0 })
+    {
+        <div class="leer">
+            <h2>@EmptyTitle</h2>
+            <p class="muted">@EmptyText</p>
+            @EmptyActions
+        </div>
+    }
+    else
+    {
+        <table class="tafel">
+            <caption class="visually-hidden">@Label</caption>
+            <thead>
+                <tr>
+                    @foreach (var column in Columns)
+                    {
+                        <th @key="column.Name" scope="col" class="@(column.Right ? "rechts" : null)" aria-sort="@SortState(column)">
+                            @if (column.SortKey is null)
+                            {
+                                @column.Name
+                            }
+                            else
+                            {
+                                <button type="button" @onclick="() => SortAsync(column)">@column.Name</button>
+                            }
+                        </th>
+                    }
+                </tr>
+            </thead>
+            <tbody>
+                @if (_steps?.Rows is { } rows)
+                {
+                    for (var at = 0; at < rows.Count; at++)
+                    {
+                        var row = rows[at];
+                        var href = Scene.LocalAddress(Href?.Invoke(row));
+                        <tr @key="(object?)KeyOf(row) ?? at">
+                            @for (var i = 0; i < Columns.Count; i++)
+                            {
+                                var column = Columns[i];
+                                <td data-name="@column.Name" class="@(column.Right ? "rechts" : null) @(column.Bright ? "hell" : null)">
+                                    @if (i == 0 && href is not null)
+                                    {
+                                        <a href="@href">@column.Cell(row)</a>
+                                    }
+                                    else
+                                    {
+                                        @column.Cell(row)
+                                    }
+                                </td>
+                            }
+                        </tr>
+                    }
+                }
+                else
+                {
+                    for (var i = 0; i < BlankRows; i++)
+                    {
+                        <tr aria-hidden="true">
+                            @foreach (var column in Columns)
+                            {
+                                <td data-name="@column.Name">&nbsp;</td>
+                            }
+                        </tr>
+                    }
+                }
+            </tbody>
+        </table>
+    }
+    @if (_steps is { Failed: false, HasMore: true })
+    {
+        <p class="weiter" @ref="_sentinel">
+            @if (_steps.MoreFailed)
+            {
+                <span class="muted" role="alert">Die nächsten Zeilen ließen sich nicht laden.</span>
+                <button class="leise" type="button" @onclick="MoreAsync">Noch einmal versuchen</button>
+            }
+            else
+            {
+                <button class="leise" type="button" @onclick="MoreAsync">Mehr laden</button>
+            }
+        </p>
+    }
+</div>
+
+@code {
+    private const int BlankRows = 8;
+
+    /// <summary>Loads one page of the filtered list.</summary>
+    [Parameter, EditorRequired] public Func<ListRequest, CancellationToken, Task<ListPage<TRow>>> Load { get; set; } = default!;
+
+    [Parameter, EditorRequired] public IReadOnlyList<TableColumn<TRow>> Columns { get; set; } = [];
+
+    /// <summary>Local address of a row; its first cell becomes the link that covers the row.</summary>
+    [Parameter] public Func<TRow, string>? Href { get; set; }
+
+    /// <summary>Identity of a row without address.</summary>
+    [Parameter] public Func<TRow, string>? Key { get; set; }
+
+    /// <summary>Caption of the table, for screen readers.</summary>
+    [Parameter, EditorRequired] public string Label { get; set; } = string.Empty;
+
+    /// <summary>Order at the start and whenever the page changes it.</summary>
+    [Parameter] public ListSort? Sort { get; set; }
+
+    [Parameter] public EventCallback<ListSort> SortChanged { get; set; }
+
+    /// <summary>The search text handed to the request.</summary>
+    [Parameter] public string? Search { get; set; }
+
+    /// <summary>Stands for every other filter; a new value loads anew.</summary>
+    [Parameter] public string? QueryKey { get; set; }
+
+    [Parameter, EditorRequired] public string EmptyTitle { get; set; } = string.Empty;
+
+    [Parameter, EditorRequired] public string EmptyText { get; set; } = string.Empty;
+
+    [Parameter] public RenderFragment? EmptyActions { get; set; }
+
+    private ElementReference _box;
+    private ElementReference _sentinel;
+    private RowSteps<TRow>? _steps;
+    private IJSObjectReference? _module;
+    private IJSObjectReference? _handle;
+    private DotNetObjectReference<DataTable<TRow>>? _self;
+    private ListSort? _order;
+    private ListSort? _seen;
+    private string _announcement = string.Empty;
+    private string? _asked;
+    private bool _sorted;
+    private bool _arm;
+    private bool _restore;
+    private bool _gone;
+
+    private string Signature => $"{QueryKey}\n{Search}\n{_order}";
+
+    private string? KeyOf(TRow row) => Key?.Invoke(row) ?? Href?.Invoke(row);
+
+    private string? SortState(TableColumn<TRow> column)
+        => column.SortKey is null ? null
+            : _order?.Key != column.SortKey ? "none"
+            : _order.Descending ? "descending" : "ascending";
+
+    protected override void OnInitialized()
+        => _steps = new RowSteps<TRow>(KeyOf, ex => Logger.LogWarning(ex, "Tabelle ließ sich nicht laden."));
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (Sort != _seen)
+        {
+            _seen = Sort;
+            _order = Sort;
+        }
+        if (_asked is not null && _asked != Signature)
+        {
+            await FillAsync(RowPaging.PageSize);
+        }
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            await StartAsync();
+            return;
+        }
+        if (_handle is null || _steps is not { } steps)
+        {
+            return;
+        }
+        try
+        {
+            if (_restore)
+            {
+                _restore = false;
+                await _handle.InvokeVoidAsync("restore");
+            }
+            if (_arm && !steps.Failed && steps.HasMore)
+            {
+                _arm = false;
+                await _handle.InvokeVoidAsync("arm", _sentinel);
+            }
+        }
+        catch (Exception ex) when (ex is JSDisconnectedException or JSException or ObjectDisposedException)
+        {
+            /* button still loads */
+        }
+    }
+
+    private async Task StartAsync()
+    {
+        var remembered = 0;
+        try
+        {
+            _module = await JS.InvokeAsync<IJSObjectReference>("import", ModuleImports.Liste);
+            _self = DotNetObjectReference.Create(this);
+            if (_module is not null)
+            {
+                _handle = await _module.InvokeAsync<IJSObjectReference>("attach", _box, _self);
+            }
+            if (_handle is not null)
+            {
+                remembered = await _handle.InvokeAsync<int>("recall");
+            }
+        }
+        catch (Exception ex) when (ex is JSDisconnectedException or JSException or InvalidOperationException)
+        {
+            /* table without memory */
+        }
+        if (_gone)
+        {
+            await ReleaseAsync();
+            return;
+        }
+        // query may change
+        if (_asked is null)
+        {
+            await FillAsync(RowPaging.Target(remembered));
+        }
+        _restore = remembered > 0;
+        _arm = true;
+        StateHasChanged();
+    }
+
+    /// <summary>Loads the rows anew, as many as are shown.</summary>
+    public async Task ReloadAsync()
+    {
+        await FillAsync(RowPaging.Target(_steps?.Offset ?? 0));
+        StateHasChanged();
+    }
+
+    private async Task FillAsync(int target)
+    {
+        if (_asked != Signature)
+        {
+            _announcement = string.Empty;
+        }
+        _asked = Signature;
+        if (await _steps!.FillAsync(Load, target, _order is null ? [] : [_order], Search))
+        {
+            _announcement = Spoken(_steps.Total);
+            _sorted = false;
+            _arm = true;
+        }
+    }
+
+    private string Spoken(int total)
+        => _sorted && _order is { } order && Columns.FirstOrDefault(c => c.SortKey == order.Key) is { } column
+            ? $"Sortiert nach {column.Name}, {(order.Descending ? "absteigend" : "aufsteigend")}. {RowPaging.Hits(total)}"
+            : RowPaging.Hits(total);
+
+    private async Task SortAsync(TableColumn<TRow> column)
+    {
+        var key = column.SortKey!;
+        var order = new ListSort(key, _order?.Key == key && !_order.Descending);
+        _order = order;
+        _sorted = true;
+        var fill = FillAsync(RowPaging.PageSize);
+        await SortChanged.InvokeAsync(order);
+        await fill;
+    }
+
+    private async Task MoreAsync()
+    {
+        if (_steps is not null && await _steps.MoreAsync(Load))
+        {
+            _arm = true;
+        }
+    }
+
+    /// <summary>The end of the table comes into view.</summary>
+    [JSInvokable]
+    public Task NearEndAsync() => InvokeAsync(async () =>
+    {
+        if (_gone || _steps is not { MoreFailed: false })
+        {
+            return;
+        }
+        await MoreAsync();
+        StateHasChanged();
+    });
+
+    public async ValueTask DisposeAsync()
+    {
+        _gone = true;
+        _steps?.Dispose();
+        await ReleaseAsync();
+    }
+
+    private async Task ReleaseAsync()
+    {
+        var (handle, module) = (_handle, _module);
+        (_handle, _module) = (null, null);
+        try
+        {
+            if (handle is not null)
+            {
+                await handle.InvokeVoidAsync("dispose");
+                await handle.DisposeAsync();
+            }
+            if (module is not null)
+            {
+                await module.DisposeAsync();
+            }
+        }
+        catch (Exception ex) when (ex is JSDisconnectedException or JSException or OperationCanceledException)
+        {
+            /* circuit already gone */
+        }
+        _self?.Dispose();
+        _self = null;
+    }
+}

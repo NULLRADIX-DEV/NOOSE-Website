@@ -2,6 +2,7 @@ using System.Runtime.CompilerServices;
 using System.Text.RegularExpressions;
 using NOOSE_Website.Services;
 using NOOSE_Website.Services.Search;
+using NOOSE_Website.Tests.Infrastructure;
 
 namespace NOOSE_Website.Tests.Services;
 
@@ -19,6 +20,7 @@ public sealed class RecordBatchTests
         var pattern = new Regex($"<{component}\\b[^>]*EntityType=\"@nameof\\((\\w+)\\)\"");
         return Directory.EnumerateFiles(Path.Combine(root, "Components"), "*.razor", SearchOption.AllDirectories)
             .SelectMany(f => pattern.Matches(File.ReadAllText(f)).Select(m => m.Groups[1].Value))
+            .Concat(OrgRecordTypes.Placed(root, component))
             .ToHashSet(StringComparer.Ordinal);
     }
 
@@ -64,8 +66,8 @@ public sealed class RecordBatchTests
         var root = SourceRoot();
         foreach (var panel in new[]
                  {
-                     Path.Combine(root, "Components", "Pages", "Operations", "Shared", "OperationInvolvedPanel.razor"),
-                     Path.Combine(root, "Components", "Pages", "Taskforces", "Shared", "TaskforceRelationsPanel.razor"),
+                     Path.Combine(root, "Components", "Operations", "Nr", "OperationInvolvedSection.razor"),
+                     Path.Combine(root, "Components", "Pages", "Taskforces", "TaskforceDetail.razor"),
                  })
         {
             Assert.Contains("LinkService.InvolvedTypes", File.ReadAllText(panel), StringComparison.Ordinal);
@@ -76,8 +78,30 @@ public sealed class RecordBatchTests
     public void Taggable_is_what_the_tag_filter_finds_again()
     {
         Assert.Equal(SearchCatalog.Clrs(SearchTraits.Tagged).Order(), RecordBatch.Taggable.Order());
-        // and every one of them can show its tags on its own page
-        Assert.Subset(TypesCarrying("TagChips"), RecordBatch.Taggable.ToHashSet());
+        Assert.Contains("PersonEntries.Tags(Tags)",
+            File.ReadAllText(Path.Combine(SourceRoot(), "Components", "People", "Nr", "PersonOverview.razor")), StringComparison.Ordinal);
+        HashSet<string> showing = ["Person"];
+        Assert.Contains("OperationEntries.Result(Picture, Tags)",
+            File.ReadAllText(Path.Combine(SourceRoot(), "Components", "Operations", "Nr", "OperationOverview.razor")), StringComparison.Ordinal);
+        showing.Add("Operation");
+        Assert.Contains("new EntryView(\"Tags\"",
+            File.ReadAllText(Path.Combine(SourceRoot(), "Components", "Organisations", "Nr", "OrgOverview.razor")), StringComparison.Ordinal);
+        showing.UnionWith(["Faction", "PersonGroup", "Party"]);
+        foreach (var page in new[] { Path.Combine("Cases", "CaseDetail.razor"), Path.Combine("DrugRoutes", "DrugRouteDetail.razor") })
+        {
+            Assert.Contains("FileRecordEntries.TagEntry(tags)",
+                File.ReadAllText(Path.Combine(SourceRoot(), "Components", "Pages", page)), StringComparison.Ordinal);
+        }
+        showing.UnionWith(["Case", "DrugRoute"]);
+        Assert.Contains("FileRecordEntries.TagEntry(Tags)", File.ReadAllText(
+            Path.Combine(SourceRoot(), "Components", "Pages", "Taskforces", "TaskforceDetail.razor")), StringComparison.Ordinal);
+        showing.Add("Taskforce");
+        Assert.Contains("FileRecordEntries.TagEntry(data.Tags)",
+            File.ReadAllText(Path.Combine(SourceRoot(), "Models", "Jobs", "JobRecord.cs")), StringComparison.Ordinal);
+        Assert.Contains("FileRecordEntries.TagEntry(tags)",
+            File.ReadAllText(Path.Combine(SourceRoot(), "Models", "Activities", "ActivityRecord.cs")), StringComparison.Ordinal);
+        showing.UnionWith(["Job", "AgentActivity"]);
+        Assert.Subset(showing, RecordBatch.Taggable.ToHashSet());
     }
 
     [Fact]

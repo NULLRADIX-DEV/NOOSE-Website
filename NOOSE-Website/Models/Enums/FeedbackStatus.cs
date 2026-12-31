@@ -19,9 +19,12 @@ public enum FeedbackStatus
     Deferred = 5,
 }
 
-/// <summary>Display labels, icons and chip colours per feedback stage.</summary>
+/// <summary>Display labels and icons per feedback stage.</summary>
 public static class FeedbackStatusDisplay
 {
+    /// <summary>Nothing happens to it any more.</summary>
+    public static bool IsFinished(FeedbackStatus status) => status is FeedbackStatus.Done or FeedbackStatus.Rejected;
+
     public static string Name(FeedbackStatus status) => status switch
     {
         FeedbackStatus.New => "Neu",
@@ -42,17 +45,6 @@ public static class FeedbackStatusDisplay
         FeedbackStatus.Rejected => Icons.Material.Filled.Cancel,
         FeedbackStatus.Deferred => Icons.Material.Filled.Schedule,
         _ => Icons.Material.Filled.Feedback,
-    };
-
-    public static Color ChipColor(FeedbackStatus status) => status switch
-    {
-        FeedbackStatus.New => Color.Info,
-        FeedbackStatus.Accepted => Color.Primary,
-        FeedbackStatus.InProgress => Color.Warning,
-        FeedbackStatus.Done => Color.Success,
-        FeedbackStatus.Rejected => Color.Error,
-        FeedbackStatus.Deferred => Color.Default,
-        _ => Color.Default,
     };
 
     public static readonly IReadOnlyList<FeedbackStatus> All = new[]

@@ -6,6 +6,8 @@ using NOOSE_Website.Data.Entities.Llm;
 using NOOSE_Website.Data.Entities.Personnel;
 using NOOSE_Website.Data.Entities.Presentations;
 using NOOSE_Website.Data.Entities.Public;
+using NOOSE_Website.Data.Entities.Recruiting;
+using NOOSE_Website.Data.Entities.Taskforces;
 using NOOSE_Website.Infrastructure.Audit;
 using NOOSE_Website.Infrastructure.CurrentUser;
 using NOOSE_Website.Models.Enums;
@@ -24,6 +26,15 @@ public class AuditRedactionTests
     {
         Assert.True(AuditRedaction.Hides(nameof(HinweisNachricht), nameof(HinweisNachricht.Text)));
         Assert.True(AuditRedaction.Hides(nameof(TicketNachricht), nameof(TicketNachricht.Text)));
+    }
+
+    [Fact]
+    public void A_changed_chat_message_keeps_both_wordings_out_of_the_protocol()
+    {
+        // supervision reads protocol
+        Assert.True(AuditRedaction.Hides(nameof(TaskforceMessage), nameof(TaskforceMessage.Text)));
+        // letters too
+        Assert.True(AuditRedaction.Hides(nameof(BewerbungMessage), nameof(BewerbungMessage.Text)));
     }
 
     [Fact]

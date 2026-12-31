@@ -70,12 +70,16 @@ public class NooseiCostVisibilityTests
     public void TheAgentsOwnQuotaPageTalksOnlyAboutTokens()
     {
         var panel = Path.Combine(ComponentRoot(), "Pages", "Ki", "Shared", "NooseiQuotaPanel.razor");
-        Assert.True(File.Exists(panel), $"Datei nicht gefunden: {panel}");
+        var words = Path.GetFullPath(Path.Combine(ComponentRoot(), "..", "Models", "Analysis", "FibiInsights.cs"));
+        Assert.Contains("FibiInsights.Of(", File.ReadAllText(panel), StringComparison.Ordinal);
 
-        var text = File.ReadAllText(panel);
-
-        // whole word and case-sensitive: the currency is a German noun, "CarryPercent" is not one
-        Assert.DoesNotMatch(new Regex(@"\bCent\b"), text);
-        Assert.Contains("Token", text, StringComparison.Ordinal);
+        foreach (var file in new[] { panel, words })
+        {
+            var text = File.ReadAllText(file);
+            // whole German noun
+            Assert.DoesNotMatch(new Regex(@"\bCent\b"), text);
+            Assert.False(RendersMoney(file), file);
+        }
+        Assert.Contains(" Token.", File.ReadAllText(words), StringComparison.Ordinal);
     }
 }

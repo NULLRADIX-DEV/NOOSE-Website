@@ -1,0 +1,7 @@
+<span class="uhr @(TestWords.Tone(View.Left) == TestClockTone.Last ? "alarm" : null)">@TestWords.Clock(View.Left)</span>
+<span class="gesichert @(View.Failed ? "alarm" : null)">@(View.Saved.Length > 0 ? View.Saved : TestWords.Tone(View.Left) == TestClockTone.Calm ? null : "Danach wird automatisch abgegeben.")</span>
+<span class="visually-hidden" aria-live="polite" aria-atomic="true">@View.Spoken</span>
+
+@code {
+    [Parameter, EditorRequired] public TestClockView View { get; set; } = default!;
+}

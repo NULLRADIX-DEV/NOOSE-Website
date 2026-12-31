@@ -1,0 +1,58 @@
+@using NOOSE_Website.Components.Staff.Nr
+@using NOOSE_Website.Navigation.Shell
+@inject IFoodLimitService Limits
+@inject IDialogService DialogService
+@inject ISnackbar Snackbar
+
+<StaffSide Pages="Pages" />
+
+@if (_rows is null)
+{
+    <section class="kapitel seite auswertung" aria-busy="true">
+        <h1 class="anker mittel">@Heading</h1>
+        <BlankLines Count="6" />
+    </section>
+}
+else
+{
+    <GlassesPage Heading="@Heading" Sentence="@FoodRows.LimitSentence(_rows)" Topics="FoodRows.Limits(_rows)" OnAdjust="Adjust" />
+}
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<SideLink> Pages { get; set; } = [];
+
+    [Parameter, EditorRequired] public ClaimsPrincipal User { get; set; } = default!;
+
+    private const string Heading = "Wem steht diese Woche noch etwas zu?";
+
+    private IReadOnlyList<FoodLimitStatus>? _rows;
+    private bool _mayManage;
+
+    // supervision can't write
+    private EventCallback<string> Adjust => _mayManage ? EventCallback.Factory.Create<string>(this, AdjustAsync) : default;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _mayManage = User.IsLeadership() && User.MayWrite();
+        _rows = await Limits.GetAllStatusAsync();
+    }
+
+    private async Task AdjustAsync(string agentId)
+    {
+        if (_rows?.FirstOrDefault(r => r.AgentId == agentId) is not { } row
+            || await FoodLimitOverrideDialog.ShowAsync(DialogService, row) is not { } entered)
+        {
+            return;
+        }
+        try
+        {
+            await Limits.SetOverrideAsync(agentId, entered.Food, entered.Drink, User);
+            Snackbar.Add(entered.Food is null && entered.Drink is null ? "Es gelten wieder die Limits des Dienstgrades." : "Eigene Limits gesetzt.", Severity.Success);
+            _rows = await Limits.GetAllStatusAsync();
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or UnauthorizedAccessException)
+        {
+            Snackbar.Add(ex.Message, Severity.Error);
+        }
+    }
+}

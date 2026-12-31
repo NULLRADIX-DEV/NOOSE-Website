@@ -1,142 +1,41 @@
-@* Doc-template (capture mask) management, embedded as a tab in template management. *@
+@inherits SettingsSection
 @inject IDocTemplateService TemplateService
-@inject IDialogService DialogService
-@inject ISnackbar Snackbar
 
-<SectionHeader Title="Dok-Vorlagen" Class="mb-1">
-    <Actions>
-        <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add" OnClick="NewAsync">
-            Neue Vorlage
-        </MudButton>
-    </Actions>
-</SectionHeader>
-<MudText Typo="Typo.body2" Class="mud-text-secondary mb-4">
-    Vorlagen (Erfassungsmasken) geben Standard-Werte für neue Personen-Doks vor. Beim Anlegen eines Doks
-    kann eine aktive Vorlage gewählt werden – das Formular wird vorbefüllt und bleibt frei editierbar.
-</MudText>
-
-@if (_load)
-{
-    <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
-}
-else
-{
-    <MudTable Items="_templates" Hover="true" Breakpoint="Breakpoint.None" Elevation="2" Dense="true">
-        <HeaderContent>
-            <MudTh><MudTableSortLabel T="DocTemplate" SortBy="@(x => x.Name)">Name</MudTableSortLabel></MudTh>
-            <MudTh Class="noose-mobil-aus"><MudTableSortLabel T="DocTemplate" SortBy="@(x => x.Description)">Beschreibung</MudTableSortLabel></MudTh>
-            <MudTh Class="noose-mobil-aus"><MudTableSortLabel T="DocTemplate" SortBy="@(x => MeasureOutcomeDisplay.Name(x.DefaultOutcome))">Standard-Ausgang</MudTableSortLabel></MudTh>
-            <MudTh><MudTableSortLabel T="DocTemplate" SortBy="@(x => x.IsActive)">Status</MudTableSortLabel></MudTh>
-            <MudTh Style="text-align:right;">Aktion</MudTh>
-        </HeaderContent>
-        <RowTemplate>
-            <MudTd DataLabel="Name">@context.Name</MudTd>
-            <MudTd DataLabel="Beschreibung" Class="noose-mobil-aus">
-                <MudText Typo="Typo.body2" Class="mud-text-secondary">@(string.IsNullOrWhiteSpace(context.Description) ? "—" : context.Description)</MudText>
-            </MudTd>
-            <MudTd DataLabel="Standard-Ausgang" Class="noose-mobil-aus">
-                <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined">@MeasureOutcomeDisplay.Name(context.DefaultOutcome)</MudChip>
-            </MudTd>
-            <MudTd DataLabel="Status">
-                @if (context.IsActive)
-                {
-                    <MudChip T="string" Size="Size.Small" Color="Color.Success" Variant="Variant.Filled">Aktiv</MudChip>
-                }
-                else
-                {
-                    <MudChip T="string" Size="Size.Small" Color="Color.Default" Variant="Variant.Outlined">Inaktiv</MudChip>
-                }
-            </MudTd>
-            <MudTd DataLabel="Aktion" Style="text-align:right;">
-                <MudStack Row="true" Spacing="1" Justify="Justify.FlexEnd" AlignItems="AlignItems.Center">
-                    <MudIconButton Icon="@Icons.Material.Filled.Edit" Size="Size.Small" Color="Color.Primary"
-                                   OnClick="@(() => EditAsync(context))" aria-label="Vorlage bearbeiten" />
-                    <MudIconButton Icon="@Icons.Material.Filled.Delete" Size="Size.Small" Color="Color.Error"
-                                   OnClick="@(() => DeleteAsync(context))" aria-label="Vorlage löschen" />
-                </MudStack>
-            </MudTd>
-        </RowTemplate>
-        <NoRecordsContent>
-            <MudText Typo="Typo.body2" Class="mud-text-secondary pa-4">Noch keine Vorlagen angelegt.</MudText>
-        </NoRecordsContent>
-    </MudTable>
-}
+<SettingsFrame Of="this" Slug="vorlagen-dok" Heading="Womit fängt ein Dok an?" Scene="@SettingsScenes.Slips(_templates.Count)"
+               Lead="Eine Vorlage füllt die Felder eines neuen Doks aus, danach lässt sich alles ändern.">
+    <SettingsRows TItem="DocTemplate" Items="_templates" Key="t => t.Id" OnPick="@(MayWrite ? EventCallback.Factory.Create<DocTemplate>(this, EditAsync) : default)" Tools="@(MayWrite ? Tools : null)" Empty="Noch keine Vorlage."
+                  Row="@(t => new EntryView(t.Name, t.IsActive ? MeasureOutcomeDisplay.Name(t.DefaultOutcome) : "Inaktiv", string.IsNullOrWhiteSpace(t.Description) ? null : t.Description))" />
+    @if (MayWrite)
+    {
+        <div class="taten"><button type="button" class="knopf" @onclick="NewAsync">Neue Vorlage</button></div>
+    }
+</SettingsFrame>
 
 @code {
-    [CascadingParameter] private Task<AuthenticationState> AuthStateTask { get; set; } = default!;
+    private List<DocTemplate> _templates = [];
 
-    private bool _load = true;
-    private List<DocTemplate> _templates = new();
-    private ClaimsPrincipal _user = default!;
+    protected override async Task ReadAsync() => _templates = await TemplateService.GetAllAsync();
 
-    protected override async Task OnInitializedAsync()
+    private RenderFragment<DocTemplate> Tools => template => __builder =>
     {
-        _user = (await AuthStateTask).User;
-        await LoadAsync();
-    }
+        <MoreMenu Down="true" Label="@($"Mehr zu {template.Name}")">
+            <button type="button" @onclick="() => EditAsync(template)">Bearbeiten</button>
+            <hr />
+            <button type="button" @onclick="() => DeleteAsync(template)">Löschen</button>
+        </MoreMenu>
+    };
 
-    private async Task LoadAsync()
-    {
-        _load = true;
-        _templates = await TemplateService.GetAllAsync();
-        _load = false;
-    }
+    private Task NewAsync()
+        => DocTemplateDialog.ShowAsync(DialogService, "Neue Dok-Vorlage", input => RunAsync(() => TemplateService.CreateAsync(input, User), $"Vorlage „{input.Name}“ angelegt."));
 
-    private async Task NewAsync()
-    {
-        var input = await DocTemplateDialog.ShowAsync(DialogService, "Neue Dok-Vorlage");
-        if (input is null)
-        {
-            return;
-        }
-        try
-        {
-            await TemplateService.CreateAsync(input, _user);
-            Snackbar.Add($"Vorlage „{input.Name}“ angelegt.", Severity.Success);
-            await LoadAsync();
-        }
-        catch (Exception ex)
-        {
-            Snackbar.Add(ex.Message, Severity.Error);
-        }
-    }
-
-    private async Task EditAsync(DocTemplate template)
-    {
-        var input = await DocTemplateDialog.ShowAsync(DialogService, "Dok-Vorlage bearbeiten", template);
-        if (input is null)
-        {
-            return;
-        }
-        try
-        {
-            await TemplateService.RefreshAsync(template.Id, input, _user);
-            Snackbar.Add("Vorlage gespeichert.", Severity.Success);
-            await LoadAsync();
-        }
-        catch (Exception ex)
-        {
-            Snackbar.Add(ex.Message, Severity.Error);
-        }
-    }
+    private Task EditAsync(DocTemplate template)
+        => DocTemplateDialog.ShowAsync(DialogService, "Dok-Vorlage bearbeiten", input => RunAsync(() => TemplateService.RefreshAsync(template.Id, input, User), "Vorlage gespeichert."), template);
 
     private async Task DeleteAsync(DocTemplate template)
     {
-        var ok = await ConfirmDialog.ShowAsync(DialogService, "Vorlage löschen?",
-            $"„{template.Name}“ wird in den Papierkorb verschoben.");
-        if (!ok)
+        if (await ConfirmDialog.ShowAsync(DialogService, "Vorlage löschen?", $"„{template.Name}“ wird in den Papierkorb verschoben."))
         {
-            return;
-        }
-        try
-        {
-            await TemplateService.DeleteAsync(template.Id, _user);
-            Snackbar.Add("Vorlage gelöscht.", Severity.Success);
-            await LoadAsync();
-        }
-        catch (Exception ex)
-        {
-            Snackbar.Add(ex.Message, Severity.Error);
+            await RunAsync(() => TemplateService.DeleteAsync(template.Id, User), "Vorlage gelöscht.");
         }
     }
 }

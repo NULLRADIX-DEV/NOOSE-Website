@@ -1,0 +1,31 @@
+<FormSheet Title="@Title" Hint="@Hint" Verb="Speichern" Save="() => Run(_text)" Dirty="@(_text != Current)">
+    <label class="zeig" for="b-kanal">Kanal-ID</label>
+    <input class="feld" id="b-kanal" autocomplete="off" inputmode="numeric" maxlength="@Max" @bind="_text" @bind:event="oninput" />
+</FormSheet>
+
+@code {
+    [Parameter, EditorRequired] public string Title { get; set; } = string.Empty;
+
+    [Parameter] public string? Hint { get; set; }
+
+    [Parameter] public string Current { get; set; } = string.Empty;
+
+    [Parameter] public int Max { get; set; }
+
+    /// <summary>Saves; true closes the sheet.</summary>
+    [Parameter, EditorRequired] public Func<string, Task<bool>> Run { get; set; } = default!;
+
+    private string _text = string.Empty;
+
+    protected override void OnInitialized() => _text = Current;
+
+    public static Task ShowAsync(IDialogService dialog, string title, string hint, string current, int max, Func<string, Task<bool>> run)
+        => dialog.ShowAsync<ChannelSheet>(null, new DialogParameters<ChannelSheet>
+        {
+            { x => x.Title, title },
+            { x => x.Hint, hint },
+            { x => x.Current, current },
+            { x => x.Max, max },
+            { x => x.Run, run },
+        }, FormSheet.Options);
+}

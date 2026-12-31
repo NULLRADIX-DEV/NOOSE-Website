@@ -1,0 +1,118 @@
+@using NOOSE_Website.Models.DrugRoutes
+@inject IDrugRouteService RouteService
+@inject IDialogService DialogService
+@inject ISnackbar Snackbar
+
+<SectionPage Key="@Link.Slug" Name="@Link.Name" Heading="@Link.Question" Notices="Notices" Scene="@Scenes.Figure("gruppe")">
+    @if (_load)
+    {
+        <BlankLines Count="3" />
+    }
+    else
+    {
+        <EntryList Items="_entries" Empty="Noch keine Person erfasst." Tools="@(_mayWrite ? Tools : null)" />
+        @if (_mayWrite)
+        {
+            <div class="taten">
+                <button class="knopf" type="button" @onclick="AddAsync">Person hinzufügen</button>
+            </div>
+        }
+    }
+</SectionPage>
+
+@code {
+    [Parameter, EditorRequired] public SectionLink Link { get; set; } = default!;
+
+    [Parameter, EditorRequired] public string RouteId { get; set; } = string.Empty;
+
+    [Parameter, EditorRequired] public ClaimsPrincipal User { get; set; } = default!;
+
+    /// <summary>Runs after a change.</summary>
+    [Parameter] public EventCallback Changed { get; set; }
+
+    [Parameter] public RenderFragment? Notices { get; set; }
+
+    private bool _load = true;
+    private bool _mayWrite;
+    private List<DrugRoutePerson> _people = [];
+    private List<EntryView> _entries = [];
+
+    protected override async Task OnInitializedAsync()
+    {
+        _mayWrite = User.MayWrite();
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        _people = await RouteService.GetPeopleAsync(RouteId, ViewerScope.From(User));
+        _entries = RouteEntries.People(_people);
+        _load = false;
+    }
+
+    private RenderFragment<int> Tools => index => __builder =>
+    {
+        var person = _people[index];
+        <MoreMenu Down="true" Label="@($"Mehr zu {person.Person?.Name}")">
+            <button type="button" @onclick="() => EditAsync(person)">Rolle bearbeiten</button>
+            <hr />
+            <button type="button" @onclick="() => RemoveAsync(person)">Person entfernen</button>
+        </MoreMenu>
+    };
+
+    private Task AddAsync()
+    {
+        Func<DrugRoutePersonInput, Task> store = input => RouteService.PersonAddAsync(RouteId, input, User);
+        var parameters = new DialogParameters<RoutePersonSheet>
+        {
+            { x => x.Viewer, ViewerScope.From(User) },
+            { x => x.Excluded, _people.Select(p => p.PersonId).ToList() },
+            { x => x.Store, store },
+        };
+        return ShowAsync(parameters, "Person hinzugefügt.");
+    }
+
+    private Task EditAsync(DrugRoutePerson person)
+    {
+        Func<DrugRoutePersonInput, Task> store = input => RouteService.PersonChangeAsync(person.Id, input.Role, User);
+        var parameters = new DialogParameters<RoutePersonSheet>
+        {
+            { x => x.PersonName, person.Person?.Name ?? "Unbekannt" },
+            { x => x.Role, person.Role },
+            { x => x.Store, store },
+        };
+        return ShowAsync(parameters, "Rolle aktualisiert.");
+    }
+
+    private async Task ShowAsync(DialogParameters<RoutePersonSheet> parameters, string done)
+    {
+        var reference = await DialogService.ShowAsync<RoutePersonSheet>(null, parameters, FormSheet.Options);
+        if (await reference.Result is not { Canceled: false })
+        {
+            return;
+        }
+        Snackbar.Add(done, Severity.Success);
+        await LoadAsync();
+        await Changed.InvokeAsync();
+    }
+
+    private async Task RemoveAsync(DrugRoutePerson person)
+    {
+        if (!await ConfirmDialog.ShowAsync(DialogService, "Person entfernen?",
+                $"„{person.Person?.Name}“ wird von der Route entfernt.", "Entfernen"))
+        {
+            return;
+        }
+        try
+        {
+            await RouteService.PersonRemoveAsync(person.Id, User);
+            Snackbar.Add("Person entfernt.", Severity.Success);
+            await LoadAsync();
+            await Changed.InvokeAsync();
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Error);
+        }
+    }
+}

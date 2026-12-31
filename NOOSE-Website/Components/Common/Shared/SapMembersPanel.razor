@@ -4,24 +4,17 @@
 
 @if (_members is not null)
 {
-    <section class="noose-karte mb-4" aria-label="SAP-Liste">
-        <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2" Wrap="Wrap.Wrap">
-            <div class="noose-eintrag-titel">
-                <MudText Typo="Typo.subtitle2">SAP-Liste (@_members.Count)</MudText>
-                <MudText Typo="Typo.body2">@(_members.Count == 0 ? "Kein aktiver Agent." : string.Join(", ", _members.Select(SapAgentOptions.NameOf)))</MudText>
-            </div>
-            <MudSpacer />
-            @if (_mayEdit)
-            {
-                <MudButton Variant="Variant.Text" Color="Color.Primary" Size="Size.Small" StartIcon="@Icons.Material.Filled.Edit"
-                           OnClick="EditAsync" Disabled="_busy">Liste ändern</MudButton>
-            }
-        </MudStack>
-    </section>
+    <p class="lead">
+        SAP-Liste (@_members.Count): @(_members.Count == 0 ? "Kein aktiver Agent." : string.Join(", ", _members.Select(SapAgentOptions.NameOf)))
+        @if (_mayEdit)
+        {
+            <button class="leise" type="button" disabled="@_busy" @onclick="EditAsync">Liste ändern</button>
+        }
+    </p>
 }
 else if (_failed)
 {
-    <MudText Typo="Typo.body2" Class="mud-text-secondary mb-4">Die SAP-Liste lässt sich gerade nicht laden.</MudText>
+    <p class="lead muted">Die SAP-Liste lässt sich gerade nicht laden.</p>
 }
 
 @code {

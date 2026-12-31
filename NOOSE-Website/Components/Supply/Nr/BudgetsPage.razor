@@ -1,0 +1,68 @@
+@using NOOSE_Website.Components.Staff.Nr
+@using NOOSE_Website.Navigation.Shell
+@inject IFinancingBudgetService Budgets
+@inject IDialogService DialogService
+@inject ISnackbar Snackbar
+
+<StaffSide Pages="Pages" />
+
+@if (_rows is null)
+{
+    <section class="kapitel seite auswertung" aria-busy="true">
+        <h1 class="anker mittel">@Heading</h1>
+        <BlankLines Count="6" />
+    </section>
+}
+else
+{
+    <GlassesPage Heading="@Heading" Sentence="@Sentence" Topics="FinancingRows.Budgets(_rows)" OnAdjust="Adjust" />
+}
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<SideLink> Pages { get; set; } = [];
+
+    [Parameter, EditorRequired] public ClaimsPrincipal User { get; set; } = default!;
+
+    private const string Heading = "Wer hat noch wie viel übrig?";
+
+    private IReadOnlyList<FinancingBudgetStatus>? _rows;
+    private string _period = string.Empty;
+    private bool _mayManage;
+
+    // supervision can't write
+    private EventCallback<string> Adjust => _mayManage ? EventCallback.Factory.Create<string>(this, AdjustAsync) : default;
+
+    private string Sentence => FinancingRows.BudgetSentence(_rows ?? [], _period);
+
+    protected override async Task OnInitializedAsync()
+    {
+        _mayManage = User.IsLeadership() && User.MayWrite();
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        var (year, month) = FinancingPeriod.Current();
+        _period = FinancingPeriod.Label(year, month);
+        _rows = await Budgets.GetAllStatusAsync();
+    }
+
+    private async Task AdjustAsync(string agentId)
+    {
+        if (_rows?.FirstOrDefault(r => r.AgentId == agentId) is not { } row
+            || await FinancingBudgetOverrideDialog.ShowAsync(DialogService, row) is not { } entered)
+        {
+            return;
+        }
+        try
+        {
+            await Budgets.SetOverrideAsync(agentId, entered.Amount, User);
+            Snackbar.Add(entered.Amount is null ? "Es gilt wieder das Budget des Dienstgrades." : "Eigenes Budget gesetzt.", Severity.Success);
+            await LoadAsync();
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or UnauthorizedAccessException)
+        {
+            Snackbar.Add(ex.Message, Severity.Error);
+        }
+    }
+}

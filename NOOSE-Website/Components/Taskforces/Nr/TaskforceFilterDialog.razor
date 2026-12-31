@@ -1,0 +1,37 @@
+@using NOOSE_Website.Models.Lists
+
+<FormSheet Title="Genauer filtern" Verb="Anzeigen" Save="SaveAsync">
+    <ChoiceChips Label="Status" Choices="Statuses" @bind-Value="Draft.Status" />
+    <ChoiceChips Label="Archiv" Choices="FilterChoices.Archives" @bind-Value="Draft.Archive" />
+</FormSheet>
+
+@code {
+    /// <summary>A copy the sheet edits.</summary>
+    [Parameter, EditorRequired] public TaskforceFilterDraft Draft { get; set; } = default!;
+
+    /// <summary>Receives the chosen filters before the sheet closes.</summary>
+    [Parameter, EditorRequired] public Action<TaskforceFilterDraft> Picked { get; set; } = default!;
+
+    private static IReadOnlyList<(string Key, string Label)> Statuses
+        => [("", "Alle"), .. TaskforceStatusDisplay.All.Select(s => (s.ToString(), TaskforceStatusDisplay.Name(s)))];
+
+    private Task<bool> SaveAsync()
+    {
+        Picked(Draft);
+        return Task.FromResult(true);
+    }
+
+    /// <summary>Shows the sheet; null when cancelled.</summary>
+    public static async Task<TaskforceFilterDraft?> ShowAsync(IDialogService dialog, TaskforceFilterDraft draft)
+    {
+        TaskforceFilterDraft? picked = null;
+        var parameters = new DialogParameters<TaskforceFilterDialog>
+        {
+            { x => x.Draft, draft },
+            { x => x.Picked, value => picked = value },
+        };
+        var reference = await dialog.ShowAsync<TaskforceFilterDialog>(null, parameters, FormSheet.Options);
+        var result = await reference.Result;
+        return result is { Canceled: false } ? picked : null;
+    }
+}

@@ -59,6 +59,16 @@ public class Bewerbung : IAuditable, ISoftDelete
     [Column("Art")]
     public BewerbungKind Kind { get; set; }
 
+    /// <summary>The posting it answers; the title stays when the posting is gone.</summary>
+    [Column("StelleId")]
+    public string? PostingId { get; set; }
+    [Column("StelleTitel")]
+    public string? PostingTitle { get; set; }
+
+    /// <summary>Handed in by an agent in service: no account to create and no ban afterwards.</summary>
+    [Column("IstIntern")]
+    public bool IsInternal { get; set; }
+
     [Column("BearbeiterId")]
     public string? AssignedAgentId { get; set; }
     [Column("BearbeiterName")]
@@ -68,9 +78,21 @@ public class Bewerbung : IAuditable, ISoftDelete
     [Column("PersonId")]
     public string? LinkedPersonId { get; set; }
 
+    /// <summary>Stored look as JSON; internal only, never shown to the applicant.</summary>
+    [Column("Aussehen")]
+    public string? Look { get; set; }
+
     /// <summary>"Bewerbungsverfahren" case older applications got automatically; no longer created.</summary>
     [Column("VorgangId")]
     public string? LinkedCaseId { get; set; }
+
+    /// <summary>Set while the decision keeps the case closed; equals the completion time it wrote there.</summary>
+    [Column("VorgangGeschlossenAm")]
+    public DateTime? CaseClosedAt { get; set; }
+
+    /// <summary>Status the case goes back to when the decision is taken back.</summary>
+    [Column("VorgangStatusVorher")]
+    public CaseStatus? CaseStatusBefore { get; set; }
 
     [Column("SicherheitBestanden")]
     public bool? SecurityCheckPassed { get; set; }

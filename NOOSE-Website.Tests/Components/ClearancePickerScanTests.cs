@@ -10,22 +10,12 @@ public sealed partial class ClearancePickerScanTests
     /// <summary>Markup files with a level field, each with the file that saves it.</summary>
     public static TheoryData<string, string> Editors => new()
     {
-        { "Cases/Shared/CaseForm.razor", "Cases/CaseEditor.razor" },
-        { "Factions/Shared/FactionForm.razor", "Factions/FactionEditor.razor" },
-        { "Groups/Shared/GroupForm.razor", "Groups/GroupEditor.razor" },
-        { "Parties/Shared/PartyForm.razor", "Parties/PartyEditor.razor" },
-        { "Operations/Shared/OperationForm.razor", "Operations/OperationEditor.razor" },
-        { "DrugRoutes/Shared/DrugRouteForm.razor", "DrugRoutes/DrugRouteEditor.razor" },
+        { "../Common/Nr/RecordEditorFrame.razor", "../Common/Nr/RecordEditorFrame.razor" },
+        { "Operations/OperationEditor.razor", "Operations/OperationEditor.razor" },
         { "People/PersonEditor.razor", "People/PersonEditor.razor" },
         { "Documents/DocumentEditor.razor", "Documents/DocumentEditor.razor" },
         { "Documents/Shared/LibraryFileDialog.razor", "Documents/Shared/LibraryFileDialog.razor" },
         { "Documents/Shared/GoogleImportDialog.razor", "Documents/Shared/GoogleImportDialog.razor" },
-    };
-
-    public static TheoryData<string> ServerLists => new()
-    {
-        "People/PeopleList.razor", "Factions/FactionsList.razor", "Cases/CasesList.razor", "Operations/OperationsList.razor",
-        "Groups/GroupsList.razor", "Parties/PartiesList.razor", "DrugRoutes/DrugRoutesList.razor",
     };
 
     private static string Root([CallerFilePath] string here = "")
@@ -76,62 +66,83 @@ public sealed partial class ClearancePickerScanTests
     [Fact]
     public void Inline_editing_opens_the_same_picker()
     {
-        foreach (var (card, page) in new[]
-                 {
-                     ("Operations/Shared/OperationCard.razor", "Operations/OperationDetail.razor"),
-                     ("People/Shared/IdentityCard.razor", "People/PersonDetail.razor"),
-                     ("Factions/Shared/FactionCard.razor", "Factions/FactionDetail.razor"),
-                     ("Cases/Shared/CaseCard.razor", "Cases/CaseDetail.razor"),
-                     ("Groups/Shared/GroupCard.razor", "Groups/GroupDetail.razor"),
-                     ("Parties/Shared/PartyCard.razor", "Parties/PartyDetail.razor"),
-                     ("DrugRoutes/Shared/DrugRouteCard.razor", "DrugRoutes/DrugRouteDetail.razor"),
-                 })
+        Assert.Matches(@"@if \(_mayInline\)[\s\S]{0,400}@onclick=""EditClearanceAsync""", Page("People/PersonDetail.razor"));
+        Assert.Contains("InlineRecord.EditClearanceAsync(", Page("People/PersonDetail.razor"), StringComparison.Ordinal);
+        Assert.Matches(@"@if \(MayInline\)[\s\S]{0,400}@onclick=""EditClearance""", Page("../Common/Nr/RecordActions.razor"));
+        foreach (var frame in new[] { "../Organisations/Nr/OrgRecordFrame.razor", "../Records/Nr/FileRecordFrame.razor" })
         {
-            Assert.DoesNotContain("Field.SecrecyLevel", Page(card), StringComparison.Ordinal);
-            Assert.Contains("<InlineClearance ", Page(card), StringComparison.Ordinal);
-            Assert.Contains("InlineRecord.EditClearanceAsync(", Page(page), StringComparison.Ordinal);
+            Assert.Matches(@"MayInline=""_mayInline""[\s\S]{0,600}EditClearance=""EditClearanceAsync""", Page(frame));
         }
+        Assert.Contains("InlineRecord.EditClearanceAsync(", Page("Cases/CaseDetail.razor"), StringComparison.Ordinal);
+        Assert.Contains("InlineRecord.EditClearanceAsync(", Page("DrugRoutes/DrugRouteDetail.razor"), StringComparison.Ordinal);
+        Assert.Contains("InlineRecord.EditClearanceAsync(", Page("Factions/FactionDetail.razor"), StringComparison.Ordinal);
+        Assert.Contains("InlineRecord.EditClearanceAsync(", Page("../Organisations/Nr/PlainOrgRecord.razor"), StringComparison.Ordinal);
+        Assert.Matches(@"@if \(_mayInline\)[\s\S]{0,400}@onclick=""EditClearanceAsync""", Page("Operations/OperationDetail.razor"));
+        Assert.Contains("InlineRecord.EditClearanceAsync(", Page("Operations/OperationDetail.razor"), StringComparison.Ordinal);
         Assert.Contains("ClearanceDialog.ShowAsync(", File.ReadAllText(Path.Combine(Root(), "Common", "Shared", "InlineRecord.cs")),
             StringComparison.Ordinal);
         Assert.Contains("<ClearancePicker ", File.ReadAllText(Path.Combine(Root(), "Common", "Shared", "ClearanceDialog.razor")),
             StringComparison.Ordinal);
     }
 
-    [Theory]
-    [MemberData(nameof(ServerLists))]
-    public void Every_server_list_filters_in_its_query(string list)
+    [Fact]
+    public void The_people_list_offers_only_readable_levels_and_filters_in_its_query()
     {
-        var text = Page(list);
+        var text = Page("People/PeopleList.razor");
 
-        Assert.Single(Regex.Matches(text, "<ClearanceFilter "));
-        Assert.Matches(@"new \w+ListQuery\([^;]*Secrecy: _secrecy\);", text);
-        if (text.Contains("QueryState.", StringComparison.Ordinal))
-        {
-            Assert.Contains("(\"freigabe\", _secrecy?.ToString())", text, StringComparison.Ordinal);
-            Assert.Contains("ClearanceFilter.Readable(QueryState.ReadEnum<DocumentClassification>(query, \"freigabe\"), _user)", text,
-                StringComparison.Ordinal);
-        }
+        Assert.Contains("ClearanceFilter.Readable(QueryState.ReadEnum<DocumentClassification>(query, \"freigabe\"), _user)", text,
+            StringComparison.Ordinal);
+        Assert.Contains("(\"freigabe\", _filter.Secrecy?.ToString())", text, StringComparison.Ordinal);
+        Assert.Contains("ClearanceScope.From(_user).ReadableOptions()", text, StringComparison.Ordinal);
+        Assert.Contains("_filter.Query(request, _meId)", text, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void The_operation_list_offers_only_readable_levels_and_filters_in_its_query()
+    {
+        var text = Page("Operations/OperationsList.razor");
+
+        Assert.Contains("ClearanceFilter.Readable(QueryState.ReadEnum<DocumentClassification>(query, \"freigabe\"), _user)", text,
+            StringComparison.Ordinal);
+        Assert.Contains("(\"freigabe\", _filter.Secrecy?.ToString())", text, StringComparison.Ordinal);
+        Assert.Contains("ClearanceScope.From(_user).ReadableOptions()", text, StringComparison.Ordinal);
+        Assert.Contains("_filter.Query(request, _meId)", text, StringComparison.Ordinal);
     }
 
     [Theory]
-    [InlineData("Documents/Documents.razor")]
-    [InlineData("Documents/Shared/LibraryPanel.razor")]
-    public void The_library_lists_filter_their_loaded_rows(string list)
+    [InlineData("Factions/FactionsList.razor")]
+    [InlineData("Groups/GroupsList.razor")]
+    [InlineData("Parties/PartiesList.razor")]
+    [InlineData("Cases/CasesList.razor")]
+    [InlineData("DrugRoutes/DrugRoutesList.razor")]
+    public void The_record_lists_offer_only_readable_levels_and_filter_in_their_query(string list)
     {
         var text = Page(list);
 
-        Assert.Single(Regex.Matches(text, "<ClearanceFilter "));
-        Assert.Contains("ClearanceFilter.Matches(_secrecy,", text, StringComparison.Ordinal);
+        Assert.Contains("ClearanceFilter.Readable(QueryState.ReadEnum<DocumentClassification>(query, \"freigabe\"), user)", text,
+            StringComparison.Ordinal);
+        Assert.Contains("(\"freigabe\", filter.Secrecy?.ToString())", text, StringComparison.Ordinal);
+        Assert.Contains("ClearanceScope.From(user).ReadableOptions()", text, StringComparison.Ordinal);
+        Assert.Contains("filter.Query(request)", text, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("../Library/Nr/DocumentList.razor", "DocumentRules")]
+    [InlineData("Documents/Shared/LibraryPanel.razor", "FileRules")]
+    public void The_library_lists_filter_their_loaded_rows(string list, string rules)
+    {
+        var text = Page(list);
+
+        Assert.Contains("ClearanceFilter.Readable(QueryState.ReadEnum<DocumentClassification>(query, \"freigabe\"), User)", text,
+            StringComparison.Ordinal);
+        Assert.Contains("(\"freigabe\", filter.Level?.ToString())", text, StringComparison.Ordinal);
+        Assert.Contains("ClearanceScope.From(User).ReadableOptions()", text, StringComparison.Ordinal);
+        Assert.Contains($"{rules}.Matches(", text, StringComparison.Ordinal);
     }
 
     [Theory]
     [InlineData("People/PersonDetail.razor", "Person")]
-    [InlineData("Factions/FactionDetail.razor", "Faction")]
-    [InlineData("Groups/GroupDetail.razor", "PersonGroup")]
-    [InlineData("Parties/PartyDetail.razor", "Party")]
-    [InlineData("Cases/CaseDetail.razor", "Case")]
     [InlineData("Operations/OperationDetail.razor", "Operation")]
-    [InlineData("DrugRoutes/DrugRouteDetail.razor", "DrugRoute")]
     [InlineData("Documents/DocumentView.razor", "Document")]
     public void A_record_page_shows_the_list_only_on_sap(string page, string type)
     {
@@ -143,13 +154,33 @@ public sealed partial class ClearancePickerScanTests
     }
 
     [Fact]
+    public void An_organisation_record_shows_the_list_only_on_sap()
+    {
+        var text = Page("../Organisations/Nr/OrgRecordFrame.razor");
+
+        Assert.Single(Regex.Matches(text, "<SapMembersPanel "));
+        Assert.Matches(@"@if \(_record\.SecrecyLevel == DocumentClassification\.Sap\)\s*\{\s*<SapMembersPanel EntityType=""@Kind\.EntityType""[^>]*Changed=""NewLoadAsync""",
+            text);
+    }
+
+    [Fact]
+    public void A_file_record_shows_the_list_only_on_sap()
+    {
+        var text = Page("../Records/Nr/FileRecordFrame.razor");
+
+        Assert.Single(Regex.Matches(text, "<SapMembersPanel "));
+        Assert.Matches(@"@if \(_record\.SecrecyLevel == DocumentClassification\.Sap\)\s*\{\s*<SapMembersPanel EntityType=""@Kind\.EntityType""[^>]*Changed=""NewLoadAsync""",
+            text);
+    }
+
+    [Fact]
     public void A_library_file_opens_its_list_only_on_sap()
-        => Assert.Matches(@"@if \(context\.SecrecyLevel == DocumentClassification\.Sap\)[\s\S]{0,300}OpenSapListAsync\(context\)",
+        => Assert.Matches(@"@if \(file\.SecrecyLevel == DocumentClassification\.Sap\)[\s\S]{0,300}OpenSapListAsync\(file\)",
             Page("Documents/Shared/LibraryPanel.razor"));
 
     [Fact]
     public void Chips_are_drawn_in_one_place()
-        => Assert.Equal(["ClearanceChip.razor", "ClearanceFilter.razor"], AllRazor()
+        => Assert.Equal(["PeopleList.razor"], AllRazor()
             .Where(f => f.Text.Contains("DocumentClassificationDisplay.ChipLabel(", StringComparison.Ordinal))
             .Select(f => f.Name).Order(StringComparer.Ordinal));
 
@@ -165,6 +196,6 @@ public sealed partial class ClearancePickerScanTests
     public void Every_print_names_the_level(string page)
         => Assert.Matches(@"SecrecyLevel=""_\w+\.SecrecyLevel""|druck-vs"">@DocumentClassificationDisplay\.Label\(", Page(page));
 
-    [GeneratedRegex(@"<MudSelect(Item)?\b[^>]*T=""DocumentClassification""")]
+    [GeneratedRegex(@"<MudSelect(Item)?\b[^>]*T=""DocumentClassification""|<option value=""@level"">@DocumentClassificationDisplay\.")]
     private static partial Regex LevelSelect();
 }

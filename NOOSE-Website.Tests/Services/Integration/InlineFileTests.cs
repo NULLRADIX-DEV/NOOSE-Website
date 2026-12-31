@@ -297,7 +297,7 @@ public sealed class InlineFileTests : IDisposable
         });
         Trip(DrugRouteFieldFormat.All, DrugRouteFieldFormat.Of, DrugRouteFieldFormat.Set, new DrugRouteInput(), new DrugRouteInput
         {
-            Designation = "A", Substance = "B", Description = "C", Findings = "D", Remarks = "E", FactionId = "f", SecrecyLevel = DocumentClassification.Fap,
+            Designation = "A", Substance = "B", CategoryId = "k", Description = "C", Findings = "D", Remarks = "E", FactionId = "f", SecrecyLevel = DocumentClassification.Fap,
         });
 
         static void Trip<TField, TInput>(IEnumerable<TField> all, Func<TField, TInput, string?> of, Action<TInput, TField, string?> set, TInput empty, TInput full)

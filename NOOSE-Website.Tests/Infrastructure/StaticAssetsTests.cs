@@ -114,17 +114,13 @@ public partial class StaticAssetsTests
     }
 
     [Theory]
-    [InlineData("Components/Layout/MainLayout.razor")]
-    [InlineData("Components/Common/Shared/PublicHeader.razor")]
-    [InlineData("Components/Layout/LegalLayout.razor")]
-    [InlineData("Components/Layout/PublicLayout.razor")]
+    [InlineData("Components/Layout/Shell/ShellAccount.razor")]
     public void Headers_use_the_small_logo(string file)
         => Assert.Contains("FibIcon-128.png", Read(file));
 
     [Theory]
-    [InlineData("Components/Account/Pages/Login.razor", "Src=\"FibIcon.png\"")]
     [InlineData("Components/Common/Shared/LinkPreview.razor", "Mark = \"FibIcon.png\"")]
-    public void Login_and_link_preview_keep_the_full_logo(string file, string pinned)
+    public void Link_preview_keeps_the_full_logo(string file, string pinned)
     {
         var source = Read(file);
         Assert.Contains(pinned, source);

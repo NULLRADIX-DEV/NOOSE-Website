@@ -1,0 +1,6 @@
+<div class="dokument-html">@((MarkupString)(Html ?? string.Empty))</div>
+
+@code {
+    /// <summary>Markup as it was cleaned when it was published.</summary>
+    [Parameter, EditorRequired] public string? Html { get; set; }
+}

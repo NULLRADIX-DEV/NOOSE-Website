@@ -17,7 +17,7 @@ public class AbductionStatisticsService(
 
     // names follow viewer
     public async Task<AbductionStatistics> GetAsync(StatisticsScope scope, CancellationToken cancellationToken = default)
-        => await cache.GetOrCreateAsync($"stats:abductions:v1:{scope.CacheToken}", async entry =>
+        => await cache.GetOrCreateAsync($"stats:abductions:v2:{scope.CacheToken}", async entry =>
         {
             entry.AbsoluteExpirationRelativeToNow = CacheTtl;
             await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
@@ -45,6 +45,11 @@ public class AbductionStatisticsService(
                 AbductionOutcomeDisplay.All.Select(AbductionOutcomeDisplay.Name).ToList(),
                 [new ChartSeriesData("Entführungen", AbductionOutcomeDisplay.All
                     .Select(o => (double)outcomeCounts.GetValueOrDefault(o)).ToList())]);
+
+            var outcomesOverTime = new ChartGrid(labels, AbductionOutcomeDisplay.All
+                .Select(o => new ChartSeriesData(AbductionOutcomeDisplay.Name(o),
+                    StatisticsBuckets.Count(rows.Where(r => r.Outcome == o).Select(r => r.Timestamp).ToList(), buckets)))
+                .ToList());
 
             var severityCounts = rows.Where(r => r.InformationLeaked)
                 .GroupBy(r => r.LeakSeverity).ToDictionary(g => g.Key, g => g.Count());
@@ -86,6 +91,6 @@ public class AbductionStatisticsService(
 
             return new AbductionStatistics(
                 rows.Count, rows.Count(r => r.InformationLeaked), activeCompromised,
-                overTime, outcomes, topPerpetrators, severity);
+                overTime, outcomes, topPerpetrators, severity, outcomesOverTime);
         }) ?? AbductionStatistics.Empty;
 }

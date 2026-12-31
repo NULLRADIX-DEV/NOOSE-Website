@@ -1,0 +1,78 @@
+@using NOOSE_Website.Components.Staff.Nr
+@using NOOSE_Website.Navigation.Shell
+@inject IKassenTemplateService TemplateService
+@inject IDialogService DialogService
+@inject ISnackbar Snackbar
+
+<StaffSide Pages="Pages" Column="true" />
+
+<SectionPage Key="vorlagen" Name="Vorlagen" Heading="Was buchen wir immer wieder?" Lead="Eine Vorlage bucht sich in zwei Klicks."
+             Scene="@Scenes.Figure("schrift")">
+    @if (_rows is not { } rows)
+    {
+        <BlankLines Count="4" />
+    }
+    else
+    {
+        <EntryList Items="CashWords.Templates(rows)" Empty="Noch keine Vorlage. Leg an, was ihr regelmäßig zahlt oder einzahlt."
+                   Tools="@(_mayManage ? Menu : null)" />
+        @if (_mayManage)
+        {
+            <div class="taten">
+                <button class="knopf" type="button" @onclick="() => EditAsync(null)">Neue Vorlage</button>
+            </div>
+        }
+    }
+</SectionPage>
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<SideLink> Pages { get; set; } = [];
+
+    [Parameter, EditorRequired] public ClaimsPrincipal User { get; set; } = default!;
+
+    private List<KassenBuchungVorlage>? _rows;
+    private bool _mayManage;
+
+    private RenderFragment<int> Menu => index => __builder =>
+    {
+        var template = _rows![index];
+        <MoreMenu Label="@($"Mehr zu {template.Name}")">
+            <button type="button" @onclick="() => EditAsync(template)">Bearbeiten</button>
+            <hr />
+            <button type="button" @onclick="() => DeleteAsync(template)">Löschen</button>
+        </MoreMenu>
+    };
+
+    protected override async Task OnInitializedAsync()
+    {
+        // supervision can't write
+        _mayManage = User.IsLeadership() && User.MayWrite();
+        _rows = await TemplateService.GetAllAsync();
+    }
+
+    private async Task EditAsync(KassenBuchungVorlage? template)
+    {
+        if (await BookingTemplateSheet.ShowAsync(DialogService, template, User))
+        {
+            _rows = await TemplateService.GetAllAsync();
+        }
+    }
+
+    private async Task DeleteAsync(KassenBuchungVorlage template)
+    {
+        if (!await ConfirmDialog.ShowAsync(DialogService, "Vorlage löschen?", $"Die Vorlage {template.Name} wird entfernt."))
+        {
+            return;
+        }
+        try
+        {
+            await TemplateService.DeleteAsync(template.Id, User);
+            Snackbar.Add("Vorlage gelöscht.", Severity.Success);
+            _rows = await TemplateService.GetAllAsync();
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or UnauthorizedAccessException)
+        {
+            Snackbar.Add(ex.Message, Severity.Error);
+        }
+    }
+}

@@ -1,0 +1,38 @@
+<FormSheet Title="Test neu freigeben?" Verb="Neu freigeben" Save="SaveAsync" Dirty="@(_reason.Length > 0)"
+           Hint="Die bisherigen Antworten werden verworfen. Der Test gilt wieder als nicht begonnen, die Zeit startet erneut, sobald der Agent ihn beginnt.">
+    <label class="zeig" for="n-grund">Warum?</label>
+    <textarea class="feld" id="n-grund" @bind="_reason" @bind:event="oninput"></textarea>
+    @if (_problem is not null)
+    {
+        <p class="lead" role="alert">@_problem</p>
+    }
+</FormSheet>
+
+@code {
+    /// <summary>Releases the test with this reason.</summary>
+    [Parameter, EditorRequired] public Func<string, Task> Release { get; set; } = default!;
+
+    private string _reason = string.Empty;
+    private string? _problem;
+
+    private async Task<bool> SaveAsync()
+    {
+        if (string.IsNullOrWhiteSpace(_reason))
+        {
+            _problem = "Es fehlt eine Begründung.";
+            StateHasChanged();
+            return false;
+        }
+        try
+        {
+            await Release(_reason.Trim());
+            return true;
+        }
+        catch (Exception ex)
+        {
+            _problem = ex.Message;
+            StateHasChanged();
+            return false;
+        }
+    }
+}

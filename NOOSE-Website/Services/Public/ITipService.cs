@@ -1,6 +1,7 @@
 ﻿using System.Security.Claims;
 using NOOSE_Website.Data;
 using NOOSE_Website.Data.Entities.Public;
+using NOOSE_Website.Models.Common;
 using NOOSE_Website.Models.Enums;
 using NOOSE_Website.Models.Public;
 
@@ -31,6 +32,14 @@ public interface ITipService
 
     /// <summary>Citizen answer in the shared thread.</summary>
     Task ReplyAsCitizenAsync(string caseNumber, string text, ClaimsPrincipal actor,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>Changes one of the citizen's own answers by its place in the thread; refused once closed.</summary>
+    Task EditOwnMessageAsync(string caseNumber, int index, string text, ClaimsPrincipal actor,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>All wordings of one of the caller's own answers, newest first; never of an agency line.</summary>
+    Task<IReadOnlyList<MessageWording>> GetOwnVersionsAsync(string caseNumber, int index, ClaimsPrincipal actor,
         CancellationToken cancellationToken = default);
 
     /// <summary>Moves the citizen's read mark; only the owner may.</summary>
@@ -99,6 +108,10 @@ public interface ITipService
 
     /// <summary>Rewrites one line of either thread; its author only, and never a line the citizen wrote.</summary>
     Task EditMessageAsync(string messageId, string text, ClaimsPrincipal actor,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>All wordings of one line, newest first, for whoever works tips.</summary>
+    Task<IReadOnlyList<MessageWording>> GetVersionsAsync(string messageId, ClaimsPrincipal actor,
         CancellationToken cancellationToken = default);
 
     /// <summary>Lifts the anonymity promise; leadership only, and it writes its own audit row.</summary>

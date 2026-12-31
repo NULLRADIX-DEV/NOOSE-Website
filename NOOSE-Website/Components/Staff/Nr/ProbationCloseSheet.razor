@@ -1,0 +1,56 @@
+@inject IProbationService ProbationService
+@inject IDialogService DialogService
+
+<FormSheet Title="Hat es gepasst?" Hint="Das Ergebnis steht danach als Vermerk in der Personalakte." Verb="Abschließen" Save="SaveAsync" Dirty="@(_note.Length > 0)">
+    <ChoiceChips Label="Probezeit" Choices="Outcomes" Value="@_outcome?.ToString()" ValueChanged="o => _outcome = Enum.Parse<ProbationOutcome>(o)" />
+    <label class="zeig" for="ez-vermerk">Vermerk (optional)</label>
+    <TextDraft @ref="_draft" DraftKey="@($"probezeit:{AgentId}:vermerk")" OnRestore="@(t => _note = t)">
+        <textarea class="feld" id="ez-vermerk" rows="3" maxlength="2000" @bind="_note"></textarea>
+    </TextDraft>
+    @if (_problem is not null)
+    {
+        <p class="lead" role="alert">@_problem</p>
+    }
+</FormSheet>
+
+@code {
+    [CascadingParameter] private Task<AuthenticationState> AuthStateTask { get; set; } = default!;
+
+    [Parameter, EditorRequired] public string AgentId { get; set; } = string.Empty;
+
+    private static readonly IReadOnlyList<(string Key, string Label)> Outcomes
+        = [(nameof(ProbationOutcome.Passed), "Bestanden"), (nameof(ProbationOutcome.Failed), "Nicht bestanden")];
+
+    private ProbationOutcome? _outcome;
+    private string _note = string.Empty;
+    private string? _problem;
+    private TextDraft? _draft;
+
+    private async Task<bool> SaveAsync()
+    {
+        if (_outcome is not { } outcome)
+        {
+            _problem = "Wähle, wie die Probezeit ausgegangen ist.";
+            StateHasChanged();
+            return false;
+        }
+        if (!await ConfirmDialog.ShowAsync(DialogService, "Einarbeitung abschließen?",
+                $"Die Probezeit wird als {(outcome == ProbationOutcome.Passed ? "bestanden" : "nicht bestanden")} vermerkt.", "Abschließen"))
+        {
+            return false;
+        }
+        await ProbationService.CloseAsync(AgentId, outcome, _note, (await AuthStateTask).User);
+        if (_draft is not null)
+        {
+            await _draft.MarkSavedAsync();
+        }
+        return true;
+    }
+
+    /// <summary>Shows the sheet; true once the probation is closed.</summary>
+    public static async Task<bool> ShowAsync(IDialogService dialog, string agentId)
+    {
+        var reference = await dialog.ShowAsync<ProbationCloseSheet>(null, new DialogParameters<ProbationCloseSheet> { { x => x.AgentId, agentId } }, FormSheet.Options);
+        return await reference.Result is { Canceled: false };
+    }
+}

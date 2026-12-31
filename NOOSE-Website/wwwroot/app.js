@@ -8,6 +8,13 @@ export function registerCommandPalette(dotnetRef) {
         if ((e.ctrlKey || e.metaKey) && (e.key === 'k' || e.key === 'K')) {
             e.preventDefault();
             dotnetRef.invokeMethodAsync('Open');
+            return;
+        }
+        if (e.key === '/' && !e.ctrlKey && !e.metaKey && !e.altKey && !isTyping(e.target)
+            && !document.querySelector('.mud-dialog, dialog[open]')) {
+            e.preventDefault();
+            const field = document.querySelector('[data-suchfeld]');
+            if (field) { field.focus(); } else { dotnetRef.invokeMethodAsync('OpenSearch'); }
         }
     };
     window.addEventListener('keydown', commandPaletteHandler);
@@ -20,12 +27,42 @@ export function unregisterCommandPalette() {
     }
 }
 
-// scrolls an element into view (smooth, below the fixed app bar via scroll-margin)
-export function scrollToElement(element) {
-    element?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+// native search dialog
+export function openSearch(dialog) {
+    if (!dialog) { return; }
+    if (!dialog.open) {
+        dialog.showModal();
+        turnGlobe(dialog);
+    }
+    // backdrop closes
+    dialog.onclick = (e) => { if (e.target === dialog) { dialog.close(); } };
+    const input = dialog.querySelector('input');
+    input.value = '';
+    input.focus();
 }
 
-// keyboard shortcuts; the browser only recognises the sequence, C# decides what it means
+async function turnGlobe(dialog) {
+    const canvas = dialog.querySelector('canvas');
+    if (!canvas) { return; }
+    const { turn } = await import('./nr/globus.js');
+    if (!dialog.open) { return; }
+    dialog.addEventListener('close', turn(canvas), { once: true });
+}
+
+export function closeSearch(dialog) {
+    if (dialog?.open) { dialog.close(); }
+}
+
+export function showActiveHit(dialog) {
+    requestAnimationFrame(() => dialog?.querySelector('a.an')?.scrollIntoView({ block: 'nearest' }));
+}
+
+export function scrollToElement(element) {
+    const calm = matchMedia('(prefers-reduced-motion: reduce)').matches || !!document.querySelector('.nr.calm');
+    element?.scrollIntoView({ behavior: calm ? 'instant' : 'smooth', block: 'start' });
+}
+
+// C# decides meaning
 let shortcutHandler = null;
 let chordTimer = null;
 

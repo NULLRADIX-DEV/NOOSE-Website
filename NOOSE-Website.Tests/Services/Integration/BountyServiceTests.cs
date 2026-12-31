@@ -284,7 +284,7 @@ public sealed class BountyServiceTests
         var host = NewHost(ctx);
         var id = await PublishedAsync(host);
 
-        // no entry rather than an advertised "0 $"
+        // no entry rather than an advertised "$0"
         Assert.Null(await host.Wanted.GetBountyAsync(await CaseAsync(ctx, id)));
     }
 
@@ -748,7 +748,7 @@ public sealed class BountyServiceTests
         Assert.Equal("💰 Kopfgeld erhöht: Max Mustermann", card.Title);
         Assert.Equal(0xC9A227, card.Color);
         Assert.Equal("/gesucht/" + caseNumber, card.ProfilePath);
-        Assert.Equal("250.000 $", WantedCardText.Field(card, "Neues Kopfgeld"));
+        Assert.Equal("$250.000", WantedCardText.Field(card, "Neues Kopfgeld"));
         Assert.Equal(caseNumber, WantedCardText.Field(card, "Aktenzeichen"));
         Assert.NotNull(card.TimestampUtc);
     }
@@ -764,7 +764,7 @@ public sealed class BountyServiceTests
 
         await host.Bounty.AddPrivateAsync(id, 50_000m, Leader());
 
-        Assert.Equal("300.000 $", WantedCardText.Field(PushedCard(host), "Neues Kopfgeld"));
+        Assert.Equal("$300.000", WantedCardText.Field(PushedCard(host), "Neues Kopfgeld"));
     }
 
     [Fact]
@@ -783,7 +783,7 @@ public sealed class BountyServiceTests
 
         await host.Bounty.AddPrivateAsync(id, 250_000m, Leader());
 
-        Assert.Equal("bis 250.000 $", WantedCardText.Field(PushedCard(host), "Neues Kopfgeld"));
+        Assert.Equal("bis $250.000", WantedCardText.Field(PushedCard(host), "Neues Kopfgeld"));
     }
 
     [Fact]
@@ -837,7 +837,7 @@ public sealed class BountyServiceTests
 
         await host.Wanted.PublishAsync(id, null, Leader());
 
-        Assert.Equal("250.000 $", WantedCardText.Field(PushedCard(host), "Kopfgeld"));
+        Assert.Equal("$250.000", WantedCardText.Field(PushedCard(host), "Kopfgeld"));
     }
 
     [Fact]

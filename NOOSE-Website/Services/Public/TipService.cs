@@ -5,7 +5,9 @@ using NOOSE_Website.Data;
 using NOOSE_Website.Data.Entities.Public;
 using NOOSE_Website.Infrastructure.Chat;
 using NOOSE_Website.Infrastructure.Storage;
+using NOOSE_Website.Models.Common;
 using NOOSE_Website.Models.Enums;
+using NOOSE_Website.Models.Nr;
 using NOOSE_Website.Models.Public;
 
 namespace NOOSE_Website.Services.Public;
@@ -53,7 +55,7 @@ public class TipService(
         if (text.Length < TipRules.MinLength)
         {
             throw new InvalidOperationException(
-                $"Bitte beschreibe deine Beobachtung mit mindestens {TipRules.MinLength} Zeichen.");
+                $"Bitte beschreiben Sie Ihre Beobachtung mit mindestens {TipRules.MinLength} Zeichen.");
         }
         if (text.Length > TipRules.MaxLength)
         {
@@ -72,7 +74,7 @@ public class TipService(
             }
             if (input.Handover is null)
             {
-                throw new InvalidOperationException("Gib an, ob du die Person festhältst oder sie übergeben hast.");
+                throw new InvalidOperationException("Geben Sie an, ob Sie die Person festhalten oder sie übergeben haben.");
             }
             handoverLocation = (input.HandoverLocation ?? string.Empty).Trim();
             if (handoverLocation.Length < CaptureRules.MinLocationLength)
@@ -100,8 +102,8 @@ public class TipService(
             if (recentCaptures >= CaptureRules.PerDay)
             {
                 throw new InvalidOperationException(
-                    $"Du hast dein Kontingent von {CaptureRules.PerDay} Ergreifungsmeldungen in 24 Stunden "
-                    + "erreicht. Nutze den Ticket-Bereich, wenn es dringend ist.");
+                    $"Sie haben Ihr Kontingent von {CaptureRules.PerDay} Ergreifungsmeldungen in 24 Stunden "
+                    + "erreicht. Nutzen Sie den Ticket-Bereich, wenn es dringend ist.");
             }
         }
         else
@@ -113,8 +115,8 @@ public class TipService(
             if (recent >= quota)
             {
                 throw new InvalidOperationException(
-                    $"Du hast dein Kontingent von {quota} Hinweisen in 24 Stunden erreicht. "
-                    + "Bitte versuche es später erneut.");
+                    $"Sie haben Ihr Kontingent von {quota} Hinweisen in 24 Stunden erreicht. "
+                    + "Bitte versuchen Sie es später erneut.");
             }
         }
 
@@ -214,6 +216,7 @@ public class TipService(
                     Text = PublicTemplateRenderer.Render(confirmation.Text,
                         new PublicTemplateContext(salutation, row.CaseNumber)),
                     AuthorIsCitizen = false,
+                    IsAutomatic = true,
                 });
             }
             await db.SaveChangesAsync(cancellationToken);
@@ -328,7 +331,7 @@ public class TipService(
         var closed = await PublicNoticeNames.ClosedAsync(db, [row.WantedId], PublicNoticeNames.Outside, cancellationToken);
         var messages = await db.HinweisNachrichten.AsNoTracking()
             .Where(m => m.HinweisId == row.Id && m.Audience == TipMessageAudience.Buerger)
-            .OrderBy(m => m.CreatedAt)
+            .OrderBy(m => m.CreatedAt).ThenBy(m => m.Id)
             // no author is projected because none may exist outside; the agency answers as NOOSE
             .Select(m => new CitizenTipMessage(m.CreatedAt, m.Text, m.AuthorIsCitizen, m.ModifiedAt, m.IsHtml))
             .ToListAsync(cancellationToken);
@@ -376,6 +379,76 @@ public class TipService(
         await NotifyHandlerAsync(db, row, cancellationToken);
         Report(row, TipMessageAudience.Buerger);
     }
+
+    /// <inheritdoc />
+    /// <remarks>
+    /// The gate of <see cref="ReplyAsCitizenAsync"/>, and nothing else it does. The tip itself is no message and stays as
+    /// it was filed: it was triaged, grouped and perhaps taken into a file by those words.
+    /// </remarks>
+    public async Task EditOwnMessageAsync(string caseNumber, int index, string text, ClaimsPrincipal actor,
+        CancellationToken cancellationToken = default)
+    {
+        var profile = await buerger.RequireSubmittingCitizenAsync(actor, cancellationToken);
+        Permission.RequireCitizenSubmission(actor);
+
+        var body = CleanMessage(text);
+        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        var row = await OwnTipAsync(db, caseNumber, profile.Id, cancellationToken)
+            ?? throw new InvalidOperationException("Hinweis nicht gefunden.");
+        if (TipRules.IsClosed(row.Status))
+        {
+            throw new InvalidOperationException("Dieser Hinweis ist abgeschlossen. Ihre Nachrichten bleiben, wie sie sind.");
+        }
+        var message = await CitizenLines(db.HinweisNachrichten, row.Id).Skip(Math.Max(0, index)).FirstOrDefaultAsync(cancellationToken);
+        if (index < 0 || message is not { AuthorIsCitizen: true } || message.CreatedById is null || message.CreatedById != actor.GetAgentId())
+        {
+            throw new UnauthorizedAccessException("Sie können nur Ihre eigenen Nachrichten bearbeiten.");
+        }
+        if (message.Text == body)
+        {
+            return;
+        }
+
+        MessageVersions.Keep(db, message);
+        message.Text = body;
+        await db.SaveChangesAsync(cancellationToken);
+        // text only
+        Report(row, TipMessageAudience.Buerger, listUnchanged: true);
+    }
+
+    /// <inheritdoc />
+    /// <remarks>The citizen sees that the agency corrected a line, never what stood there before.</remarks>
+    public async Task<IReadOnlyList<MessageWording>> GetOwnVersionsAsync(string caseNumber, int index, ClaimsPrincipal actor,
+        CancellationToken cancellationToken = default)
+    {
+        var profile = await buerger.GetOwnAsync(actor, cancellationToken);
+        if (profile is null || string.IsNullOrWhiteSpace(caseNumber) || index < 0)
+        {
+            return [];
+        }
+        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        if (await OwnTipAsync(db, caseNumber, profile.Id, cancellationToken) is not { } row)
+        {
+            return [];
+        }
+        var message = await CitizenLines(db.HinweisNachrichten.AsNoTracking(), row.Id).Skip(index).FirstOrDefaultAsync(cancellationToken);
+        if (message is not { AuthorIsCitizen: true })
+        {
+            throw new UnauthorizedAccessException("Frühere Fassungen sehen Sie nur von Ihren eigenen Nachrichten.");
+        }
+        return await MessageVersions.ReadAsync(db, message, cancellationToken);
+    }
+
+    private static Task<Hinweis?> OwnTipAsync(AppDbContext db, string caseNumber, string profileId, CancellationToken ct)
+    {
+        caseNumber = CaseNumbers.Normalize(caseNumber);
+        return db.Hinweise.FirstOrDefaultAsync(h => h.CaseNumber == caseNumber && h.CitizenProfileId == profileId, ct);
+    }
+
+    /// <summary>Lines the citizen sees, ordered as in <see cref="GetOwnDetailAsync"/>.</summary>
+    private static IQueryable<HinweisNachricht> CitizenLines(IQueryable<HinweisNachricht> lines, string tipId)
+        => lines.Where(m => m.HinweisId == tipId && m.Audience == TipMessageAudience.Buerger)
+            .OrderBy(m => m.CreatedAt).ThenBy(m => m.Id);
 
     public async Task MarkCitizenReadAsync(string caseNumber, ClaimsPrincipal actor,
         CancellationToken cancellationToken = default)
@@ -503,12 +576,13 @@ public class TipService(
             query = query.Where(h => h.CaseNumber.Contains(needle) || h.Text.Contains(needle));
         }
 
-        return await query
+        var rows = await query
             .OrderByDescending(h => h.CreatedAt)
             .Take(Math.Clamp(take, 1, ListCap))
             .Select(h => new TipPickRow(h.Id, h.CaseNumber, h.Status, h.Kind, h.CreatedAt,
-                h.Text.Length > ExcerptLength ? h.Text.Substring(0, ExcerptLength) : h.Text))
+                h.Text.Length > ExcerptLength ? h.Text.Substring(0, ExcerptLength + 1) : h.Text))
             .ToListAsync(cancellationToken);
+        return rows.Select(r => r with { Excerpt = Excerpt(r.Excerpt) }).ToList();
     }
 
     public async Task<TipInboxCounts> GetCountsAsync(ClaimsPrincipal actor, CancellationToken cancellationToken = default)
@@ -650,7 +724,10 @@ public class TipService(
             row.HandlerId, row.HandlerCodename,
             row.Priority, row.PriorityOverride, row.PriorityOverrideReason,
             TipTrust.Tier(row.CitizenConfirmedTips ?? 0), row.DuplicateGroupId,
-            row.Kind, row.Handover, row.HandoverLocation);
+            row.Kind, row.Handover, row.HandoverLocation)
+        {
+            AnonymityResolvedById = resolvedBy is null ? null : row.AnonymityResolvedById,
+        };
     }
 
     public async Task<IReadOnlyList<TipNoticeRow>> GetForNoticeAsync(string wantedId, ClaimsPrincipal actor,
@@ -751,7 +828,7 @@ public class TipService(
             .OrderBy(m => m.CreatedAt)
             .Select(m => new TipMessageRow(m.Id, m.Audience, m.Text, m.AuthorIsCitizen,
                 m.AuthorAgent!.Codename, m.CreatedAt, m.ModifiedAt,
-                me != null && m.CreatedById != null && m.CreatedById == me, m.IsHtml))
+                me != null && m.CreatedById != null && m.CreatedById == me && !m.IsAutomatic, m.IsHtml))
             .ToListAsync(cancellationToken);
     }
 
@@ -862,9 +939,8 @@ public class TipService(
 
     /// <inheritdoc />
     /// <remarks>
-    /// A correction, not a message: no status moves, nothing rings, no read mark shifts, and a closed tip stays
-    /// editable — unlike <see cref="AskCitizenAsync"/>, which would be a new matter. A typo is usually noticed after
-    /// the file is closed.
+    /// A correction, not a message: no status moves, nothing rings, no read mark shifts. Closed is closed for the citizen
+    /// thread, like in <see cref="AskCitizenAsync"/>; internal notes stay open, a typo is often noticed late.
     /// </remarks>
     public async Task EditMessageAsync(string messageId, string text, ClaimsPrincipal actor,
         CancellationToken cancellationToken = default)
@@ -879,6 +955,10 @@ public class TipService(
         if (message.AuthorIsCitizen)
         {
             throw new InvalidOperationException("Eine Nachricht des Hinweisgebers kann nicht bearbeitet werden.");
+        }
+        if (message.IsAutomatic)
+        {
+            throw new InvalidOperationException("Diese Nachricht hat die Seite geschrieben, sie bleibt so stehen.");
         }
         // author only; an unowned row belongs to nobody, so a null match must not open it
         if (message.CreatedById is null || message.CreatedById != actor.GetAgentId())
@@ -896,11 +976,29 @@ public class TipService(
         }
 
         var row = await GetOrThrowAsync(db, message.HinweisId, cancellationToken);
+        if (citizenLine && TipRules.IsClosed(row.Status))
+        {
+            throw new InvalidOperationException("Dieser Hinweis ist abgeschlossen.");
+        }
+
+        MessageVersions.Keep(db, message);
         message.Text = body;
         message.IsHtml = citizenLine;
         await db.SaveChangesAsync(cancellationToken);
         // text only
         Report(row, message.Audience, listUnchanged: true);
+    }
+
+    /// <inheritdoc />
+    public async Task<IReadOnlyList<MessageWording>> GetVersionsAsync(string messageId, ClaimsPrincipal actor,
+        CancellationToken cancellationToken = default)
+    {
+        Permission.RequireTipHandling(actor);
+        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        var message = await db.HinweisNachrichten.AsNoTracking().FirstOrDefaultAsync(m => m.Id == messageId, cancellationToken);
+        return message is null || !await db.Hinweise.AnyAsync(h => h.Id == message.HinweisId, cancellationToken)
+            ? []
+            : await MessageVersions.ReadAsync(db, message, cancellationToken);
     }
 
     public async Task ResolveAnonymityAsync(string id, string reason, ClaimsPrincipal actor,
@@ -1044,6 +1142,7 @@ public class TipService(
             Audience = TipMessageAudience.Buerger,
             Text = $"Ihr Hinweis hat zur Ergreifung geführt. Belohnung: {Money.Format(amount)} · Beleg {receiptNumber}.",
             AuthorAgentId = null,
+            IsAutomatic = true,
         });
 
         await db.SaveChangesAsync(cancellationToken);
@@ -1214,7 +1313,7 @@ public class TipService(
     }
 
     private static string Excerpt(string text)
-        => text.Length <= ExcerptLength ? text : text[..ExcerptLength] + "…";
+        => PageText.Cut(text, ExcerptLength);
 
     private static string? Trim(string? value, int max)
         => string.IsNullOrWhiteSpace(value) ? null : value.Length <= max ? value : value[..max];
@@ -1224,7 +1323,7 @@ public class TipService(
         var body = (text ?? string.Empty).Trim();
         if (body.Length == 0)
         {
-            throw new InvalidOperationException("Bitte gib einen Text ein.");
+            throw new InvalidOperationException("Es fehlt noch ein Text.");
         }
         if (body.Length > TipRules.MaxMessageLength)
         {
@@ -1350,7 +1449,7 @@ public class TipService(
                     NotificationType.PublicTipAnswered, ct);
             }
             await notifications.NotifyAsync(userId, NotificationType.PublicTipAnswered,
-                $"Rückfrage zu deinem Hinweis {row.CaseNumber}", href, ct);
+                $"Rückfrage zu Ihrem Hinweis {row.CaseNumber}", href, ct);
         }
         catch
         {
@@ -1377,7 +1476,7 @@ public class TipService(
                     $"/buerger/hinweise/{target.CaseNumber}", NotificationType.PublicRewardPaid, ct);
             }
             await notifications.NotifyAsync(userId, NotificationType.PublicRewardPaid,
-                $"Belohnung für deinen Hinweis {target.CaseNumber}",
+                $"Belohnung für Ihren Hinweis {target.CaseNumber}",
                 $"/buerger/hinweise/{target.CaseNumber}", ct);
         }
         catch

@@ -1,146 +1,32 @@
 @page "/parteien"
-@using NOOSE_Website.Services.Prefetch
-@using NOOSE_Website.Models.Navigation
+@using NOOSE_Website.Components.Organisations.Nr
 @using NOOSE_Website.Models.Lists
+@using NOOSE_Website.Models.Organisations
 @using NOOSE_Website.Services.Lists
+@using NOOSE_Website.Services.Prefetch
+@implements IOrgListKind<PartyListRow, PartyListFilter>
+@inject IOrgListInsightService ListInsights
 @inject IPartyService PartyService
-@inject PrefetchCache Prefetch
-@inject NavigationManager Nav
-@inject IJSRuntime JS
+@inject IDialogService DialogService
 
 <PageTitle>Parteien · FIB</PageTitle>
 
-@* no help button: the list never had one, and from 960px up the header keeps its old buttons *@
-<PageHeader Icon="@Icons.Material.Filled.AccountBalance" Title="Parteien" ShowHelp="false"
-            Subtitle="Politische Organisationen mit Leitung, Mitgliedern, Einstufung und zugeteilten Special Agents.">
-    <MoreActions>
-        <ListExportButton T="PartyListRow" RecordType="@nameof(Party)" ItemsAsync="ExportRowsAsync" Columns="ExportColumns" Disabled="_loader.Loading" />
-        <AuthorizeView Policy="@Policies.Leadership">
-            <MudButton Href="/papierkorb?tab=parteien" Variant="Variant.Text" Color="Color.Default" StartIcon="@Icons.Material.Filled.Delete">Papierkorb</MudButton>
-        </AuthorizeView>
-    </MoreActions>
-    <MoreActionsMenu>
-        <ListExportButton AsMenuItem="true" T="PartyListRow" RecordType="@nameof(Party)" ItemsAsync="ExportRowsAsync" Columns="ExportColumns" Disabled="_loader.Loading" />
-        <AuthorizeView Policy="@Policies.Leadership">
-            <MudMenuItem Icon="@Icons.Material.Filled.Delete" Href="/papierkorb?tab=parteien">Papierkorb</MudMenuItem>
-        </AuthorizeView>
-    </MoreActionsMenu>
-    <Actions>
+<RecordListPage TExtras="OrgRowExtras" TRow="PartyListRow" TFilter="PartyListFilter" Kind="this" Title="Welche Partei?" Placeholder="Name oder Aktenzeichen"
+             FirstText="Lege die erste Partei an, um Mitglieder, Beziehungen und Doks zu erfassen.">
+    <Actions Context="list">
         <AuthorizeView Policy="@Policies.WriteAccess" Context="schreib">
-            <MudButton Href="/parteien/neu" Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add">Neue Partei</MudButton>
+            <a class="knopf zwei" href="/parteien/neu">Neue Partei</a>
         </AuthorizeView>
+        <MoreMenu Down="true">
+            <ListExportButton T="PartyListRow" RecordType="@nameof(Party)" ItemsAsync="list.ExportRowsAsync" Columns="ExportColumns" />
+            <AuthorizeView Policy="@Policies.Leadership" Context="fuehrung">
+                <a href="/papierkorb?tab=parteien">Papierkorb</a>
+            </AuthorizeView>
+        </MoreMenu>
     </Actions>
-</PageHeader>
-
-<PageSwitch Current="parteien" />
-
-@if (_loader.Loading)
-{
-    <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
-}
-    <MudDataGrid @ref="_grid" T="PartyListRow" RowsPerPage="ListDefaults.RowsPerPage" ServerData="LoadPageAsync" Hover="true" Filterable="false" SortMode="SortMode.Multiple"
-                 Elevation="2" RowClick="@(args => Open(args.Item))" Dense="true"
-                 Breakpoint="Breakpoint.None" Class="noose-filterleiste">
-        <ToolBarContent>
-            <MudTextField Value="_search" ValueChanged="@((string v) => SearchChangedAsync(v))" Placeholder="Suchen (Name, Aktenzeichen)…" Immediate="true" DebounceInterval="300"
-                          Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.Search" IconSize="Size.Medium" Class="mt-0 noose-filter-feld" />
-            <MudSpacer />
-            @* no filter fold *@
-            <ClearanceFilter Value="_secrecy" ValueChanged="SecrecySelectedAsync" Class="ml-sm-2 noose-filter-feld" />
-            <MudSelect T="ArchiveFilter" Value="_archive" ValueChanged="ArchiveSelectedAsync" Label="Archiv" Dense="true"
-                       Variant="Variant.Outlined" Style="max-width:170px;" Margin="Margin.Dense" Class="ml-sm-2 noose-filter-feld">
-                <MudSelectItem T="ArchiveFilter" Value="ArchiveFilter.Active">Aktiv</MudSelectItem>
-                <MudSelectItem T="ArchiveFilter" Value="ArchiveFilter.Including">Mit Archiv</MudSelectItem>
-                <MudSelectItem T="ArchiveFilter" Value="ArchiveFilter.Only">Nur Archiv</MudSelectItem>
-            </MudSelect>
-            <MobileColumnPicker ListKey="parteien" Columns="PhoneColumns" Defaults="PhoneDefaults"
-                                VisibleChanged="@(v => _phoneColumns = v)" />
-        </ToolBarContent>
-        <Columns>
-            <PropertyColumn Property="x => x.CaseNumber" Title="Aktenzeichen" HeaderClass="@Col("aktenzeichen")" CellClass="@Col("aktenzeichen")" />
-            <PropertyColumn Property="x => x.Name" Sortable="true" Title="Name" HeaderClass="@Col("name")" CellClass="@Col("name")">
-                <CellTemplate>
-                    <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2">
-                        @if (!string.IsNullOrEmpty(context.Item.TitleImagePhotoId))
-                        {
-                            <MudImage Src="@RecordAvatar.ThumbUrl(nameof(Party), context.Item.TitleImagePhotoId)" Alt="Titelbild"
-                                      Height="28" Width="28" ObjectFit="ObjectFit.Cover" Class="rounded" loading="lazy" decoding="async" />
-                        }
-                        else
-                        {
-                            <MudIcon Icon="@Icons.Material.Filled.AccountBalance" Color="Color.Default" Size="Size.Small" />
-                        }
-                        @* real link: enables middle/ctrl-click and keyboard access *@
-                        <MudLink Href="@($"/parteien/{context.Item.Id}")" @onclick:stopPropagation="true">@context.Item.Name</MudLink>
-                        @if (context.Item.IsArchived)
-                        {
-                            <MudChip T="string" Size="Size.Small" Color="Color.Default" Variant="Variant.Outlined" Class="ml-2">Archiviert</MudChip>
-                        }
-                    </MudStack>
-                </CellTemplate>
-            </PropertyColumn>
-            <PropertyColumn Property="x => x.MemberCount" Title="Mitglieder" HeaderClass="@Col("mitglieder")" CellClass="@Col("mitglieder")" />
-            <PropertyColumn Property="x => x.Classification" Sortable="true" Title="Einstufung" HeaderClass="@Col("einstufung")" CellClass="@Col("einstufung")">
-                <CellTemplate>
-                    <ClassificationBadge Value="context.Item.Classification" />
-                </CellTemplate>
-            </PropertyColumn>
-            <PropertyColumn Property="x => x.SecrecyLevel" Sortable="true" Title="Freigabe" HeaderClass="@Col("verschluss")" CellClass="@Col("verschluss")">
-                <CellTemplate>
-                    <ClearanceChip Level="context.Item.SecrecyLevel" />
-                </CellTemplate>
-            </PropertyColumn>
-            <PropertyColumn Property="x => x.Level" Sortable="true" Title="Aktualität" HeaderClass="@Col("aktualitaet")" CellClass="@Col("aktualitaet")">
-                <CellTemplate>
-                    <RecencyIndicator Level="context.Item.Level" ReferenceDateUtc="context.Item.Reference" />
-                </CellTemplate>
-            </PropertyColumn>
-            <PropertyColumn Property="x => x.Reference" Sortable="true" Title="Zuletzt" HeaderClass="@Col("zuletzt")" CellClass="@Col("zuletzt")">
-                <CellTemplate>@context.Item.Reference.ToLocalTime().ToString("dd.MM.yyyy HH:mm")</CellTemplate>
-            </PropertyColumn>
-        </Columns>
-        <NoRecordsContent>
-            @if (_loader.LoadedOnce)
-            {
-                <MudStack AlignItems="AlignItems.Center" Spacing="2" Class="pa-6">
-                    <MudIcon Icon="@Icons.Material.Filled.AccountBalance" Color="Color.Default" Size="Size.Large" />
-                    <AuthorizeView Policy="@Policies.PartnerView" Context="partnerEmpty">
-                        <Authorized>
-                            <MudText Typo="Typo.body2" Class="mud-text-secondary">Für Ihre Behörde wurde noch keine Partei freigegeben.</MudText>
-                        </Authorized>
-                        <NotAuthorized>
-                            <MudText Typo="Typo.body2" Class="mud-text-secondary">Noch keine Parteien – lege die erste an.</MudText>
-                        </NotAuthorized>
-                    </AuthorizeView>
-                    <AuthorizeView Policy="@Policies.WriteAccess" Context="schreib">
-                        <MudButton Href="/parteien/neu" Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add">Neue Partei</MudButton>
-                    </AuthorizeView>
-                </MudStack>
-            }
-        </NoRecordsContent>
-        <PagerContent>
-            <MudDataGridPager Class="noose-pager-handy" T="PartyListRow" />
-        </PagerContent>
-    </MudDataGrid>
+</RecordListPage>
 
 @code {
-    [CascadingParameter] private Task<AuthenticationState> AuthStateTask { get; set; } = default!;
-
-    private MudDataGrid<PartyListRow>? _grid;
-
-    // property names
-    private static readonly IReadOnlyDictionary<string, string> SortKeys = new Dictionary<string, string>
-    {
-        [nameof(PartyListRow.CaseNumber)] = "aktenzeichen",
-        [nameof(PartyListRow.Name)] = "name",
-        [nameof(PartyListRow.MemberCount)] = "mitglieder",
-        [nameof(PartyListRow.Classification)] = "einstufung",
-        [nameof(PartyListRow.SecrecyLevel)] = "verschluss",
-        [nameof(PartyListRow.Level)] = "aktualitaet",
-        [nameof(PartyListRow.Reference)] = "zuletzt",
-    };
-
-    /// <summary>The CSV export's columns: the grid's own, minus the image.</summary>
     private static readonly IReadOnlyList<ExportColumn<PartyListRow>> ExportColumns =
     [
         new("Aktenzeichen", r => r.CaseNumber),
@@ -153,102 +39,47 @@
         new("Zuletzt", r => ExportText.Stamp(r.Reference.ToLocalTime())),
     ];
 
-    /// <summary>The grid's columns for the phone column picker, in table order; keys in lower case without umlauts.</summary>
-    private static readonly IReadOnlyList<(string Key, string Label)> PhoneColumns =
+    public IOrgListInsightService Insights => ListInsights;
+    public string EntityType => nameof(Party);
+    public string Noun => "Partei";
+    public string Plural => "Parteien";
+    public IReadOnlyList<ListPreset> Orders => OrgListOrders.All;
+    public string KnownOrder(string? key) => OrgListOrders.Known(key);
+    public IReadOnlyList<ListSort> Sorts(string order) => OrgListOrders.Sorts(order);
+    public PartyListFilter Everything => new();
+    public IReadOnlyList<FilterPreset<PartyListFilter>> PresetsFor(bool partner) => PartyListPresets.For(partner);
+
+    public IEnumerable<(string Name, string? Value)> FilterPairs(PartyListFilter filter) =>
     [
-        ("aktenzeichen", "Aktenzeichen"), ("name", "Name"), ("mitglieder", "Mitglieder"), ("einstufung", "Einstufung"),
-        ("verschluss", "Freigabe"), ("aktualitaet", "Aktualität"), ("zuletzt", "Zuletzt"),
+        ("archiv", filter.Archive == ArchiveFilter.Active ? null : filter.Archive.ToString()),
+        ("freigabe", filter.Secrecy?.ToString()),
     ];
 
-    /// <summary>What a phone shows until the agent chooses: the name and the classification, the record's weight.</summary>
-    private static readonly IReadOnlyList<string> PhoneDefaults = ["name", "einstufung"];
+    public PartyListFilter ReadFilter(string query, ClaimsPrincipal user) => new(
+        QueryState.ReadEnum<ArchiveFilter>(query, "archiv") ?? ArchiveFilter.Active,
+        ClearanceFilter.Readable(QueryState.ReadEnum<DocumentClassification>(query, "freigabe"), user));
 
-    // the defaults until the picker reports the stored choice, so even the first paint is narrow on a phone
-    private IReadOnlySet<string> _phoneColumns = MobileColumnSet.Resolve(PhoneColumns.Select(c => c.Key).ToList(), PhoneDefaults, null);
-
-    // below 600px only; from 600px up every column shows, as before
-    private string Col(string key) => MobileColumnSet.ClassFor(_phoneColumns, key);
-
-    private readonly ServerGridLoader<PartyListRow> _loader;
-
-    public PartiesList()
+    public async Task<PartyListFilter?> PickAsync(PartyListFilter current, ClaimsPrincipal user)
     {
-        _loader = new ServerGridLoader<PartyListRow>(() => InvokeAsync(StateHasChanged));
+        var picked = await OrgFilterDialog.ShowAsync(DialogService, OrgFilterDraft.From(current),
+            ClearanceScope.From(user).ReadableOptions(), []);
+        return picked?.ToPartyFilter();
     }
 
-    private ArchiveFilter _archive = ArchiveFilter.Active;
-    private DocumentClassification? _secrecy;
-    private ClaimsPrincipal? _user;
-    private string _search = string.Empty;
+    public string PrefetchKey(PartyListFilter filter, ListRequest request)
+        => ListFirstPagePrefetcher.KeyFor(ListFirstPagePrefetcher.Parties, filter.Query(request));
 
-    protected override async Task OnInitializedAsync()
-    {
-        // restore from URL
-        var query = new Uri(Nav.Uri).Query;
-        _search = QueryState.Read(query, "q") ?? string.Empty;
-        _archive = QueryState.ReadEnum<ArchiveFilter>(query, "archiv") ?? ArchiveFilter.Active;
-        _secrecy = ClearanceFilter.Readable(QueryState.ReadEnum<DocumentClassification>(query, "freigabe"), _user);
-        _user = (await AuthStateTask).User;
-        _secrecy = ClearanceFilter.Readable(_secrecy, _user);
-    }
+    public Task<ListPage<PartyListRow>> GetPageAsync(PartyListFilter filter, ListRequest request, ViewerScope scope,
+        CancellationToken cancellationToken)
+        => PartyService.GetPageAsync(filter.Query(request), scope, cancellationToken);
 
-    private PartyListQuery BuildQuery(GridState<PartyListRow>? state)
-    {
-        var request = state is null
-            ? new ListRequest(0, ListRequest.MaxPageSize, _loader.Sorts, _search)
-            : GridRequest.From(state, _search, SortKeys);
-        return new PartyListQuery(request, _archive, Secrecy: _secrecy);
-    }
+    public Task<IReadOnlyList<PartyListRow>> GetExportAsync(PartyListFilter filter, ListRequest request, ViewerScope scope)
+        => PartyService.GetExportAsync(filter.Query(request), scope);
 
-    private Task<GridData<PartyListRow>> LoadPageAsync(GridState<PartyListRow> state, CancellationToken ct)
-    {
-        var query = BuildQuery(state);
-        return _loader.LoadAsync(async ct =>
-        {
-            var user = (await AuthStateTask).User;
-            var scope = ViewerScope.From(user);
-            return await Prefetch.TakeOrLoadAsync(
-                _loader.LoadedOnce ? null : ListFirstPagePrefetcher.KeyFor(ListFirstPagePrefetcher.Parties, query), scope,
-                c => PartyService.GetPageAsync(query, scope, c), ct);
-        }, query.Request.Sorts, ct);
-    }
+    public string IdOf(PartyListRow row) => row.Id;
 
-    private async Task<IEnumerable<PartyListRow>> ExportRowsAsync()
-    {
-        var user = (await AuthStateTask).User;
-        return await PartyService.GetExportAsync(BuildQuery(null), ViewerScope.From(user));
-    }
-
-    private Task ReloadAsync() => _loader.ReloadAsync(_grid);
-
-    private Task SearchChangedAsync(string value)
-    {
-        _search = value ?? string.Empty;
-        return ChangedAsync();
-    }
-
-    private Task SecrecySelectedAsync(DocumentClassification? value)
-    {
-        _secrecy = value;
-        return ChangedAsync();
-    }
-
-    private Task ArchiveSelectedAsync(ArchiveFilter value)
-    {
-        _archive = value;
-        return ChangedAsync();
-    }
-
-    private async Task ChangedAsync()
-    {
-        await QueryState.WriteAsync(JS, Nav,
-        [
-            ("q", _search),
-            ("archiv", _archive == ArchiveFilter.Active ? null : _archive.ToString()),
-            ("freigabe", _secrecy?.ToString()),
-        ]);
-        await ReloadAsync();
-    }
-
-    private void Open(PartyListRow z) => Nav.NavigateTo($"/parteien/{z.Id}");
+    public RowView ToView(PartyListRow row, OrgRowExtras? extras, bool partner)
+        => OrgRows.View(new OrgRowSource(row.Id, $"/parteien/{row.Id}", row.Name, null, row.MemberCount, row.Classification,
+                row.SecrecyLevel, row.Level, row.Reference, row.IsArchived),
+            EntityType, extras, partner);
 }

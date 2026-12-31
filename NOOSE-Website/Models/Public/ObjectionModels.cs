@@ -55,7 +55,10 @@ public record ObjectionDetail(
     DateTime CreatedAt,
     DateTime? DecidedAt,
     string? LinkedCaseId,
-    string? LinkedCaseNumber);
+    string? LinkedCaseNumber)
+{
+    public string? DecidedById { get; init; }
+}
 
 /// <summary>How many objections sit in each tab of the desk.</summary>
 public record ObjectionCounts(int Open, int Decided);

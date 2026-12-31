@@ -1,60 +1,34 @@
 @inject ITagService TagService
 @inject ISnackbar Snackbar
 
-<MudDialog>
-    <DialogContent>
-        <MudStack Spacing="3" Style="min-width:340px;" Class="noose-min-breite-frei">
-            @if (_load)
-            {
-                <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
-            }
-            else
-            {
-                @if (_all.Count == 0)
-                {
-                    <MudText Typo="Typo.body2" Class="mud-text-secondary">Noch keine Tags vorhanden – unten ein neues anlegen.</MudText>
-                }
-                else
-                {
-                    <MudStack Row="true" Spacing="1" Class="flex-wrap">
-                        @foreach (var tag in _all)
-                        {
-                            var selected = _selected.Contains(tag.Id);
-                            <MudChip T="string" Size="Size.Small"
-                                     Color="@ColourBy(tag.Colour)"
-                                     Variant="@(selected ? Variant.Filled : Variant.Outlined)"
-                                     OnClick="@(() => Toggle(tag.Id))">
-                                @(selected ? "✓ " : string.Empty)@tag.Name
-                            </MudChip>
-                        }
-                    </MudStack>
-                }
-
-                <MudDivider />
-
-                <MudText Typo="Typo.subtitle2">Neuen Tag anlegen</MudText>
-                <MudStack Row="true" Spacing="2" AlignItems="AlignItems.Center">
-                    <MudTextField @bind-Value="_newName" Placeholder="Name" Variant="Variant.Outlined" Margin="Margin.Dense" Class="flex-grow-1" />
-                    <MudSelect T="Color" @bind-Value="_newColour" Variant="Variant.Outlined" Margin="Margin.Dense" Style="max-width:140px;">
-                        @foreach (var c in TagColours.All)
-                        {
-                            <MudSelectItem Value="c">@c.ToString()</MudSelectItem>
-                        }
-                    </MudSelect>
-                    <MudButton Variant="Variant.Outlined" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add"
-                               OnClick="CreateAsync" Disabled="@string.IsNullOrWhiteSpace(_newName)">Anlegen</MudButton>
-                </MudStack>
-            }
-        </MudStack>
-    </DialogContent>
-    <DialogActions>
-        <MudButton OnClick="Cancel">Abbrechen</MudButton>
-        <MudButton Color="Color.Primary" Variant="Variant.Filled" OnClick="Apply">Übernehmen</MudButton>
-    </DialogActions>
-</MudDialog>
+<FormSheet Title="@Title" Verb="Übernehmen" Save="CreateAsync" Result="@(() => _selected.ToList())">
+    @if (_load)
+    {
+        <BlankLines Count="2" />
+    }
+    else
+    {
+        @if (_all.Count == 0)
+        {
+            <p class="lead muted">Noch keine Tags vorhanden, leg unten den ersten an.</p>
+        }
+        else
+        {
+            <ChoiceChips Label="Vorhandene Tags" Choices="_all.Select(t => (t.Id, t.Name)).ToList()" Multiple="true" Values="_selected"
+                         Toggled="@(e => Toggle(e.Key))" />
+        }
+        <label class="zeig" for="tag-neu">Fehlt einer?</label>
+        <div class="reihe">
+            @* no implicit submit *@
+            <input class="feld" id="tag-neu" form="kein" autocomplete="off" placeholder="Name des neuen Tags" @bind="_newName" @bind:event="oninput"
+                   @onkeydown="OnNameKeyAsync" />
+            <button class="knopf zwei" type="button" disabled="@string.IsNullOrWhiteSpace(_newName)" @onclick="() => CreateAsync()">Anlegen</button>
+        </div>
+    }
+</FormSheet>
 
 @code {
-    [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = default!;
+    [Parameter] public string Title { get; set; } = "Welche Tags passen?";
 
     /// <summary>Pre-selected tag IDs.</summary>
     [Parameter] public List<string> AlreadySet { get; set; } = new();
@@ -66,7 +40,7 @@
     private HashSet<string> _selected = new();
 
     private string _newName = string.Empty;
-    private Color _newColour = Color.Primary;
+    private Task<bool>? _creating;
 
     protected override async Task OnInitializedAsync()
     {
@@ -89,41 +63,44 @@
         }
     }
 
-    private async Task CreateAsync()
+    private Task OnNameKeyAsync(KeyboardEventArgs e) => e.Key == "Enter" ? CreateAsync() : Task.CompletedTask;
+
+    // never twice
+    private Task<bool> CreateAsync() => _creating is { IsCompleted: false } ? _creating : _creating = CreateTypedAsync();
+
+    // false: stays open
+    private async Task<bool> CreateTypedAsync()
     {
         if (string.IsNullOrWhiteSpace(_newName))
         {
-            return;
+            return true;
         }
         try
         {
-            var colour = _newColour == Color.Default ? null : _newColour.ToString();
-            var tag = await TagService.CreateAsync(_newName, colour, User);
+            var tag = await TagService.CreateAsync(_newName, null, User);
             _selected.Add(tag.Id);
             _newName = string.Empty;
             await LoadAsync();
+            return true;
         }
         catch (Exception ex)
         {
             Snackbar.Add(ex.Message, Severity.Error);
+            return false;
         }
     }
 
-    private void Apply() => MudDialog.Close(DialogResult.Ok(_selected.ToList()));
-    private void Cancel() => MudDialog.Cancel();
-
-    private static Color ColourBy(string? colour) => Enum.TryParse<Color>(colour, out var c) ? c : Color.Default;
-
     /// <summary>Shows the picker; returns selected tag IDs or null on cancel.</summary>
     public static async Task<List<string>?> ShowAsync(IDialogService dialog, List<string> alreadySet, System.Security.Claims.ClaimsPrincipal user,
-        string title = "Tags zuordnen")
+        string title = "Welche Tags passen?")
     {
         var parameters = new DialogParameters<TagPickerDialog>
         {
+            { x => x.Title, title },
             { x => x.AlreadySet, alreadySet },
             { x => x.User, user },
         };
-        var reference = await dialog.ShowAsync<TagPickerDialog>(title, parameters);
+        var reference = await dialog.ShowAsync<TagPickerDialog>(null, parameters, FormSheet.Options);
         var result = await reference.Result;
         return result is { Canceled: false, Data: List<string> ids } ? ids : null;
     }

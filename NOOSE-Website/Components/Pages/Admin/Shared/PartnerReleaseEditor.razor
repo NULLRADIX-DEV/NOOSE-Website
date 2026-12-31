@@ -1,123 +1,59 @@
-@* Which records a partner agency may see; the agency selector lives on the parent panel. *@
+@inherits SettingsSection
 @inject IPartnerShareService ShareService
 @inject IPartnerAgencyProfileService Profiles
-@inject IDialogService DialogService
-@inject ISnackbar Snackbar
 
-<MudText Typo="Typo.body2" Class="mud-text-secondary mb-2">
-    Gib alle Akten eines Typs auf einen Klick frei. Das legt behördenweite Freigaben an – der Partner
-    sieht damit alle Akten dieses Typs, die nicht eingestuft sind. Akten auf FAP werden dabei auf „Offen“ gestuft.
-</MudText>
-<MudText Typo="Typo.caption" Class="mud-text-secondary d-block mb-6">
-    Hinweis: Später neu angelegte Akten musst du erneut freigeben – außer bei einer automatischen Freigabe
-    oben. Einzelne Akten gibst du weiterhin über den „Freigegeben“-Schalter auf der jeweiligen Detailseite frei.
-</MudText>
-
-@if (_load)
+@if (!Loaded)
 {
-    <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
+    <BlankLines Count="3" />
 }
 else
 {
-    <MudGrid Spacing="3">
-        @foreach (var t in _summaries)
-        {
-            <MudItem xs="12" md="6">
-                <MudPaper Class="pa-4" Elevation="1">
-                    <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween" Class="noose-eintrag">
-                        <div class="noose-eintrag-titel">
-                            <MudText Typo="Typo.subtitle1">@t.DisplayName</MudText>
-                            <MudText Typo="Typo.caption" Class="mud-text-secondary">
-                                @t.SharedRecords von @t.TotalRecords für @PartnerAgencyDisplay.Name(Agency) freigegeben@(t.OnFap > 0 ? $", {t.OnFap} auf FAP" : "")
-                            </MudText>
-                            @if (_profile?.RuleFor(t.TypeKey) is { } rule)
-                            {
-                                <MudText Typo="Typo.caption" Color="Color.Info" Class="d-block">
-                                    Automatisch: @PartnerProfileDisplay.Name(rule.Scope)@(rule.IncludesChildren ? " · Ganze Akte" : "")
-                                </MudText>
-                            }
-                        </div>
-                        <MudCheckBox T="bool" Value="@_wholeRecord.GetValueOrDefault(t.TypeKey)"
-                                     ValueChanged="@(v => _wholeRecord[t.TypeKey] = v)" Dense="true"
-                                     Color="Color.Primary" Label="Ganze Akte" />
-                    </MudStack>
-                    <MudStack Row="true" Spacing="2" Class="mt-3 noose-eintrag">
-                        <MudButton Variant="Variant.Filled" Color="Color.Primary" Size="Size.Small"
-                                   StartIcon="@Icons.Material.Filled.LockOpen" Disabled="@(_busy || t.TotalRecords == 0)"
-                                   OnClick="@(() => ReleaseAsync(t.TypeKey, true))">Alle freigeben</MudButton>
-                        <MudButton Variant="Variant.Outlined" Color="Color.Error" Size="Size.Small"
-                                   StartIcon="@Icons.Material.Filled.LockReset" Disabled="@(_busy || t.SharedRecords == 0)"
-                                   OnClick="@(() => ReleaseAsync(t.TypeKey, false))">Freigaben entfernen</MudButton>
-                    </MudStack>
-                </MudPaper>
-            </MudItem>
-        }
-    </MudGrid>
+    <p class="lead">Freigegeben werden alle Akten eines Typs, die nicht eingestuft sind. Akten auf FAP werden dabei auf „Offen“ gestuft.</p>
+    <SettingsRows TItem="PartnerTypeShareSummary" Items="_summaries" Key="t => t.TypeKey" Drawn="false" From="400" Tools="@(MayWrite ? Tools : null)" Row="Line" />
 }
 
 @code {
-    [CascadingParameter] private Task<AuthenticationState> AuthStateTask { get; set; } = default!;
-
-    /// <summary>Agency whose releases are edited; owned by the parent panel.</summary>
     [Parameter] public PartnerAgency Agency { get; set; }
 
-    private ClaimsPrincipal _user = default!;
-    private bool _load = true;
-    private bool _busy;
-    private PartnerAgency? _loadedAgency;
-    private IReadOnlyList<PartnerTypeShareSummary> _summaries = new List<PartnerTypeShareSummary>();
+    private IReadOnlyList<PartnerTypeShareSummary> _summaries = [];
     private PartnerAgencyProfileView? _profile;
-    private readonly Dictionary<string, bool> _wholeRecord = new();
 
-    // the parent swaps the agency without recreating this component, so react to parameters
-    protected override async Task OnParametersSetAsync()
+    protected override async Task ReadAsync()
     {
-        _user = (await AuthStateTask).User;
-        if (_loadedAgency == Agency)
+        _summaries = await ShareService.GetTypeSummariesAsync(Agency);
+        _profile = await Profiles.GetAsync(Agency);
+    }
+
+    private EntryView Line(PartnerTypeShareSummary type)
+    {
+        var rule = _profile?.RuleFor(type.TypeKey);
+        var sub = string.Join(", ", new[]
+        {
+            type.OnFap > 0 ? $"{type.OnFap} auf FAP" : null,
+            rule is null ? null : $"von selbst: {PartnerProfileDisplay.Name(rule.Scope)}{(rule.IncludesChildren ? ", ganze Akte" : string.Empty)}",
+        }.Where(t => t is not null));
+        return new EntryView(type.DisplayName, $"{type.SharedRecords} von {type.TotalRecords}", sub.Length == 0 ? null : sub);
+    }
+
+    private RenderFragment<PartnerTypeShareSummary> Tools => type => __builder =>
+    {
+        <MoreMenu Down="true" Label="@($"Freigabe: {type.DisplayName}")">
+            <button type="button" disabled="@(Busy || type.TotalRecords == 0)" @onclick="() => ReleaseAsync(type, true, false)">Alle freigeben</button>
+            <button type="button" disabled="@(Busy || type.TotalRecords == 0)" @onclick="() => ReleaseAsync(type, true, true)">Alle als ganze Akte freigeben</button>
+            <hr />
+            <button type="button" disabled="@(Busy || type.SharedRecords == 0)" @onclick="() => ReleaseAsync(type, false, false)">Freigaben entfernen</button>
+        </MoreMenu>
+    };
+
+    private Task ReleaseAsync(PartnerTypeShareSummary type, bool released, bool whole) => RunAsync(async () =>
+    {
+        var count = 0;
+        if (!await OpeningPrompt.RunAsync(DialogService, async open => count = await ShareService.SetTypeAsync(type.TypeKey, Agency, released, whole, User, open)))
         {
             return;
         }
-        _loadedAgency = Agency;
-        await LoadAsync();
-    }
-
-    private async Task LoadAsync()
-    {
-        _load = true;
-        _summaries = await ShareService.GetTypeSummariesAsync(Agency);
-        _profile = await Profiles.GetAsync(Agency);
-        foreach (var t in _summaries)
-        {
-            _wholeRecord.TryAdd(t.TypeKey, false);
-        }
-        _load = false;
-    }
-
-    private async Task ReleaseAsync(string typeKey, bool released)
-    {
-        _busy = true;
-        try
-        {
-            var whole = _wholeRecord.GetValueOrDefault(typeKey);
-            var count = 0;
-            if (!await OpeningPrompt.RunAsync(DialogService, async open =>
-                    count = await ShareService.SetTypeAsync(typeKey, Agency, released, whole, _user, open)))
-            {
-                return;
-            }
-            var name = _summaries.FirstOrDefault(s => s.TypeKey == typeKey)?.DisplayName ?? typeKey;
-            Snackbar.Add(released
-                ? $"{count} {name} für {PartnerAgencyDisplay.Name(Agency)} freigegeben."
-                : $"{count} Freigabe(n) entfernt ({name}).", Severity.Success);
-            await LoadAsync();
-        }
-        catch (Exception ex)
-        {
-            Snackbar.Add(ex.Message, Severity.Error);
-        }
-        finally
-        {
-            _busy = false;
-        }
-    }
+        Snackbar.Add(released
+            ? $"{count} {type.DisplayName} für {PartnerAgencyDisplay.Name(Agency)} freigegeben."
+            : $"{(count == 1 ? "Eine Freigabe" : $"{count} Freigaben")} entfernt ({type.DisplayName}).", Severity.Success);
+    });
 }

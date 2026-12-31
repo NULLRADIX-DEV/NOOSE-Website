@@ -1,68 +1,157 @@
 @page "/brett/neu"
 @page "/brett/{Id}/bearbeiten"
 @attribute [Authorize(Policy = Policies.InternalAgent)]
+@using NOOSE_Website.Models.Organisations
 @inject IAnnouncementService BoardService
+@inject ITaskforceService TaskforceService
 @inject ISnackbar Snackbar
 @inject NavigationManager Nav
 
-<PageTitle>@(IsEdit ? "Ankündigung bearbeiten" : "Neue Ankündigung") · FIB</PageTitle>
+<PageTitle>@(IsEdit ? "Aushang bearbeiten" : "Neuer Aushang") · FIB</PageTitle>
+
+<RecordSide Links="Links" />
+<UnsavedGuard @ref="_guard" IsDirty="Dirty" />
 
 @if (_load)
 {
-    <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
+    <section class="kapitel start seite" aria-busy="true">
+        <h1 class="anker">&nbsp;</h1>
+        <BlankLines Count="4" />
+    </section>
 }
-else if (_noAccess)
+else if (_noAccess || _input is null)
 {
-    <MudAlert Severity="Severity.Warning" Variant="Variant.Outlined">
-        Diese Ankündigung darf nur ihr Verfasser oder die Führung bearbeiten.
-        <MudButton Href="@BackHref" Variant="Variant.Text" Color="Color.Primary" Class="ml-2">Zur Ankündigung</MudButton>
-    </MudAlert>
-}
-else if (_input is null)
-{
-    <MudAlert Severity="Severity.Warning" Variant="Variant.Outlined">Ankündigung nicht gefunden.</MudAlert>
+    <section class="kapitel start seite">
+        <p class="lead" role="alert">@(_noAccess ? "Diesen Aushang darf nur sein Verfasser oder die Führung bearbeiten." : "Aushang nicht gefunden.")</p>
+        <p class="weiter"><a href="@(_noAccess ? BackHref : NoticeRules.Address)">@(_noAccess ? "Zum Aushang" : "Zum Brett")</a></p>
+    </section>
 }
 else
 {
-    <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2" Class="mb-4 noose-kopf-umbruch">
-        <MudIconButton Icon="@Icons.Material.Filled.ArrowBack" Href="@BackHref" aria-label="Zurück" />
-        <MudIcon Icon="@(IsEdit ? Icons.Material.Filled.Edit : Icons.Material.Filled.Campaign)" Color="Color.Primary" Size="Size.Large" Class="noose-mobil-aus" />
-        <MudText Typo="Typo.h4">@(IsEdit ? "Ankündigung bearbeiten" : "Neue Ankündigung")</MudText>
-    </MudStack>
+    var input = _input;
+    <SectionPage Key="bearbeiten" Name="@(IsEdit ? "Bearbeiten" : "Neuer Aushang")" Heading="@Question" Scene="@Scenes.Figure(_step == 1 ? "stift" : "gruppe")">
+        @if (Targeted)
+        {
+            <ChoiceChips Label="Schritt" Choices="Steps" Value="@_step.ToString()" ValueChanged="v => _step = int.Parse(v)" />
+        }
 
-    <MudForm @ref="_form">
-        <AnnouncementForm @key="_loadedId" @ref="_contentForm" Input="_input" EntityId="@Id" ShowBroadcastOptions="@(!IsEdit && _isLeadership)" IsLeadership="_isLeadership" />
-    </MudForm>
-    @if (IsEdit)
-    {
-        <MudText Typo="Typo.caption" Class="mud-text-secondary mt-2">
-            Hinweis: Zielgruppe, Glocken-Push und Quittierung werden beim Anlegen festgelegt und sind hier nicht änderbar.
-        </MudText>
-    }
+        @* keeps editor alive *@
+        <div hidden="@(_step != 1)">
+            <FieldRow Index="0" Label="Titel" For="b-titel" Error="@_titleProblem">
+                <input class="feld" id="b-titel" autocomplete="off" @bind="input.Title" @bind:event="oninput" />
+            </FieldRow>
+            <FieldRow Index="1" Label="Text">
+                <RichTextEditor @key="_loadedId" @ref="_editor" Value="@(input.Content ?? string.Empty)" MinHeight="260px" Ai="TextAssistContext.Announcement"
+                                AiSubject="@input.Title" Mentions="true" DraftKey='@($"ankuendigung:{(string.IsNullOrEmpty(Id) || !IsEdit ? "neu" : Id)}")' />
+            </FieldRow>
+            <SwitchRow Index="2" Label="Wichtig" Hint="Steht oben am Brett." Value="input.Important" ValueChanged="v => input.Important = v" />
+        </div>
 
-    <FormActions Busy="@_saves" Justify="Justify.FlexStart" Class="mt-4">
-        <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Save" OnClick="SaveAsync" Disabled="_saves">@(IsEdit ? "Speichern" : "Veröffentlichen")</MudButton>
-        <MudButton Variant="Variant.Text" Href="@BackHref">Abbrechen</MudButton>
-    </FormActions>
+        @if (Targeted)
+        {
+            <div hidden="@(_step != 2)">
+                <FieldRow Index="3">
+                    <ChoiceChips Label="Wer sieht den Aushang?" Choices="Audiences" Value="@input.Audience.ToString()"
+                                 ValueChanged="v => input.Audience = Enum.Parse<AnnouncementAudience>(v)" />
+                </FieldRow>
+                @if (input.Audience == AnnouncementAudience.Taskforce)
+                {
+                    <FieldRow Index="4" Label="Taskforce" For="b-taskforce">
+                        <select class="feld" id="b-taskforce" @bind="input.TargetId">
+                            <option value="">Bitte wählen</option>
+                            @foreach (var t in _taskforces)
+                            {
+                                <option value="@t.Id">@t.Name (@t.CaseNumber)</option>
+                            }
+                        </select>
+                    </FieldRow>
+                }
+                else if (input.Audience == AnnouncementAudience.FromRank)
+                {
+                    <FieldRow Index="4" Label="Ab welchem Dienstgrad?" For="b-rang">
+                        <select class="feld" id="b-rang" @bind="input.MinRank">
+                            <option value="">Bitte wählen</option>
+                            @foreach (var rank in RankDisplay.All)
+                            {
+                                <option value="@rank">@RankDisplay.Name(rank)</option>
+                            }
+                        </select>
+                    </FieldRow>
+                }
+                <SwitchRow Index="5" Label="In die Glocke senden" Hint="Jeder, der den Aushang sieht, bekommt eine Benachrichtigung."
+                           Value="input.AsBroadcast" ValueChanged="v => input.AsBroadcast = v" />
+                <SwitchRow Index="6" Label="Bestätigung verlangen" Hint="Jeder muss mit einem Klick zeigen, dass er den Aushang gelesen hat."
+                           Value="input.AcknowledgmentRequired" ValueChanged="v => input.AcknowledgmentRequired = v" />
+                @if (input.AcknowledgmentRequired)
+                {
+                    <FieldRow Index="7">
+                        <ChoiceChips Label="Wann erinnern, wer noch fehlt?" Choices="Reminders" Value="@input.AcknowledgmentDays.ToString()"
+                                     ValueChanged="v => input.AcknowledgmentDays = int.Parse(v)" />
+                        <p class="muted">Ab dann gilt die Bestätigung als überfällig. Die Erinnerung geht einmal raus.</p>
+                    </FieldRow>
+                }
+            </div>
+        }
+
+        @if (_problem is not null)
+        {
+            <p class="lead" role="alert">@_problem</p>
+        }
+        <div class="taten">
+            @if (Targeted && _step == 1)
+            {
+                <button class="knopf" type="button" @onclick="() => _step = 2">Weiter</button>
+            }
+            <button class="@(Targeted && _step == 1 ? "leise" : "knopf")" type="button" disabled="@_saves" @onclick="SaveAsync">@(IsEdit ? "Speichern" : "Aushängen")</button>
+            <a class="leise" href="@BackHref">Abbrechen</a>
+        </div>
+        @if (IsEdit)
+        {
+            <p class="muted">Wer den Aushang sieht, ob er in die Glocke geht und ob er bestätigt werden muss, steht seit dem Anlegen fest.</p>
+        }
+    </SectionPage>
 }
 
 @code {
     [Parameter] public string? Id { get; set; }
     [CascadingParameter] private Task<AuthenticationState> AuthStateTask { get; set; } = default!;
 
+    private static readonly IReadOnlyList<(string Key, string Label)> Steps = [("1", "1. Der Text"), ("2", "2. Wer liest es?")];
+    private static readonly IReadOnlyList<(string Key, string Label)> Audiences =
+        AnnouncementAudienceDisplay.All.Select(a => (a.ToString(), AnnouncementAudienceDisplay.Name(a))).ToList();
+    private static readonly IReadOnlyList<(string Key, string Label)> Reminders =
+        [.. AcknowledgmentRules.DayChoices.Append(0).Select(d => (d.ToString(), AcknowledgmentRules.ChoiceLabel(d)))];
+
     // RouteView only supplies the matched template's route values, so a stale Id survives bearbeiten -> neu
     private bool IsEdit { get; set; }
-    private string BackHref => IsEdit ? $"/brett/{Id}" : "/brett";
+    private string BackHref => IsEdit ? NoticeRules.AddressOf(Id!) : NoticeRules.Address;
 
-    private MudForm _form = default!;
-    private AnnouncementForm _contentForm = default!;
+    private bool Targeted => !IsEdit && _isLeadership;
+
+    private string Question => IsEdit ? "Was hat sich geändert?" : _step == 1 ? "Was sollen alle wissen?" : "Wer liest es?";
+
+    private IReadOnlyList<SectionLink> Links =>
+        [new(OrgSections.List, IsEdit ? "Zum Aushang" : "Alle Aushänge", string.Empty, string.Empty, BackHref)];
+
     private AnnouncementInput? _input;
+    private RichTextEditor? _editor;
+    private List<Taskforce> _taskforces = [];
     private ClaimsPrincipal _user = default!;
     private bool _isLeadership;
     private bool _load = true;
     private bool _noAccess;
     private bool _saves;
+    private int _step = 1;
+    private string? _titleProblem;
+    private string? _problem;
     private string? _loadedId;
+    private UnsavedGuard? _guard;
+    private string _start = string.Empty;
+
+    private string Snapshot => _input is not { } i ? string.Empty
+        : string.Join('\u001f', i.Title, i.Important, i.Audience, i.TargetId, i.MinRank, i.AsBroadcast, i.AcknowledgmentRequired, i.AcknowledgmentDays);
+
+    private bool Dirty() => !_load && _input is not null && Snapshot != _start;
 
     protected override async Task OnInitializedAsync()
     {
@@ -84,16 +173,21 @@ else
         _load = true;
         _input = null;
         _noAccess = false;
+        _saves = false;
+        _step = 1;
+        _titleProblem = null;
+        _problem = null;
+        _guard?.Arm();
 
         if (!IsEdit)
         {
+            if (_isLeadership)
+            {
+                _taskforces = await TaskforceService.GetListAsync(_isLeadership, null);
+            }
             _input = new AnnouncementInput();
-            _load = false;
-            return;
         }
-
-        var detail = await BoardService.GetDetailAsync(Id!, _user);
-        if (detail is not null)
+        else if (await BoardService.GetDetailAsync(Id!, _user) is { } detail)
         {
             // mirror server-side edit gate so no unauthorized form appears
             if (!detail.Row.MayManage)
@@ -110,17 +204,38 @@ else
                 };
             }
         }
+        _start = Snapshot;
         _load = false;
+    }
+
+    private bool Checked(AnnouncementInput input)
+    {
+        _problem = null;
+        _titleProblem = string.IsNullOrWhiteSpace(input.Title) ? "Ohne Titel geht es nicht." : null;
+        if (_titleProblem is not null)
+        {
+            _step = 1;
+            return false;
+        }
+        if (Targeted)
+        {
+            _problem = input.Audience switch
+            {
+                AnnouncementAudience.Taskforce when string.IsNullOrEmpty(input.TargetId) => "Wähle, welche Taskforce den Aushang sieht.",
+                AnnouncementAudience.FromRank when input.MinRank is null => "Wähle, ab welchem Dienstgrad der Aushang zu sehen ist.",
+                _ => null,
+            };
+        }
+        if (_problem is not null)
+        {
+            _step = 2;
+        }
+        return _problem is null;
     }
 
     private async Task SaveAsync()
     {
-        if (_input is null || _saves)
-        {
-            return;
-        }
-        await _form.ValidateAsync();
-        if (!_form.IsValid)
+        if (_input is null || _saves || !Checked(_input))
         {
             return;
         }
@@ -128,30 +243,37 @@ else
         _saves = true;
         try
         {
-            _input.Content = await _contentForm.GetContentHtmlAsync();
+            if (_editor is not null)
+            {
+                _input.Content = await _editor.GetHtmlAsync();
+            }
+            string id;
             if (IsEdit)
             {
                 await BoardService.RefreshAsync(Id!, _input, _user);
-                // only after the row is stored: a failed save must keep the draft
-                await _contentForm.MarkSavedAsync();
+                id = Id!;
                 Snackbar.Add("Änderungen gespeichert.", Severity.Success);
-                Nav.NavigateTo($"/brett/{Id}");
             }
             else
             {
-                var a = await BoardService.CreateAsync(_input, _user);
-                await _contentForm.MarkSavedAsync();
-                Snackbar.Add($"Ankündigung {a.CaseNumber} veröffentlicht.", Severity.Success);
-                Nav.NavigateTo($"/brett/{a.Id}");
+                var created = await BoardService.CreateAsync(_input, _user);
+                id = created.Id;
+                Snackbar.Add($"Aushang {created.CaseNumber} hängt am Brett.", Severity.Success);
             }
+            if (_editor is not null)
+            {
+                // only after save
+                await _editor.MarkSavedAsync();
+            }
+            _guard?.Release();
+            Nav.NavigateTo(NoticeRules.AddressOf(id));
         }
         catch (Exception ex)
         {
-            Snackbar.Add(ex.Message, Severity.Error);
+            _problem = ex.Message;
         }
         finally
         {
-            // re-enable even after a successful create, as the original create page did
             _saves = false;
         }
     }

@@ -3,23 +3,7 @@
 /// <summary>Section slugs of each fixed page with a section rail.</summary>
 public static class MergedPageSections
 {
-    public static readonly string[] Settings =
-    [
-        "system", "discord", "discord-rollen", "discord-direktnachrichten", "handy-push", "einsatzalarm", "status", "fehler", "neuerungen",
-        "custom-felder", "tags", "aktualitaet", "bedrohungs-score",
-        "vorlagen-dok", "vorlagen-dokument", "vorlagen-aktivitaet", "vorlagen-personal",
-        "module", "einladungen", "ehrenzeichen", "inaktivitaet", "bester-agent",
-        "finanzierung",
-        "verpflegung",
-        "noosei", "ki-anbieter", "ki-regeln", "ki-betrieb", "ki-kontingente", "ki-anfragen",
-        "partner",
-        "oeffentliche-module", "oeffentliche-seiten", "oeffentliche-faq", "presse", "lage", "warnungen", "berichte", "recht",
-        "oeffentliche-kennzahlen",
-        "oeffentliche-fuehrung",
-        "warnhinweise",
-        "oeffentliche-vorlagen", "buerger",
-        "basisdaten",
-    ];
+    public static readonly string[] Settings = SettingsPages.All.Select(e => e.Slug).ToArray();
 
     public static readonly string[] Monitoring =
     [
@@ -46,9 +30,9 @@ public static class MergedPageSections
     public static readonly string[] Wanted =
         ["fahndung", "oeffentlich", "organisationen", "einsprueche", "observationen", "doks"];
 
-    public static readonly string[] Absences = ["meine", "uebersicht", "papierkorb"];
+    public static readonly string[] Absences = ["team", "meine", "uebersicht", "anwesenheit", "papierkorb"];
 
-    public static readonly string[] Recruiting = ["eingang", "sperren", "vorlagen", "tests", "anforderungen", "bewertung", "automatik"];
+    public static readonly string[] Recruiting = ["eingang", "sperren", "stellen", "vorlagen", "tests", "bewertung", "automatik"];
 
     public static readonly string[] Statistics =
     [
@@ -70,11 +54,13 @@ public static class MergedPageSections
         "schwarzgeld", "gruengeld", "kopfgeld", "vorlagen", "statistik", "papierkorb",
     ];
 
-    public static readonly string[] Personnel = ["agenten", "organigramm", "bestenliste"];
+    public static readonly string[] Personnel = ["agenten", "partner", "inaktiv", "gekuendigt", "organigramm", "bestenliste"];
 
     public static readonly string[] Tests = ["meine", "korrektur", "katalog"];
 
-    public static readonly string[] Tickets = ["offen", "bearbeitung", "wartet", "geschlossen", "beteiligt"];
+    public static readonly string[] Tickets = ["antwort", "offen", "bearbeitung", "wartet", "geschlossen", "beteiligt"];
+
+    public static readonly string[] Accounts = ["aktiv", "gesperrt", "teamleitung", "partner", "gekuendigt"];
 
     public static readonly string[] Feedback = ["melden", "meine", "eingang"];
 
@@ -84,11 +70,9 @@ public static class MergedPageSections
     // sections from data
     public static readonly string[] Regulation = ["vorschriften", "aufgehoben", "papierkorb"];
 
-    public static readonly string[] Abductions = ["uebersicht", "kompromittiert", "papierkorb"];
+    public static readonly string[] Library = ["dateien"];
 
-    public static readonly string[] Evidence = ["bestand", "eintraege", "papierkorb"];
-
-    public static readonly string[] Warrants = ["uebersicht", "papierkorb"];
+    public static readonly string[] Abductions = ["uebersicht", "kompromittiert"];
 
     public static readonly string[] Tips = ["eingang", "bearbeitung", "erledigt"];
 
@@ -103,27 +87,37 @@ public static class MergedPageSections
     public static readonly IReadOnlyDictionary<string, string[]> ByRoute =
         new Dictionary<string, string[]>(StringComparer.OrdinalIgnoreCase)
         {
-            ["/einstellungen"] = Settings,
-            ["/papierkorb"] = Trash,
-            ["/fahndung"] = Wanted,
-            ["/abmeldungen"] = Absences,
             ["/bewerbungen"] = Recruiting,
-            ["/statistik"] = Statistics,
-            ["/nachweis"] = Monitoring,
-            ["/finanzierungen"] = Financing,
-            ["/verpflegung"] = Food,
-            ["/personal"] = Personnel,
-            ["/kasse"] = Cash,
-            ["/tests"] = Tests,
-            ["/tickets"] = Tickets,
-            ["/feedback"] = Feedback,
+        };
+
+    /// <summary>Pages whose <c>?tab=</c> values are sibling pages of the side list rather than a section rail.</summary>
+    public static readonly IReadOnlyDictionary<string, string[]> BySiblings =
+        new Dictionary<string, string[]>(StringComparer.OrdinalIgnoreCase)
+        {
+            [SettingsPages.Address] = Settings,
             ["/handbuch"] = Handbook,
             ["/dienstverordnung"] = Regulation,
+            ["/dokumente"] = Library,
+            ["/fahndung"] = Wanted,
+            ["/personal"] = Personnel,
+            ["/tests"] = Tests,
             ["/entfuehrungen"] = Abductions,
-            ["/asservatenkammer"] = Evidence,
-            ["/anordnungen"] = Warrants,
             ["/hinweise"] = Tips,
+            ["/statistik"] = Statistics,
+            ["/nachweis"] = Monitoring,
             ["/ki-assistent"] = KiAssistant,
+            ["/kasse"] = Cash,
+            ["/finanzierungen"] = Financing,
+            ["/verpflegung"] = Food,
+            ["/abmeldungen"] = Absences,
+            ["/admin/agenten"] = Accounts,
+            ["/tickets"] = Tickets,
+            ["/papierkorb"] = Trash,
+            ["/feedback"] = Feedback,
             ["/profil"] = Profile,
         };
+
+    /// <summary>Every page a <c>?tab=</c> value may point into.</summary>
+    public static IReadOnlyDictionary<string, string[]> Known { get; } =
+        ByRoute.Concat(BySiblings).ToDictionary(p => p.Key, p => p.Value, StringComparer.OrdinalIgnoreCase);
 }

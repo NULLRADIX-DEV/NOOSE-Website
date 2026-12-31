@@ -10,7 +10,18 @@ public sealed record TrashItem(
     string? Reference,
     string Title,
     string? Detail,
-    DateTime? DeletedAt);
+    DateTime? DeletedAt)
+{
+    /// <summary>Account that deleted it; null where the record does not say.</summary>
+    public string? DeletedById { get; init; }
+
+    /// <summary>Codename of an agent of the house; blank for anyone else.</summary>
+    public string? DeletedBy { get; init; }
+}
+
+/// <summary>Everything deleted a viewer may see.</summary>
+/// <param name="Failed">Kinds that could not be read.</param>
+public sealed record TrashStock(IReadOnlyList<TrashItem> Items, IReadOnlyList<string> Failed);
 
 /// <summary>A record type that can be restored from the trash.</summary>
 public sealed record TrashKind(string Key, string Label, string Icon, string ListRoute);

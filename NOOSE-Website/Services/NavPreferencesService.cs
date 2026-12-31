@@ -247,32 +247,6 @@ public class NavPreferencesService(IDbContextFactory<AppDbContext> dbFactory, IM
     public Task SetStartRouteAsync(string agentId, string? route, CancellationToken cancellationToken = default)
         => MutateAsync(agentId, p => p.StartRoute = string.IsNullOrWhiteSpace(route) ? null : route, cancellationToken);
 
-    // drawer/area state are self-updating in the UI, so no live-refresh broadcast
-    public Task SetDrawerOpenAsync(string agentId, bool open, CancellationToken cancellationToken = default)
-        => MutateAsync(agentId, p => p.DrawerOpen = open, cancellationToken, notify: false);
-
-    // notifies: drawer and layout of this circuit swap their look right away
-    public Task SetNavStyleAsync(string agentId, string? style, CancellationToken cancellationToken = default)
-        => MutateAsync(agentId, p => p.NavStyle = style == NavPreferences.ClassicStyle ? style : null, cancellationToken);
-
-    public Task SetGroupOpenAsync(string agentId, string area, bool open, CancellationToken cancellationToken = default)
-        => MutateAsync(agentId, p =>
-        {
-            var token = NavPreferences.OpenGroupToken(area);
-            if (open)
-            {
-                p.CollapsedGroups.Add(token);
-            }
-            else
-            {
-                p.CollapsedGroups.Remove(token);
-            }
-        }, cancellationToken, notify: false);
-
-    public Task SetLastAreaAsync(string agentId, string? area, CancellationToken cancellationToken = default)
-        => MutateAsync(agentId, p => p.LastArea = string.IsNullOrWhiteSpace(area) ? null : area,
-            cancellationToken, notify: false);
-
     // high-frequency: no broadcast (drawer does not show recents)
     public Task PushRecentAsync(string agentId, RecentItem item, CancellationToken cancellationToken = default)
     {
@@ -309,6 +283,9 @@ public class NavPreferencesService(IDbContextFactory<AppDbContext> dbFactory, IM
         => MutateAsync(agentId, p => p.NeuerungenLastSeenUtc = p.NeuerungenLastSeenUtc is { } seen && seen > seenUtc
             ? seen
             : seenUtc, cancellationToken, notify: false);
+
+    public Task SetIntroSeenAsync(string agentId, DateTime seenUtc, CancellationToken cancellationToken = default)
+        => MutateAsync(agentId, p => p.IntroSeenUtc ??= seenUtc, cancellationToken, notify: false);
 
     // forward only: a stale tab must not hand back findings already looked at
     public Task SetFindingsSeenAsync(string agentId, FindingSource source, DateTime seenUtc,
@@ -408,24 +385,6 @@ public class NavPreferencesService(IDbContextFactory<AppDbContext> dbFactory, IM
             ? Task.CompletedTask
             : MutateAsync(agentId, p => SavedViewRules.Remove(p.SavedViews, viewId), cancellationToken);
 
-    // the picker shows its own choice back, nothing else reads it: no broadcast. The demo keeps it per connection,
-    // which MutateAsync does for every setting there.
-    public Task SetMobileColumnsAsync(string agentId, string listKey, IReadOnlyList<string> columns,
-        CancellationToken cancellationToken = default)
-    {
-        if (string.IsNullOrWhiteSpace(listKey))
-        {
-            throw new ArgumentException("Die Liste fehlt.", nameof(listKey));
-        }
-        var kept = columns.Where(c => !string.IsNullOrWhiteSpace(c)).Distinct(StringComparer.Ordinal).ToList();
-        if (kept.Count == 0)
-        {
-            // a list with no column on the phone would be an empty grid; the picker never offers it
-            throw new ArgumentException("Mindestens eine Spalte muss sichtbar bleiben.", nameof(columns));
-        }
-        return MutateAsync(agentId, p => p.MobileColumns[listKey] = kept, cancellationToken, notify: false);
-    }
-
     public Task SetPersonnelViewAsync(string agentId, bool asList, PersonnelBoardGrouping grouping,
         CancellationToken cancellationToken = default)
         => MutateAsync(agentId, p =>
@@ -433,6 +392,9 @@ public class NavPreferencesService(IDbContextFactory<AppDbContext> dbFactory, IM
             p.PersonnelView = asList ? NavPreferences.PersonnelListView : null;
             p.PersonnelGrouping = grouping.ToString();
         }, cancellationToken, notify: false);
+
+    public Task SetEvidenceViewAsync(string agentId, bool asList, CancellationToken cancellationToken = default)
+        => MutateAsync(agentId, p => p.EvidenceView = asList ? NavPreferences.EvidenceListView : null, cancellationToken, notify: false);
 
     // inside the writer lock: the stamp reads and moves the visit in one step
     public async Task<ShiftWindow> StampShiftVisitAsync(string agentId, DateTime nowUtc,

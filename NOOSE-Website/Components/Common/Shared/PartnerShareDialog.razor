@@ -4,201 +4,174 @@
 @inject IDialogService DialogService
 @inject ISnackbar Snackbar
 
-<MudDialog>
-    <DialogContent>
-        @if (_load)
-        {
-            <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
-        }
-        else if (_user.IsLeadership())
-        {
-            <MudText Typo="Typo.body2" Class="mud-text-secondary mb-3">
-                Geben Sie diese Akte gezielt für einzelne Partnerbehörden frei. „Ganze Akte" schließt alle
-                Inhalte ein, verknüpfte Akten nur mit der Freigabestufe „Offen“; ohne diesen Haken ist nur die Akte selbst sichtbar.
-                Mit einer Gültigkeit endet der Zugriff von selbst; sie lässt sich später verlängern oder verkürzen.
-                Eine Akte auf FAP wird mit der Freigabe auf „Offen“ gestuft.
-            </MudText>
-            @foreach (var st in _states)
+@if (_user?.IsLeadership() == true)
+{
+    <ReadSheet Title="Welche Partner sehen die Akte?" Class="noose-dialog-lang"
+               Hint="Jede Änderung gilt sofort. Eine Akte auf FAP wird mit der Freigabe auf „Offen“ gestuft.">
+        <div class="sichten" role="tablist" aria-label="Wem freigeben">
+            @foreach (var (topic, label, count) in Topics)
             {
-                <MudPaper Class="pa-3 mb-2" Outlined="true">
-                    <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween" Class="noose-eintrag">
-                        <div class="noose-eintrag-titel">
-                            <MudText Typo="Typo.subtitle2">@PartnerAgencyDisplay.Name(st.Agency)</MudText>
-                            <MudText Typo="Typo.caption" Class="mud-text-secondary">@PartnerAgencyDisplay.LongName(st.Agency)</MudText>
-                        </div>
-                        <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="3" Class="noose-eintrag">
-                            <MudSwitch T="bool" Value="st.Released" ValueChanged="@(v => ReleasedChanged(st, v))"
-                                       Color="Color.Primary" Label="Freigegeben" />
-                            <MudCheckBox T="bool" Value="st.IncludesChildren" ValueChanged="@(v => ChildrenChanged(st, v))"
-                                         Disabled="@(!st.Released)" Color="Color.Primary" Label="Ganze Akte" />
-                        </MudStack>
-                    </MudStack>
-                    <div class="mt-2">
+                <button type="button" role="tab" id="@($"freigabe-{topic}")" aria-selected="@(topic == _topic ? "true" : "false")"
+                        aria-controls="freigabe-blatt" @onclick="() => _topic = topic"><span data-name="@label">@label</span>@if (count > 0) {<b>@count</b>}</button>
+            }
+        </div>
+        <div id="freigabe-blatt" role="tabpanel" aria-labelledby="@($"freigabe-{_topic}")">
+            @if (_load)
+            {
+                <BlankLines Count="3" />
+            }
+            else if (_topic == Topic.Agency)
+            {
+                @foreach (var st in _states)
+                {
+                    <section class="freigabe" @key="st.Agency">
+                        <SwitchRow Label="@PartnerAgencyDisplay.Name(st.Agency)" Hint="@PartnerAgencyDisplay.LongName(st.Agency)"
+                                   Value="st.Released" ValueChanged="@(v => ReleasedChanged(st, v))" />
                         @if (st.Released)
                         {
-                            <PartnerShareExpiryPicker Value="st.ValidUntil"
-                                                      ValueChanged="@(v => ExpiryChangedAsync(st.Agency, null, v))" />
+                            <div class="genau">
+                                <PartnerShareExpiryPicker Value="st.ValidUntil" ValueChanged="@(v => ExpiryChangedAsync(st.Agency, null, v))" />
+                                @Whole(st.IncludesChildren, v => ChildrenChanged(st, v))
+                            </div>
                         }
-                        else
-                        {
-                            <PartnerShareExpiryPicker Value="@_newExpiry.GetValueOrDefault(st.Agency)" Label="Gültigkeit beim Freigeben"
-                                                      ValueChanged="@(v => _newExpiry[st.Agency] = v)" />
-                        }
-                    </div>
-                </MudPaper>
+                    </section>
+                }
             }
-
-            <MudDivider Class="my-4" />
-
-            <MudText Typo="Typo.subtitle1" Class="mb-1">Einheiten</MudText>
-            <MudText Typo="Typo.body2" Class="mud-text-secondary mb-3">
-                Geben Sie die Akte nur einer Einheit frei, etwa der SID oder der Staatsanwaltschaft der DoJ.
-            </MudText>
-            @foreach (var us in _unitShares)
+            else if (_topic == Topic.Unit)
             {
-                <MudPaper Class="pa-3 mb-2" Outlined="true">
-                    <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween" Class="noose-eintrag">
-                        <div class="noose-eintrag-titel">
-                            <MudText Typo="Typo.subtitle2">@PartnerUnitDisplay.OfAccount(us.Agency, us.UnitId)</MudText>
+                @foreach (var us in _unitShares)
+                {
+                    <section class="freigabe" @key="us.UnitId">
+                        <div class="wer">
+                            <b>@PageText.Commas(PartnerUnitDisplay.OfAccount(us.Agency, us.UnitId))</b>
+                            <button type="button" class="leise" aria-label="Einheiten-Freigabe entfernen"
+                                    @onclick="@(() => ApplyUnitAsync(us.UnitId, false, false, false, null))">Entfernen</button>
                         </div>
-                        <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="3">
-                            <MudCheckBox T="bool" Value="us.IncludesChildren" ValueChanged="@(v => ApplyUnitAsync(us.UnitId, true, v, false, us.ValidUntil))"
-                                         Color="Color.Primary" Label="Ganze Akte" />
-                            <MudIconButton Icon="@Icons.Material.Filled.Delete" Color="Color.Error" Size="Size.Small"
-                                           OnClick="@(() => ApplyUnitAsync(us.UnitId, false, false, false, null))" aria-label="Einheiten-Freigabe entfernen" />
-                        </MudStack>
-                    </MudStack>
-                    <div class="mt-2">
-                        <PartnerShareExpiryPicker Value="us.ValidUntil"
-                                                  ValueChanged="@(v => ApplyUnitAsync(us.UnitId, true, us.IncludesChildren, true, v))" />
-                    </div>
-                </MudPaper>
-            }
-            <MudStack Row="true" Spacing="2" AlignItems="AlignItems.Center" Class="noose-eintrag">
-                <MudSelect T="string" Value="@((string?)null)" ValueChanged="@(id => ApplyUnitAsync(id, true, false, true, _newUnitExpiry))"
-                           Label="Einheit hinzufügen" Dense="true" Variant="Variant.Outlined" Margin="Margin.Dense" Style="min-width:220px;">
+                        <div class="genau">
+                            <PartnerShareExpiryPicker Value="us.ValidUntil"
+                                                      ValueChanged="@(v => ApplyUnitAsync(us.UnitId, true, us.IncludesChildren, true, v))" />
+                            @Whole(us.IncludesChildren, v => ApplyUnitAsync(us.UnitId, true, v, false, us.ValidUntil))
+                        </div>
+                    </section>
+                }
+                <label class="zeig" for="freigabe-einheit">Einheit hinzufügen, etwa die SID oder die Staatsanwaltschaft der DoJ</label>
+                <select class="feld" id="freigabe-einheit" @bind:get="string.Empty" @bind:set="AddUnitAsync">
+                    <option value="">Bitte wählen</option>
                     @foreach (var unit in _units.Where(u => _unitShares.All(s => s.UnitId != u.Id)))
                     {
-                        <MudSelectItem T="string" Value="@unit.Id">@unit.FullName</MudSelectItem>
+                        <option value="@unit.Id">@PageText.Commas(unit.FullName)</option>
                     }
-                </MudSelect>
-                <PartnerShareExpiryPicker Value="_newUnitExpiry" Label="Gültigkeit" ValueChanged="@(v => _newUnitExpiry = v)" />
-            </MudStack>
-
-            <MudDivider Class="my-4" />
-
-            <MudText Typo="Typo.subtitle1" Class="mb-1">Einzelne Partner-Konten</MudText>
-            <MudText Typo="Typo.body2" Class="mud-text-secondary mb-3">
-                Geben Sie die Akte zusätzlich gezielt für einzelne Partner frei – unabhängig von der Behörden-Freigabe.
-            </MudText>
-
-            @foreach (var ind in _individual)
-            {
-                <MudPaper Class="pa-3 mb-2" Outlined="true">
-                    <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween" Class="noose-eintrag">
-                        <div class="noose-eintrag-titel">
-                            <MudText Typo="Typo.subtitle2">@ind.Codename</MudText>
-                            <MudText Typo="Typo.caption" Class="mud-text-secondary">@PartnerUnitDisplay.OfAccount(ind.Agency, ind.UnitId)</MudText>
-                        </div>
-                        <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="3">
-                            <MudCheckBox T="bool" Value="ind.IncludesChildren" ValueChanged="@(v => IndividualChildrenChanged(ind, v))"
-                                         Color="Color.Primary" Label="Ganze Akte" />
-                            <MudIconButton Icon="@Icons.Material.Filled.Delete" Color="Color.Error" Size="Size.Small"
-                                           OnClick="@(() => RemoveIndividual(ind))" aria-label="Einzel-Freigabe entfernen" />
-                        </MudStack>
-                    </MudStack>
-                    <div class="mt-2">
-                        <PartnerShareExpiryPicker Value="ind.ValidUntil"
-                                                  ValueChanged="@(v => ExpiryChangedAsync(ind.Agency, ind.AgentId, v))" />
-                    </div>
-                </MudPaper>
-            }
-
-            <PartnerShareExpiryPicker Value="_newIndividualExpiry" Label="Gültigkeit für ein neues Konto"
-                                      ValueChanged="@(v => _newIndividualExpiry = v)" />
-
-            <MudAutocomplete T="PartnerAccountOption" Label="Partner-Konto hinzufügen" Class="mt-2"
-                             Value="_toAdd" ValueChanged="OnPartnerSelected"
-                             SearchFunc="SearchPartners" Dense="true" ResetValueOnEmptyText="true"
-                             ToStringFunc="@(o => o is null ? string.Empty : $"{o.Codename} · {PartnerUnitDisplay.OfAccount(o.Agency, o.UnitId)}")"
-                             Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.PersonAdd" />
-        }
-        else
-        {
-            <MudText Typo="Typo.body2" Class="mud-text-secondary mb-4">
-                Beantragen Sie, dass diese Akte für eine Partnerbehörde oder einen einzelnen Partner freigegeben
-                wird. Die Führung entscheidet über den Antrag; bei Genehmigung wird die Freigabe automatisch gesetzt.
-                Eine Akte auf FAP wird dabei auf „Offen“ gestuft.
-            </MudText>
-            <MudRadioGroup T="bool" @bind-Value="_reqIndividual" Class="mb-3">
-                <MudRadio T="bool" Value="false" Color="Color.Primary">Behörde</MudRadio>
-                <MudRadio T="bool" Value="true" Color="Color.Primary">Einzelner Partner</MudRadio>
-            </MudRadioGroup>
-            @if (!_reqIndividual)
-            {
-                <MudSelect T="PartnerAgency" @bind-Value="_reqAgency" Label="Behörde" Variant="Variant.Outlined"
-                           Required="true" Class="mb-3">
-                    @foreach (var a in PartnerAgencyDisplay.All)
-                    {
-                        <MudSelectItem Value="a">@PartnerAgencyDisplay.Name(a) · @PartnerAgencyDisplay.LongName(a)</MudSelectItem>
-                    }
-                </MudSelect>
+                </select>
             }
             else
             {
-                <MudAutocomplete T="PartnerAccountOption" Label="Partner-Konto" Variant="Variant.Outlined" Class="mb-3"
-                                 @bind-Value="_reqPartner" SearchFunc="SearchPartners" Dense="true" ResetValueOnEmptyText="true"
-                                 Required="true"
-                                 ToStringFunc="@(o => o is null ? string.Empty : $"{o.Codename} · {PartnerUnitDisplay.OfAccount(o.Agency, o.UnitId)}")"
-                                 Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.PersonAdd" />
+                @foreach (var ind in _individual)
+                {
+                    <section class="freigabe" @key="ind.AgentId">
+                        <div class="wer">
+                            <span><b>@ind.Codename</b> <small>@PageText.Commas(PartnerUnitDisplay.OfAccount(ind.Agency, ind.UnitId))</small></span>
+                            <button type="button" class="leise" aria-label="@($"Freigabe für {ind.Codename} entfernen")"
+                                    @onclick="@(() => RemoveIndividual(ind))">Entfernen</button>
+                        </div>
+                        <div class="genau">
+                            <PartnerShareExpiryPicker Value="ind.ValidUntil" ValueChanged="@(v => ExpiryChangedAsync(ind.Agency, ind.AgentId, v))" />
+                            @Whole(ind.IncludesChildren, v => IndividualChildrenChanged(ind, v))
+                        </div>
+                    </section>
+                }
+                <label class="zeig" for="freigabe-konto">Partner hinzufügen, gilt zusätzlich zur Freigabe der Behörde</label>
+                <PickNames Id="freigabe-konto" Choices="Accounts(_individual.Select(i => i.AgentId))" Picked="_adding" Changed="AddIndividualAsync" />
             }
-            <MudCheckBox T="bool" @bind-Value="_reqIncludesChildren" Color="Color.Primary" Label="Ganze Akte (inklusive Unterpunkte)" Class="mb-3" />
-            <div class="mb-3">
-                <PartnerShareExpiryPicker @bind-Value="_reqExpiry" Label="Gewünschte Gültigkeit" />
+        </div>
+        @if (!_load)
+        {
+            <div class="neue-frist">
+                <PartnerShareExpiryPicker Value="_newExpiry" Label="Neue Freigaben gelten" ValueChanged="@(v => _newExpiry = v)" />
             </div>
+            <p class="muted small">
+                „Ganze Akte“ schließt alle Inhalte ein, verknüpfte Akten nur mit der Freigabestufe „Offen“. Ohne diesen Schalter
+                ist nur die Akte selbst sichtbar. Mit einer Gültigkeit endet der Zugriff von selbst.
+            </p>
+        }
+    </ReadSheet>
+}
+else if (_user is not null)
+{
+    <FormSheet Title="Für wen beantragen?" Verb="Antrag stellen" Save="SubmitRequestAsync" Blocked="_load"
+               Hint="Die Führung entscheidet; bei Genehmigung wird die Freigabe automatisch gesetzt. Eine Akte auf FAP wird dabei auf „Offen“ gestuft.">
+        <ChoiceChips Label="Freigeben für" Choices="Kinds" Value="@(_reqIndividual ? "konto" : "behoerde")"
+                     ValueChanged="@(v => _reqIndividual = v == "konto")" />
+        @if (!_reqIndividual)
+        {
+            <label class="zeig" for="antrag-behoerde">Behörde</label>
+            <select class="feld" id="antrag-behoerde" @bind="_reqAgency">
+                @foreach (var a in PartnerAgencyDisplay.All)
+                {
+                    <option value="@a">@($"{PartnerAgencyDisplay.Name(a)}, {PartnerAgencyDisplay.LongName(a)}")</option>
+                }
+            </select>
+        }
+        else
+        {
+            <label class="zeig" for="antrag-konto">Partner</label>
+            <PickNames Id="antrag-konto" Choices="Accounts([])" Picked="_reqPartner" Max="1" Changed="StateHasChanged" />
+        }
+        <PartnerShareExpiryPicker @bind-Value="_reqExpiry" Label="Gewünschte Gültigkeit" />
+        <SwitchRow Label="Ganze Akte" Hint="Inklusive Unterpunkte." @bind-Value="_reqIncludesChildren" />
+        <div class="abstand">
             <MentionInput @bind-Text="_reqJustification" Label="Begründung" Lines="3" Required="true"
                           Placeholder="Warum sollte diese Akte freigegeben werden?" HelperText="@MentionInput.Hint" />
-        }
-    </DialogContent>
-    <DialogActions>
-        @if (!_load && !_user.IsLeadership())
-        {
-            <MudButton Variant="Variant.Filled" Color="Color.Primary" Disabled="_submitting"
-                       OnClick="SubmitRequestAsync">Antrag stellen</MudButton>
-        }
-        <MudButton OnClick="Close">Schließen</MudButton>
-    </DialogActions>
-</MudDialog>
+        </div>
+    </FormSheet>
+}
 
 @code {
-    [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = default!;
     [CascadingParameter] private Task<AuthenticationState> AuthStateTask { get; set; } = default!;
 
     [Parameter, EditorRequired] public string EntityType { get; set; } = default!;
     [Parameter, EditorRequired] public string EntityId { get; set; } = default!;
 
     private bool _load = true;
-    private ClaimsPrincipal _user = default!;
+    private ClaimsPrincipal? _user;
+    private Topic _topic;
     private List<PartnerShareState> _states = new();
     private List<PartnerIndividualShareState> _individual = new();
     private List<PartnerUnitShareState> _unitShares = new();
     private IReadOnlyList<PartnerUnitView> _units = Array.Empty<PartnerUnitView>();
-    private DateTime? _newUnitExpiry;
     private IReadOnlyList<PartnerAccountOption> _partners = new List<PartnerAccountOption>();
-    private PartnerAccountOption? _toAdd;
+    private readonly List<string> _adding = [];
 
     // request-mode fields
     private bool _reqIndividual;
     private PartnerAgency _reqAgency;
-    private PartnerAccountOption? _reqPartner;
+    private readonly List<string> _reqPartner = [];
     private bool _reqIncludesChildren;
     private DateTime? _reqExpiry;
 
     // chosen before a release exists
-    private readonly Dictionary<PartnerAgency, DateTime?> _newExpiry = new();
-    private DateTime? _newIndividualExpiry;
+    private DateTime? _newExpiry;
     private string? _reqJustification;
-    private bool _submitting;
+
+    private static readonly IReadOnlyList<(string Key, string Label)> Kinds = [("behoerde", "Eine Behörde"), ("konto", "Einen einzelnen Partner")];
+
+    private enum Topic { Agency, Unit, Account }
+
+    private IReadOnlyList<(Topic Topic, string Label, int Count)> Topics =>
+    [
+        (Topic.Agency, "Behörden", _states.Count(s => s.Released)),
+        (Topic.Unit, "Einheiten", _unitShares.Count),
+        (Topic.Account, "Einzelne Partner", _individual.Count),
+    ];
+
+    private RenderFragment Whole(bool value, Func<bool, Task> save) =>
+        @<label class="haken"><input class="schalter" type="checkbox" role="switch" @bind:get="value" @bind:set="save" /> Ganze Akte</label>;
+
+    private IReadOnlyList<NameChoice> Accounts(IEnumerable<string> taken)
+    {
+        var known = taken.ToHashSet(StringComparer.Ordinal);
+        return _partners.Where(p => !known.Contains(p.AgentId))
+            .Select(p => new NameChoice(p.AgentId, p.Codename, PageText.Commas(PartnerUnitDisplay.OfAccount(p.Agency, p.UnitId)))).ToList();
+    }
 
     protected override async Task OnInitializedAsync()
     {
@@ -238,13 +211,8 @@
         }
         try
         {
-            var isNew = _unitShares.All(s => s.UnitId != unitId);
-            var done = await OpeningPrompt.RunAsync(DialogService, open =>
-                ShareService.SetUnitAsync(EntityType, EntityId, unitId, released, includesChildren, setExpiry, validUntil, _user, open));
-            if (isNew && done)
-            {
-                _newUnitExpiry = null;
-            }
+            await OpeningPrompt.RunAsync(DialogService, open =>
+                ShareService.SetUnitAsync(EntityType, EntityId, unitId, released, includesChildren, setExpiry, validUntil, _user!, open));
             await ReloadAsync();
         }
         catch (Exception ex)
@@ -258,8 +226,7 @@
     {
         if (released)
         {
-            await ApplyAsync(st.Agency, true, st.IncludesChildren, _newExpiry.GetValueOrDefault(st.Agency), withExpiry: true);
-            _newExpiry.Remove(st.Agency);
+            await ApplyAsync(st.Agency, true, st.IncludesChildren, _newExpiry, withExpiry: true);
             return;
         }
         await ApplyAsync(st.Agency, false, false);
@@ -273,8 +240,8 @@
         try
         {
             await OpeningPrompt.RunAsync(DialogService, open => withExpiry
-                ? ShareService.SetParentAsync(EntityType, EntityId, agency, released, includesChildren, validUntil, _user, open)
-                : ShareService.SetParentAsync(EntityType, EntityId, agency, released, includesChildren, _user, open));
+                ? ShareService.SetParentAsync(EntityType, EntityId, agency, released, includesChildren, validUntil, _user!, open)
+                : ShareService.SetParentAsync(EntityType, EntityId, agency, released, includesChildren, _user!, open));
             await ReloadAsync();
         }
         catch (Exception ex)
@@ -283,26 +250,18 @@
         }
     }
 
-    // exclude already-released accounts from the picker
-    private Task<IEnumerable<PartnerAccountOption>> SearchPartners(string value, CancellationToken token)
-    {
-        var taken = _individual.Select(i => i.AgentId).ToHashSet();
-        var q = _partners.Where(p => !taken.Contains(p.AgentId));
-        if (!string.IsNullOrWhiteSpace(value))
-        {
-            q = q.Where(p => p.Codename.Contains(value, StringComparison.OrdinalIgnoreCase));
-        }
-        return Task.FromResult<IEnumerable<PartnerAccountOption>>(q.Take(20).ToList());
-    }
+    private Task AddUnitAsync(string? unitId)
+        => unitId is { Length: > 0 } ? ApplyUnitAsync(unitId, true, false, true, _newExpiry) : Task.CompletedTask;
 
-    private async Task OnPartnerSelected(PartnerAccountOption? option)
+    private async Task AddIndividualAsync()
     {
-        _toAdd = null;
-        if (option is null)
+        if (_adding.Count == 0)
         {
             return;
         }
-        await ApplyIndividualAsync(option.AgentId, true, false, _newIndividualExpiry, withExpiry: true);
+        var agentId = _adding[0];
+        _adding.Clear();
+        await ApplyIndividualAsync(agentId, true, false, _newExpiry, withExpiry: true);
     }
 
     // extend, shorten or clear the end date of a release that already exists
@@ -311,7 +270,7 @@
         try
         {
             await OpeningPrompt.RunAsync(DialogService, open =>
-                ShareService.SetValidUntilAsync(EntityType, EntityId, agency, partnerAgentId, validUntil, _user, open));
+                ShareService.SetValidUntilAsync(EntityType, EntityId, agency, partnerAgentId, validUntil, _user!, open));
             await ReloadAsync();
         }
         catch (Exception ex)
@@ -332,8 +291,8 @@
         try
         {
             await OpeningPrompt.RunAsync(DialogService, open => withExpiry
-                ? ShareService.SetIndividualParentAsync(EntityType, EntityId, partnerAgentId, released, includesChildren, validUntil, _user, open)
-                : ShareService.SetIndividualParentAsync(EntityType, EntityId, partnerAgentId, released, includesChildren, _user, open));
+                ? ShareService.SetIndividualParentAsync(EntityType, EntityId, partnerAgentId, released, includesChildren, validUntil, _user!, open)
+                : ShareService.SetIndividualParentAsync(EntityType, EntityId, partnerAgentId, released, includesChildren, _user!, open));
             await ReloadAsync();
         }
         catch (Exception ex)
@@ -342,39 +301,24 @@
         }
     }
 
-    private async Task SubmitRequestAsync()
+    private async Task<bool> SubmitRequestAsync()
     {
         if (string.IsNullOrWhiteSpace(_reqJustification))
         {
             Snackbar.Add("Bitte eine Begründung angeben.", Severity.Warning);
-            return;
+            return false;
         }
-        if (_reqIndividual && _reqPartner is null)
+        var partner = _reqIndividual ? _partners.FirstOrDefault(p => _reqPartner.Contains(p.AgentId)) : null;
+        if (_reqIndividual && partner is null)
         {
             Snackbar.Add("Bitte ein Partner-Konto auswählen.", Severity.Warning);
-            return;
+            return false;
         }
-        _submitting = true;
-        try
-        {
-            var agency = _reqIndividual ? _reqPartner!.Agency : _reqAgency;
-            var partnerAgentId = _reqIndividual ? _reqPartner!.AgentId : null;
-            await ShareService.RequestPartnerShareAsync(
-                _user, EntityType, EntityId, agency, partnerAgentId, _reqIncludesChildren, _reqJustification, _reqExpiry);
-            Snackbar.Add("Freigabe-Antrag gestellt. Die Führung entscheidet zeitnah.", Severity.Success);
-            MudDialog.Close();
-        }
-        catch (Exception ex)
-        {
-            Snackbar.Add(ex.Message, Severity.Error);
-        }
-        finally
-        {
-            _submitting = false;
-        }
+        await ShareService.RequestPartnerShareAsync(_user!, EntityType, EntityId, partner?.Agency ?? _reqAgency, partner?.AgentId,
+            _reqIncludesChildren, _reqJustification, _reqExpiry);
+        Snackbar.Add("Freigabe-Antrag gestellt. Die Führung entscheidet zeitnah.", Severity.Success);
+        return true;
     }
-
-    private void Close() => MudDialog.Close();
 
     public static Task ShowAsync(IDialogService dialog, string entityType, string entityId)
     {
@@ -383,7 +327,6 @@
             { x => x.EntityType, entityType },
             { x => x.EntityId, entityId },
         };
-        return dialog.ShowAsync<PartnerShareDialog>("Partner-Freigabe", parameters,
-            new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true });
+        return dialog.ShowAsync<PartnerShareDialog>(null, parameters, FormSheet.Options);
     }
 }

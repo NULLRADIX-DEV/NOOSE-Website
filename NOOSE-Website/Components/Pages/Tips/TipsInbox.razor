@@ -1,22 +1,16 @@
 @page "/hinweise"
 @attribute [Authorize(Policy = Policies.InternalAgent)]
+@using NOOSE_Website.Components.TipDesk.Nr
+@using NOOSE_Website.Models.TipDesk
 
 @* /hinweis (singular) is the public form; this is the internal desk and stays out of PublicRoutes *@
 
 <PageTitle>Bürgerhinweise · FIB</PageTitle>
 
-<PageHeader Icon="@Icons.Material.Filled.TipsAndUpdates"
-            Title="Bürgerhinweise"
-            Subtitle="Meldungen aus der Bevölkerung: Eingang, Bearbeitung und Rückfragen." />
+<TipList @key="Shown" Tab="@Shown" />
 
-<RecordSectionRail>
-    <RecordSection Group="Bearbeitung" Slug="eingang" Label="Eingang" Icon="@Icons.Material.Filled.Inbox">
-        <TipsListPanel Scope="TipInboxScope.Eingang" />
-    </RecordSection>
-    <RecordSection Group="Bearbeitung" Slug="bearbeitung" Label="In Arbeit" Icon="@Icons.Material.Filled.HourglassTop">
-        <TipsListPanel Scope="TipInboxScope.Bearbeitung" />
-    </RecordSection>
-    <RecordSection Group="Bearbeitung" Slug="erledigt" Label="Erledigt" Icon="@Icons.Material.Filled.DoneAll">
-        <TipsListPanel Scope="TipInboxScope.Erledigt" />
-    </RecordSection>
-</RecordSectionRail>
+@code {
+    [SupplyParameterFromQuery(Name = "tab")] public string? Tab { get; set; }
+
+    private string Shown => TipPages.Known(Tab);
+}

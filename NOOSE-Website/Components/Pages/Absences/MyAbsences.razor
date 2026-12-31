@@ -1,27 +1,52 @@
 @page "/abmeldungen"
 @attribute [Authorize(Policy = Policies.InternalAgent)]
+@using NOOSE_Website.Components.Duty.Nr
+@using NOOSE_Website.Navigation
+@inject NavigationManager Nav
 
 <PageTitle>Abmeldungen · FIB</PageTitle>
 
-<PageHeader Icon="@Icons.Material.Filled.EventBusy"
-            Title="Abmeldungen"
-            Subtitle="Eigene Abwesenheiten melden; die Führung sieht zusätzlich die Auswertung." />
+@if (_user is null || _leaves)
+{
+    <ListLoading />
+}
+else
+{
+    var page = AreaPages.Absences.Known(Tab, _user);
+    var pages = AreaPages.Absences.Links(page, _user);
 
-@* the last two sections neither render nor register for anyone below leadership *@
-<RecordSectionRail>
-    <RecordSection Slug="meine" Label="Meine Abmeldungen" Icon="@Icons.Material.Filled.EventBusy">
-        <MyAbsencesPanel />
-    </RecordSection>
+    switch (page)
+    {
+        case AreaPages.Mine:
+            <OwnAbsencesPage Pages="pages" User="_user" />
+            break;
+        case AreaPages.Filed:
+            <FiledAbsencesPage Pages="pages" User="_user" />
+            break;
+        case AreaPages.Attendance:
+            <AttendancePage Pages="pages" User="_user" />
+            break;
+        default:
+            <AbsenceMonthPage Pages="pages" User="_user" />
+            break;
+    }
+}
 
-    <AuthorizeView Policy="@Policies.LeadershipPage" Context="overviewSection">
-        <RecordSection Slug="uebersicht" Label="Anwesenheit" Icon="@Icons.Material.Filled.Groups">
-            <AbsenceOverviewPanel />
-        </RecordSection>
-    </AuthorizeView>
+@code {
+    [SupplyParameterFromQuery(Name = "tab")] public string? Tab { get; set; }
+    [CascadingParameter] private Task<AuthenticationState> AuthStateTask { get; set; } = default!;
 
-    <AuthorizeView Policy="@Policies.LeadershipPage" Context="trashSection">
-        <RecordSection Slug="papierkorb" Label="Papierkorb" Icon="@Icons.Material.Filled.Delete">
-            <TrashPanel Kind="abmeldungen" />
-        </RecordSection>
-    </AuthorizeView>
-</RecordSectionRail>
+    private ClaimsPrincipal? _user;
+    private bool _leaves;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        var user = (await AuthStateTask).User;
+        var address = AreaPages.Absences.Elsewhere(Tab, user);
+        (_user, _leaves) = (user, address is not null);
+        if (address is not null)
+        {
+            Nav.NavigateTo(address, replace: true);
+        }
+    }
+}

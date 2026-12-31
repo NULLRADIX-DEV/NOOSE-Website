@@ -173,7 +173,8 @@ public static class IdentityComponentsEndpointRouteBuilderExtensions
                     return Results.LocalRedirect(returnUrl);
                 case AgentStatus.Applicant:
                     await signInManager.SignInAsync(agent, isPersistent: true);
-                    return Results.LocalRedirect("/portal");
+                    // the job stays in the address
+                    return Results.LocalRedirect(returnUrl.StartsWith("/portal?stelle=", StringComparison.Ordinal) ? returnUrl : "/portal");
                 case AgentStatus.Civilian:
                     await signInManager.SignInAsync(agent, isPersistent: true);
                     return Results.LocalRedirect("/buerger");

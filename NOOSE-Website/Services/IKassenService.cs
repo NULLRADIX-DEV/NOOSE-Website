@@ -15,7 +15,7 @@ public interface IKassenService
     /// <summary>Current balance of one account with one booking left out (for edit-time previews/guards).</summary>
     Task<decimal> GetBalanceExcludingAsync(KassenKonto account, string excludeId, CancellationToken cancellationToken = default);
 
-    /// <summary>State of both accounts for the overview cards.</summary>
+    /// <summary>State of both accounts and how long each lasts; callers show it only to whoever reads the balance.</summary>
     Task<IReadOnlyList<KassenKontoSummary>> GetSummariesAsync(CancellationToken cancellationToken = default);
 
     /// <summary>Ledger of one account, newest first, each row carrying its signed delta and running balance.</summary>

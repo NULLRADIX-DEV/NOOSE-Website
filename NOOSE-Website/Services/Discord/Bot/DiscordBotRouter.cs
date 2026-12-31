@@ -96,13 +96,14 @@ public sealed class DiscordBotRouter(
         "termine" => personal.TermineAsync(call),
         "quittieren" => personal.QuittierenAsync(call),
         "aufgaben" => personal.AufgabenAsync(call),
-        "wiedervorlagen" => personal.WiedervorlagenAsync(call),
+        // cached commands
+        "meine-reminder" or "wiedervorlagen" => personal.WiedervorlagenAsync(call),
         "agent" => leadership.AgentAsync(call),
         "abgemeldet" => leadership.AbgemeldetAsync(call),
         "offen" => leadership.OffenAsync(call),
         "inaktiv" => leadership.InaktivAsync(call),
         "notiz" => capture.NotizAsync(call),
-        "wiedervorlage" => capture.WiedervorlageAsync(call),
+        "reminder" or "wiedervorlage" => capture.WiedervorlageAsync(call),
         "aufgabe" => capture.AufgabeAsync(call),
         "schusswaffe" => capture.SchusswaffeAsync(call),
         "alarm" => capture.AlarmAsync(call),
@@ -125,7 +126,7 @@ public sealed class DiscordBotRouter(
         ("funk", _) => knowledge.FunkSuggestAsync(call),
         ("agent", _) => leadership.AgentSuggestAsync(call, "codename"),
         ("aufgabe", "agent") => leadership.AgentSuggestAsync(call, "agent"),
-        ("notiz" or "wiedervorlage", _) => capture.AkteSuggestAsync(call),
+        ("notiz" or "reminder" or "wiedervorlage", _) => capture.AkteSuggestAsync(call),
         _ => Task.FromResult(BotReply.Autocomplete([])),
     };
 

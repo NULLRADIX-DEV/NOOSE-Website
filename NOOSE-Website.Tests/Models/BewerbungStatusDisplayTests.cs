@@ -45,13 +45,4 @@ public class BewerbungStatusDisplayTests
     [InlineData(BewerbungStatus.Geschlossen)]
     public void ApplicantStep_IsIdentityElsewhere(BewerbungStatus status)
         => Assert.Equal(status, BewerbungStatusDisplay.ApplicantStep(status));
-
-    [Fact]
-    public void ApplicantStep_MakesTheChipColourIdenticalForBothStages()
-    {
-        // a different colour would leak the advancement the label hides
-        Assert.Equal(
-            BewerbungStatusDisplay.ChipColor(BewerbungStatusDisplay.ApplicantStep(BewerbungStatus.ImTest)),
-            BewerbungStatusDisplay.ChipColor(BewerbungStatusDisplay.ApplicantStep(BewerbungStatus.ImVorstellungsgespraech)));
-    }
 }

@@ -1,10 +1,11 @@
 using NOOSE_Website.Data.Entities.Cases;
+using NOOSE_Website.Models.Common;
 using NOOSE_Website.Models.Enums;
 
 namespace NOOSE_Website.Models.Cases;
 
 /// <summary>Form model for creating/editing a case record.</summary>
-public class CaseInput
+public class CaseInput : IClearanceInput
 {
     public string Title { get; set; } = string.Empty;
     public string? Type { get; set; }

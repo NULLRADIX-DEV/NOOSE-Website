@@ -75,7 +75,7 @@ public sealed class StatusPageShellTests
         var source = Read("Pages", page);
         Assert.Single(Regex.Matches(source, "/dashboard"));
         Assert.Matches(new Regex(
-            @"<AuthorizeView Policy=""@Policies\.ActiveAgent""[^>]*>\s*<Authorized[^>]*>\s*<MudButton Href=""/dashboard"""),
+            @"<AuthorizeView Policy=""@Policies\.ActiveAgent""[^>]*>\s*<Authorized[^>]*>(?:(?!</Authorized>)[\s\S])*<a class=""knopf"" href=""/dashboard"""),
             source);
     }
 
@@ -93,7 +93,7 @@ public sealed class StatusPageShellTests
     public void Internal_menu_and_palette_render_only_for_an_active_agent()
     {
         var source = Read("Layout", "MainLayout.razor");
-        Assert.Matches(new Regex(@"<AuthorizeView Policy=""@Policies\.ActiveAgent""[^>]*>\s*<Authorized[^>]*>\s*<NavMenu "), source);
+        Assert.Matches(new Regex(@"<AuthorizeView Policy=""@Policies\.ActiveAgent""[^>]*>\s*<Authorized[^>]*>\s*<ShellMenuTree "), source);
         Assert.Matches(new Regex(@"<AuthorizeView Policy=""@Policies\.ActiveAgent""[^>]*>\s*<Authorized[^>]*>\s*<CommandPalette "), source);
     }
 }

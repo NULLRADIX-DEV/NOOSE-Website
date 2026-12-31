@@ -12,7 +12,7 @@ public sealed record DepartmentPendingRow(string Id, string Codename, Rank? Rank
 
 /// <summary>An application in or past the security check.</summary>
 public sealed record SecurityCheckRow(string Id, string CaseNumber, string Name, BewerbungStatus Status, bool? Passed,
-    DateTime SubmittedAt, DateTime? DecidedAt, string? AssignedAgentName);
+    DateTime SubmittedAt, DateTime? DecidedAt, string? AssignedAgentName, string? AssignedAgentId = null);
 
 /// <summary>An agent's latest evaluation, with the two warnings the regulation knows.</summary>
 public sealed record EvaluationOverviewRow(string AgentId, string Codename, Rank? Rank, DateTime? LastDate,
@@ -20,14 +20,14 @@ public sealed record EvaluationOverviewRow(string AgentId, string Codename, Rank
 
 /// <summary>An open promotion request, read-only for the Administration.</summary>
 public sealed record PromotionOverviewRow(string Id, string AgentId, string Codename, Rank? CurrentRank, Rank TargetRank,
-    string? RequesterName, DateTime CreatedAt, bool BlockedByProceeding);
+    string? RequesterName, DateTime CreatedAt, bool BlockedByProceeding, string? RequesterId = null);
 
 public sealed record RelationshipRow(string Id, string AgentAId, string AgentAName, string AgentBId, string AgentBName,
     AgentRelationshipKind Kind, DateTime? Since, string? Note);
 
 public sealed record DecorationProposalRow(string Id, string AgentId, string AgentName, string DecorationId,
     string DecorationName, string Reason, DecorationProposalStatus Status, string? ProposerName, DateTime CreatedAt,
-    string? DecidedByName, DateTime? DecidedAt);
+    string? DecidedByName, DateTime? DecidedAt, string? ProposerId = null);
 
 public sealed record DisciplinaryRow(string Id, string CaseNumber, string AgentId, string AgentName,
     DisciplinaryStatus Status, bool Simplified, bool ProvisionallySuspended, DateTime OpenedAt, DateTime? ClosedAt,
@@ -42,10 +42,10 @@ public sealed record TransferRow(string Id, string AgentId, string AgentName, Di
     DateTime? HearingAt, string? DecisionNote, string? DecidedByName, DateTime? DecidedAt, string? RequesterId);
 
 public sealed record TransferHistoryRow(string AgentId, string AgentName, Division? From, Division? To, DateTime At,
-    string? ByName);
+    string? ByName, string? ById = null);
 
 public sealed record ServiceReferenceRow(string Id, string AgentId, string AgentName, ServiceReferenceReason Reason,
-    EvaluationGrade? Grade, DateTime IssuedOn, string? IssuedByName);
+    EvaluationGrade? Grade, DateTime IssuedOn, string? IssuedByName, string? IssuedById = null);
 
 /// <summary>Everything the printed reference needs.</summary>
 public sealed record ServiceReferencePrint(ServiceReference Row, string Name, IReadOnlyList<AgentRankHistory> Ranks,

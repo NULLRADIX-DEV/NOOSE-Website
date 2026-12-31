@@ -424,6 +424,46 @@ public sealed class ReadOnlyBarrierInterceptorTests
         Assert.Equal(1, await ctx.NewContext().BewerbungMessages.CountAsync());
     }
 
+    [Theory]
+    [InlineData(PartnerId, true)]
+    [InlineData("fremd", false)]
+    public async Task A_partner_corrects_only_the_lines_it_wrote(string author, bool allowed)
+    {
+        using var ctx = new SqliteTestContext();
+        await using (var seed = ctx.NewContext())
+        {
+            seed.TaskforceMessages.Add(new NOOSE_Website.Data.Entities.Taskforces.TaskforceMessage { Id = "m", TaskforceId = "tf", Text = "Alt", CreatedById = author });
+            seed.TicketNachrichten.Add(new TicketNachricht { Id = "m", TicketId = "t", Text = "Alt", AuthorIsCitizen = true, CreatedById = author });
+            seed.HinweisNachrichten.Add(new HinweisNachricht { Id = "m", HinweisId = "h", Text = "Alt", AuthorIsCitizen = true, CreatedById = author });
+            seed.BewerbungMessages.Add(new BewerbungMessage { Id = "m", BewerbungId = "b", Text = "Alt", AuthorIsApplicant = true, CreatedById = author });
+            await seed.SaveChangesAsync();
+        }
+
+        Func<AppDbContext, Task<NOOSE_Website.Models.Abstractions.IEditableMessage>>[] lines =
+        [
+            async db => await db.TaskforceMessages.SingleAsync(), async db => await db.TicketNachrichten.SingleAsync(),
+            async db => await db.HinweisNachrichten.SingleAsync(), async db => await db.BewerbungMessages.SingleAsync(),
+        ];
+        foreach (var read in lines)
+        {
+            await using var db = Guarded(ctx, Partner());
+            var line = await read(db);
+            NOOSE_Website.Services.MessageVersions.Keep(db, line);
+            line.Text = "Neu";
+            if (allowed)
+            {
+                await db.SaveChangesAsync();
+            }
+            else
+            {
+                await Assert.ThrowsAsync<UnauthorizedAccessException>(() => db.SaveChangesAsync());
+            }
+        }
+        await using var check = ctx.NewContext();
+        Assert.Equal(allowed ? 3 : 0, await check.MessageVersions.CountAsync());
+        Assert.Equal(allowed ? 1 : 0, await check.TaskforceMessageVersions.CountAsync());
+    }
+
     [Fact]
     public async Task A_partner_may_save_and_resave_its_own_test_answer()
     {

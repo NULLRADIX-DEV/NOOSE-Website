@@ -4,133 +4,156 @@
 @inject ISnackbar Snackbar
 @inject IPartnerShareService PartnerShareService
 
-<MudStack Spacing="3">
-    <span class="noose-unterkopf ma-0">
-        <MudIcon Icon="@Icons.Material.Filled.StickyNote2" Size="Size.Small" />
-        Notizen
-        <span class="noose-pille">@_entries.Count</span>
-    </span>
-
-    @if (_mayWrite)
-    {
-        <MudStack Spacing="2">
-            <MentionInput @ref="_newInput" @bind-Text="_newText" Label="Neue Notiz" Placeholder="@Placeholder" OnSubmit="AddAsync"
-                          Lines="3" AutoGrow="true" MaxLines="14"
-                          ImageOwnerType="@EntityType" ImageOwnerId="@EntityId"
-                          DraftKey='@($"vermerk:neu:{EntityType}:{EntityId}")' />
-            <MudStack Row="true" Justify="Justify.FlexEnd">
-                <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Save"
-                           OnClick="AddAsync" Disabled="@(_saves || string.IsNullOrWhiteSpace(_newText))">
-                    Notiz speichern
-                </MudButton>
-            </MudStack>
-        </MudStack>
-    }
-
+<SectionPage Key="@Section.Slug" Name="@Section.Name" Heading="@Section.Question" Notices="Notices" Scene="@Scenes.Figure("schrift")">
     @if (_load)
     {
-        <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
+        <BlankLines Count="3" />
     }
     else if (_entries.Count == 0)
     {
-        <MudText Typo="Typo.body2" Class="mud-text-secondary">Noch keine Notizen.</MudText>
+        <p class="lead muted">Noch keine Notizen.</p>
     }
     else
     {
-        @foreach (var e in _entries)
-        {
-            <div class="noose-notiz">
-                @if (_editingId == e.K.Id)
-                {
-                    <MentionInput @ref="_editInput" @bind-Text="_editText" Lines="3" AutoGrow="true" MaxLines="14" AutoFocus="true"
-                                  Placeholder="@PlaceholderEdit" OnSubmit="SaveEditAsync"
-                                  ImageOwnerType="@EntityType" ImageOwnerId="@EntityId"
-                                  DraftKey='@($"vermerk:{e.K.Id}")' />
-                    <MudStack Row="true" Justify="Justify.FlexEnd" Spacing="1" Class="mt-1">
-                        <MudButton Variant="Variant.Text" Color="Color.Default" Size="Size.Small"
-                                   OnClick="CancelEdit">Abbrechen</MudButton>
-                        <MudButton Variant="Variant.Filled" Color="Color.Primary" Size="Size.Small"
-                                   StartIcon="@Icons.Material.Filled.Check" OnClick="SaveEditAsync"
-                                   Disabled="@(_editSaving || string.IsNullOrWhiteSpace(_editText))">Speichern</MudButton>
-                    </MudStack>
-                }
-                else
-                {
-                    <div class="noose-notiz-text">
-                        <MentionText Segments="e.Segments" />
-                    </div>
-                }
-                <div class="noose-notiz-fuss">
-                    <span class="noose-notiz-angabe">
-                        @e.K.CreatedAt.ToLocalTime().ToString("dd.MM.yyyy HH:mm") · <AgentLabel Name="@e.K.AuthorName" AgentId="@e.K.CreatedById" Fallback="Unbekannt" />
-                        @if (e.K.ModifiedAt is not null)
-                        {
-                            <text> · bearbeitet</text>
-                        }
-                    </span>
-                    <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="0" Class="noose-mobil-aus">
-                        <PartnerChildShareButton Show="_canShareChildren" ChildType="@nameof(Comment)" ChildId="@e.K.Id" />
-                        @if (_mayWrite && MayEdit(e.K) && _editingId != e.K.Id)
-                        {
-                            <MudIconButton Icon="@Icons.Material.Filled.Edit" Color="Color.Default" Size="Size.Small"
-                                           OnClick="@(() => BeginEdit(e.K))" aria-label="Notiz bearbeiten" />
-                        }
-                        @if (_mayWrite && MayDelete(e.K))
-                        {
-                            <MudIconButton Icon="@Icons.Material.Filled.Delete" Color="Color.Error" Size="Size.Small"
-                                           OnClick="@(() => DeleteAsync(e.K))" aria-label="Notiz löschen" />
-                        }
-                    </MudStack>
-                    @* the same actions behind the same checks, as a ⋮ menu below 600px *@
-                    @if (_canShareChildren || (_mayWrite && MayEdit(e.K) && _editingId != e.K.Id) || (_mayWrite && MayDelete(e.K)))
-                    {
-                        <MudMenu Icon="@Icons.Material.Filled.MoreVert" Size="Size.Small" Dense="true" Class="noose-nur-handy"
-                                 AriaLabel="Aktionen" AnchorOrigin="Origin.BottomRight" TransformOrigin="Origin.TopRight">
-                            <PartnerChildShareButton Show="_canShareChildren" ChildType="@nameof(Comment)" ChildId="@e.K.Id" AsMenuItem="true" />
-                            @if (_mayWrite && MayEdit(e.K) && _editingId != e.K.Id)
-                            {
-                                <MudMenuItem Icon="@Icons.Material.Filled.Edit" OnClick="@(() => BeginEdit(e.K))">Bearbeiten</MudMenuItem>
-                            }
-                            @if (_mayWrite && MayDelete(e.K))
-                            {
-                                <MudMenuItem Icon="@Icons.Material.Filled.Delete" IconColor="Color.Error"
-                                             OnClick="@(() => DeleteAsync(e.K))">Löschen</MudMenuItem>
-                            }
-                        </MudMenu>
-                    }
-                </div>
-            </div>
-        }
+        <ul class="eintraege">
+            @for (var i = 0; i < _entries.Count; i++)
+            {
+                @Row(_entries[i], i)
+            }
+        </ul>
     }
-</MudStack>
+    @if (_mayWrite)
+    {
+        <div class="taten">
+            <button class="knopf" type="button" @onclick="WriteAsync">Notiz schreiben</button>
+        </div>
+    }
+</SectionPage>
 
 @code {
+    /// <summary>Set on a rebuilt record page: the panel is then the whole section of that page.</summary>
+    [Parameter, EditorRequired] public SectionLink Section { get; set; } = default!;
+
+    /// <summary>Sentences about the record, above the section.</summary>
+    [Parameter] public RenderFragment? Notices { get; set; }
+
     [Parameter, EditorRequired] public string EntityType { get; set; } = default!;
     [Parameter, EditorRequired] public string EntityId { get; set; } = default!;
     [Parameter, EditorRequired] public ClaimsPrincipal User { get; set; } = default!;
 
-    private const string Placeholder = "Was ist festzuhalten? (Verlinken per @, Strg+Enter speichert)";
-    private const string PlaceholderEdit = "Notiz bearbeiten … (Verlinken per @, Strg+Enter speichert)";
+    /// <summary>Raised after a write.</summary>
+    [Parameter] public EventCallback Changed { get; set; }
+
+    private const string PlaceholderEdit = "Notiz bearbeiten (verlinken per @, Strg+Enter speichert)";
+
     private bool _load = true;
-    private bool _saves;
     private bool _isLeadership;
-    private bool _mayRealName;
     private bool _mayWrite;
     private bool _canShareChildren;
-    private string _newText = string.Empty;
-    private MentionInput? _newInput;
+
     private MentionInput? _editInput;
     private string? _editingId;
     private string _editText = string.Empty;
     private bool _editSaving;
-    private List<Entry> _entries = new();
+    private List<Note> _entries = new();
 
-    private sealed record Entry(Comment K, IReadOnlyList<MentionSegment> Segments);
+    private sealed record Note(Comment K, IReadOnlyList<MentionSegment> Segments);
+
+    private async Task WriteAsync()
+    {
+        var parameters = new DialogParameters<NoteSheet>
+        {
+            { x => x.EntityType, EntityType },
+            { x => x.EntityId, EntityId },
+            { x => x.Title, "Was sollten Kollegen wissen?" },
+        };
+        var dialog = await DialogService.ShowAsync<NoteSheet>(null, parameters, FormSheet.Options);
+        if (await dialog.Result is { Canceled: false })
+        {
+            await LoadAsync();
+            await Changed.InvokeAsync();
+        }
+    }
+
+    // one draft key
+    private RenderFragment EditField => __builder =>
+    {
+        <MentionInput @ref="_editInput" @bind-Text="_editText" Lines="3" AutoGrow="true" MaxLines="14" AutoFocus="true"
+                      Placeholder="@PlaceholderEdit" OnSubmit="SaveEditAsync" OnCancel="CancelEdit"
+                      ImageOwnerType="@EntityType" ImageOwnerId="@EntityId"
+                      DraftKey='@($"vermerk:{_editingId}")' />
+    };
+
+    private RenderFragment Row(Note e, int index) => __builder =>
+    {
+        var editing = _editingId == e.K.Id;
+        var mayEdit = _mayWrite && MayEdit(e.K) && !editing;
+        var mayDelete = _mayWrite && MayDelete(e.K);
+        var menu = _canShareChildren || mayEdit || mayDelete ? Menu(e.K, mayEdit, mayDelete) : null;
+        var parts = NoteText.Split(e.Segments);
+        var view = new EntryView(string.Empty, PersonEntries.Moment(e.K.CreatedAt),
+            Scene: NOOSE_Website.Models.Scenes.Scenes.Figure("schrift"));
+        @if (editing)
+        {
+            <li @key="e.K.Id">
+                <div class="unter">
+                    @EditField
+                    <EditActions Save="SaveEditAsync" Cancel="CancelEdit" Blocked="@(_editSaving || string.IsNullOrWhiteSpace(_editText))" />
+                </div>
+            </li>
+        }
+        else
+        {
+            <Entry @key="e.K.Id" Item="view" Index="index" Still="true" Tools="menu">
+                <Body>
+                    <span class="t">
+                        @if (parts.Title.Count > 0)
+                        {
+                            <MentionText Segments="parts.Title" />
+                        }
+                        else if (parts.Rest.Count == 0)
+                        {
+                            @:Notiz
+                        }
+                    </span>
+                    <span class="m">@view.Meta</span>
+                    <span class="s">
+                        <AgentLabel Name="@e.K.AuthorName" AgentId="@e.K.CreatedById" Fallback="Unbekannt" />
+                    </span>
+                </Body>
+                <Below>
+                    @if (parts.Rest.Count > 0)
+                    {
+                        <p class="muted"><MentionText Segments="parts.Rest" /></p>
+                    }
+                    @if (e.K.ModifiedAt is { } at)
+                    {
+                        <div class="tun muted"><EditedMark Words="@($"bearbeitet {MonthWords.Moment(at)}")" Open="@(_mayWrite ? () => HistoryAsync(e.K) : null)" /></div>
+                    }
+                </Below>
+            </Entry>
+        }
+    };
+
+    private RenderFragment Menu(Comment comment, bool mayEdit, bool mayDelete) => __builder =>
+    {
+        <MoreMenu Down="true">
+            <PartnerChildShareButton Show="_canShareChildren" ChildType="@nameof(Comment)" ChildId="@comment.Id" />
+            @if (mayEdit)
+            {
+                <button type="button" @onclick="() => BeginEdit(comment)">Bearbeiten</button>
+            }
+            @if (mayDelete)
+            {
+                <hr />
+                <button type="button" @onclick="() => DeleteAsync(comment)">Löschen</button>
+            }
+        </MoreMenu>
+    };
 
     protected override async Task OnInitializedAsync()
     {
         _isLeadership = User.IsLeadership();
-        _mayRealName = User.MayRealNameSee();
         _mayWrite = User.MayWrite();
         // leadership: per-item release only matters when the record is shell-released
         if (_isLeadership)
@@ -143,42 +166,14 @@
 
     private async Task LoadAsync()
     {
-        _load = true;
         var comments = await CommentService.GetForRecordAsync(EntityType, EntityId, ViewerScope.From(User));
         // resolve all comment mentions in one batch
         var segments = await MentionService.ResolveManyAsync(
             comments.Select(k => (string?)k.Text).ToList(), ViewerScope.From(User));
-        _entries = comments.Select((k, i) => new Entry(k, segments[i])).ToList();
+        _entries = comments.Select((k, i) => new Note(k, segments[i])).ToList();
         _load = false;
     }
 
-    private async Task AddAsync()
-    {
-        if (string.IsNullOrWhiteSpace(_newText))
-        {
-            return;
-        }
-        _saves = true;
-        try
-        {
-            await CommentService.CreateAsync(EntityType, EntityId, _newText, User);
-            if (_newInput is not null)
-            {
-                await _newInput.MarkSavedAsync();
-            }
-            _newText = string.Empty;
-            Snackbar.Add("Notiz gespeichert.", Severity.Success);
-            await LoadAsync();
-        }
-        catch (Exception ex)
-        {
-            Snackbar.Add(ex.Message, Severity.Error);
-        }
-        finally
-        {
-            _saves = false;
-        }
-    }
 
     private void BeginEdit(Comment comment)
     {
@@ -211,6 +206,7 @@
             _editText = string.Empty;
             Snackbar.Add("Notiz gespeichert.", Severity.Success);
             await LoadAsync(); // re-resolves the mentions in the new text
+            await Changed.InvokeAsync();
         }
         catch (Exception ex)
         {
@@ -221,6 +217,10 @@
             _editSaving = false;
         }
     }
+
+    private Task HistoryAsync(Comment comment) => MessageHistorySheet.ShowAsync(DialogService,
+        $"Notiz von {(string.IsNullOrWhiteSpace(comment.AuthorName) ? "Unbekannt" : comment.AuthorName)} vom {MonthWords.Moment(comment.CreatedAt)}.",
+        () => CommentService.GetVersionsAsync(comment.Id, User), User);
 
     private async Task DeleteAsync(Comment comment)
     {
@@ -233,6 +233,7 @@
         await CommentService.DeleteAsync(comment.Id, User);
         Snackbar.Add("Notiz gelöscht.", Severity.Success);
         await LoadAsync();
+        await Changed.InvokeAsync();
     }
 
     private bool MayDelete(Comment k)

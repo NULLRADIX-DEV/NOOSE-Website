@@ -1,0 +1,146 @@
+@switch (Link.Slug)
+{
+    case "steckbrief":
+        <PersonDetailsSection Link="Link" Person="Person" Picture="Picture" User="User" ProfileLoaded="ProfileLoaded"
+                              MayInline="MayInline" Patch="Patch" Notices="Notices" />
+        break;
+    case "aussehen":
+        <PersonLookSection Link="Link" Person="Person" Picture="Picture" User="User" Save="SaveLook" Notices="Notices" />
+        break;
+    case "fotos":
+        <PersonPhotosSection Link="Link" Person="Person" Picture="Picture" User="User" Changed="Changed" Notices="Notices" />
+        break;
+    case "zusatzfelder":
+        <PersonFieldsSection Link="Link" Person="Person" User="User" Notices="Notices" />
+        break;
+    case "gefaehrdung":
+        <PersonHazardSection Link="Link" Person="Person" Detail="Detail" ThreatLoaded="ThreatLoaded" ThreatShown="ThreatShown"
+                             ThreatHidden="ThreatHidden" Notices="Notices" />
+        break;
+    case "einstufung":
+        <PersonClassificationSection Link="Link" Person="Person" Picture="Picture" User="User" IsPartner="IsPartner"
+                                     History="ClassificationHistory" Set="ClassificationSet" Notices="Notices" />
+        break;
+    case "oeffentlich":
+        <PersonWantedSection Link="Link" Person="Person" Picture="Picture" User="User" Published="Published" Changed="Changed"
+                             Notices="Notices" />
+        break;
+    case "sachfahndung":
+        <PersonItemWantedSection Link="Link" PersonId="@Person.Id" User="User" Changed="Changed" Notices="Notices" />
+        break;
+    case "doks":
+        <PersonDocsSection Link="Link" Person="Person" User="User" DokId="@DokId" Changed="Changed" Notices="Notices" />
+        break;
+    case "verknuepfungen":
+        <PersonLinksSection Link="Link" Person="Person" User="User" IsPartner="IsPartner" Changed="TiesChanged" Notices="Notices" />
+        break;
+    case "zugehoerigkeit":
+        <PersonAffiliationsSection Link="Link" PersonId="@Person.Id" User="User" Changed="Changed" Notices="Notices" />
+        break;
+    case "entfuehrungen":
+        <AbductionsPanel Section="Link" Notices="Notices" PerpetratorType="@nameof(Person)" PerpetratorId="@Person.Id" />
+        break;
+    case "hinweisgeber":
+        <PersonTipsSection Link="Link" PersonId="@Person.Id" User="User" Notices="Notices" />
+        break;
+    case "orte":
+        <PersonPlacesSection Link="Link" Person="Person" Picture="Picture" ProfileLoaded="ProfileLoaded" MayInline="MayInline" Patch="Patch"
+                             Notices="Notices" />
+        break;
+    case "ueberwachung":
+        <PersonObservationsSection Link="Link" PersonId="@Person.Id" User="User" Changed="Changed" Notices="Notices" />
+        break;
+    case "drogenrouten":
+        <PersonRoutesSection Link="Link" PersonId="@Person.Id" User="User" Notices="Notices" />
+        break;
+    case "historie":
+        <TimelinePanel Section="Link" Notices="Notices" EntityType="@nameof(Person)" EntityId="@Person.Id" User="User" NewSince="Since" @key="HistoryKey" />
+        break;
+    case "ermittlungen":
+        <PersonInvestigationsSection Link="Link" PersonId="@Person.Id" User="User" Notices="Notices" />
+        break;
+    case "kommentare":
+        <CommentPanel Section="Link" Notices="Notices" EntityType="@nameof(Person)" EntityId="@Person.Id" User="User"
+                      Changed="NotesChanged" />
+        break;
+    case "wiedervorlagen":
+        <FollowupPanel Section="Link" Notices="Notices" EntityType="@nameof(Person)" EntityId="@Person.Id" User="User"
+                       Changed="FollowupsChanged" />
+        break;
+    case "asservate":
+        <EvidenceOwnerPanel Section="Link" Notices="Notices" OwnerType="@nameof(Person)" OwnerId="@Person.Id" />
+        break;
+    case "quellen":
+        <SourcesPanel Section="Link" Notices="Notices" EntityType="@nameof(Person)" EntityId="@Person.Id" User="User"
+                      Changed="SourcesChanged" />
+        break;
+    case "anordnungen":
+        <WarrantsPanel Section="Link" Notices="Notices" PersonId="@Person.Id" User="User" />
+        break;
+    case "ki-kurzbrief":
+        <KiBriefPanel Section="Link" Notices="Notices" EntityType="@nameof(Person)" EntityId="@Person.Id" User="User" />
+        break;
+}
+
+@code {
+    /// <summary>The open section, already checked against the viewer's rights.</summary>
+    [Parameter, EditorRequired] public SectionLink Link { get; set; } = default!;
+
+    [Parameter, EditorRequired] public Person Person { get; set; } = default!;
+
+    /// <summary>What the stage may be given.</summary>
+    [Parameter, EditorRequired] public PersonPicture Picture { get; set; } = default!;
+
+    [Parameter, EditorRequired] public ClaimsPrincipal User { get; set; } = default!;
+
+    [Parameter] public bool IsPartner { get; set; }
+
+    [Parameter] public bool ProfileLoaded { get; set; }
+
+    [Parameter] public bool ThreatLoaded { get; set; }
+
+    [Parameter] public bool MayInline { get; set; }
+
+    [Parameter, EditorRequired] public Func<PersonField, string?, string?, Task<InlineSaveOutcome>> Patch { get; set; } = default!;
+
+    /// <summary>Reloads the record.</summary>
+    [Parameter] public EventCallback Changed { get; set; }
+
+    [Parameter] public List<ClassificationHistory> ClassificationHistory { get; set; } = [];
+
+    [Parameter] public EventCallback<(Classification New, string? Justification)> ClassificationSet { get; set; }
+
+    [Parameter] public EventCallback ThreatShown { get; set; }
+
+    [Parameter] public Action? ThreatHidden { get; set; }
+
+    /// <summary>Previous visit, for the timeline's marks.</summary>
+    [Parameter] public DateTime? Since { get; set; }
+
+    [Parameter] public Guid HistoryKey { get; set; }
+
+    [Parameter] public EventCallback<PersonLook?> SaveLook { get; set; }
+
+    /// <summary>Sentences above the section.</summary>
+    [Parameter] public RenderFragment? Notices { get; set; }
+
+    /// <summary>Breakdown of the score; null until loaded or never computed.</summary>
+    [Parameter] public ThreatScoreDetail? Detail { get; set; }
+
+    /// <summary>A public notice is out.</summary>
+    [Parameter] public bool Published { get; set; }
+
+    /// <summary>The dok of <c>?dok=</c>.</summary>
+    [Parameter] public string? DokId { get; set; }
+
+    /// <summary>Raised with the key of a written list.</summary>
+    [Parameter] public Func<string, Task>? ListChanged { get; set; }
+
+    private Task NotesChanged() => ListChanged?.Invoke("notes") ?? Task.CompletedTask;
+
+    private Task FollowupsChanged() => ListChanged?.Invoke("followups") ?? Task.CompletedTask;
+
+    private Task SourcesChanged() => ListChanged?.Invoke("sources") ?? Task.CompletedTask;
+
+    private Task TiesChanged() => ListChanged?.Invoke("ties") ?? Task.CompletedTask;
+}

@@ -31,6 +31,12 @@ else
         </MudButton>
         <MudButton Variant="Variant.Text" Color="Color.Default" StartIcon="@Icons.Material.Filled.ArrowBack"
                    Href="@($"/personen/{Id}")">Zurück zur Akte</MudButton>
+        @if (_photos.Any(p => p.PhotoMarks is not null))
+        {
+            <MudButton Variant="Variant.Text" Color="Color.Default" OnClick="@(() => _withoutMarks = !_withoutMarks)">
+                @(_withoutMarks ? "Markierungen zeigen" : "Markierungen ausblenden")
+            </MudButton>
+        }
     </div>
 
     <div class="druck-dokument">
@@ -109,6 +115,20 @@ else
                         }
                     </tbody>
                 </table>
+            </section>
+        }
+
+        @if (_photos.Count > 0)
+        {
+            <section>
+                <h2>Fotos</h2>
+                <div class="druck-fotos @(_withoutMarks ? "druck-ohne-marken" : null)">
+                    @foreach (var photo in _photos)
+                    {
+                        <MarkedPrint @key="photo.Id" Url="@PersonEntries.PhotoUrl(photo)" Name="@photo.OriginalName"
+                                     Note="@PersonEntries.Moment(photo.CreatedAt)" Marks="PhotoMarkSet.Parse(photo.PhotoMarks)" />
+                    }
+                </div>
             </section>
         }
 
@@ -222,7 +242,7 @@ else
                             <b>@o.Obs.Start.ToLocalTime().ToString("dd.MM.yyyy HH:mm")</b>
                             @if (o.Obs.End is { } end)
                             {
-                                <text> – @end.ToLocalTime().ToString("dd.MM.yyyy HH:mm")</text>
+                                <text> – @KnownTime.Text(end, KnownTime.Of(end, o.Obs.EndHasTime))</text>
                             }
                             @if (!string.IsNullOrWhiteSpace(o.AgentCodename))
                             {
@@ -330,8 +350,10 @@ else
 
     private bool _load = true;
     private bool _printTriggered;
+    private bool _withoutMarks;
     private string? _printBy;
     private Person? _person;
+    private IReadOnlyList<PersonPhoto> _photos = [];
     private List<PersonAffiliation> _affiliations = new();
     private List<RelationDisplay> _relations = new();
     private List<PersonDocDisplay> _docs = new();
@@ -372,6 +394,7 @@ else
             // partners: core only
             if (!user.IsPartner())
             {
+                _photos = _person.Photos.OrderByDescending(p => p.CreatedAt).ToList();
                 _informant = await InformantService.GetPersonMarkerAsync(Id, user);
                 _affiliations = await PersonService.GetAffiliationsAsync(Id, scope);
                 _relations = await RelationService.GetForPersonAsync(Id, scope);
@@ -394,7 +417,7 @@ else
             _printTriggered = true;
             try
             {
-                await JS.InvokeVoidAsync("window.print");
+                await Print();
             }
             catch (JSException)
             {
@@ -403,5 +426,9 @@ else
         }
     }
 
-    private async Task Print() => await JS.InvokeVoidAsync("window.print");
+    private async Task Print()
+    {
+        await using var module = await JS.InvokeAsync<IJSObjectReference>("import", ModuleImports.Marken);
+        await module.InvokeVoidAsync("drucken");
+    }
 }

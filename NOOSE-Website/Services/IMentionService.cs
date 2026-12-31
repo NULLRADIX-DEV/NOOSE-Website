@@ -19,6 +19,9 @@ public interface IMentionService
     /// <remarks>Only text nodes are rewritten; <paramref name="plain"/> writes bare text instead of links, for print views.</remarks>
     Task<string> ResolveHtmlAsync(string? html, ViewerScope viewer, CancellationToken cancellationToken = default, bool plain = false, bool investigations = true);
 
+    /// <summary>The same for many texts of one page, with one resolution for all of them.</summary>
+    Task<IReadOnlyList<string>> ResolveHtmlManyAsync(IReadOnlyList<string?> htmls, ViewerScope viewer, CancellationToken cancellationToken = default);
+
     /// <summary>Chip labels ("Typ:Id" → display) for the tokens in stored HTML, so the editor can show names
     /// instead of raw tokens. A target the viewer may not see is labelled, never named.</summary>
     Task<IReadOnlyDictionary<string, string>> HtmlLabelsAsync(string? html, ViewerScope viewer, CancellationToken cancellationToken = default, bool investigations = true);

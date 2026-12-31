@@ -66,7 +66,7 @@ public sealed record InactivityRow(
 public sealed record InactivityRadar(InactivityThresholds Thresholds, IReadOnlyList<InactivityRow> Rows,
     DateTime? VisitsCountedFrom);
 
-/// <summary>Display labels and chip colours.</summary>
+/// <summary>Display labels.</summary>
 public static class InactivityDisplay
 {
     public static string Tier(InactivityTier tier) => tier switch
@@ -75,14 +75,6 @@ public static class InactivityDisplay
         InactivityTier.Note => "Vermerk",
         InactivityTier.Termination => "Kündigung prüfen",
         _ => "Aktiv",
-    };
-
-    public static MudBlazor.Color TierColour(InactivityTier tier) => tier switch
-    {
-        InactivityTier.FollowUp => MudBlazor.Color.Info,
-        InactivityTier.Note => MudBlazor.Color.Warning,
-        InactivityTier.Termination => MudBlazor.Color.Error,
-        _ => MudBlazor.Color.Default,
     };
 
     public static string Trace(InactivityTraceKind kind) => kind switch

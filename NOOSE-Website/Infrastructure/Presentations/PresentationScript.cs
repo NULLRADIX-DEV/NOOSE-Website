@@ -11,6 +11,7 @@ public sealed class PresentationScript(IJSRuntime js) : IAsyncDisposable
     public const string ModulePath = ModuleImports.Praesentation;
 
     private Task<IJSObjectReference>? _module;
+    private Task<IJSObjectReference>? _dots;
 
     /// <summary>Draws a page of an imported deck into <paramref name="host"/>: once it is in view, or at once with
     /// <paramref name="eager"/> (print). False when the element was no longer on the page.</summary>
@@ -35,6 +36,21 @@ public sealed class PresentationScript(IJSRuntime js) : IAsyncDisposable
         await module.InvokeVoidAsync("vollbild", element);
     }
 
+    /// <summary>Lets the dots of the large slide in <paramref name="frame"/> fly to what it shows now.</summary>
+    public async Task DrawDotsAsync(ElementReference frame)
+    {
+        var task = _dots ??= js.InvokeAsync<IJSObjectReference>("import", ModuleImports.Folien).AsTask();
+        try
+        {
+            await (await task).InvokeVoidAsync("folie", frame);
+        }
+        catch when (!task.IsCompletedSuccessfully)
+        {
+            _dots = null;
+            throw;
+        }
+    }
+
     private async Task<IJSObjectReference> ModuleAsync()
     {
         var task = _module ??= js.InvokeAsync<IJSObjectReference>("import", ModulePath).AsTask();
@@ -55,11 +71,15 @@ public sealed class PresentationScript(IJSRuntime js) : IAsyncDisposable
 
     public async ValueTask DisposeAsync()
     {
-        if (_module is { IsCompletedSuccessfully: true } loaded)
+        foreach (var module in new[] { _module, _dots })
         {
+            if (module is not { IsCompletedSuccessfully: true })
+            {
+                continue;
+            }
             try
             {
-                await loaded.Result.DisposeAsync();
+                await module.Result.DisposeAsync();
             }
             catch (JSDisconnectedException)
             {

@@ -16,7 +16,7 @@ public class PublicStatisticsService(
     private static readonly TimeSpan CacheDuration = TimeSpan.FromSeconds(10);
 
     // The agency's record from before this site went live. Roleplay backdrop, not counted rows: the site is the
-    // agency's new file room, not the day it opened, and a start page reading "0 $ paid out" would date it. The
+    // agency's new file room, not the day it opened, and a start page reading "$0 paid out" would date it. The
     // four figures move together — a payout total without the tips behind it reads as invented. Kept in the public
     // service only: the internal reward views, the KPI panel and every cash booking stay on the real rows. The
     // per-capture figure below (OeffentlicheFahndung.PublicPaidOut) is the same kind of backdrop and obeys the

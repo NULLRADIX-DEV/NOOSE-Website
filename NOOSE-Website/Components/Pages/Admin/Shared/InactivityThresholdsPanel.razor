@@ -1,84 +1,43 @@
 @* Day thresholds of the inactivity radar on /personal. *@
+@inherits SettingsSection
 @using NOOSE_Website.Models.Personnel
 @inject IInactivityRadarService RadarService
-@inject ISnackbar Snackbar
 
-<MudText Typo="Typo.body2" Class="mud-text-secondary mb-4">
-    Das Inaktivitäts-Radar unter <MudLink Href="/personal" Typo="Typo.body2">Personal</MudLink> → <em>Inaktiv</em>
-    zeigt Agenten, die so viele Tage kein Lebenszeichen gegeben haben: nichts geschrieben, keine Akte geöffnet, die
-    Seite nicht besucht. Abgemeldete Tage zählen nicht mit. Die Stufe entscheidet, welche Knöpfe neben dem Namen stehen.
-</MudText>
-
-@if (_load)
-{
-    <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
-}
-else
-{
-    <MudPaper Class="pa-4" Elevation="1" Style="max-width:640px;">
-        <MudStack Spacing="3">
-            <MudNumericField T="int" @bind-Value="_followUp" Label="Nachfassen ab (Tage)" Min="1"
-                             Max="InactivityThresholds.MaxDays" Variant="Variant.Outlined" Margin="Margin.Dense"
-                             Disabled="!_mayWrite" HelperText="Eine Nachricht an den Agenten mit der Bitte, sich zu melden." />
-            <MudNumericField T="int" @bind-Value="_note" Label="Vermerk ab (Tage)" Min="1"
-                             Max="InactivityThresholds.MaxDays" Variant="Variant.Outlined" Margin="Margin.Dense"
-                             Disabled="!_mayWrite" HelperText="Ein vorausgefüllter Vermerk in der Personalakte." />
-            <MudNumericField T="int" @bind-Value="_termination" Label="Kündigung prüfen ab (Tage)" Min="1"
-                             Max="InactivityThresholds.MaxDays" Variant="Variant.Outlined" Margin="Margin.Dense"
-                             Disabled="!_mayWrite" HelperText="Der Kündigungsdialog mit vorausgefülltem Grund." />
-            @if (_mayWrite)
-            {
-                <MudStack Row="true" Spacing="2">
-                    <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Save"
-                               Disabled="_saves" OnClick="SaveAsync">Speichern</MudButton>
-                    <MudButton Variant="Variant.Text" Disabled="_saves" OnClick="ResetDefaults">Grundwerte</MudButton>
-                </MudStack>
-            }
-        </MudStack>
-    </MudPaper>
-}
+<SettingsFrame Of="this" Slug="inaktivitaet" Heading="Ab wann ist jemand zu still?"
+               Scene="@SettingsScenes.Desk([Share(_followUp), Share(_note), Share(_termination)], [])"
+               Lead="Gezählt werden Tage ohne Lebenszeichen: nichts geschrieben, keine Akte geöffnet, nicht auf der Seite. Abgemeldete Tage zählen nicht.">
+    <SettingsNumber TValue="int" Id="i-nachfassen" Label="Nachfassen ab Tag" @bind-Value="_followUp" Min="1" Max="InactivityThresholds.MaxDays" Disabled="!_mayWrite"
+                    Hint="Eine Nachricht mit der Bitte, sich zu melden." />
+    <SettingsNumber TValue="int" Id="i-vermerk" Label="Vermerk ab Tag" @bind-Value="_note" Min="1" Max="InactivityThresholds.MaxDays" Disabled="!_mayWrite"
+                    Hint="Ein ausgefüllter Vermerk für die Personalakte." />
+    <SettingsNumber TValue="int" Id="i-kuendigung" Label="Kündigung prüfen ab Tag" @bind-Value="_termination" Min="1" Max="InactivityThresholds.MaxDays" Disabled="!_mayWrite"
+                    Hint="Die Kündigung mit ausgefülltem Grund." />
+    <SettingsBar Of="this" Save="SaveAsync" MayEdit="_mayWrite" Closed="Ändern kann das nur die Führung.">
+        <button type="button" class="leise" disabled="@Busy" @onclick="() => Fill(InactivityThresholds.Default)">Grundwerte</button>
+    </SettingsBar>
+    <p class="weiter"><a href="/personal?tab=inaktiv">Wer ist gerade still?</a></p>
+</SettingsFrame>
 
 @code {
-    [CascadingParameter] private Task<AuthenticationState> AuthStateTask { get; set; } = default!;
-
-    private bool _load = true;
-    private bool _saves;
     private bool _mayWrite;
-    private ClaimsPrincipal _user = default!;
     private int _followUp;
     private int _note;
     private int _termination;
 
-    protected override async Task OnInitializedAsync()
+    protected override string State => Shape(_followUp, _note, _termination);
+
+    private static double Share(int days) => SettingsScenes.Share(days, 0, 90);
+
+    protected override Task PrepareAsync()
     {
-        _user = (await AuthStateTask).User;
         // mirrors the service guard: write access before leadership
-        _mayWrite = _user.MayWrite() && _user.IsLeadership();
-        Fill(await RadarService.GetThresholdsAsync());
-        _load = false;
+        _mayWrite = User.MayWrite() && User.IsLeadership();
+        return Task.CompletedTask;
     }
 
-    private void Fill(InactivityThresholds t)
-    {
-        _followUp = t.FollowUpDays;
-        _note = t.NoteDays;
-        _termination = t.TerminationDays;
-    }
+    protected override async Task ReadAsync() => Fill(await RadarService.GetThresholdsAsync());
 
-    private void ResetDefaults() => Fill(InactivityThresholds.Default);
+    private void Fill(InactivityThresholds t) => (_followUp, _note, _termination) = (t.FollowUpDays, t.NoteDays, t.TerminationDays);
 
-    private async Task SaveAsync()
-    {
-        _saves = true;
-        try
-        {
-            await RadarService.SaveThresholdsAsync(new InactivityThresholds(_followUp, _note, _termination), _user);
-            Snackbar.Add("Schwellen gespeichert.", Severity.Success);
-        }
-        catch (Exception ex)
-        {
-            Snackbar.Add(ex.Message, Severity.Error);
-        }
-        _saves = false;
-    }
+    private Task SaveAsync() => RunAsync(() => RadarService.SaveThresholdsAsync(new InactivityThresholds(_followUp, _note, _termination), User), "Schwellen gespeichert.");
 }

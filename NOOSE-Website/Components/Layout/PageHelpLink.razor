@@ -1,0 +1,98 @@
+@implements IDisposable
+@using NOOSE_Website.Navigation
+@inject IHandbookService HandbookService
+@inject ICurrentLocation Location
+
+@if (_article is { } article)
+{
+    <AuthorizeView Policy="@Policies.InternalAgent" Context="hilfe">
+        @if (InTree)
+        {
+            <li><a href="@Href(article)" title="@article.Title" @onclick="OnFollow"><span data-name="@Words">@Words</span></a></li>
+        }
+        else
+        {
+            <a href="@Href(article)" title="@article.Title">@Words</a>
+        }
+    </AuthorizeView>
+}
+
+@code {
+    private const string Words = "Hilfe zu dieser Seite";
+
+    /// <summary>One entry of the phone menu instead of a menu line.</summary>
+    [Parameter] public bool InTree { get; set; }
+
+    /// <summary>Called when the entry of the phone menu is followed.</summary>
+    [Parameter] public EventCallback OnFollow { get; set; }
+
+    [CascadingParameter] private Task<AuthenticationState>? AuthStateTask { get; set; }
+
+    private HandbookArticleCard? _article;
+    private string? _loadedKey;
+    private bool _internal;
+
+    private static string Href(HandbookArticleCard article) => $"/handbuch/{article.Slug}";
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (AuthStateTask is null)
+        {
+            return;
+        }
+        var user = (await AuthStateTask).User;
+        _internal = user.IsInternalAgent();
+        if (!_internal)
+        {
+            return;
+        }
+        // prerender never disposes
+        if (RendererInfo.IsInteractive)
+        {
+            Location.Changed += OnLocationChanged;
+        }
+        try
+        {
+            await Location.InitializeAsync(ViewerScope.From(user));
+        }
+        catch
+        {
+            /* best effort */
+        }
+        await ResolveAsync();
+    }
+
+    private void OnLocationChanged()
+        => _ = InvokeAsync(async () =>
+        {
+            await ResolveAsync();
+            StateHasChanged();
+        });
+
+    private async Task ResolveAsync()
+    {
+        try
+        {
+            var key = HelpPages.KeyFor(Location.Path, Location.Current.SectionKey);
+            if (key == _loadedKey)
+            {
+                return;
+            }
+            _loadedKey = key;
+            var article = key is null ? null : await HandbookService.GetArticleForNavKeyAsync(key);
+            // newer page wins
+            if (key == _loadedKey)
+            {
+                _article = article;
+            }
+        }
+        catch
+        {
+            /* best effort */
+            _article = null;
+            _loadedKey = null;
+        }
+    }
+
+    public void Dispose() => Location.Changed -= OnLocationChanged;
+}

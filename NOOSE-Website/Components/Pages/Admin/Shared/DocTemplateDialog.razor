@@ -1,94 +1,81 @@
-@* Dialog to create/edit a doc template (capture mask); returns the input record. *@
-
-@* long form: full screen on phones (noose-dialog-lang) *@
-<MudDialog Class="noose-dialog-lang">
-    <DialogContent>
-        <MudForm @ref="_form">
-            <MudStack Spacing="3">
-                <MudTextField @bind-Value="_input.Name" Label="Name der Vorlage" Variant="Variant.Outlined"
-                              Required="true" RequiredError="Name ist erforderlich" AutoFocus="true" Immediate="true"
-                              HelperText="z. B. „Verhör – Standard“ oder „Routine-Kontrolle“." />
-                <MudTextField @bind-Value="_input.Description" Label="Beschreibung (optional)" Lines="2" Variant="Variant.Outlined"
-                              HelperText="Wird in der Verwaltung und im Vorlagen-Picker angezeigt." />
-                <MudGrid>
-                    <MudItem xs="6">
-                        <MudSwitch T="bool" @bind-Value="_input.IsActive" Color="Color.Primary"
-                                   Label="Aktiv (im Picker auswählbar)" />
-                    </MudItem>
-                    <MudItem xs="6">
-                        <MudNumericField T="int" @bind-Value="_input.Sorting" Label="Sortierung" Variant="Variant.Outlined"
-                                         HelperText="Kleinere Werte zuerst." />
-                    </MudItem>
-                </MudGrid>
-
-                <MudDivider />
-                <MudText Typo="Typo.subtitle2" Class="mud-text-secondary">Vorbelegte Dok-Felder</MudText>
-
-                <MudSelect T="MeasureOutcome" Label="Beendigung der Maßnahme" @bind-Value="_input.DefaultOutcome" Variant="Variant.Outlined">
-                    @foreach (var a in MeasureOutcomeDisplay.All)
-                    {
-                        <MudSelectItem Value="a">@MeasureOutcomeDisplay.Name(a)</MudSelectItem>
-                    }
-                </MudSelect>
-                <MudTextField @bind-Value="_input.DefaultReason" Label="Grund (Vorgabe)" Lines="2" Variant="Variant.Outlined" />
-                <MudTextField @bind-Value="_input.DefaultFaction" Label="Fraktionszugehörigkeit – Freitext (Vorgabe)" Variant="Variant.Outlined"
-                              HelperText="Org-Verknüpfung wird beim Dok selbst gewählt; hier nur der Freitext-Default." />
-                <MudTextField @bind-Value="_input.DefaultReceivedInformation" Label="Erhaltene Informationen (Vorgabe)" Lines="3" Variant="Variant.Outlined" />
-                <MudSwitch T="bool" @bind-Value="_input.DefaultTruthSerum" Color="Color.Primary" Label="Wahrheitsserum vorbelegen" />
-            </MudStack>
-        </MudForm>
-    </DialogContent>
-    <DialogActions>
-        <MudButton OnClick="Cancel">Abbrechen</MudButton>
-        <MudButton Color="Color.Primary" Variant="Variant.Filled" OnClick="Save">Speichern</MudButton>
-    </DialogActions>
-</MudDialog>
+<FormSheet Title="@Title" Verb="Speichern" Save="SaveAsync" Dirty="@(Shape() != _start)" Class="noose-dialog-lang">
+    <label class="zeig" for="d-name">Name</label>
+    <input class="feld" id="d-name" autocomplete="off" placeholder="Verhör, Standard" @bind="_input.Name" @bind:event="oninput" />
+    @if (_error)
+    {
+        <p class="muted" role="alert">Die Vorlage braucht einen Namen.</p>
+    }
+    <label class="zeig" for="d-kurz">Kurz beschrieben, freiwillig</label>
+    <input class="feld" id="d-kurz" autocomplete="off" @bind="_input.Description" @bind:event="oninput" />
+    <h3>Was wird ausgefüllt?</h3>
+    <label class="zeig" for="d-ausgang">Ende der Maßnahme</label>
+    <select class="feld" id="d-ausgang" @bind="_input.DefaultOutcome">
+        @foreach (var outcome in MeasureOutcomeDisplay.All)
+        {
+            <option value="@outcome">@MeasureOutcomeDisplay.Name(outcome)</option>
+        }
+    </select>
+    <label class="zeig" for="d-grund">Grund</label>
+    <textarea class="feld" id="d-grund" rows="2" @bind="_input.DefaultReason" @bind:event="oninput"></textarea>
+    <label class="zeig" for="d-fraktion">Fraktion als Text, verknüpft wird sie erst im Dok</label>
+    <input class="feld" id="d-fraktion" autocomplete="off" @bind="_input.DefaultFaction" @bind:event="oninput" />
+    <label class="zeig" for="d-info">Erhaltene Informationen</label>
+    <textarea class="feld" id="d-info" rows="3" @bind="_input.DefaultReceivedInformation" @bind:event="oninput"></textarea>
+    <SwitchRow Label="Wahrheitsserum" @bind-Value="_input.DefaultTruthSerum" />
+    <h3>In der Liste</h3>
+    <SwitchRow Label="Zur Auswahl anbieten" @bind-Value="_input.IsActive" />
+    <label class="zeig" for="d-ordnung">Reihenfolge, kleine Zahlen zuerst</label>
+    <NumberInput Id="d-ordnung" @bind-Value="_input.Sorting" />
+</FormSheet>
 
 @code {
-    [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = default!;
+    [Parameter, EditorRequired] public string Title { get; set; } = string.Empty;
 
     /// <summary>Existing template to prefill when editing; null when creating.</summary>
     [Parameter] public DocTemplate? Exists { get; set; }
 
-    private MudForm _form = default!;
+    /// <summary>Saves; true closes the sheet.</summary>
+    [Parameter, EditorRequired] public Func<DocTemplateInput, Task<bool>> Run { get; set; } = default!;
+
     private readonly DocTemplateInput _input = new();
+    private string _start = string.Empty;
+    private bool _error;
+
+    private string Shape() => System.Text.Json.JsonSerializer.Serialize(_input);
 
     protected override void OnInitialized()
     {
-        if (Exists is null)
+        if (Exists is not null)
         {
-            return;
+            _input.Name = Exists.Name;
+            _input.Description = Exists.Description;
+            _input.IsActive = Exists.IsActive;
+            _input.Sorting = Exists.Sorting;
+            _input.DefaultReason = Exists.DefaultReason;
+            _input.DefaultFaction = Exists.DefaultFaction;
+            _input.DefaultReceivedInformation = Exists.DefaultReceivedInformation;
+            _input.DefaultTruthSerum = Exists.DefaultTruthSerum;
+            _input.DefaultOutcome = Exists.DefaultOutcome;
         }
-        _input.Name = Exists.Name;
-        _input.Description = Exists.Description;
-        _input.IsActive = Exists.IsActive;
-        _input.Sorting = Exists.Sorting;
-        _input.DefaultReason = Exists.DefaultReason;
-        _input.DefaultFaction = Exists.DefaultFaction;
-        _input.DefaultReceivedInformation = Exists.DefaultReceivedInformation;
-        _input.DefaultTruthSerum = Exists.DefaultTruthSerum;
-        _input.DefaultOutcome = Exists.DefaultOutcome;
+        _start = Shape();
     }
 
-    private async Task Save()
+    private async Task<bool> SaveAsync()
     {
-        await _form.ValidateAsync();
-        if (!_form.IsValid)
+        _error = string.IsNullOrWhiteSpace(_input.Name);
+        if (_error)
         {
-            return;
+            return false;
         }
         _input.Name = _input.Name.Trim();
-        MudDialog.Close(DialogResult.Ok(_input));
+        return await Run(_input);
     }
 
-    private void Cancel() => MudDialog.Cancel();
-
-    /// <summary>Shows the create/edit dialog; returns null if cancelled.</summary>
-    public static async Task<DocTemplateInput?> ShowAsync(IDialogService dialog, string title, DocTemplate? exists = null)
-    {
-        var parameters = new DialogParameters<DocTemplateDialog> { { x => x.Exists, exists } };
-        var reference = await dialog.ShowAsync<DocTemplateDialog>(title, parameters);
-        var result = await reference.Result;
-        return result is { Canceled: false, Data: DocTemplateInput e } ? e : null;
-    }
+    public static Task ShowAsync(IDialogService dialog, string title, Func<DocTemplateInput, Task<bool>> run, DocTemplate? exists = null)
+        => dialog.ShowAsync<DocTemplateDialog>(null, new DialogParameters<DocTemplateDialog>
+        {
+            { x => x.Title, title },
+            { x => x.Run, run },
+            { x => x.Exists, exists },
+        }, FormSheet.Options);
 }

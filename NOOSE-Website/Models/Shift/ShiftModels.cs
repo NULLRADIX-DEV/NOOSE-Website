@@ -17,4 +17,6 @@ public sealed record ShiftWindow(DateTime SinceUtc, ShiftWindowKind Kind);
 /// <summary>One line of "Zu quittieren": a board entry or a directive the agent still has to acknowledge.</summary>
 /// <param name="Since">When it started waiting: the board entry's creation, or the owed version's publication.</param>
 /// <param name="DueAt">Acknowledgment deadline; only a board entry carries one.</param>
-public sealed record ShiftAcknowledgment(string Href, string Title, bool Important, bool IsRegulation, DateTime Since, DateTime? DueAt);
+/// <param name="Id">The board entry or the paragraph.</param>
+public sealed record ShiftAcknowledgment(string Href, string Title, bool Important, bool IsRegulation, DateTime Since, DateTime? DueAt,
+    string Id);

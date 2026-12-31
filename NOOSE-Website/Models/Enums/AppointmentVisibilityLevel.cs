@@ -1,5 +1,3 @@
-using MudBlazor;
-
 namespace NOOSE_Website.Models.Enums;
 
 /// <summary>Appointment visibility level.</summary>
@@ -30,14 +28,6 @@ public static class AppointmentVisibilityLevelDisplay
         AppointmentVisibilityLevel.Restricted => "Nur Ersteller, zugeteilte Teilnehmer und die Leitung.",
         AppointmentVisibilityLevel.Private => "Nur du selbst (und die Leitung).",
         _ => "",
-    };
-
-    public static string Icon(AppointmentVisibilityLevel level) => level switch
-    {
-        AppointmentVisibilityLevel.Public => Icons.Material.Filled.Public,
-        AppointmentVisibilityLevel.Restricted => Icons.Material.Filled.Lock,
-        AppointmentVisibilityLevel.Private => Icons.Material.Filled.PersonOff,
-        _ => Icons.Material.Filled.Event,
     };
 
     public static readonly IReadOnlyList<AppointmentVisibilityLevel> All = new[]

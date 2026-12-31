@@ -1,0 +1,368 @@
+@implements IDisposable
+@inject ITicketService Tickets
+@inject IPublicTemplateService Templates
+@inject IMentionService MentionService
+@inject ITicketAttachmentStorageService AttachmentStore
+@inject ICitizenAssistService Assist
+@inject TicketBroadcaster Broadcaster
+@inject IDialogService DialogService
+@inject ISnackbar Snackbar
+
+<Talk Lines="_lines" Kind="@(IsInternal ? TalkKind.Notes : TalkKind.Outside)" Label="@(IsInternal ? "Notizen im Haus" : "Schriftwechsel mit dem Bürger")"
+      Empty="@(IsInternal ? "Noch keine Notiz." : "Noch keine Nachricht.")" Editing="@_editingId" OnHistory="HistoryAsync"
+      FirstNew="@(IsInternal || Closed || _lines is null ? null : TalkRuns.Unanswered(_lines))" NewWord="Noch ohne Antwort">
+    <Body Context="line">
+        @if (Message(line) is { } message)
+        {
+            @if (IsInternal)
+            {
+                @* internal thread only *@
+                <MentionText Segments="@SegmentsFor(message)" />
+            }
+            else if (message.IsHtml)
+            {
+                @* sanitized on save *@
+                <div class="dokument-html buerger-nachricht-html">@((MarkupString)message.Text)</div>
+            }
+            else
+            {
+                <span class="brief">@message.Text</span>
+            }
+        }
+    </Body>
+    <Below Context="line">
+        @* desk: row id *@
+        <a href="@($"/dateien/tickets/{line.Id}?inline=true")" target="_blank" rel="noopener">@(Message(line)?.AttachmentName ?? "Bild ansehen")</a>
+    </Below>
+    <Tools Context="line">
+        <button class="leise" type="button" aria-label="@($"Deine Zeile vom {MonthWords.Moment(line.At)} bearbeiten")" @onclick="() => BeginEdit(line)">Bearbeiten</button>
+    </Tools>
+    <Editor Context="line">
+        @if (IsInternal)
+        {
+            <MentionInput @bind-Text="_editText" Lines="3" AutoFocus="true" MaxLength="@TicketRules.MaxMessageLength" Label="Notiz"
+                          OnSubmit="SaveEditAsync" OnCancel="CancelEdit" />
+        }
+        else
+        {
+            @* no draft here *@
+            <div class="buerger-antwort-editor">
+                <RichTextEditor @key="line.Id" Value="@_editText" Compact="true" ValueChanged="@(v => _editText = v)" />
+            </div>
+        }
+        <EditActions Save="SaveEditAsync" Cancel="CancelEdit" Blocked="@(_editSaving || string.IsNullOrWhiteSpace(_editText))" EscapeCancels="@(!IsInternal)" />
+    </Editor>
+</Talk>
+
+@if (CanWrite && !Closed)
+{
+    <div class="antwortfeld @(IsInternal ? "im-haus" : null)" data-einfuegen-zone="1">
+        <p class="leser"><b>@_reader.Mark</b><span>@_reader.Text</span></p>
+        @if (IsInternal)
+        {
+            @* no image paste *@
+            <MentionInput @ref="_noteInput" @bind-Text="_draft" Label="Notiz" Lines="2" AutoGrow="true" MaxLines="6"
+                          MaxLength="@TicketRules.MaxMessageLength" DraftKey="@ComposerDraftKey" />
+        }
+        else
+        {
+            <div class="buerger-antwort-editor">
+                <RichTextEditor @ref="_replyEditor" Compact="true" DraftKey="@ComposerDraftKey" ValueChanged="@(v => _draft = v)" />
+            </div>
+        }
+        @if (_suggestCost is { } cost)
+        {
+            <p class="muted">@($"Der Entwurf von FIBI hat {cost:N0} Token gekostet{(_suggestQuota is { } quota ? $", es bleiben {quota.Remaining:N0}" : string.Empty)}.")</p>
+        }
+        <div class="taten">
+            <button class="knopf" type="button" disabled="@_busy" @onclick="SendAsync">@(IsInternal ? "Notiz festhalten" : "Antwort senden")</button>
+            @* never auto-send *@
+            @if (!IsInternal && Assist.IsAvailable)
+            {
+                <button class="leise" type="button" disabled="@_busy" @onclick="SuggestAsync">FIBI entwirft</button>
+            }
+            @if (_templates.Count > 0)
+            {
+                <MoreMenu Title="Vorlage">
+                    @foreach (var template in _templates)
+                    {
+                        <button type="button" @onclick="@(() => Apply(template))">@template.Title</button>
+                    }
+                </MoreMenu>
+            }
+            <ImageAttachmentPicker @bind-Picked="_attachment" MaxBytes="@AttachmentStore.MaxBytes" Disabled="_busy" NeedsClick="true" />
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter, EditorRequired] public string TicketId { get; set; } = string.Empty;
+
+    [Parameter, EditorRequired] public ClaimsPrincipal User { get; set; } = default!;
+
+    [Parameter, EditorRequired] public TicketMessageAudience Audience { get; set; }
+
+    [Parameter] public bool CanWrite { get; set; }
+
+    /// <summary>Nothing is written or corrected here any more; notes stay open.</summary>
+    [Parameter] public bool Closed { get; set; }
+
+    /// <summary>Fills the AKTENZEICHEN token of a picked template.</summary>
+    [Parameter] public string? CaseNumber { get; set; }
+
+    /// <summary>Fills the BUERGER token and names the citizen rows; a ticket always has a name behind it.</summary>
+    [Parameter] public string? CitizenName { get; set; }
+
+    /// <summary>The lines after each load, for the count and the waiting time beside the thread.</summary>
+    [Parameter] public EventCallback<IReadOnlyList<TicketMessageRow>> Loaded { get; set; }
+
+    private IReadOnlyList<TicketMessageRow> _messages = Array.Empty<TicketMessageRow>();
+    // null until loaded
+    private IReadOnlyList<TalkLine>? _lines;
+    private IReadOnlyList<PublicTemplateRow> _templates = Array.Empty<PublicTemplateRow>();
+    private bool _templatesLoaded;
+    private string _draft = string.Empty;
+    private MentionInput? _noteInput;
+    private RichTextEditor? _replyEditor;
+    private ImageAttachmentPicker.PickedImage? _attachment;
+    private long? _suggestCost;
+    private LlmQuotaStatus? _suggestQuota;
+    private bool _busy;
+    private string? _loadedId;
+    private string? _editingId;
+    private string _editText = string.Empty;
+    private bool _editSaving;
+    private Dictionary<string, IReadOnlyList<MentionSegment>> _segments = new(StringComparer.Ordinal);
+
+    // one draft each
+    private string ComposerDraftKey => $"ticket:{TicketId}:{(IsInternal ? "notiz" : "antwort")}";
+
+    private bool IsInternal => Audience == TicketMessageAudience.Intern;
+
+    private (string Mark, string Text) _reader => TicketWords.Reader(Audience, CitizenName);
+
+    /// <summary>Resolved segments of one internal line; plain text until the batch has run.</summary>
+    private IReadOnlyList<MentionSegment> SegmentsFor(TicketMessageRow message)
+        => _segments.TryGetValue(message.Id, out var found) ? found : [new MentionSegment(false, message.Text)];
+
+    private TalkLine Line(TicketMessageRow message)
+        => new(message.Id, Author(message), IsInternal ? message.Mine : !message.FromCitizen, message.CreatedAt,
+            IsInternal ? TaskforceChatRules.PlainText(SegmentsFor(message)) : message.IsHtml ? HtmlCleanup.PlainText(message.Text) : message.Text)
+        {
+            EditedAt = message.EditedAt,
+            History = CanWrite || message.Mine,
+            Tools = CanEdit(message),
+            Attached = message.HasAttachment,
+            Scene = Picture(message),
+        };
+
+    private TicketMessageRow? Message(TalkLine line) => _messages.FirstOrDefault(m => m.Id == line.Id);
+
+    private Scene Picture(TicketMessageRow message)
+        => Scenes.Paper(IsInternal ? "Notiz" : "Nachricht", Author(message), MonthWords.Moment(message.CreatedAt),
+            IsInternal ? TaskforceChatRules.PlainText(SegmentsFor(message)) : message.IsHtml ? HtmlCleanup.PlainText(message.Text) : message.Text,
+            message.FromCitizen, null);
+
+    protected override void OnInitialized() => Broadcaster.Modified += OnModified;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        // before id guard
+        await LoadTemplatesAsync();
+        if (_loadedId == TicketId)
+        {
+            return;
+        }
+        _loadedId = TicketId;
+        _lines = null;
+        await LoadAsync();
+    }
+
+    private async Task LoadTemplatesAsync()
+    {
+        if (_templatesLoaded || IsInternal || !CanWrite || Closed)
+        {
+            return;
+        }
+        _templatesLoaded = true;
+        try { _templates = await Templates.GetActiveAsync(PublicTemplateKind.TicketAntwort); }
+        catch { /* ignore */ }
+    }
+
+    private Task Apply(PublicTemplateRow template)
+        => SetReplyAsync(PublicTemplateRenderer.Render(template.Text, new PublicTemplateContext(CitizenName, CaseNumber)));
+
+    // plain-text sources
+    private async Task SetReplyAsync(string plain)
+    {
+        _draft = CitizenMessageFormat.FromPlain(plain);
+        if (_replyEditor is not null)
+        {
+            await _replyEditor.SetHtmlAsync(_draft);
+        }
+    }
+
+    private async Task LoadAsync()
+    {
+        try
+        {
+            _messages = await Tickets.GetMessagesAsync(TicketId, Audience, User);
+            if (IsInternal)
+            {
+                var resolved = await MentionService.ResolveManyAsync(
+                    _messages.Select(m => (string?)m.Text).ToList(), ViewerScope.From(User));
+                _segments = _messages
+                    .Select((m, i) => (m.Id, Segments: resolved[i]))
+                    .ToDictionary(x => x.Id, x => x.Segments, StringComparer.Ordinal);
+            }
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Error);
+        }
+        finally
+        {
+            _lines = _messages.Select(Line).ToList();
+        }
+        await Loaded.InvokeAsync(_messages);
+    }
+
+    /// <summary>Fills the field with a draft of FIBI; sending it stays the agent's own act.</summary>
+    private async Task SuggestAsync()
+    {
+        _busy = true;
+        // no stale quota
+        _suggestCost = null;
+        _suggestQuota = null;
+        try
+        {
+            var suggestion = await Assist.SuggestTicketReplyAsync(TicketId, User);
+            await SetReplyAsync(suggestion.Text);
+            _suggestCost = suggestion.QuotaTokens;
+            _suggestQuota = suggestion.Quota;
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Error);
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private async Task ComposerSavedAsync()
+    {
+        if (_noteInput is not null)
+        {
+            await _noteInput.MarkSavedAsync();
+        }
+        if (_replyEditor is not null)
+        {
+            await _replyEditor.SetHtmlAsync(string.Empty);
+            await _replyEditor.MarkSavedAsync();
+        }
+    }
+
+    private async Task SendAsync()
+    {
+        _busy = true;
+        try
+        {
+            // fresh stream each
+            var upload = _attachment is { } picked
+                ? new TicketAttachmentUpload(new MemoryStream(picked.Content), picked.ContentType, picked.OriginalName, picked.Size)
+                : null;
+            if (IsInternal)
+            {
+                await Tickets.PostInternalNoteAsync(TicketId, _draft, User, upload);
+            }
+            else
+            {
+                var html = _replyEditor is not null ? await _replyEditor.GetHtmlAsync() : _draft;
+                await Tickets.ReplyToCitizenAsync(TicketId, html, User, upload);
+            }
+            await ComposerSavedAsync();
+            _draft = string.Empty;
+            _attachment = null;
+            _suggestCost = null;
+            _suggestQuota = null;
+            await LoadAsync();
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Error);
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private bool CanEdit(TicketMessageRow message)
+        => CanWrite && !Closed && message.Mine && !message.FromCitizen;
+
+    private Task HistoryAsync(TalkLine line) => MessageHistorySheet.ShowAsync(DialogService,
+        $"{(IsInternal ? "Notiz" : "Nachricht")} von {line.Who} vom {MonthWords.Moment(line.At)}.",
+        () => Tickets.GetVersionsAsync(line.Id, User), IsInternal ? User : null);
+
+    private void BeginEdit(TalkLine line)
+    {
+        if (Message(line) is not { } message || !CanEdit(message))
+        {
+            return;
+        }
+        _editingId = message.Id;
+        _editText = IsInternal ? message.Text : CitizenMessageFormat.ToEditor(message.Text, message.IsHtml);
+    }
+
+    private void CancelEdit()
+    {
+        _editingId = null;
+        _editText = string.Empty;
+    }
+
+    private async Task SaveEditAsync()
+    {
+        if (_editSaving || _editingId is null || string.IsNullOrWhiteSpace(_editText))
+        {
+            return;
+        }
+        _editSaving = true;
+        try
+        {
+            await Tickets.EditMessageAsync(_editingId, _editText, User);
+            CancelEdit();
+            await LoadAsync();
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Error);
+        }
+        finally
+        {
+            _editSaving = false;
+        }
+    }
+
+    private string Author(TicketMessageRow message)
+    {
+        if (message.FromCitizen)
+        {
+            return string.IsNullOrWhiteSpace(CitizenName) ? "Bürger" : CitizenName;
+        }
+        return IsInternal ? message.AuthorCodename ?? TicketRules.AgencySender : TicketRules.AgencySender;
+    }
+
+    private void OnModified(string ticketId, string caseNumber, TicketMessageAudience? audience)
+    {
+        // null means both
+        if (ticketId != TicketId || (audience is { } only && only != Audience))
+        {
+            return;
+        }
+        InvokeAsync(async () => { await LoadAsync(); StateHasChanged(); });
+    }
+
+    public void Dispose() => Broadcaster.Modified -= OnModified;
+}

@@ -1,465 +1,536 @@
 @page "/bewerbungen/{Id}"
 @attribute [Authorize(Policy = Policies.Staffing)]
+@using NOOSE_Website.Components.Recruiting.Nr
+@using NOOSE_Website.Models.Lists
+@using NOOSE_Website.Services.Lists
 @inject IBewerbungService BewerbungService
+@inject IBewerbungTestService TestService
+@inject IApplicationRatingService RatingService
+@inject IApplicationListInsightService Insights
+@inject ISourceService SourceService
+@inject IMentionService Mentions
 @inject BewerbungBroadcaster Broadcaster
 @inject ISnackbar Snackbar
 @inject IDialogService DialogService
-@inject NavigationManager Nav
 @implements IDisposable
 
+@* history keeps titles *@
 <PageTitle>Bewerbung · FIB</PageTitle>
+
+<ApplicationSide Id="@Id" Active="@Section" Viewer="_viewer" Kind="_b?.Kind" />
+<SectionScroll Shown="@Section" />
 
 @if (_load)
 {
-    <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
+    <section class="kapitel start seite" aria-busy="true">
+        <h1 class="anker">&nbsp;</h1>
+        <BlankLines Count="4" />
+    </section>
 }
-else if (_b is null)
+else if (_b is not { } application || _picture is not { } picture)
 {
-    <MudAlert Severity="Severity.Error" Variant="Variant.Outlined">Bewerbung nicht gefunden.</MudAlert>
+    <section class="kapitel start seite">
+        <p class="lead" role="alert">Bewerbung nicht gefunden.</p>
+    </section>
+}
+else if (Links.FirstOrDefault(l => l.Slug == Section) is { } link)
+{
+    <div @key="@($"{application.Id}:{link.Slug}")">@Open(link, application, picture)</div>
 }
 else
 {
-    <PageHeader Icon="@Icons.Material.Filled.AssignmentInd" Title="@_b.Name" BackHref="/bewerbungen" BackText="Übersicht">
-        <SubtitleContent>
-            Aktenzeichen @_b.CaseNumber · eingereicht @_b.SubmittedAt.ToLocalTime().ToString("dd.MM.yyyy HH:mm")
-        </SubtitleContent>
-        <Actions>
-            <MudChip T="string" Variant="Variant.Outlined" Class="ma-0"
-                     Icon="@(_b.Kind == BewerbungKind.Muendlich ? Icons.Material.Filled.RecordVoiceOver : Icons.Material.Filled.EditNote)">
-                @BewerbungKindDisplay.Name(_b.Kind)
-            </MudChip>
-            <MudChip T="string" Color="BewerbungStatusDisplay.ChipColor(_b.Status)" Variant="Variant.Filled" Class="ma-0">
-                @BewerbungStatusDisplay.Name(_b.Status)
-            </MudChip>
-        </Actions>
-    </PageHeader>
-
-    <ProcedureBar Steps="BewerbungSteps.For(_b.Kind, _b.Status)" />
-
-    <div class="noose-bw-raster">
-        <div class="noose-karte-stapel">
-            <section class="@($"noose-karte {DecisionStripe}")">
-                <SectionHeader Title="@(BewerbungStatusDisplay.IsTerminal(_b.Status) ? "Entscheidung" : "Nächster Schritt")"
-                               Icon="@(BewerbungStatusDisplay.IsTerminal(_b.Status) ? Icons.Material.Filled.Gavel : Icons.Material.Filled.Flag)">
-                    <Actions>
-                        <MudText Typo="Typo.body2" Class="mud-text-secondary">
-                            Bearbeiter: <b class="mud-text-primary">@Or(_b.AssignedAgentName)</b>
-                        </MudText>
-                        @if (_canWrite)
-                        {
-                            <MudButton Variant="Variant.Outlined" Size="Size.Small" StartIcon="@Icons.Material.Filled.PersonPin"
-                                       OnClick="AssignSelf" Disabled="_assigning">Mir zuweisen</MudButton>
-                        }
-                    </Actions>
-                </SectionHeader>
-
-                @if (!BewerbungStatusDisplay.IsTerminal(_b.Status))
-                {
-                    <MudText Typo="Typo.body1">@BewerbungSteps.NextStep(_b.Kind, _b.Status, _b.SecurityCheckPassed)</MudText>
-                    @if (_b.SecurityCheckPassed == true)
-                    {
-                        <span class="noose-pille noose-pille-erfolg mt-2">
-                            <MudIcon Icon="@Icons.Material.Filled.VerifiedUser" Size="Size.Small" />Sicherheitsüberprüfung bestanden
-                        </span>
-                    }
-                    @if (_canWrite)
-                    {
-                        <div class="noose-bw-aktionen mt-4">
-                            @if (_b.Kind == BewerbungKind.Muendlich)
-                            {
-                                @* legacy interview too *@
-                                @if (_b.Status == BewerbungStatus.Eingereicht
-                                     || (_b.Status == BewerbungStatus.ImVorstellungsgespraech && _b.SecurityCheckPassed != true))
-                                {
-                                    <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Shield"
-                                               OnClick="@(() => SetStatus(BewerbungStatus.InSicherheitspruefung))">Sicherheitsüberprüfung starten</MudButton>
-                                }
-                                @if (_b.Status == BewerbungStatus.InSicherheitspruefung && _b.SecurityCheckPassed != true)
-                                {
-                                    <MudButton Variant="Variant.Filled" Color="Color.Success" StartIcon="@Icons.Material.Filled.VerifiedUser"
-                                               OnClick="@(() => SetSecurity(true))">Sicherheit bestanden</MudButton>
-                                    <MudButton Variant="Variant.Outlined" Color="Color.Error" StartIcon="@Icons.Material.Filled.GppBad"
-                                               OnClick="@(() => SetSecurity(false))">Sicherheit nicht bestanden</MudButton>
-                                }
-                                @if (_b.Status == BewerbungStatus.InSicherheitspruefung && _b.SecurityCheckPassed == true)
-                                {
-                                    <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.RecordVoiceOver"
-                                               OnClick="@(() => SetStatus(BewerbungStatus.ImVorstellungsgespraech))">Zum Gespräch</MudButton>
-                                }
-                                @if (_b.Status == BewerbungStatus.ImVorstellungsgespraech && _b.SecurityCheckPassed == true)
-                                {
-                                    <MudButton Variant="Variant.Filled" Color="Color.Success" StartIcon="@Icons.Material.Filled.HowToReg"
-                                               OnClick="@(() => SetStatus(BewerbungStatus.Angenommen))">Annehmen</MudButton>
-                                }
-                            }
-                            else
-                            {
-                                @if (_b.Status == BewerbungStatus.Eingereicht)
-                                {
-                                    <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Shield"
-                                               OnClick="@(() => SetStatus(BewerbungStatus.InSicherheitspruefung))">Sicherheitsüberprüfung starten</MudButton>
-                                }
-                                @if (_b.Status == BewerbungStatus.InSicherheitspruefung)
-                                {
-                                    <MudButton Variant="Variant.Filled" Color="Color.Success" StartIcon="@Icons.Material.Filled.VerifiedUser"
-                                               OnClick="@(() => SetSecurity(true))">Sicherheit bestanden</MudButton>
-                                    <MudButton Variant="Variant.Outlined" Color="Color.Error" StartIcon="@Icons.Material.Filled.GppBad"
-                                               OnClick="@(() => SetSecurity(false))">Sicherheit nicht bestanden</MudButton>
-                                    <MudButton Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.RecordVoiceOver"
-                                               OnClick="@(() => SetStatus(BewerbungStatus.ImVorstellungsgespraech))">Zum Gespräch</MudButton>
-                                }
-                                @if (_b.Status == BewerbungStatus.ImTest)
-                                {
-                                    <MudButton Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.RecordVoiceOver"
-                                               OnClick="@(() => SetStatus(BewerbungStatus.ImVorstellungsgespraech))">Zum Gespräch</MudButton>
-                                }
-                                @if (_b.Status == BewerbungStatus.ImVorstellungsgespraech)
-                                {
-                                    <MudButton Variant="Variant.Filled" Color="Color.Success" StartIcon="@Icons.Material.Filled.HowToReg"
-                                               OnClick="@(() => SetStatus(BewerbungStatus.Angenommen))">Annehmen</MudButton>
-                                }
-                            }
-                        </div>
-
-                        <div class="noose-unterkopf">Notiz und Abschluss</div>
-                        <MentionInput @bind-Text="_note" Label="Notiz (für Annahme, Ablehnung oder Schließen)"
-                                      Lines="2" HelperText="@MentionInput.Hint" />
-                        <div class="noose-bw-aktionen mt-3">
-                            <MudButton Variant="Variant.Outlined" Color="Color.Error" StartIcon="@Icons.Material.Filled.ThumbDown"
-                                       OnClick="@(() => SetStatus(BewerbungStatus.Abgelehnt))">Ablehnen</MudButton>
-                            <MudButton Variant="Variant.Text" Color="Color.Default" StartIcon="@Icons.Material.Filled.Archive"
-                                       OnClick="@(() => SetStatus(BewerbungStatus.Geschlossen))">Schließen</MudButton>
-                        </div>
-                    }
-                }
-                else
-                {
-                    <MudText Typo="Typo.body1">
-                        <b>@BewerbungStatusDisplay.Name(_b.Status)</b>@(string.IsNullOrWhiteSpace(_b.DecidedByName) ? "" : $" von {_b.DecidedByName}")@(_b.DecidedAt is { } d ? $" am {d.ToLocalTime():dd.MM.yyyy} um {d.ToLocalTime():HH:mm}" : "").
-                    </MudText>
-                    @if (!string.IsNullOrWhiteSpace(_b.DecisionNote))
-                    {
-                        <div class="noose-textblock mt-2"><MentionDisplay Text="@_b.DecisionNote" /></div>
-                    }
-                    @if (_canWrite && _b.Status is BewerbungStatus.Angenommen or BewerbungStatus.Abgelehnt)
-                    {
-                        <div class="noose-unterkopf">Entscheidung ändern</div>
-                        <MentionInput @bind-Text="_note" Label="Notiz (für die Entscheidungsänderung)"
-                                      Lines="2" HelperText="@MentionInput.Hint" />
-                        <div class="noose-bw-aktionen mt-3">
-                            @if (_b.Status == BewerbungStatus.Angenommen)
-                            {
-                                <MudButton Variant="Variant.Outlined" Color="Color.Error" StartIcon="@Icons.Material.Filled.ThumbDown"
-                                           OnClick="@(() => SetStatus(BewerbungStatus.Abgelehnt))">Doch ablehnen</MudButton>
-                            }
-                            else if (BewerbungFlow.IsTransitionAllowed(_b.Kind, _b.Status, BewerbungStatus.Angenommen, _b.SecurityCheckPassed))
-                            {
-                                <MudButton Variant="Variant.Filled" Color="Color.Success" StartIcon="@Icons.Material.Filled.HowToReg"
-                                           OnClick="@(() => SetStatus(BewerbungStatus.Angenommen))">Doch annehmen</MudButton>
-                            }
-                            <MudMenu Label="Wieder öffnen" StartIcon="@Icons.Material.Filled.Undo" Variant="Variant.Outlined"
-                                     Dense="true" AnchorOrigin="Origin.BottomLeft" TransformOrigin="Origin.TopLeft">
-                                @foreach (var stage in BewerbungFlow.ReopenTargets(_b.Kind))
-                                {
-                                    <MudMenuItem OnClick="@(() => Reopen(stage))">@BewerbungStatusDisplay.Name(stage)</MudMenuItem>
-                                }
-                            </MudMenu>
-                        </div>
-                    }
-                }
-            </section>
-
-            <section class="noose-karte">
-                <SectionHeader Title="Angaben" Icon="@Icons.Material.Filled.Badge" />
-                <dl class="noose-angaben">
-                    <div><dt>Name</dt><dd>@_b.Name</dd></div>
-                    <div><dt>Akademischer Grad</dt><dd>@Or(_b.AcademicDegree)</dd></div>
-                    <div><dt>Geburtsdatum</dt><dd>@(_b.BirthDate?.ToString("dd.MM.yyyy") ?? "—")</dd></div>
-                    <div><dt>Arbeitgeber</dt><dd>@Or(_b.Employer)</dd></div>
-                    <div>
-                        <dt>Stream</dt>
-                        <dd>
-                            @switch (_b.StreamConsent)
-                            {
-                                case true:
-                                    <span class="noose-pille noose-pille-erfolg"><MudIcon Icon="@Icons.Material.Filled.Videocam" Size="Size.Small" />Streamen erlaubt</span>
-                                    break;
-                                case false:
-                                    <span class="noose-pille noose-pille-fehler"><MudIcon Icon="@Icons.Material.Filled.VideocamOff" Size="Size.Small" />Nicht streamen</span>
-                                    break;
-                                default:
-                                    <span class="mud-text-secondary">keine Angabe</span>
-                                    break;
-                            }
-                        </dd>
-                    </div>
-                </dl>
-
-                @{ var references = ApplicationReferences.Parse(_b.ReferencesJson); }
-                <div class="noose-unterkopf">Referenzpersonen <span class="noose-pille">@references.Count</span></div>
-                @if (references.Count == 0)
-                {
-                    <MudText Typo="Typo.body2" Class="mud-text-secondary">Keine angegeben.</MudText>
-                }
-                else
-                {
-                    <div class="noose-bw-referenzen">
-                        @foreach (var reference in references)
-                        {
-                            <div>
-                                <MudText Typo="Typo.body2"><b>@reference.Name</b></MudText>
-                                <MudText Typo="Typo.caption" Class="mud-text-secondary d-block">
-                                    @(reference.BirthDate?.ToString("dd.MM.yyyy") ?? "ohne Geburtsdatum") · @(string.IsNullOrWhiteSpace(reference.Phone) ? "ohne Telefon" : reference.Phone)
-                                </MudText>
-                            </div>
-                        }
-                    </div>
-                }
-
-                @{ var reliability = ReliabilityQuestions.Parse(_b.ReliabilityJson); }
-                @if (reliability.Count > 0)
-                {
-                    var flagged = reliability.Count(a => a.Answer == true);
-                    <div class="noose-unterkopf">
-                        Zuverlässigkeit
-                        @if (flagged > 0)
-                        {
-                            <span class="noose-pille noose-pille-fehler">@flagged × Ja</span>
-                        }
-                        else
-                        {
-                            <span class="noose-pille noose-pille-erfolg">unauffällig</span>
-                        }
-                    </div>
-                    @foreach (var answer in reliability)
-                    {
-                        <div class="@(answer.Answer == true ? "noose-bw-frage noose-bw-frage-ja" : "noose-bw-frage")">
-                            <div>
-                                <MudText Typo="Typo.body2">@(ReliabilityQuestions.Find(answer.Key)?.Label ?? answer.Key)</MudText>
-                                @if (!string.IsNullOrWhiteSpace(answer.Details))
-                                {
-                                    <MudText Typo="Typo.body2" Class="mud-text-secondary mt-1" Style="white-space:pre-wrap;">@answer.Details</MudText>
-                                }
-                            </div>
-                            @switch (answer.Answer)
-                            {
-                                case true:
-                                    <span class="noose-pille noose-pille-fehler">Ja</span>
-                                    break;
-                                case false:
-                                    <span class="noose-pille">Nein</span>
-                                    break;
-                                default:
-                                    <span class="mud-text-secondary">—</span>
-                                    break;
-                            }
-                        </div>
-                    }
-                }
-
-                @if (!string.IsNullOrWhiteSpace(_b.PriorExperience))
-                {
-                    <div class="noose-unterkopf">Vorerfahrung</div>
-                    <div class="noose-textblock mud-typography-body2">@_b.PriorExperience</div>
-                }
-                @if (!string.IsNullOrWhiteSpace(_b.CoverLetter))
-                {
-                    <div class="noose-unterkopf">Anschreiben</div>
-                    <div class="noose-textblock mud-typography-body2">@_b.CoverLetter</div>
-                }
-                @if (_b.AttachmentFileNameSaved is not null)
-                {
-                    <div class="noose-unterkopf">Anhang</div>
-                    @if (IsImage(_b.AttachmentContentType))
-                    {
-                        <div @onclick="OpenAttachmentAsync" style="cursor:pointer;width:max-content;">
-                            <MudImage Src="@($"/dateien/bewerbungen/anhang/{_b.Id}?inline=true")" Alt="@_b.AttachmentOriginalName"
-                                      Height="120" ObjectFit="ObjectFit.Cover" Class="rounded" />
-                        </div>
-                        <MudLink Href="@($"/dateien/bewerbungen/anhang/{_b.Id}")" Target="_blank" Typo="Typo.body2" Class="d-block mt-1">
-                            <MudIcon Icon="@Icons.Material.Filled.Download" Size="Size.Small" Class="mr-1" />@(_b.AttachmentOriginalName ?? "Datei herunterladen")
-                        </MudLink>
-                    }
-                    else
-                    {
-                        <MudButton Href="@($"/dateien/bewerbungen/anhang/{_b.Id}")" Target="_blank" Variant="Variant.Outlined"
-                                   Size="Size.Small" StartIcon="@Icons.Material.Filled.AttachFile">
-                            @(_b.AttachmentOriginalName ?? "Datei")
-                        </MudButton>
-                    }
-                }
-            </section>
-
-            @if (_b.Kind == BewerbungKind.Schriftlich)
-            {
-                <BewerbungTestPanel BewerbungId="@_b.Id" User="_user" />
-            }
-
-            <section class="noose-karte">
-                <ApplicationRatingPanel BewerbungId="@_b.Id" User="_user" />
-            </section>
-
-            <BewerbungPromotePanel ApplicantUserId="@_b.ApplicantUserId" User="_user" ApplicantName="@_b.Name"
-                                   OnPromoted="OnPromoted" />
-        </div>
-
-        <div class="noose-karte-stapel">
-            <section class="noose-karte">
-                <SectionHeader Title="Nachrichten" Icon="@Icons.Material.Filled.Forum" />
-                <MudTabs Elevation="0" KeepPanelsAlive="true" Class="noose-bw-tabs" TabPanelsClass="pt-3">
-                    <MudTabPanel Text="Bewerber" Icon="@Icons.Material.Filled.Person">
-                        <BewerbungMessagePanel BewerbungId="@_b.Id" User="_user" Audience="BewerbungMessageAudience.Bewerber"
-                                               IsApplicantView="false" CanWrite="_canWrite" ShowTemplates="true" ApplicantName="@_b.Name"
-                                               HeightCss="62vh" />
-                    </MudTabPanel>
-                    <MudTabPanel Text="Intern" Icon="@Icons.Material.Filled.Lock">
-                        <MudText Typo="Typo.caption" Class="mud-text-secondary d-block mb-2">
-                            Nur Administration Division und Führung lesen hier mit.
-                        </MudText>
-                        <BewerbungMessagePanel BewerbungId="@_b.Id" User="_user" Audience="BewerbungMessageAudience.Intern"
-                                               IsApplicantView="false" CanWrite="_canWrite" HeightCss="58vh" />
-                    </MudTabPanel>
-                </MudTabs>
-            </section>
-
-            <BewerbungPersonPanel BewerbungId="@_b.Id" User="_user" LinkedPersonId="@_b.LinkedPersonId" />
-
-            <BewerbungssperrePanel @ref="_sperrePanel" ApplicantUserId="@_b.ApplicantUserId" BewerbungId="@_b.Id"
-                                   ApplicantName="@_b.Name" User="_user" />
-
-            <section class="noose-karte">
-                <SourcesPanel @ref="_sourcesPanel" EntityType="@nameof(Bewerbung)" EntityId="@_b.Id" User="_user" />
-            </section>
-
-            <section class="noose-karte">
-                <RecordLinksPanel EntityType="@nameof(Bewerbung)" EntityId="@_b.Id" User="_user" />
-            </section>
-        </div>
-    </div>
+    <RecordOverview @key="application.Id" Name="@picture.Name" Facts="[]" Notices="Standing(application, picture)" Scene="picture.Letter" Loaded="true"
+                    Topics="ApplicationTopics.For(application, _topics, Links, picture.Letter, DateTime.UtcNow)" />
 }
 
 @code {
     [Parameter] public string Id { get; set; } = default!;
+    [Parameter, SupplyParameterFromQuery(Name = "tab")] public string? Tab { get; set; }
 
     [CascadingParameter]
     private Task<AuthenticationState> AuthStateTask { get; set; } = default!;
 
-    private ClaimsPrincipal _user = default!;
+    private static readonly ApplicationTopicData NoTopics = new([], null, [], [], null, []);
+
+    private ClaimsPrincipal _user = new();
+    private ApplicationViewer _viewer = new(false, false, false, false);
     private bool _load = true;
-    private bool _canWrite;
+    private bool _busy;
+    private bool _disposed;
+    private string? _loadedId;
     private Bewerbung? _b;
+    private ApplicationPicture? _picture;
+    private ApplicationTopicData _topics = NoTopics;
+    private bool _promoted;
+    private PersonLook? _draftLook;
     private string? _note;
-    private BewerbungssperrePanel? _sperrePanel;
-    private SourcesPanel? _sourcesPanel;
+    private BewerbungssperrePanel? _sperre;
+
+    private IReadOnlyList<SectionLink> Links
+        => ApplicationSections.For(_viewer, Id, _b?.Kind, _picture?.FirstName ?? "der Bewerber");
+
+    private string Section => Links.Any(l => l.Slug == Tab) ? Tab! : string.Empty;
+
+    private ApplicationStep Step => ApplicationStep.Of(_b!, _topics.Attempts,
+        ApplicationListRules.IsMine(_b!.AssignedAgentId, _user.GetAgentId()), _promoted, DateTime.UtcNow);
+
+    private ApplicationNext Next => _b is null ? ApplicationNext.Nothing : ApplicationSteps.Next(Step, _viewer);
 
     protected override async Task OnInitializedAsync()
     {
         _user = (await AuthStateTask).User;
-        _canWrite = _user.MayWrite();
+        _viewer = ApplicationViewer.From(_user);
         Broadcaster.Modified += OnModified;
+    }
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (_loadedId == Id)
+        {
+            return;
+        }
+        _loadedId = Id;
+        _load = true;
+        _b = null;
+        _picture = null;
+        _topics = NoTopics;
+        _draftLook = null;
+        _note = null;
         await LoadAsync();
     }
 
-    // the spinner is for the first load only: replacing the whole page with a progress bar on every broadcast
-    // collapsed its height, and the browser scrolled back to the top under the grader's cursor
     private async Task LoadAsync()
     {
-        _b = await BewerbungService.GetForHrbAsync(Id, _user);
-        _load = false;
-        // the ban is a follow-up write by the service, so the panel would otherwise still say "keine Sperre"
-        if (_sperrePanel is not null)
+        var id = Id;
+        var application = await BewerbungService.GetForHrbAsync(id, _user);
+        var topics = NoTopics;
+        var promoted = false;
+        if (application is not null)
         {
-            await _sperrePanel.RefreshAsync();
+            var attempts = await TestService.GetAssignmentsAsync(id, _user);
+            var extras = (await Insights.GetExtrasAsync([id], ViewerScope.From(_user))).GetValueOrDefault(id);
+            promoted = extras?.Promoted == true;
+            var rating = await TryAsync(() => RatingService.GetAsync(id, _user));
+            var sources = await TryAsync(() => SourceService.GetForRecordAsync(nameof(Bewerbung), id, ViewerScope.From(_user)));
+            var messages = await TryAsync(() => MessagesAsync(id));
+            var note = await TryAsync(() => MentionWords.ReadAsync(Mentions, [application.DecisionNote], ViewerScope.From(_user)));
+            topics = new ApplicationTopicData(attempts, rating, sources, messages, note?[0], extras?.Hints ?? []);
         }
-        // taking the application or starting the check files the SÜ under its sources & attachments
-        if (_sourcesPanel is not null)
-        {
-            await _sourcesPanel.RefreshAsync();
-        }
-    }
-
-    private string DecisionStripe => _b!.Status switch
-    {
-        BewerbungStatus.Angenommen => "noose-karte-erfolg",
-        BewerbungStatus.Abgelehnt => "noose-karte-fehler",
-        BewerbungStatus.Geschlossen => string.Empty,
-        _ => "noose-karte-akzent",
-    };
-
-
-    private static bool IsImage(string? contentType)
-        => contentType?.StartsWith("image/", StringComparison.OrdinalIgnoreCase) == true;
-
-    private Task OpenAttachmentAsync()
-        => ImageLightbox.ShowAsync(DialogService,
-            [new ImageLightbox.LightboxImage($"/dateien/bewerbungen/anhang/{_b!.Id}?inline=true", _b.AttachmentOriginalName)]);
-
-    private bool _assigning;
-
-    private async Task AssignSelf()
-    {
-        if (_assigning) return;
-        _assigning = true;
-        try { await BewerbungService.AssignSelfAsync(Id, _user); await LoadAsync(); }
-        catch (Exception ex) { Snackbar.Add(ex.Message, Severity.Error); }
-        finally { _assigning = false; }
-    }
-
-    private async Task SetStatus(BewerbungStatus target)
-    {
-        try
-        {
-            await BewerbungService.SetStatusAsync(Id, target, _note, _user);
-            _note = null;
-            await LoadAsync();
-        }
-        catch (Exception ex) { Snackbar.Add(ex.Message, Severity.Error); }
-    }
-
-    private async Task Reopen(BewerbungStatus target)
-    {
-        try
-        {
-            await BewerbungService.ReopenAsync(Id, target, _note, _user);
-            _note = null;
-            await LoadAsync();
-            Snackbar.Add($"Bewerbung wieder offen: {BewerbungStatusDisplay.Name(target)}.", Severity.Success);
-        }
-        catch (Exception ex) { Snackbar.Add(ex.Message, Severity.Error); }
-    }
-
-    private async Task SetSecurity(bool passed)
-    {
-        try
-        {
-            await BewerbungService.SetSecurityResultAsync(Id, passed, _user);
-            await LoadAsync();
-            Snackbar.Add(!passed
-                ? "Sicherheitsüberprüfung nicht bestanden, Bewerbung abgelehnt."
-                : _b?.Kind == BewerbungKind.Muendlich
-                    ? "Sicherheitsüberprüfung bestanden, weiter zum Gespräch."
-                    : "Sicherheitsüberprüfung bestanden, Bewerbung im Test.",
-                passed ? Severity.Success : Severity.Info);
-        }
-        catch (Exception ex) { Snackbar.Add(ex.Message, Severity.Error); }
-    }
-
-    private async Task OnPromoted()
-    {
-        Snackbar.Add("Bewerber wurde hochgestuft.", Severity.Success);
-        await LoadAsync();
-    }
-
-    private static string Or(string? v) => string.IsNullOrWhiteSpace(v) ? "—" : v!;
-
-    private void OnModified(string id)
-    {
         if (id != Id)
         {
             return;
         }
-        _ = InvokeAsync(async () => { await LoadAsync(); StateHasChanged(); });
+        _b = application;
+        _picture = ApplicationPicture.For(application, _viewer);
+        _topics = topics;
+        _promoted = promoted;
+        _load = false;
     }
 
-    public void Dispose() => Broadcaster.Modified -= OnModified;
+    private async Task<T?> TryAsync<T>(Func<Task<T>> load) where T : class
+    {
+        try
+        {
+            return await load();
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Error);
+            return null;
+        }
+    }
+
+    private async Task<IReadOnlyList<ApplicationMessageLine>> MessagesAsync(string id)
+    {
+        var all = (await BewerbungService.GetMessagesAsync(id, BewerbungMessageAudience.Bewerber, _user))
+            .Concat(await BewerbungService.GetMessagesAsync(id, BewerbungMessageAudience.Intern, _user))
+            .OrderByDescending(m => m.CreatedAt).Take(OverviewTopics.RowLimit).ToList();
+        var texts = await MentionWords.ReadAsync(Mentions, all.Select(m => (string?)m.Text).ToList(), ViewerScope.From(_user));
+        return all.Select((m, i) => new ApplicationMessageLine(m.CreatedAt, texts[i], m.Audience == BewerbungMessageAudience.Intern,
+            m.AuthorIsApplicant, m.CreatedById, m.AuthorName)).ToList();
+    }
+
+    private void OnModified(string id)
+    {
+        if (id != Id || _disposed)
+        {
+            return;
+        }
+        _ = InvokeAsync(async () =>
+        {
+            await LoadAsync();
+            if (_sperre is not null && Section == ApplicationSections.Decision)
+            {
+                await _sperre.RefreshAsync();
+            }
+            StateHasChanged();
+        });
+    }
+
+    public void Dispose()
+    {
+        _disposed = true;
+        Broadcaster.Modified -= OnModified;
+    }
+
+    private RenderFragment Standing(Bewerbung application, ApplicationPicture picture) => __builder =>
+    {
+        var next = Next;
+        <p class="alias">
+            @if (string.IsNullOrWhiteSpace(application.AssignedAgentName))
+            {
+                @($"{picture.KindWord}, noch bei niemandem")
+            }
+            else
+            {
+                @($"{picture.KindWord}, bearbeitet von ")
+                <AgentLink Id="@application.AssignedAgentId" Name="@application.AssignedAgentName" User="_user" />
+            }
+        </p>
+        <ApplicationCourseBar Steps="ApplicationCourse.For(application, _topics.Attempts, DateTime.UtcNow)" />
+        <p class="kern">@ApplicationSteps.Sentence(Step, _viewer)</p>
+        <div class="taten">
+            @if (next.Main is { } main)
+            {
+                @Button(main, "knopf")
+            }
+            @foreach (var action in next.Beside)
+            {
+                @Button(action, "knopf zwei")
+            }
+            <MoreMenu Down="true">
+                <span>Aktenzeichen @application.CaseNumber</span>
+                @foreach (var action in next.More.Where(a => !Ends(a)))
+                {
+                    @Button(action, null)
+                }
+                <a href="@ApplicationSections.Address(Id, ApplicationSections.Decision)">Bewerbungssperre ansehen</a>
+                @if (next.More.Any(Ends))
+                {
+                    <hr />
+                }
+                @foreach (var action in next.More.Where(Ends))
+                {
+                    @Button(action, null)
+                }
+            </MoreMenu>
+        </div>
+    };
+
+    private static bool Ends(ApplicationAction action)
+        => action is ApplicationAction.SecurityFailed or ApplicationAction.Close or ApplicationAction.OverrideReject;
+
+    private RenderFragment Open(SectionLink link, Bewerbung application, ApplicationPicture picture) => __builder =>
+    {
+        if (link.Slug == ApplicationSections.Sources)
+        {
+            <SourcesPanel Section="link" Notices="Whose(picture)" EntityType="@nameof(Bewerbung)" EntityId="@application.Id" User="_user" />
+        }
+        else if (link.Slug == ApplicationSections.Links)
+        {
+            <ApplicationLinksSection Link="link" ApplicationId="@application.Id" User="_user" Notices="Whose(picture)" />
+        }
+        else
+        {
+            <SectionPage Key="@link.Slug" Name="@link.Name" Heading="@Heading(link, application, picture)" Notices="Whose(picture)"
+                         Scene="@Picture(link.Slug, application, picture)">
+                @Content(link.Slug, application, picture)
+            </SectionPage>
+        }
+    };
+
+    private RenderFragment Content(string slug, Bewerbung application, ApplicationPicture picture) => __builder =>
+    {
+        var next = Next;
+        switch (slug)
+        {
+            case ApplicationSections.Letter:
+                <p class="lead" style="white-space:pre-wrap;">@(string.IsNullOrWhiteSpace(application.CoverLetter) ? "Kein Anschreiben." : application.CoverLetter)</p>
+                @if (!string.IsNullOrWhiteSpace(application.PriorExperience))
+                {
+                    <h2 class="klein">Erfahrung</h2>
+                    <p class="lead" style="white-space:pre-wrap;">@application.PriorExperience</p>
+                }
+                break;
+            case ApplicationSections.Details:
+                <ApplicationDetailsChapter Application="application" Viewer="_viewer" Look="picture.Look"
+                                           DraftChanged="@((PersonLook look) => _draftLook = look)" Save="SaveLookAsync" />
+                break;
+            case ApplicationSections.Check:
+                <ApplicationCheckChapter Application="application" User="_user"
+                                         CanDecide="next.Offers(ApplicationAction.SecurityPassed) || next.Offers(ApplicationAction.SecurityFailed)"
+                                         Busy="_busy" Act="ActAsync" Sources="_topics.Sources" />
+                break;
+            case ApplicationSections.Test:
+                <BewerbungTestPanel BewerbungId="@application.Id" User="_user" />
+                break;
+            case ApplicationSections.Rating:
+                <ApplicationRatingPanel BewerbungId="@application.Id" User="_user" />
+                break;
+            case ApplicationSections.Messages:
+                <BewerbungMessagePanel BewerbungId="@application.Id" User="_user" CanWrite="_viewer.Write" ShowTemplates="true"
+                                       ApplicantName="@picture.Name" />
+                break;
+            case ApplicationSections.Decision:
+                @Decision(application, picture)
+                break;
+        }
+    };
+
+    private RenderFragment Decision(Bewerbung application, ApplicationPicture picture) => __builder =>
+    {
+        var next = Next;
+        var open = !BewerbungStatusDisplay.IsTerminal(application.Status);
+        <FactGrid Facts="DecisionFacts(application, picture)" />
+        @if (open)
+        {
+            <p class="lead">@ApplicationSteps.Sentence(Step, _viewer)</p>
+        }
+        else
+        {
+            <p class="lead">@Decided(application)</p>
+            @if (!string.IsNullOrWhiteSpace(application.DecisionNote))
+            {
+                <p class="lead zitat"><MentionDisplay Text="@application.DecisionNote" /></p>
+            }
+        }
+        @if (_viewer.Write && application.Status != BewerbungStatus.Geschlossen)
+        {
+            <MentionInput @bind-Text="_note" Label="@(open ? "Notiz (für Annahme, Ablehnung oder Schließen)" : "Notiz (für die Entscheidungsänderung)")"
+                          Lines="2" HelperText="@MentionInput.Hint" />
+        }
+        <div class="taten">
+            @if (next.Main is { } main)
+            {
+                @Button(main, "knopf")
+            }
+            @foreach (var action in DecisionActions(next))
+            {
+                @Button(action, "knopf zwei")
+            }
+        </div>
+        <BewerbungssperrePanel @ref="_sperre" ApplicantUserId="@application.ApplicantUserId" BewerbungId="@application.Id"
+                               ApplicantName="@application.Name" User="_user" />
+    };
+
+    private static string Heading(SectionLink link, Bewerbung application, ApplicationPicture picture)
+        => link.Slug == ApplicationSections.Decision && BewerbungStatusDisplay.IsTerminal(application.Status)
+            ? $"{picture.FirstName} wurde {BewerbungStatusDisplay.Name(application.Status).ToLowerInvariant()}"
+            : link.Question;
+
+    private Scene Picture(string slug, Bewerbung application, ApplicationPicture picture) => slug switch
+    {
+        ApplicationSections.Details => Scenes.Portrait(_draftLook ?? picture.Look),
+        ApplicationSections.Check => Scenes.Figure(application.SecurityCheckPassed == true ? "haken" : "lupe"),
+        ApplicationSections.Test => TestScene(),
+        ApplicationSections.Rating => RatingScene(),
+        ApplicationSections.Messages => Scenes.Figure("umschlag"),
+        ApplicationSections.Decision => DecisionScene(application),
+        _ => picture.Letter,
+    };
+
+    private static RenderFragment Whose(ApplicationPicture picture) => __builder =>
+    {
+        <p class="muted">Bewerbung von @picture.Name</p>
+    };
+
+    private RenderFragment Button(ApplicationAction action, string? css) => __builder =>
+    {
+        var label = ApplicationSteps.Label(action);
+        if (action is ApplicationAction.Correct or ApplicationAction.AssignTest)
+        {
+            <a class="@css" href="@(action == ApplicationAction.Correct ? ApplicationProcess.CorrectionRoute : ApplicationSections.Address(Id, ApplicationSections.Test))">@label</a>
+        }
+        else
+        {
+            <button class="@css" type="button" disabled="@_busy" @onclick="() => ActAsync(action)">@label</button>
+        }
+    };
+
+    private static IEnumerable<ApplicationAction> DecisionActions(ApplicationNext next)
+        => next.Beside.Concat(next.More).Where(a => a is ApplicationAction.Reject or ApplicationAction.Close
+            or ApplicationAction.OverrideReject or ApplicationAction.OverrideAccept or ApplicationAction.Reopen
+            or ApplicationAction.Promote or ApplicationAction.Invite);
+
+    private Scene TestScene()
+        => _topics.Attempts.LastOrDefault(a => a.FinalMaxPoints is > 0) is { } graded
+            ? Ring((int)Math.Round(100.0 * (graded.FinalPoints ?? 0) / graded.FinalMaxPoints!.Value))
+            : Scenes.Figure("frage");
+
+    private static Scene Ring(int percent) => Scenes.Ring(percent, [percent], -1);
+
+    private Scene RatingScene()
+        => _topics.Rating is { Revealed: true, Summary: { } summary }
+            ? Scenes.Ratings(summary.Categories.Where(c => !c.Archived).Select(c => (c.Name, (int)Math.Round(c.Average / 2))).ToList(), -1)
+            : Scenes.Ratings(_topics.Rating?.Categories.Where(c => !c.Archived).Select(c => (c.Name, 0)).ToList() ?? [], -1);
+
+    private static Scene DecisionScene(Bewerbung application)
+        => Scenes.Figure(application.Status == BewerbungStatus.Angenommen ? "haken"
+            : BewerbungStatusDisplay.IsTerminal(application.Status) ? "schloss" : "unterschrift");
+
+    private IReadOnlyList<FactView> DecisionFacts(Bewerbung application, ApplicationPicture picture) =>
+    [
+        new("Sicherheit", picture.Security, application.SecurityCheckPassed == false),
+        new("Test", ApplicationPicture.TestWord(application.Kind, _topics.Attempts, DateTime.UtcNow)),
+        new("Bewertung", ApplicationPicture.RatingWord(_topics.Rating)),
+    ];
+
+    private static string Decided(Bewerbung application)
+    {
+        var by = string.IsNullOrWhiteSpace(application.DecidedByName) ? "" : $" von {application.DecidedByName}";
+        var at = application.DecidedAt is { } d ? $" am {d.ToLocalTime():dd.MM.yyyy} um {d.ToLocalTime():HH:mm}" : "";
+        return $"{BewerbungStatusDisplay.Name(application.Status)}{by}{at}.";
+    }
+
+    private async Task ActAsync(ApplicationAction action)
+    {
+        if (_busy || _b is null)
+        {
+            return;
+        }
+        switch (action)
+        {
+            case ApplicationAction.StartCheck:
+                await SetStatusAsync(BewerbungStatus.InSicherheitspruefung, _note);
+                break;
+            case ApplicationAction.SecurityPassed:
+                await SetSecurityAsync(true);
+                break;
+            case ApplicationAction.SecurityFailed:
+                await SetSecurityAsync(false);
+                break;
+            case ApplicationAction.Invite:
+                await SetStatusAsync(BewerbungStatus.ImVorstellungsgespraech, _note);
+                break;
+            case ApplicationAction.Accept or ApplicationAction.OverrideAccept:
+                await SetStatusAsync(BewerbungStatus.Angenommen, _note);
+                break;
+            case ApplicationAction.Close:
+                await SetStatusAsync(BewerbungStatus.Geschlossen, _note);
+                break;
+            case ApplicationAction.Reject or ApplicationAction.OverrideReject:
+                await RejectAsync(ApplicationSteps.Label(action));
+                break;
+            case ApplicationAction.Reopen:
+                await ReopenAsync();
+                break;
+            case ApplicationAction.Promote:
+                await PromoteAsync();
+                break;
+            case ApplicationAction.AssignSelf:
+                await RunAsync(() => BewerbungService.AssignSelfAsync(Id, _user));
+                break;
+        }
+    }
+
+    private async Task<bool> RunAsync(Func<Task> write, string? done = null, Severity severity = Severity.Success)
+    {
+        _busy = true;
+        try
+        {
+            await write();
+            await LoadAsync();
+            if (_sperre is not null && Section == ApplicationSections.Decision)
+            {
+                await _sperre.RefreshAsync();
+            }
+            if (done is not null)
+            {
+                Snackbar.Add(done, severity);
+            }
+            return true;
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Error);
+            return false;
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private Task<bool> SetStatusAsync(BewerbungStatus target, string? note)
+        => RunAsync(async () =>
+        {
+            await BewerbungService.SetStatusAsync(Id, target, note, _user);
+            _note = null;
+        });
+
+    private Task<bool> SetSecurityAsync(bool passed)
+        => RunAsync(() => BewerbungService.SetSecurityResultAsync(Id, passed, _user),
+            !passed ? "Sicherheitsüberprüfung nicht bestanden, Bewerbung abgelehnt."
+                : _b?.Kind == BewerbungKind.Muendlich ? "Sicherheitsüberprüfung bestanden, weiter zum Gespräch."
+                : "Sicherheitsüberprüfung bestanden, Bewerbung im Test.",
+            passed ? Severity.Success : Severity.Info);
+
+    private async Task RejectAsync(string verb)
+    {
+        Func<string?, BewerbungStatus?, Task<bool>> run = (note, _) => SetStatusAsync(BewerbungStatus.Abgelehnt, note);
+        var parameters = new DialogParameters<ApplicationDecisionSheet>
+        {
+            { x => x.Title, $"{_picture?.FirstName} ablehnen?" },
+            { x => x.Hint, _b?.IsInternal == true ? "Der Agent kann sich weiter auf andere Stellen bewerben. Die Entscheidung lässt sich später ändern." : "Die Ablehnung sperrt neue Bewerbungen. Die Entscheidung lässt sich später ändern." },
+            { x => x.Verb, verb },
+            { x => x.Note, _note },
+            { x => x.Run, run },
+        };
+        await DialogService.ShowAsync<ApplicationDecisionSheet>(null, parameters, FormSheet.Options);
+    }
+
+    private async Task ReopenAsync()
+    {
+        if (_b is not { } application)
+        {
+            return;
+        }
+        Func<string?, BewerbungStatus?, Task<bool>> run = async (note, target) => target is { } stage
+            && await RunAsync(async () =>
+            {
+                await BewerbungService.ReopenAsync(Id, stage, note, _user);
+                _note = null;
+            }, $"Bewerbung wieder offen: {BewerbungStatusDisplay.Name(stage)}.");
+        var parameters = new DialogParameters<ApplicationDecisionSheet>
+        {
+            { x => x.Title, "Wieder öffnen" },
+            { x => x.Verb, "Wieder öffnen" },
+            { x => x.Label, "Begründung" },
+            { x => x.Note, _note },
+            { x => x.Targets, BewerbungFlow.ReopenTargets(application.Kind) },
+            { x => x.Run, run },
+        };
+        await DialogService.ShowAsync<ApplicationDecisionSheet>(null, parameters, FormSheet.Options);
+    }
+
+    private async Task PromoteAsync()
+    {
+        if (_b is not { } application || _picture is not { } picture)
+        {
+            return;
+        }
+        var parameters = new DialogParameters<ApplicationPromoteSheet>
+        {
+            { x => x.ApplicantUserId, application.ApplicantUserId },
+            { x => x.ApplicantName, application.Name },
+            { x => x.FirstName, picture.FirstName },
+            { x => x.User, _user },
+        };
+        var dialog = await DialogService.ShowAsync<ApplicationPromoteSheet>(null, parameters, FormSheet.Options);
+        var result = await dialog.Result;
+        if (result is null || result.Canceled)
+        {
+            return;
+        }
+        Snackbar.Add("Bewerber wurde zum Agent hochgestuft.", Severity.Success);
+        await LoadAsync();
+    }
+
+    private async Task SaveLookAsync(PersonLook? look)
+    {
+        await BewerbungService.SetLookAsync(Id, look, _user);
+        _draftLook = null;
+        await LoadAsync();
+        Snackbar.Add("Aussehen gespeichert.", Severity.Success);
+    }
 }

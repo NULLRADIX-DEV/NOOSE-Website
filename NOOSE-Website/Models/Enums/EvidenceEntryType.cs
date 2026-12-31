@@ -9,7 +9,7 @@ public enum EvidenceEntryType
     Withdrawal = 1,
 }
 
-/// <summary>Display labels, icons and chip colors.</summary>
+/// <summary>Display labels and icons.</summary>
 public static class EvidenceEntryTypeDisplay
 {
     public static string Name(EvidenceEntryType type) => type switch
@@ -24,13 +24,6 @@ public static class EvidenceEntryTypeDisplay
         EvidenceEntryType.Deposit => Icons.Material.Filled.MoveToInbox,
         EvidenceEntryType.Withdrawal => Icons.Material.Filled.Outbox,
         _ => Icons.Material.Filled.Inventory2,
-    };
-
-    public static Color ChipColor(EvidenceEntryType type) => type switch
-    {
-        EvidenceEntryType.Deposit => Color.Success,
-        EvidenceEntryType.Withdrawal => Color.Warning,
-        _ => Color.Default,
     };
 
     public static readonly IReadOnlyList<EvidenceEntryType> All = new[]

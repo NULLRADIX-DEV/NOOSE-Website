@@ -1,0 +1,62 @@
+@implements IDisposable
+
+@if (StartedAt is not null)
+{
+    <DotBar Percent="Used" Slim="true" />
+}
+<small class="muted">@(Left > TimeSpan.Zero ? $"Noch {TestAttemptLogic.Clock(Left)}" : "Zeit abgelaufen")</small>
+
+@code {
+    /// <summary>End of the running attempt in UTC, extension included.</summary>
+    [Parameter, EditorRequired] public DateTime DeadlineAt { get; set; }
+
+    /// <summary>With a start the share of the time gone is drawn as well.</summary>
+    [Parameter] public DateTime? StartedAt { get; set; }
+
+    private CancellationTokenSource? _cts;
+
+    private TimeSpan Left => TestDeadline.Remaining(DeadlineAt, DateTime.UtcNow) ?? TimeSpan.Zero;
+
+    private int Used => StartedAt is { } start && DeadlineAt > start
+        ? (int)Math.Round(100 * (1 - Left / (DeadlineAt - start)))
+        : 100;
+
+    protected override void OnParametersSet()
+    {
+        if (_cts is not null || Left == TimeSpan.Zero || !RendererInfo.IsInteractive)
+        {
+            return;
+        }
+        _cts = new CancellationTokenSource();
+        _ = TickAsync(_cts);
+    }
+
+    private async Task TickAsync(CancellationTokenSource cts)
+    {
+        try
+        {
+            using var timer = new PeriodicTimer(TimeSpan.FromSeconds(1));
+            while (await timer.WaitForNextTickAsync(cts.Token))
+            {
+                await InvokeAsync(StateHasChanged);
+                if (Left == TimeSpan.Zero)
+                {
+                    break;
+                }
+            }
+        }
+        catch (OperationCanceledException) { /* expected */ }
+        catch (ObjectDisposedException) { /* circuit gone */ }
+        if (ReferenceEquals(_cts, cts))
+        {
+            _cts = null;
+        }
+        cts.Dispose();
+    }
+
+    public void Dispose()
+    {
+        _cts?.Cancel();
+        _cts = null;
+    }
+}

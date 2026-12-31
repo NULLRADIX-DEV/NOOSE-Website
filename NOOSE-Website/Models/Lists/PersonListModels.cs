@@ -7,7 +7,7 @@ namespace NOOSE_Website.Models.Lists;
 /// <summary>Filters and paging of the people list.</summary>
 public sealed record PersonListQuery(ListRequest Request, ArchiveFilter Archive, Classification? Classification,
     RecencyLevel? Recency, KeeperFilter? Keeper, string? ActingAgentId,
-    DocumentClassification? Secrecy = null);
+    DocumentClassification? Secrecy = null, bool? Wanted = null);
 
 /// <summary>One people list row.</summary>
 public sealed record PersonListRow(string Id, string CaseNumber, string Name, bool IsArchived,

@@ -1,0 +1,104 @@
+@inject IInvestigationService Investigations
+@inject IDialogService DialogService
+@inject ISnackbar Snackbar
+
+<SectionPage Key="@Link.Slug" Name="@Link.Name" Heading="@Link.Question" Notices="Notices" Scene="@Scenes.Lines(Detail.Tasks.Count, -1)">
+    @if (Detail.Tasks.Count == 0)
+    {
+        <p class="lead muted">Keine offenen Aufgaben.</p>
+    }
+    else
+    {
+        <ul class="eintraege">
+            @for (var i = 0; i < Detail.Tasks.Count; i++)
+            {
+                var task = Detail.Tasks[i];
+                <Entry @key="task.Id" Item="_entries[i]" Index="i" Still="true" Anchor="@InvestigationTexts.Anchor(task.Id)"
+                       Current="task.Id == Highlight" Tools="Tools(task)" />
+            }
+        </ul>
+    }
+    @if (MayEdit)
+    {
+        <div class="taten">
+            <button class="knopf" type="button" @onclick="() => EditAsync(null)">Aufgabe hinzufügen</button>
+        </div>
+    }
+</SectionPage>
+
+@code {
+    [Parameter, EditorRequired] public SectionLink Link { get; set; } = default!;
+
+    [Parameter, EditorRequired] public InvestigationDetail Detail { get; set; } = default!;
+
+    [Parameter, EditorRequired] public ClaimsPrincipal User { get; set; } = default!;
+
+    [Parameter] public EventCallback Changed { get; set; }
+
+    [Parameter] public RenderFragment? Notices { get; set; }
+
+    /// <summary>Entry a reference points at.</summary>
+    [Parameter] public string? Highlight { get; set; }
+
+    private List<EntryView> _entries = [];
+
+    private bool MayEdit => Detail.Access.CanEdit(InvestigationTabs.Tasks);
+
+    protected override void OnParametersSet()
+        => _entries = InvestigationEntries.Tasks(Detail, DateTime.UtcNow)
+            .Select((e, i) => e with { Href = null, More = InvestigationEntries.LimitNote(Detail, Detail.Tasks[i].Id) })
+            .ToList();
+
+    private RenderFragment Tools(InvestigationTaskView task) => __builder =>
+    {
+        <div>
+            <input type="checkbox" class="schalter" role="switch" aria-label="@($"Erledigt: {task.Text}")" @bind:get="task.Done" @bind:set="done => SetDoneAsync(task, done)"
+                   disabled="@(!MayEdit)" />
+            @if (MayEdit || Detail.Access.MayManage)
+            {
+                <InvestigationEntryMenu Detail="Detail" ItemType="@nameof(InvestigationTask)" ItemId="@task.Id" Name="@task.Text"
+                                        User="User" Changed="Changed" MayEdit="MayEdit" OnEdit="() => EditAsync(task)"
+                                        OnDelete="() => DeleteAsync(task.Id)" />
+            }
+        </div>
+    };
+
+    private async Task EditAsync(InvestigationTaskView? task)
+    {
+        Func<InvestigationTaskInput, Task> store = input => Investigations.SaveTaskAsync(Detail.Id, input, User);
+        if (await InvestigationTaskSheet.ShowAsync(DialogService, Detail, task, store))
+        {
+            await Changed.InvokeAsync();
+        }
+    }
+
+    private async Task SetDoneAsync(InvestigationTaskView t, bool done)
+    {
+        try
+        {
+            await Investigations.SetTaskDoneAsync(Detail.Id, t.Id, done, User);
+            await Changed.InvokeAsync();
+        }
+        catch (Exception ex) when (ex is UnauthorizedAccessException or KeyNotFoundException)
+        {
+            Snackbar.Add(ex.Message, Severity.Error);
+        }
+    }
+
+    private async Task DeleteAsync(string id)
+    {
+        if (await DialogService.ShowMessageBoxAsync("Aufgabe löschen", "Die Aufgabe wird entfernt.", yesText: "Löschen", cancelText: "Abbrechen") != true)
+        {
+            return;
+        }
+        try
+        {
+            await Investigations.DeleteEntryAsync(Detail.Id, nameof(InvestigationTask), id, User);
+            await Changed.InvokeAsync();
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or UnauthorizedAccessException or KeyNotFoundException)
+        {
+            Snackbar.Add(ex.Message, Severity.Error);
+        }
+    }
+}

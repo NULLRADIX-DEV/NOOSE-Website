@@ -24,17 +24,17 @@ public static class ReliabilityQuestions
     public static readonly IReadOnlyList<ReliabilityQuestion> All =
     [
         new("korruption", "Korruptionsvorwürfe",
-            "Gibt es dokumentierte Korruptionsvorwürfe gegen dich?"),
+            "Gibt es dokumentierte Korruptionsvorwürfe gegen Sie?"),
         new("vermoegen", "Auffällige Vermögensverhältnisse",
-            "Hast du auffällige Vermögensverhältnisse?"),
+            "Haben Sie auffällige Vermögensverhältnisse?"),
         new("schulden", "Ungewöhnliche Schulden",
-            "Hast du ungewöhnliche Schulden?"),
+            "Haben Sie ungewöhnliche Schulden?"),
         new("kriminelle-organisationen", "Beziehungen zu kriminellen Organisationen",
-            "Hast du Beziehungen zu kriminellen Organisationen?"),
+            "Haben Sie Beziehungen zu kriminellen Organisationen?"),
         new("nebentaetigkeiten", "Interessenkonflikte durch Nebentätigkeiten",
-            "Hast du Interessenkonflikte durch Nebentätigkeiten?"),
+            "Haben Sie Interessenkonflikte durch Nebentätigkeiten?"),
         new("politik", "Politische Funktion oder Interesse",
-            "Hast du eine politische Funktion oder ein politisches Interesse?"),
+            "Haben Sie eine politische Funktion oder ein politisches Interesse?"),
     ];
 
     /// <summary>One unanswered row per question, for a fresh form.</summary>
@@ -51,11 +51,11 @@ public static class ReliabilityQuestions
         {
             if (!byKey.TryGetValue(question.Key, out var answer) || answer.Answer is null)
             {
-                return "Bitte beantworte alle Fragen zur Zuverlässigkeit.";
+                return "Bitte beantworten Sie alle Fragen zur Zuverlässigkeit.";
             }
             if (answer.Answer == true && string.IsNullOrWhiteSpace(answer.Details))
             {
-                return $"Bitte gib bei „{question.Label}“ an, worum es geht.";
+                return $"Bitte geben Sie bei „{question.Label}“ an, worum es geht.";
             }
         }
         return null;

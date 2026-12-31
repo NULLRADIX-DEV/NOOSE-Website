@@ -167,6 +167,26 @@ public sealed class InvestigationServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task Evidence_and_interrogations_remember_whether_the_time_is_known()
+    {
+        var at = new DateTime(2026, 3, 1, 17, 20, 0, DateTimeKind.Utc);
+        var known = await _svc.SaveEvidenceAsync(Inv,
+            new InvestigationEvidenceInput(null, "Messer", null, null, null, InvestigationEvidenceStatus.Secured, at, HasTime: true), Internal("lead"));
+        var day = await _svc.SaveEvidenceAsync(Inv,
+            new InvestigationEvidenceInput(null, "Seil", null, null, null, InvestigationEvidenceStatus.Secured, at), Internal("lead"));
+        var none = await _svc.SaveEvidenceAsync(Inv,
+            new InvestigationEvidenceInput(null, "Tuch", null, null, null, InvestigationEvidenceStatus.Secured, null, HasTime: true), Internal("lead"));
+        var talk = await _svc.SaveInterrogationAsync(Inv, new InvestigationInterrogationInput(null, null, "Max", "Zeuge", null, at,
+            null, null, null, null, true, [], HasTime: false), Internal("lead"));
+
+        await using var db = _ctx.NewContext();
+        Assert.True(db.InvestigationEvidence.Find(known)!.HasTime);
+        Assert.False(db.InvestigationEvidence.Find(day)!.HasTime);
+        Assert.Null(db.InvestigationEvidence.Find(none)!.HasTime);
+        Assert.False(db.InvestigationInterrogations.Find(talk)!.HasTime);
+    }
+
+    [Fact]
     public async Task An_evidence_picture_follows_the_limit_of_its_piece()
     {
         var (evidenceId, photoId) = await EvidenceWithPhotoAsync();

@@ -112,7 +112,8 @@ public sealed class BewerbungSearchProvider(IDbContextFactory<AppDbContext> dbFa
     public async Task<IReadOnlyList<SearchHit>> SearchAsync(SearchQuery query, CancellationToken cancellationToken = default)
     {
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
-        var q = db.Bewerbungen.AsQueryable();
+        var me = query.Viewer.Scope.MeId;
+        var q = db.Bewerbungen.Where(b => b.ApplicantUserId != me);
         if (query.HasText)
         {
             var s = query.Text;
@@ -150,12 +151,14 @@ public sealed class BewerbungMessageSearchProvider(IDbContextFactory<AppDbContex
         }
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         var s = query.Text;
+        var me = query.Viewer.Scope.MeId;
         // only the internal audience: an applicant-facing line carries an author the applicant must never learn,
         // and excluding those rows sidesteps the whole class rather than redacting per row
         var rows = await (
             from m in db.BewerbungMessages
             where m.Text.Contains(s) && m.Audience == BewerbungMessageAudience.Intern
             join b in db.Bewerbungen on m.BewerbungId equals b.Id
+            where b.ApplicantUserId != me
             orderby m.CreatedAt descending
             select new { m.Id, m.BewerbungId, m.Text, m.CreatedAt, b.Name, b.CaseNumber })
             .Take(query.PerCategory)

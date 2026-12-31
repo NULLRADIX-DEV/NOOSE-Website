@@ -1,0 +1,52 @@
+@using NOOSE_Website.Navigation.Shell
+
+@if (Radar is { } radar)
+{
+    <RecordListPage TRow="InactivityRow" TFilter="SilentFilter" TExtras="InactivityRow" Kind="_kind" Title="Von wem hören wir nichts?"
+                    Placeholder="Codename oder Dienstnummer" FirstText="Niemand ist inaktiv." Pages="Pages">
+        <Lead>@SilentRows.Sentence(radar) <a href="/einstellungen?tab=inaktivitaet">Schwellen ändern</a></Lead>
+        <Actions Context="list" />
+    </RecordListPage>
+}
+else if (!Loaded)
+{
+    <ListLoading />
+}
+else
+{
+    <StaffSide Pages="Pages" />
+    <section class="kapitel start seite">
+        <p class="lead" role="alert">Das Radar ließ sich nicht laden. Lade die Seite neu.</p>
+    </section>
+}
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<SideLink> Pages { get; set; } = [];
+
+    /// <summary>Null while it loads and when it could not.</summary>
+    [Parameter] public InactivityRadar? Radar { get; set; }
+
+    [Parameter] public bool Loaded { get; set; }
+
+    private MemoryListKind<InactivityRow, SilentFilter> _kind = default!;
+
+    private IReadOnlyList<InactivityRow> Rows => Radar?.Rows ?? [];
+
+    protected override void OnInitialized() => _kind = new MemoryListKind<InactivityRow, SilentFilter>
+    {
+        EntityType = nameof(Agent),
+        Plural = "stillen Agenten",
+        NoneFound = "Dazu gibt es niemanden",
+        Nothing = () => Rows.Count > 0 ? null : ("Niemand ist inaktiv", "Alle melden sich."),
+        Orders = SilentRows.Orders,
+        Everything = new(),
+        Presets = SilentRows.Presets,
+        Pairs = filter => [("stufe", filter.Tier == InactivityTier.None ? null : filter.Tier.ToString())],
+        Read = query => new(QueryState.ReadEnum<InactivityTier>(query, "stufe") ?? InactivityTier.None),
+        Source = (filter, search, order, _) => Task.FromResult(SilentRows.Ordered(Rows.Where(r => SilentRows.Matches(r, filter, search)), order)),
+        Counts = () => Task.FromResult<IReadOnlyDictionary<string, int>>(SilentRows.Presets.ToDictionary(p => p.Key,
+            p => Rows.Count(r => SilentRows.Matches(r, p.Filter, null)), StringComparer.Ordinal)),
+        Id = row => row.AgentId,
+        View = SilentRows.View,
+    };
+}

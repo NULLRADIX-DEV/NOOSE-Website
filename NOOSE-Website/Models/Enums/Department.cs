@@ -5,7 +5,7 @@ namespace NOOSE_Website.Models.Enums;
 /// <summary>Department of an internal agent from Special Agent up, persisted as int.</summary>
 public enum Department
 {
-    /// <summary>Drug Observation Administration.</summary>
+    /// <summary>Drug Observation Agency.</summary>
     Doa = 1,
     /// <summary>Gang Investigation Unit.</summary>
     Giu = 2,
@@ -18,7 +18,7 @@ public static class DepartmentDisplay
 {
     public static string Name(Department department) => department switch
     {
-        Department.Doa => "Drug Observation Administration (DOA)",
+        Department.Doa => "Drug Observation Agency (DOA)",
         Department.Giu => "Gang Investigation Unit (GIU)",
         Department.Ciu => "Criminal Investigation Unit (CIU)",
         _ => "—",

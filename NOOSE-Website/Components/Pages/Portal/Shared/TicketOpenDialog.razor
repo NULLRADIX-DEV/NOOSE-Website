@@ -1,55 +1,27 @@
-﻿@* Opens a citizen ticket to leadership. Under Pages/Portal so the citizen-surface scan covers it too. *@
 @inject ITicketService Tickets
 @inject ITicketAttachmentStorageService AttachmentStore
 @inject ISnackbar Snackbar
 @inject IDialogService Dialogs
 @inject ICitizenDmService CitizenDm
 
-<MudDialog>
-    <DialogContent>
-        @* no min-width: a 480px floor plus the dialog padding needs 528px, which put the submit button off
-           screen on every phone and MudBlazor clamps nothing below its own 600px cap. FullWidth on the options
-           below does the sizing, the house pattern of every other dialog here. *@
-        <MudStack Spacing="3">
-            <MudText Typo="Typo.body2" Class="mud-text-secondary">
-                Dein Anliegen geht an die Führungsebene des FIB. Die zuständigen Agenten bleiben dabei anonym;
-                du erhältst die Antwort hier im Bürgerbereich.
-            </MudText>
-
-            <MudSelect T="TicketKategorie" @bind-Value="_category" Label="Worum geht es?"
-                       Variant="Variant.Outlined"
-                       ToStringFunc="@(c => TicketKategorieDisplay.Name(c))"
-                       HelperText="@TicketKategorieDisplay.Hint(_category)">
-                @foreach (var option in TicketKategorieDisplay.All)
-                {
-                    <MudSelectItem T="TicketKategorie" Value="@option">@TicketKategorieDisplay.Name(option)</MudSelectItem>
-                }
-            </MudSelect>
-
-            <MudTextField @bind-Value="_subject" Label="Betreff" Variant="Variant.Outlined"
-                          MaxLength="@TicketRules.SubjectMaxLength" Immediate="true" />
-            <MudTextField @bind-Value="_text" Label="Dein Anliegen" Lines="6" Variant="Variant.Outlined"
-                          MaxLength="@TicketRules.MaxMessageLength" Immediate="true" />
-
-            <ImageAttachmentPicker @bind-Picked="_attachment" MaxBytes="@AttachmentStore.MaxBytes"
-                                   Disabled="_busy" />
-
-            <MudText Typo="Typo.caption" Class="mud-text-secondary">
-                Mindestens @TicketRules.SubjectMinLength Zeichen im Betreff und
-                @TicketRules.MinLength Zeichen im Text. Höchstens @TicketRules.MaxOpen offene Tickets
-                und @TicketRules.PerDay neue Tickets pro Tag.
-            </MudText>
-        </MudStack>
-    </DialogContent>
-    <DialogActions>
-        <MudButton OnClick="Cancel">Abbrechen</MudButton>
-        <MudButton Color="Color.Primary" Variant="Variant.Filled" Disabled="@(_busy || !MayOpen)"
-                   OnClick="SubmitAsync" StartIcon="@Icons.Material.Filled.Send">Ticket öffnen</MudButton>
-    </DialogActions>
-</MudDialog>
+<FormSheet Title="Worum geht es?" Hint="Die Führungsebene liest Ihr Anliegen und antwortet hier. Wer antwortet, bleibt anonym."
+           Verb="Ticket öffnen" Save="SubmitAsync" Blocked="@(!MayOpen)" Result="() => _opened">
+    <ChoiceChips Label="Art des Anliegens" Choices="Kinds" Value="@_category.ToString()" ValueChanged="@(key => _category = Enum.Parse<TicketKategorie>(key))" />
+    <p class="muted small" role="status">@TicketKategorieDisplay.Hint(_category)</p>
+    <label class="zeig" for="ticket-betreff">Betreff</label>
+    <input class="feld" id="ticket-betreff" autocomplete="off" maxlength="@TicketRules.SubjectMaxLength" @bind="_subject" @bind:event="oninput" />
+    <label class="zeig" for="ticket-text">Ihr Anliegen</label>
+    <textarea class="feld" id="ticket-text" rows="4" maxlength="@TicketRules.MaxMessageLength" @bind="_text" @bind:event="oninput"></textarea>
+    <ImageAttachmentPicker @bind-Picked="_attachment" MaxBytes="@AttachmentStore.MaxBytes" Disabled="_busy" />
+    <p class="muted small">
+        Mindestens @TicketRules.SubjectMinLength Zeichen im Betreff und @TicketRules.MinLength im Text.
+        Höchstens @TicketRules.MaxOpen offene Tickets, @TicketRules.PerDay neue am Tag.
+    </p>
+</FormSheet>
 
 @code {
-    [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = default!;
+    private static readonly IReadOnlyList<(string Key, string Label)> Kinds =
+        TicketKategorieDisplay.All.Select(c => (c.ToString(), TicketKategorieDisplay.Name(c))).ToList();
 
     [Parameter, EditorRequired] public ClaimsPrincipal User { get; set; } = default!;
 
@@ -60,34 +32,29 @@
     private string _text = string.Empty;
     private ImageAttachmentPicker.PickedImage? _attachment;
     private bool _busy;
+    private string? _opened;
 
     private bool MayOpen => _subject.Trim().Length >= TicketRules.SubjectMinLength
                             && _text.Trim().Length >= TicketRules.MinLength;
 
-    private async Task SubmitAsync()
+    private async Task<bool> SubmitAsync()
     {
-        // no second dialog
         _busy = true;
-        if (await DiscordNoticeDialog.AskAsync(Dialogs, CitizenDm, "deinem Ticket") is not { } notify)
-        {
-            _busy = false;
-            return;
-        }
         try
         {
+            if (await DiscordNoticeDialog.AskAsync(Dialogs, CitizenDm, "Ihrem Ticket") is not { } notify)
+            {
+                return false;
+            }
             var upload = _attachment is { } picked
                 ? new TicketAttachmentUpload(new MemoryStream(picked.Content), picked.ContentType,
                     picked.OriginalName, picked.Size)
                 : null;
-            var caseNumber = await Tickets.OpenAsync(
+            _opened = await Tickets.OpenAsync(
                 new TicketInput { Subject = _subject, Text = _text, Category = _category, NotifyByDiscord = notify },
                 User, upload);
-            Snackbar.Add($"Ticket {caseNumber} eröffnet.", Severity.Success);
-            MudDialog.Close(DialogResult.Ok(caseNumber));
-        }
-        catch (Exception ex)
-        {
-            Snackbar.Add(ex.Message, Severity.Error);
+            Snackbar.Add($"Ticket {_opened} eröffnet.", Severity.Success);
+            return true;
         }
         finally
         {
@@ -95,14 +62,11 @@
         }
     }
 
-    private void Cancel() => MudDialog.Cancel();
-
     /// <summary>Shows the form; returns the new case number or null when nothing was opened.</summary>
     public static async Task<string?> ShowAsync(IDialogService dialog, ClaimsPrincipal user)
     {
         var parameters = new DialogParameters<TicketOpenDialog> { { x => x.User, user } };
-        var options = new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true };
-        var reference = await dialog.ShowAsync<TicketOpenDialog>("Neues Ticket", parameters, options);
+        var reference = await dialog.ShowAsync<TicketOpenDialog>("Neues Ticket", parameters, FormSheet.Options);
         var result = await reference.Result;
         return result is { Canceled: false, Data: string caseNumber } ? caseNumber : null;
     }

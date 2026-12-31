@@ -1,4 +1,3 @@
-@* Text field with @-mention picker; inserts @{Type:Id} tokens, Ctrl+Enter submits. *@
 @using System.Text.RegularExpressions
 @inject IMentionService MentionService
 @inject ITextImageService TextImages
@@ -10,10 +9,10 @@
 
 @* display:contents keeps the wrapper out of layout: Class="flex-grow-1" still lands on a flex item *@
 <TextDraft @ref="_draft" DraftKey="@DraftKey" OnRestore="RestoreDraftAsync">
-<div @ref="_wrapper" style="display:contents" @onkeydown:stopPropagation="@(_pickerOpen || _snippetOpen)">
-<MudTextField T="string" Value="@_text" ValueChanged="OnTextChanged" Immediate="true"
-              Label="@Label" Placeholder="@Placeholder" HelperText="@HelperText" Variant="Variant.Outlined"
-              Lines="@Lines" Sizing="@(AutoGrow ? InputSizing.Auto : InputSizing.Fixed)" MaxLines="@MaxLines" MaxLength="@MaxLength" Counter="@Counter" Disabled="@Disabled" Class="@Class"
+<div @ref="_wrapper" style="display:contents" data-enter="@(EnterSubmits ? "" : null)" @onkeydown:stopPropagation="@(_pickerOpen || _snippetOpen)">
+<MudTextField T="string" Value="@_field.Shown" ValueChanged="OnTextChanged" Immediate="true"
+              Label="@Label" InputId="@InputId" Placeholder="@Placeholder" HelperText="@HelperText" Variant="Variant.Outlined"
+              Lines="@Lines" Sizing="@(AutoGrow ? InputSizing.Auto : InputSizing.Fixed)" MaxLines="@MaxLines" MaxLength="@Room" Counter="@Counter" Disabled="@Disabled" Class="@Class"
               Required="@Required" RequiredError="@RequiredError" AutoFocus="@AutoFocus"
               Adornment="@(PickerOff ? Adornment.None : Adornment.End)" AdornmentIcon="@Icons.Material.Filled.AlternateEmail"
               OnAdornmentClick="ManualOpenAsync" AdornmentAriaLabel="Objekt verlinken"
@@ -35,17 +34,15 @@
 
 @if (_references.Count > 0)
 {
-    <MudStack Row="true" Spacing="1" Class="flex-wrap mt-1" AlignItems="AlignItems.Center">
-        <MudText Typo="Typo.caption" Class="mud-text-secondary">Verlinkt:</MudText>
+    <div class="verlinkt">
+        <span>Verlinkt</span>
         @for (var i = 0; i < _references.Count; i++)
         {
             var idx = i;
             var v = _references[i];
-            <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined"
-                     Color="@(v.Hidden ? Color.Warning : Color.Primary)"
-                     Icon="@MentionVisuals.Symbol(v.Type)" OnClose="@(() => RemoveTokenAsync(idx))">@v.Text</MudChip>
+            <button type="button" aria-label="@($"{v.Text} nicht mehr verlinken")" @onclick="@(() => RemoveTokenAsync(idx))">@v.Text</button>
         }
-    </MudStack>
+    </div>
 }
 
 @code {
@@ -58,8 +55,14 @@
     [Parameter] public string? Placeholder { get; set; }
     /// <summary>Raised on Ctrl+Enter.</summary>
     [Parameter] public EventCallback OnSubmit { get; set; }
+    /// <summary>Enter submits and Shift+Enter breaks the line.</summary>
+    [Parameter] public bool EnterSubmits { get; set; }
+    /// <summary>Raised on Escape while no picker is open.</summary>
+    [Parameter] public EventCallback OnCancel { get; set; }
 
     [Parameter] public string? Label { get; set; }
+    /// <summary>Id of the input, for a label outside the field.</summary>
+    [Parameter] public string? InputId { get; set; }
     [Parameter] public string? HelperText { get; set; }
     [Parameter] public int Lines { get; set; } = 2;
     /// <summary>Grows with the text up to <see cref="MaxLines"/>.</summary>
@@ -131,6 +134,12 @@
     }
 
     private string _text = string.Empty;
+    private readonly MentionFieldText _field = new();
+    private readonly Dictionary<(string Type, string Id), string> _labels = new();
+
+    // limit counts tokens
+    private int Room => Math.Max(_field.Shown.Length, MaxLength - Math.Max(0, _field.Stored.Length - _field.Shown.Length));
+
     private bool _pickerOpen;
     private List<MentionHit> _candidates = new();
     private List<MentionSegment> _references = new();
@@ -155,11 +164,11 @@
         if (_text != (Text ?? string.Empty))
         {
             _text = Text ?? string.Empty;
-            // set from outside - a record that loaded late, a reset after sending, a template; typing never
-            // lands here, because OnTextChanged already holds the same text when the owner hands it back
+            ShowNames();
+            // set from outside
             if (fromOutside && _draft is not null)
             {
-                await _draft.SetBaselineAsync(_text);
+                await _draft.SetBaselineAsync(_field.Shown);
             }
             await ReferencesRefreshAsync();
         }
@@ -167,7 +176,10 @@
 
     private async Task OnTextChanged(string? @new)
     {
-        _text = @new ?? string.Empty;
+        if (_field.Edit(@new))
+        {
+            _text = _field.Stored;
+        }
         var run = _debounce.Begin();
         await TextChanged.InvokeAsync(_text);
         await Task.WhenAll(PickerRefreshAsync(run), SnippetRefreshAsync(), ReferencesRefreshAsync());
@@ -179,8 +191,8 @@
         {
             return;
         }
-        var m = ActiveQuery.Match(_text);
-        if (!m.Success || m.Groups[1].Value.Length < 1)
+        var m = ActiveQuery.Match(_field.Shown);
+        if (!m.Success || m.Groups[1].Value.Length < 1 || _field.Covers(m.Index))
         {
             ClosePicker();
             return;
@@ -258,6 +270,7 @@
         var body = await Placeholders.ApplyPlainAsync(
             snippet.Text, ImageOwnerType, ImageOwnerId, (await AuthStateTask).User);
         _text = SnippetTrigger.Insert(_text, body, MaxLength);
+        ShowNames();
         CloseSnippets();
         await TextChanged.InvokeAsync(_text);
         await ReferencesRefreshAsync();
@@ -267,11 +280,18 @@
 
     private async Task InsertAsync(MentionHit k)
     {
-        var m = ActiveQuery.Match(_text);
+        var m = ActiveQuery.Match(_field.Shown);
         // replace active query with token, else append
-        _text = m.Success
-            ? string.Concat(_text.AsSpan(0, m.Index), MentionParser.Token(k.Type, k.Id), " ")
-            : _text + MentionParser.Token(k.Type, k.Id) + " ";
+        var before = m.Success && !_field.Covers(m.Index) ? _field.Stored[.._field.StoredIndex(m.Index)] : _field.Stored;
+        var next = before + MentionParser.Token(k.Type, k.Id) + " ";
+        if (next.Length > MaxLength)
+        {
+            Snackbar.Add("Für eine weitere Verknüpfung ist der Text zu lang.", Severity.Warning);
+            return;
+        }
+        _labels.TryAdd((k.Type, k.Id), MentionFieldText.LabelOf(k.Type, k.Display));
+        _text = next;
+        ShowNames();
         ClosePicker();
         await TextChanged.InvokeAsync(_text);
         await ReferencesRefreshAsync();
@@ -287,6 +307,7 @@
         }
         var t = tokens[index];
         _text = _text.Remove(t.Start, t.Length);
+        ShowNames();
         await TextChanged.InvokeAsync(_text);
         await ReferencesRefreshAsync();
         await NoteChangeAsync();
@@ -295,7 +316,8 @@
     /// <summary>Takes the offered draft over as if it had just been typed.</summary>
     private async Task RestoreDraftAsync(string text)
     {
-        _text = text.Length > MaxLength ? text[..MaxLength] : text;
+        _text = MentionParser.ClipSafe(text, MaxLength);
+        ShowNames();
         ClosePicker();
         CloseSnippets();
         await TextChanged.InvokeAsync(_text);
@@ -303,7 +325,11 @@
     }
 
     // text set from here fires no input event in the browser, so the draft would miss it
-    private Task NoteChangeAsync() => _draft?.NoteChangeAsync(_text) ?? Task.CompletedTask;
+    private Task NoteChangeAsync() => _draft?.NoteChangeAsync(_field.Shown) ?? Task.CompletedTask;
+
+    private Task NoteReferencesAsync() => _draft?.NoteReferencesAsync(_field.References) ?? Task.CompletedTask;
+
+    private void ShowNames() => _field.Load(_text, t => _labels.GetValueOrDefault((t.Type, t.Id)));
 
     /// <summary>Call after a successful save or send; the browser drops the draft. Safe to call always.</summary>
     public Task MarkSavedAsync() => _draft?.MarkSavedAsync() ?? Task.CompletedTask;
@@ -313,10 +339,6 @@
 
     private async Task ReferencesRefreshAsync()
     {
-        if (PickerOff)
-        {
-            return; // no picker, no tokens of their own to preview
-        }
         // only re-resolve when the token set changed
         var sig = string.Join(",", MentionParser.Parse(_text).Select(t => $"{t.Type}:{t.Id}"));
         if (sig == _referenceSignature)
@@ -327,10 +349,28 @@
         if (string.IsNullOrEmpty(sig))
         {
             _references = new();
+            await NoteReferencesAsync();
             return;
         }
+        var asked = MentionParser.Parse(_text);
+        // hidden targets masked
         var segments = await MentionService.ResolveAsync(_text, _user is null ? default : ViewerScope.From(_user));
-        _references = segments.Where(s => s.IsReference).ToList();
+        var found = segments.Where(s => s.IsReference).ToList();
+        for (var i = 0; i < Math.Min(asked.Count, found.Count); i++)
+        {
+            _labels[(asked[i].Type, asked[i].Id)] = MentionFieldText.LabelOf(asked[i].Type, found[i].Text);
+        }
+        if (sig == _referenceSignature)
+        {
+            _references = PickerOff ? new() : found;
+        }
+        var before = _field.Shown;
+        ShowNames();
+        if (_field.Shown != before && _draft is not null)
+        {
+            await _draft.NoteNamesAsync(_field.Shown);
+        }
+        await NoteReferencesAsync();
     }
 
     private async Task OnKeyDown(KeyboardEventArgs e)
@@ -341,7 +381,17 @@
             CloseSnippets();
             return;
         }
-        if (e.Key == "Enter" && e.CtrlKey)
+        if (e.Key == "Escape")
+        {
+            await OnCancel.InvokeAsync();
+            return;
+        }
+        if (EnterSubmits && e.Key == "Enter" && !e.ShiftKey && !e.CtrlKey && _pickerOpen && _candidates.Count > 0)
+        {
+            await InsertAsync(_candidates[0]);
+            return;
+        }
+        if (e.Key == "Enter" && (e.CtrlKey || (EnterSubmits && !e.ShiftKey && !e.IsComposing)))
         {
             ClosePicker();
             CloseSnippets();
@@ -353,12 +403,13 @@
     {
         var separator = _text.Length > 0 && !_text.EndsWith(" ") && !_text.EndsWith("\n") ? " " : string.Empty;
         _text = $"{_text}{separator}@";
+        ShowNames();
         await TextChanged.InvokeAsync(_text);
     }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        // not firstRender-only: the auth state may still be pending then, which would leave the module unattached
+        // auth still pending
         if (!ImagePasteEnabled || _attaching || _disposed)
         {
             return;
@@ -413,9 +464,9 @@
             return;
         }
 
-        // the caret sat in the pre-paste text, so it still indexes it; -1 means the field never reported one
-        var at = caret >= 0 && caret <= _text.Length ? caret : _text.Length;
-        _text = _text.Insert(at, token + " ");
+        var at = caret >= 0 && caret <= _field.Shown.Length ? _field.StoredIndex(caret) : _field.Stored.Length;
+        _text = _field.Stored.Insert(at, token + " ");
+        ShowNames();
         await TextChanged.InvokeAsync(_text);
         await ReferencesRefreshAsync();
         StateHasChanged();

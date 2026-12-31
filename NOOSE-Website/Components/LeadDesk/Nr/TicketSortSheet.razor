@@ -1,0 +1,58 @@
+<FormSheet Title="Worum geht es?" Verb="Speichern" Save="SaveAsync" Dirty="@(_category != Category || _typed != Typed(Priority))">
+    <ChoiceChips Label="Kategorie" Choices="Categories" Value="@_category.ToString()" ValueChanged="Pick" />
+    <label class="zeig" for="te-rang">Priorität von Hand</label>
+    <input class="feld" id="te-rang" inputmode="numeric" autocomplete="off" placeholder="automatisch" @bind="_typed" @bind:event="oninput" />
+    <p class="muted">@($"Eine Zahl von {TicketPriority.Min} bis {TicketPriority.Max}. Bleibt das Feld leer, ordnen Kategorie, Wartezeit und Vertrauen des Kontos.")</p>
+    @if (_problem is not null)
+    {
+        <p class="lead" role="alert">@_problem</p>
+    }
+</FormSheet>
+
+@code {
+    [Parameter] public TicketKategorie Category { get; set; }
+
+    /// <summary>The hand-set order; null leaves it to the automatic one.</summary>
+    [Parameter] public int? Priority { get; set; }
+
+    /// <summary>Saves both; words when it was refused, null when it is done.</summary>
+    [Parameter, EditorRequired] public Func<TicketKategorie, int?, Task<string?>> Write { get; set; } = default!;
+
+    private static readonly IReadOnlyList<(string Key, string Label)> Categories =
+        TicketKategorieDisplay.All.Select(c => (c.ToString(), TicketKategorieDisplay.Name(c))).ToList();
+
+    private TicketKategorie _category;
+    private string _typed = string.Empty;
+    private string? _problem;
+
+    private static string Typed(int? priority) => priority?.ToString() ?? string.Empty;
+
+    protected override void OnInitialized() => (_category, _typed) = (Category, Typed(Priority));
+
+    private void Pick(string key) => _category = Enum.Parse<TicketKategorie>(key);
+
+    private async Task<bool> SaveAsync()
+    {
+        int? wanted = null;
+        if (!string.IsNullOrWhiteSpace(_typed))
+        {
+            if (!int.TryParse(_typed.Trim(), out var parsed))
+            {
+                _problem = "Die Priorität ist eine Zahl.";
+                StateHasChanged();
+                return false;
+            }
+            wanted = parsed;
+        }
+        _problem = await Write(_category, wanted);
+        StateHasChanged();
+        return _problem is null;
+    }
+
+    /// <summary>Shows the sheet; true once saved.</summary>
+    public static async Task<bool> ShowAsync(IDialogService dialog, DialogParameters<TicketSortSheet> parameters)
+    {
+        var reference = await dialog.ShowAsync<TicketSortSheet>(null, parameters, FormSheet.Options);
+        return await reference.Result is { Canceled: false };
+    }
+}

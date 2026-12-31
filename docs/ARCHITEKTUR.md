@@ -10,7 +10,7 @@ Bis November 2026 hieß die Behörde NOOSE. Sichtbare Texte sagen seitdem FIB un
 |---------|-------------|---------|
 | Runtime | .NET | `net10.0` |
 | UI | Blazor Web App, nur Interactive Server (SignalR) | - |
-| Komponenten | MudBlazor, nur Dark-Mode („Anthrazit + Bronze“) | 9.5.0 |
+| Oberfläche | Eigene Stylesheets und Bausteine, nur dunkel. MudBlazor für Dialoge, Popover und Meldungen | 9.5.0 (MudBlazor) |
 | ORM | Pomelo.EntityFrameworkCore.MySql, zieht EF Core 9 mit | 9.0.0 |
 | Identity | Microsoft.AspNetCore.Identity.EntityFrameworkCore | 9.0.16 |
 | EF Design | Microsoft.EntityFrameworkCore.Design | 9.0.16 |
@@ -22,7 +22,7 @@ Bis November 2026 hieß die Behörde NOOSE. Sichtbare Texte sagen seitdem FIB un
 
 EF Core und Identity bleiben bewusst auf der Linie 9.0.x. Pomelo 9.0.0 kann nur EF Core 9, ein Upgrade auf 10.0.x würde EF Core 10 ziehen und mit Pomelo kollidieren. Die Pakete 9.0.x laufen ohne Probleme auf der Runtime von .NET 10.
 
-Quill 1.3.7, vis-network 9.1.9, FullCalendar 6.1.15 und ECharts liegen selbst gehostet unter `wwwroot/lib` und werden erst bei Bedarf über JS-Interop geladen. Dasselbe gilt für die Module unter `wwwroot/js`, etwa `graph.js`, `kalender.js`, `richtext.js`, `entwurf.js` oder `statistik-charts.js`. Global geladen wird nur `wwwroot/app.js`.
+Quill 1.3.7, pdf.js, vis-network 9.1.9 für den Beziehungsgraph und die Schriften (Roboto Flex, Inter, Space Grotesk) liegen selbst gehostet unter `wwwroot/lib`. Module wie `js/richtext.js` werden erst bei Bedarf über JS-Interop geladen, die Adressen stehen in `Infrastructure/ModuleImports.cs`. Global laufen nur wenige kleine Skripte für Menüs, Kopfzeile und Bewegung.
 
 Lokal läuft die App gegen MariaDB oder MySQL, etwa aus XAMPP, in Produktion gegen MariaDB 10.11 im Container. Die Engine erkennt EF über `ServerVersion.AutoDetect()` selbst.
 
@@ -37,7 +37,19 @@ Lokal läuft die App gegen MariaDB oder MySQL, etwa aus XAMPP, in Produktion geg
 | `Authorization/` | Policies, Requirements, Handler, Erweiterungen für `ClaimsPrincipal` |
 | `Infrastructure/` | Interceptors, Broadcaster, Hintergrund-Worker, Audit, Dateiablage, aktueller Nutzer, Seeder |
 | `Navigation/` | Katalog der Navigation, Weiterleitungen alter Routen, Personalisierung der Navigation |
-| `Theme/` | `NooseTheme.cs` mit der dunklen Palette in Anthrazit und Bronze, `ChartPalette.cs` für die Diagramme |
+| `Theme/` | `NullradixTheme.cs` für die MudBlazor-Teile, `NooseTheme.cs` für die Druckseiten |
+| `wwwroot/nr/` | Stylesheets und Skripte der Oberfläche, auch die gezeichneten Bilder |
+
+## Oberfläche
+
+Eine interne Seite steht in einem festen Rahmen (`Components/Layout/`): oben zwei Zeilen Navigation, links die Abschnitte, in der Mitte der Text, rechts ein gezeichnetes Bild, unten die Werkzeugleiste. Öffentliche Seiten, Bürger- und Bewerberportal haben einen eigenen Rahmen.
+
+- Bausteine für Listen, Akten, Formulare und Dialoge liegen in `Components/Common/Nr/`, die Teile eines Bereichs in `Components/<Bereich>/Nr/`.
+- `wwwroot/nr/nullradix.css` und `weitere.css` enthalten das Design. Die öffentlichen Seiten laden daraus nur, was sie brauchen: `amt-grund.css` erzeugt `python scripts/amt-grund.py`, nach jeder Änderung an den Quellen neu.
+- Die Bilder sind Szenen aus `Models/Scenes/`, die der Browser auf ein Canvas zeichnet.
+- Scan-Tests im Testprojekt halten das fest, etwa dass die Bausteine nur Klassen aus den Stylesheets nutzen und jede Seite umgebaut ist oder als Ausnahme benannt wird.
+
+Eine neue Seite entsteht aus den Bausteinen, nutzt nur Klassen aus den Stylesheets, wird in `NOOSE-Website.Tests/Components/NrPages.cs` eingetragen und muss auch bei 375 px ohne seitliches Scrollen passen.
 
 ## Muster, die tragen
 
@@ -55,7 +67,7 @@ Fünf SaveChanges-Interceptors laufen in fester Reihenfolge (`Program.cs`), und 
 
 Soft-Delete und Audit hängen an Marker-Interfaces (`ISoftDelete`, `IAuditable`). Ein globaler Query-Filter auf `!IsDeleted` entsteht per Reflection. Eine neue Entity implementiert das passende Interface, mehr braucht es nicht.
 
-Live-Updates laufen über Singleton-Broadcaster. Ein Scoped-Dienst schreibt die Zeile und ruft danach den Broadcaster, der die verbundenen Circuits benachrichtigt, etwa `NotificationBroadcaster`, `TaskforceChatBroadcaster`, `TipsBroadcaster` oder `TicketBroadcaster`. Dazu kommt der `WatchlistDispatcher`. Daneben laufen Hintergrund-Worker als `AddHostedService`, zum Beispiel für Wiedervorlagen, die tägliche Neuberechnung der Bedrohungs-Scores, den Lagebericht und den Ablauf von Eignungstests und öffentlichen Ausschreibungen.
+Live-Updates laufen über Singleton-Broadcaster. Ein Scoped-Dienst schreibt die Zeile und ruft danach den Broadcaster, der die verbundenen Circuits benachrichtigt, etwa `NotificationBroadcaster`, `TaskforceChatBroadcaster`, `TipsBroadcaster` oder `TicketBroadcaster`. Dazu kommt der `WatchlistDispatcher`. Daneben laufen Hintergrund-Worker als `AddHostedService`, zum Beispiel für Reminder, die tägliche Neuberechnung der Bedrohungs-Scores, den Lagebericht und den Ablauf von Eignungstests und öffentlichen Ausschreibungen.
 
 Auch die Middleware hat eine feste Reihenfolge. `PublicIndexingMiddleware` setzt außerhalb der öffentlichen Routen `noindex` und sitzt vor dem ExceptionHandler, damit auch eine Fehlerseite den Header behält. Der RateLimiter läuft nach Antiforgery, damit ein POST ohne Token kein Kontingent verbraucht.
 
@@ -69,7 +81,7 @@ Es gibt genau einen `AppDbContext : IdentityDbContext<Agent>`, alle Fluent-Konfi
 
 Aktenzeichen sind für Menschen lesbar, etwa `FIB-P-2026-0001`, und entstehen ohne Kollision über `CaseNumberCounter`. Jeder Bereich hat sein eigenes Präfix, etwa `P` für Personen, `FA` für öffentliche Ausschreibungen, `H` für Bürgerhinweise, `T` für Tickets, `EIN` für Einsprüche, `BEL` für Belohnungsbelege, `PM` für Pressemitteilungen, `KAS` für Kassenbuchungen, `ASS` für Asservate und `ENT` für Entführungen. Das Präfix `FIB` steht in `CaseNumberService.AgencyPrefix`. Vor der Umstellung begannen die Nummern mit `NOOSE-`, die Datenmigration hat sie umgeschrieben. Alte Plakate und Links bleiben gültig, weil jeder Nachschlageweg für eine eingegebene oder gedruckte Nummer sie durch `CaseNumbers.Normalize` schickt, das ein `NOOSE-…` auf das heutige Präfix setzt.
 
-Quellen, Notizen, Tags, Verknüpfungen und Wiedervorlagen hängen polymorph an jeder Akte, über das Paar `(EntityType, EntityId)` und ohne echten Fremdschlüssel.
+Quellen, Notizen, Tags, Verknüpfungen und Reminder hängen polymorph an jeder Akte, über das Paar `(EntityType, EntityId)` und ohne echten Fremdschlüssel.
 
 Der öffentliche Bereich hat eine eigene Domäne in `Data/Entities/Public/`, darunter Ausschreibung mit Warnhinweisen, Kopfgeld-Anteil, Einspruch, Hinweis mit Nachricht und Belohnung, Ticket mit Beteiligten und Nachrichten, Pressemitteilung, Warnung, Lagebericht, Fraktionsprofil, Telefonnummer der Führung für die Mitarbeiterliste, Seite, FAQ, Modul, Vorlage und Bürgerprofil. Was von welcher Tabelle nach außen gehen darf, und warum der Rest nie hinausgeht, steht ausnahmslos in `Services/Public/PublicVisibility.cs`. Ein Test prüft über alle DbSets, dass keine Tabelle fehlt.
 
@@ -120,7 +132,7 @@ Rechte ergeben sich aus drei Achsen, die unabhängig voneinander sind: dem Diens
 | Wert | Dienstgrad | Hinweis |
 |------|------|---------|
 | 1 | Trainee | |
-| 2 | Special Agent | ab hier möglich: HRT und Administration Division |
+| 2 | Special Agent | ab hier möglich: HRT. Bis zum Special Agent in Charge ist ein Department Pflicht |
 | 3 | Senior Special Agent | darf die höchste Einstufung setzen |
 | 4 | Assistant Special Agent in Charge | gleiche Rechte wie der Special Agent in Charge |
 | 5 | Special Agent in Charge | |
@@ -138,16 +150,17 @@ Wer einen Dienstgrad vergeben darf, prüft ein Tor in zwei Stufen. Das grobe (`M
 
 ### Abteilungen und Board
 
-Jeder interne Agent mit Dienstgrad gehört einer Abteilung an: der Criminal Investigation Division (CID), der Counterterrorism Division (CTD) oder dem Hostage Rescue Team (HRT). Die Heimat-Abteilung steht in `Agent.Division`, Spalte `Abteilung`. Das Board of Directors ist keine gespeicherte Abteilung, es folgt aus dem Dienstgrad. `DivisionRules.Of(agent)` liefert beides zusammen. Wer ins Board befördert wird, behält seine Heimat und kehrt bei einer Herabstufung dorthin zurück. Fehlt bei einem internen Konto mit Dienstgrad die gespeicherte Abteilung, leitet `DivisionRules` sie ab: HRT für das alte TRU-Kennzeichen, sonst CID.
+Jeder interne Agent mit Dienstgrad gehört einer Abteilung an: der Investigation Division (ID) oder dem Hostage Rescue Team (HRT). Die Heimat-Abteilung steht in `Agent.Division`, Spalte `Abteilung`. Das Board of Directors ist keine gespeicherte Abteilung, es folgt aus dem Dienstgrad. `DivisionRules.Of(agent)` liefert beides zusammen. Wer ins Board befördert wird, behält seine Heimat und kehrt bei einer Herabstufung dorthin zurück. Fehlt bei einem internen Konto mit Dienstgrad die gespeicherte Abteilung, leitet `DivisionRules` sie ab: HRT für das alte TRU-Kennzeichen, sonst ID. Bis Dezember 2026 bestand die ID aus zwei Abteilungen, CID und CTD.
 
 | Einheit | Zugang ab | Plätze |
 |---------|-----------|--------|
 | Board of Directors | Assistant Director | 4 |
-| CID | Trainee | 21 |
-| CTD | Trainee | 6 |
+| ID | Trainee | 27 |
 | HRT | Special Agent | 9 |
 
 Die Plätze sind eine weiche Grenze. Wer mehr belegen will, bestätigt das ausdrücklich, und der Dienst prüft diese Bestätigung selbst, nicht die Oberfläche. Im HRT heißen die Dienstgrade Special Agent bis Section Chief Operator, Senior Operator, Assistant Leading Operator, Leading Operator, Deputy Commanding Operator und Commanding Operator. Diese Titel sieht nur das Personal. Was das Haus verlässt oder gespeichert wird, nutzt die abteilungsneutralen Titel (`RankDisplay.Name(rank)` statt `Name(rank, division)`), und eine Abteilung erscheint nie auf einer öffentlichen Seite.
+
+Quer zu den Abteilungen liegen die Departments DOA, GIU und CIU (`Agent.Department`). Von Special Agent bis Special Agent in Charge gehört jeder Agent zu genau einem, Trainees und Führung zu keinem. Die Regeln stehen in `Services/DepartmentRules.cs`.
 
 Die Administration Division ist keine Abteilung in diesem Sinn, sondern ein Zusatzkennzeichen quer zu allen. Sie ging aus dem früheren Human Resource Branch hervor.
 
@@ -155,12 +168,12 @@ Die Administration Division ist keine Abteilung in diesem Sinn, sondern ein Zusa
 |------|-----------|
 | `IsAdmin` | Vollzugriff, zählt als Führung und überspringt jede Anforderung an den Dienstgrad |
 | `IsTRU` | altes Kennzeichen der Tactical Response Unit, heute für HRT-Mitglieder unterhalb des Boards. Es bleibt als Spalte, wird aber aus der Abteilung geschrieben und nie von Hand gesetzt |
-| `IsHRB` | Administration Division, ab Special Agent. Zugriff auf Akten der Stufe AAP und auf die Verwaltung des Recruitings |
+| `IsHRB` | Administration Division, ab Trainee. Zugriff auf Akten der Stufe AAP und auf die Verwaltung des Recruitings |
 | `IsTeamLead` | ein Marker ohne eigene Rechte |
 
 Urkunden unterschreibt je Abteilung ein eigener Unterzeichner, sonst der globale. Board und Admins dürfen für jede Abteilung unterschreiben, ein Section Chief oder Deputy Section Chief nur für die eigene (`DecorationRules.MaySign`).
 
-Jeder interne Agent mit Schreibrecht kann einen Schusswaffengebrauch mit einer kurzen Begründung melden. Die Meldung liegt in `FirearmUse`, Tabelle `Schusswaffengebraeuche`. Lesen dürfen sie der Agent selbst, die Führung und die Aufsicht. Die Führung der eigenen Abteilung und das Board bekommen eine Meldung in der Glocke, ohne den Begründungstext.
+Jeder interne Agent mit Schreibrecht kann einen Schusswaffengebrauch mit einer kurzen Begründung melden. Die Meldung liegt in `FirearmUse`, Tabelle `Schusswaffengebraeuche`. Lesen dürfen sie der Agent selbst, die Führung und die Aufsicht. Das Board, die Führung der eigenen Abteilung und die Leitung des eigenen Departments bekommen eine Meldung in der Glocke, ohne den Begründungstext.
 
 Nicht jedes Konto ist ein Agent. Den Unterschied macht `AgentStatus`:
 

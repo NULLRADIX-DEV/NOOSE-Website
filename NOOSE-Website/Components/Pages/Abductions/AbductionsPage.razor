@@ -1,21 +1,39 @@
 @page "/entfuehrungen"
+@using NOOSE_Website.Components.Abductions.Nr
+@inject NavigationManager Nav
 
 <PageTitle>Entführungen · FIB</PageTitle>
 
-<PageHeader Icon="@Icons.Material.Filled.PersonOff"
-            Title="Entführungen"
-            Subtitle="Entführungen von FIB-Agenten: Täter, Informationsabfluss und dadurch kompromittierte Akten." />
+@if (Tab == AbductionRules.Compromised)
+{
+    if (string.IsNullOrEmpty(EntryId))
+    {
+        <CompromisedList />
+    }
+    else if (_user is not null)
+    {
+        <CompromisePage @key="EntryId" Id="@EntryId" User="_user" />
+    }
+}
+else
+{
+    <AbductionList />
+}
 
-<RecordSectionRail>
-    <RecordSection Slug="uebersicht" Label="Übersicht" Icon="@Icons.Material.Filled.FormatListBulleted">
-        <AbductionListPanel />
-    </RecordSection>
-    <RecordSection Slug="kompromittiert" Label="Kompromittierte Akten" Icon="@Icons.Material.Filled.GppBad">
-        <CompromisedRecordsPanel />
-    </RecordSection>
-    <AuthorizeView Policy="@Policies.LeadershipPage" Context="trash">
-        <RecordSection Slug="papierkorb" Label="Papierkorb" Icon="@Icons.Material.Filled.Delete">
-            <TrashPanel Kind="entfuehrungen" />
-        </RecordSection>
-    </AuthorizeView>
-</RecordSectionRail>
+@code {
+    [SupplyParameterFromQuery(Name = "tab")] public string? Tab { get; set; }
+    [SupplyParameterFromQuery(Name = "eintrag")] public string? EntryId { get; set; }
+    [CascadingParameter] private Task<AuthenticationState> AuthStateTask { get; set; } = default!;
+
+    private ClaimsPrincipal? _user;
+
+    protected override async Task OnInitializedAsync() => _user = (await AuthStateTask).User;
+
+    protected override void OnParametersSet()
+    {
+        if (Tab == "papierkorb")
+        {
+            Nav.NavigateTo("/papierkorb?tab=entfuehrungen", replace: true);
+        }
+    }
+}

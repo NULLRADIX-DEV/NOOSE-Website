@@ -1,0 +1,74 @@
+@inject IDialogService DialogService
+
+<SectionPage Key="@Link.Slug" Name="@Link.Name" Heading="@Link.Question" Scene="@Scenes.Figure("schrift")">
+    @if (CanWrite)
+    {
+        <NavigationLock OnBeforeInternalNavigation="BeforeAsync" />
+        <RichTextEditor @ref="_editor" Value="@Meeting.MinutesHtml" MinHeight="280px" Ai="TextAssistContext.MeetingMinutes" AiSubject="@Meeting.Title"
+                        Mentions="true" DraftKey='@($"protokoll:{Meeting.Id}")' />
+        <div class="taten">
+            <button type="button" class="knopf" disabled="@_saves" @onclick="SaveAsync">Protokoll speichern</button>
+        </div>
+    }
+    else if (!string.IsNullOrWhiteSpace(Meeting.MinutesHtml))
+    {
+        <div class="lesen"><RichHtml Html="@Meeting.MinutesHtml" /></div>
+    }
+    else
+    {
+        <p class="lead muted">Noch kein Protokoll erfasst.</p>
+    }
+</SectionPage>
+
+@code {
+    [Parameter, EditorRequired] public SectionLink Link { get; set; } = default!;
+
+    [Parameter, EditorRequired] public Meeting Meeting { get; set; } = default!;
+
+    [Parameter] public bool CanWrite { get; set; }
+
+    /// <summary>Stores the minutes; false when that failed and was said.</summary>
+    [Parameter, EditorRequired] public Func<string, Task<bool>> Save { get; set; } = default!;
+
+    private RichTextEditor? _editor;
+    private bool _saves;
+
+    private async Task SaveAsync()
+    {
+        if (_editor is null || _saves)
+        {
+            return;
+        }
+        _saves = true;
+        try
+        {
+            if (await Save(await _editor.GetHtmlAsync()))
+            {
+                await _editor.MarkSavedAsync();
+            }
+        }
+        finally
+        {
+            _saves = false;
+        }
+    }
+
+    // keeps the draft
+    private async Task BeforeAsync(LocationChangingContext context)
+    {
+        // markup differs
+        if (_editor is null || Words(await _editor.GetHtmlAsync()) == Words(Meeting.MinutesHtml))
+        {
+            return;
+        }
+        if (!await ConfirmDialog.ShowAsync(DialogService, "Ohne Speichern verlassen?",
+                "Das Protokoll ist noch nicht gespeichert. Dein Entwurf bleibt in diesem Browser.", confirmText: "Verlassen",
+                cancelText: "Zurück"))
+        {
+            context.PreventNavigation();
+        }
+    }
+
+    private static (string Text, int Pictures) Words(string? html)
+        => (HtmlCleanup.PlainText(html), System.Text.RegularExpressions.Regex.Count(html ?? string.Empty, "<img", System.Text.RegularExpressions.RegexOptions.IgnoreCase));
+}

@@ -15,6 +15,7 @@ using NOOSE_Website.Data.Entities.Taskforces;
 using NOOSE_Website.Models.Abstractions;
 using NOOSE_Website.Models.Enums;
 using NOOSE_Website.Models.Evidence;
+using NOOSE_Website.Models.Nr;
 using NOOSE_Website.Services.Search;
 
 namespace NOOSE_Website.Services;
@@ -182,6 +183,13 @@ public static partial class DossierContextBuilder
         if (photoCount > 0)
         {
             Line(sb, "Fotos", photoCount.ToString());
+            // marks in words
+            var marked = await db.PersonPhotos.AsNoTracking().Where(x => x.PersonId == id && x.PhotoMarks != null)
+                .OrderByDescending(x => x.CreatedAt).Select(x => new { x.OriginalName, x.PhotoMarks }).ToListAsync(ct);
+            foreach (var x in marked)
+            {
+                sb.Append("• Markiert auf ").Append(x.OriginalName).Append(": ").AppendLine(PhotoMarkSet.Parse(x.PhotoMarks).Describe());
+            }
         }
 
         var (docs, docsTotal) = await TakeAsync(
@@ -217,7 +225,7 @@ public static partial class DossierContextBuilder
         var (obs, obsTotal) = await TakeAsync(
             db.Observations.AsNoTracking().Where(x => x.PersonId == id)
                 .OrderByDescending(x => x.Start)
-                .Select(x => new { x.Start, x.End, x.Location, x.Sighting, x.Result, x.ObservingAgentId }), ct);
+                .Select(x => new { x.Start, x.End, x.EndHasTime, x.Location, x.Sighting, x.Result, x.ObservingAgentId }), ct);
         if (obsTotal > 0)
         {
             // codename-safe: never resolve the observing agent to a real name
@@ -226,9 +234,9 @@ public static partial class DossierContextBuilder
             foreach (var o in obs)
             {
                 sb.Append("• ").Append(Fmt(o.Start));
-                if (o.End.HasValue)
+                if (o.End is { } end)
                 {
-                    sb.Append('–').Append(Fmt(o.End));
+                    sb.Append('–').Append(KnownTime.Of(end, o.EndHasTime) ? Fmt(end) : KnownTime.Text(end, false));
                 }
                 if (!string.IsNullOrWhiteSpace(o.Location))
                 {
@@ -469,7 +477,7 @@ public static partial class DossierContextBuilder
 
     static async Task<DossierContext?> BuildDrugRouteAsync(AppDbContext db, string id, ViewerScope? scope, CancellationToken ct)
     {
-        var r = await db.DrugRoutes.AsNoTracking().FirstOrDefaultAsync(x => x.Id == id, ct);
+        var r = await db.DrugRoutes.AsNoTracking().Include(x => x.Category).FirstOrDefaultAsync(x => x.Id == id, ct);
         if (r is null)
         {
             return null;
@@ -480,6 +488,7 @@ public static partial class DossierContextBuilder
         sb.AppendLine("Route");
         Line(sb, "Aktenzeichen", r.CaseNumber);
         Line(sb, "Bezeichnung", r.Designation);
+        Line(sb, "Kategorie", r.Category?.Name);
         Line(sb, "Ware", r.Substance);
         Line(sb, "Einstufung", ClassificationDisplay.Name(r.Classification));
         Line(sb, "Freigabestufe", Secrecy(r.SecrecyLevel));
@@ -708,7 +717,7 @@ public static partial class DossierContextBuilder
         await AppendAgentsAsync(sb, db,
             db.CaseAgents.AsNoTracking().Where(x => x.CaseId == id)
                 .Select(x => new AgentProj { AgentId = x.AgentId, Flag = x.IsCaseLead }),
-            "Fallführer", ct);
+            "Vorgangsleitung", ct);
 
         await AppendAttachmentsAsync(sb, db, nameof(Case), id, includeClassificationHistory: true, view, ct);
         return new DossierContext($"{c.Title} ({c.CaseNumber})", sb.ToString(), DocumentClassificationRules.IsRestricted(c.SecrecyLevel), Level: c.SecrecyLevel);
@@ -1035,13 +1044,13 @@ public static partial class DossierContextBuilder
 
         var (followups, followupsTotal) = await TakeAsync(
             db.Followups.AsNoTracking().Where(f => f.EntityType == type && f.EntityId == id)
-                .OrderBy(f => f.DueAt).Select(f => new { f.DueAt, f.Note, f.Done }), ct);
+                .OrderBy(f => f.DueAt).Select(f => new { f.DueAt, f.HasTime, f.Note, f.Done }), ct);
         if (followupsTotal > 0)
         {
-            sb.AppendLine($"— Wiedervorlagen ({followupsTotal}) —");
+            sb.AppendLine($"— Reminder ({followupsTotal}) —");
             foreach (var f in followups)
             {
-                sb.Append("• ").Append(Fmt(f.DueAt)).Append(f.Done ? " [erledigt] " : " [offen] ")
+                sb.Append("• ").Append(ReminderTimes.Stamp(f.DueAt, f.HasTime)).Append(f.Done ? " [erledigt] " : " [offen] ")
                     .AppendLine(Free(f.Note));
             }
         }

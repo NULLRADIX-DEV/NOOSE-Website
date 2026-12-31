@@ -1,155 +1,55 @@
-﻿@page "/karriere"
+@page "/karriere"
 @layout PublicSiteLayout
 @attribute [AllowAnonymous]
 @attribute [ExcludeFromInteractiveRouting]
 @using NOOSE_Website.Models.Recruiting
-@inject ICareerRequirementsService Requirements
-@inject IRecruitingAutomationService Automation
+@inject IJobPostingService Postings
 
 <PageTitle>Karriere · FIB</PageTitle>
 
-<LinkPreview Title="Bewerbung beim Federal Investigation Bureau"
-             Description="Das FIB rekrutiert ausgewählte Bewerber für den Dienst in der Investigation Division." />
+<LinkPreview Title="Karriere beim Federal Investigation Bureau"
+             Description="Alle offenen Stellen des FIB mit Frist, Aufgaben, Auswahlverfahren und Anforderungen." />
 
 <PublicModuleGate Module="@PublicModules.Careers" Title="Karriere">
-<MudPaper Elevation="4" Class="pa-4 pa-sm-8">
-    <MudStack Spacing="4">
-        <MudText Typo="Typo.h4">Bewerbung beim Federal Investigation Bureau</MudText>
-        <MudText Typo="Typo.body1" Class="mud-text-secondary">
-            Das FIB rekrutiert ausgewählte Bewerber für den Dienst in der Investigation Division.
-            Das Auswahlverfahren umfasst eine Sicherheitsüberprüfung, ggf. einen Eignungstest und ein
-            persönliches Vorstellungsgespräch. Der gesamte Ablauf wird vertraulich über dieses Portal abgewickelt.
-            @if (_oral)
+<SectionPage Key="karriere" Name="Karriere" Heading="Wollen Sie zu uns?" Scene="@(_rows.Count > 0 ? _rows[0].Scene : Scenes.Figure("schild"))"
+             Lead="@(_rows.Count > 0 ? "Diese Stellen sind gerade ausgeschrieben." : null)">
+    @if (_rows.Count == 0)
+    {
+        <p class="lead muted">Zurzeit ist keine Stelle ausgeschrieben. Schauen Sie bald wieder vorbei.</p>
+    }
+    else
+    {
+        <ul class="eintraege stellen">
+            @for (var i = 0; i < _rows.Count; i++)
             {
-                <text>Wer lieber im Gespräch überzeugt, bewirbt sich mündlich: ohne Anschreiben und ohne Eignungstest.</text>
+                var posting = _postings[i];
+                <Entry Item="_rows[i]" Index="i">
+                    <Body>
+                        <span class="t">@posting.Title</span>
+                        <span class="mehr">@posting.Summary</span>
+                        <FactGrid Facts="JobPostingRows.Brief(posting, DateTime.Now)" />
+                    </Body>
+                </Entry>
             }
-        </MudText>
-
-        @if (_items.Count > 0)
-        {
-            <MudDivider />
-            <MudStack Spacing="3">
-                <MudText Typo="Typo.h6">Anforderungen</MudText>
-                <MudAlert Severity="Severity.Warning" Variant="Variant.Outlined" Dense="true">
-                    <b>Alle Anforderungen sind Pflicht.</b> Wir prüfen nur Bewerbungen, die <b>jede</b> der
-                    folgenden Anforderungen erfüllen. Fehlt auch nur eine, wird die Bewerbung ohne weitere Prüfung
-                    abgelehnt. Bewirb dich bitte erst, wenn du alle Punkte erfüllst.
-                </MudAlert>
-
-                <MudStack Spacing="3">
-                    @foreach (var item in _items)
-                    {
-                        <MudStack Row="true" Spacing="2" AlignItems="AlignItems.Start">
-                            <MudIcon Icon="@Icons.Material.Filled.CheckCircleOutline" Color="Color.Primary" Size="Size.Small"
-                                     Style="margin-top:3px;flex:0 0 auto;" />
-                            <MudStack Spacing="1">
-                                <MudText Typo="Typo.body1">@item.Text</MudText>
-                                @foreach (var alternative in item.Alternatives)
-                                {
-                                    <MudStack Row="true" Spacing="2" AlignItems="AlignItems.Baseline">
-                                        <MudText Typo="Typo.overline" Color="Color.Primary" Style="flex:0 0 auto;">ODER</MudText>
-                                        <MudText Typo="Typo.body2" Class="mud-text-secondary">@alternative</MudText>
-                                    </MudStack>
-                                }
-                            </MudStack>
-                        </MudStack>
-                    }
-                </MudStack>
-            </MudStack>
-            <MudDivider />
-        }
-
-        <AuthorizeView>
-            <NotAuthorized>
-                <MudAlert Severity="Severity.Info" Variant="Variant.Outlined" Dense="true">
-                    Melde dich mit Discord an, um eine Bewerbung einzureichen und ihren Status zu verfolgen.
-                </MudAlert>
-                <MudStack Row="true" Spacing="2" Wrap="Wrap.Wrap">
-                    <BewerbenAuswahl Label="Mit Discord bewerben" Icon="@Icons.Material.Filled.Login" Oral="_oral" ViaLogin="true" />
-                </MudStack>
-            </NotAuthorized>
-            <Authorized Context="authCtx">
-                @if (authCtx.User.IsApplicant())
-                {
-                    <MudAlert Severity="Severity.Info" Variant="Variant.Outlined" Dense="true">
-                        Du bist angemeldet. Verwalte deine Bewerbung und die Kommunikation mit der Administration Division im Bewerber-Portal.
-                    </MudAlert>
-                    <MudStack Row="true" Spacing="2" Wrap="Wrap.Wrap">
-                        <MudButton Href="/portal" Variant="Variant.Filled" Color="Color.Primary"
-                                   Size="Size.Large" StartIcon="@Icons.Material.Filled.Badge">
-                            Zum Bewerber-Portal
-                        </MudButton>
-                        @if (_oral)
-                        {
-                            <MudButton Href="/portal?art=muendlich" Variant="Variant.Outlined" Color="Color.Primary"
-                                       Size="Size.Large" StartIcon="@Icons.Material.Filled.RecordVoiceOver">
-                                Mündliche Bewerbung
-                            </MudButton>
-                        }
-                    </MudStack>
-                }
-                else if (authCtx.User.IsCitizen())
-                {
-                    @* a citizen is not an applicant yet: the login callback promotes the account on the way in,
-                       so this posts the same form the anonymous branch does *@
-                    <MudAlert Severity="Severity.Info" Variant="Variant.Outlined" Dense="true">
-                        Du bist mit einem Bürgerkonto angemeldet. Du kannst dich damit direkt bewerben — dein
-                        Bürgerkonto, deine Hinweise und Tickets bleiben erhalten.
-                    </MudAlert>
-                    <MudStack Row="true" Spacing="2" Wrap="Wrap.Wrap">
-                        <BewerbenAuswahl Label="Jetzt bewerben" Icon="@Icons.Material.Filled.Badge" Oral="_oral" ViaLogin="true" />
-                        <MudButton Href="/buerger" Variant="Variant.Outlined" Color="Color.Default"
-                                   Size="Size.Large" StartIcon="@Icons.Material.Filled.Person">
-                            Zum Bürgerbereich
-                        </MudButton>
-                    </MudStack>
-                }
-                else if (authCtx.User.MayApply())
-                {
-                    @* the applicant branch above already returned, so this is a partner: no re-login and no status
-                       change, the application is a row of its own and the partner access stays as it is *@
-                    <MudAlert Severity="Severity.Info" Variant="Variant.Outlined" Dense="true">
-                        Du bist mit einem Partnerkonto angemeldet. Du kannst dich damit bewerben — dein
-                        Partnerzugang bleibt während des Verfahrens unverändert bestehen.
-                    </MudAlert>
-                    <MudStack Row="true" Spacing="2" Wrap="Wrap.Wrap">
-                        <BewerbenAuswahl Label="Jetzt bewerben" Icon="@Icons.Material.Filled.Badge" Oral="_oral" />
-                        <MudButton Href="/dashboard" Variant="Variant.Outlined" Color="Color.Default"
-                                   Size="Size.Large" StartIcon="@Icons.Material.Filled.Shield">
-                            Zum Agent-Portal
-                        </MudButton>
-                    </MudStack>
-                }
-                else
-                {
-                    <MudAlert Severity="Severity.Info" Variant="Variant.Outlined" Dense="true">
-                        Du bist als FIB-Agent angemeldet.
-                    </MudAlert>
-                    <div>
-                        <MudButton Href="/dashboard" Variant="Variant.Filled" Color="Color.Primary"
-                                   Size="Size.Large" StartIcon="@Icons.Material.Filled.Shield">
-                            Zum Agent-Portal
-                        </MudButton>
-                    </div>
-                }
-            </Authorized>
-        </AuthorizeView>
-
-        <MudText Typo="Typo.caption" Class="mud-text-secondary">
-            Das Federal Investigation Bureau entspricht hohen Standards und der höchsten Stufe der
-            Geheimhaltung. Sprich mit niemandem über dein Interesse oder den Stand des Auswahlverfahrens.
-        </MudText>
-    </MudStack>
-</MudPaper>
+        </ul>
+    }
+</SectionPage>
 </PublicModuleGate>
 
 @code {
-    private IReadOnlyList<CareerRequirement> _items = Array.Empty<CareerRequirement>();
-    private bool _oral;
+    private IReadOnlyList<PublicJobPosting> _postings = [];
+    private IReadOnlyList<EntryView> _rows = [];
 
     protected override async Task OnInitializedAsync()
     {
-        _items = (await Requirements.GetAsync()).Items;
-        _oral = (await Automation.GetAsync()).OralEnabled;
+        try
+        {
+            _postings = await Postings.GetOpenAsync();
+            _rows = _postings.Select(JobPostingRows.Open).ToList();
+        }
+        catch
+        {
+            /* best effort */
+        }
     }
 }

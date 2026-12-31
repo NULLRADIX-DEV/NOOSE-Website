@@ -1,0 +1,231 @@
+@using NOOSE_Website.Models.DrugRoutes
+@using NOOSE_Website.Models.Statistics
+@inject IDrugRouteService RouteService
+@inject IDialogService DialogService
+@inject ISnackbar Snackbar
+
+<SectionPage Key="@Link.Slug" Name="@Link.Name" Heading="@Link.Question" Notices="Notices" Scene="@Curve">
+    <ChoiceChips Label="Zeitraum" Choices="Ranges" Value="@_range.ToString()" ValueChanged="RangeAsync" />
+    @if (_load)
+    {
+        <BlankLines Count="4" />
+    }
+    else if (_rows.Count == 0)
+    {
+        <p class="lead muted">Keine Sichtung in diesem Zeitraum. Trage ein, wie viele Personen gerade auf der Route oder an einer Station sind.</p>
+    }
+    else
+    {
+        <FactGrid Facts="Figures" />
+
+        <h2 class="klein">Verlauf</h2>
+        <table class="tafel">
+            <caption class="visually-hidden">Personen je Sichtung, Zeiten ohne Sichtung fehlen</caption>
+            <thead>
+                <tr><th scope="col">Ab</th><th scope="col" class="rechts">Ø Personen</th><th scope="col" class="rechts">Höchstwert</th></tr>
+            </thead>
+            <tbody>
+                @for (var i = 0; i < _activity.Dates.Count; i++)
+                {
+                    <tr>
+                        <td data-name="Ab">@DrugRouteActivityCalculator.Local(_activity.Dates[i]).ToString("dd.MM.yyyy")</td>
+                        @foreach (var series in _activity.Trend)
+                        {
+                            <td data-name="@(series.Name == "Höchstwert" ? "Höchstwert" : "Ø Personen")" class="rechts">@series.Values[i].ToString("0.#")</td>
+                        }
+                    </tr>
+                }
+            </tbody>
+        </table>
+
+        @if (_activity.Busy.Max > 0)
+        {
+            <h2 class="klein">Stoßzeiten</h2>
+            <table class="tafel">
+                <caption class="visually-hidden">Durchschnittliche Personenzahl nach Wochentag und Stunde</caption>
+                <thead>
+                    <tr>
+                        <th scope="col">Tag</th>
+                        @foreach (var hour in BusyHours)
+                        {
+                            <th scope="col" class="rechts">@_activity.Busy.Columns[hour] Uhr</th>
+                        }
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var day in BusyDays)
+                    {
+                        <tr>
+                            <td data-name="Tag">@_activity.Busy.Rows[day]</td>
+                            @foreach (var hour in BusyHours)
+                            {
+                                <td data-name="@($"{_activity.Busy.Columns[hour]} Uhr")" class="rechts">@(_activity.Busy.Cells[day][hour] > 0 ? _activity.Busy.Cells[day][hour].ToString() : string.Empty)</td>
+                            }
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        }
+
+        <h2 class="klein">Nach Station</h2>
+        <table class="tafel">
+            <caption class="visually-hidden">Zahlen je Station</caption>
+            <thead>
+                <tr><th scope="col">Station</th><th scope="col" class="rechts">Sichtungen</th><th scope="col" class="rechts">Ø Personen</th><th scope="col" class="rechts">Höchstwert</th></tr>
+            </thead>
+            <tbody>
+                @foreach (var g in _activity.Groups)
+                {
+                    <tr @key="@(g.Key ?? string.Empty)">
+                        <td data-name="Station">@g.Name</td>
+                        <td data-name="Sichtungen" class="rechts">@g.Figures.Sightings</td>
+                        <td data-name="Ø Personen" class="rechts">@(g.Figures.Sightings == 0 ? string.Empty : DrugRouteActivityCalculator.Average(g.Figures))</td>
+                        <td data-name="Höchstwert" class="rechts">@(g.Figures.Sightings == 0 ? string.Empty : DrugRouteActivityCalculator.Peak(g.Figures))</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+
+        <h2 class="klein">Protokoll</h2>
+        <EntryList Items="Shown" Tools="Tools" Below="Note" />
+        @if (_rows.Count > _shown)
+        {
+            <p class="weiter"><button class="leise" type="button" @onclick="More">Weitere anzeigen (@(_rows.Count - _shown))</button></p>
+        }
+    }
+    @if (_mayWrite)
+    {
+        <div class="taten">
+            <button class="knopf" type="button" @onclick="AddAsync">Sichtung eintragen</button>
+        </div>
+    }
+</SectionPage>
+
+@code {
+    private const int PageSize = 25;
+
+    private static readonly IReadOnlyList<(string Key, string Label)> Ranges =
+        StatisticsRangeDisplay.All.Select(r => (r.ToString(), StatisticsRangeDisplay.Name(r))).ToList();
+
+    [Parameter, EditorRequired] public SectionLink Link { get; set; } = default!;
+
+    [Parameter, EditorRequired] public string RouteId { get; set; } = string.Empty;
+
+    [Parameter, EditorRequired] public ClaimsPrincipal User { get; set; } = default!;
+
+    /// <summary>Runs after a change.</summary>
+    [Parameter] public EventCallback Changed { get; set; }
+
+    [Parameter] public RenderFragment? Notices { get; set; }
+
+    private bool _load = true;
+    private bool _mayWrite;
+    private int _shown = PageSize;
+    private StatisticsRange _range = StatisticsRange.Days30;
+    private List<DrugRouteSightingRow> _rows = [];
+    private DrugRouteActivity _activity = DrugRouteActivity.Empty;
+
+    private Scene Curve => RouteScenes.Trend(_activity.Trend.Count > 0 ? _activity.Trend[0].Values : []);
+
+    private IReadOnlyList<FactView> Figures => new FactView[]
+    {
+        new("Sichtungen", _activity.Total.Sightings.ToString()),
+        new("Ø Personen", DrugRouteActivityCalculator.Average(_activity.Total)),
+        new("Höchstwert", DrugRouteActivityCalculator.Peak(_activity.Total)),
+        new("Zuletzt", DrugRouteActivityCalculator.Last(_activity.Total)),
+    }.Where(f => f.Value != "—").ToList();
+
+    private IEnumerable<int> BusyHours
+        => Enumerable.Range(0, _activity.Busy.Columns.Count).Where(h => _activity.Busy.Cells.Any(day => day[h] > 0));
+
+    private IEnumerable<int> BusyDays
+        => Enumerable.Range(0, _activity.Busy.Rows.Count).Where(d => _activity.Busy.Cells[d].Any(c => c > 0));
+
+    private List<EntryView> Shown => RouteEntries.Sightings(_rows, _shown).Select(e => e with { More = null }).ToList();
+
+    private RenderFragment? Note(int index)
+        => _rows[index].Note is { } note && !string.IsNullOrWhiteSpace(note) ? @<p class="muted umbruch">@note</p> : null;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _mayWrite = User.MayWrite();
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        var viewer = ViewerScope.From(User);
+        var scope = new StatisticsScope(viewer, _range);
+        var now = DateTime.UtcNow;
+        _rows = await RouteService.GetSightingsAsync(RouteId, scope.StartUtc(now), viewer);
+        _activity = DrugRouteActivityCalculator.Build(
+            _rows.Select(r => new SightingPoint(r.SeenAt, r.PersonCount, r.StationId, r.Station)), scope, now);
+        _load = false;
+    }
+
+    private async Task RangeAsync(string key)
+    {
+        _range = Enum.Parse<StatisticsRange>(key);
+        _shown = PageSize;
+        await LoadAsync();
+    }
+
+    private void More() => _shown += PageSize;
+
+    private RenderFragment<int> Tools => index => __builder =>
+    {
+        var row = _rows[index];
+        if (DrugRouteRules.MayChangeSighting(row.AgentId, User))
+        {
+            <MoreMenu Down="true">
+                <button type="button" @onclick="() => EditAsync(row)">Sichtung bearbeiten</button>
+                <hr />
+                <button type="button" @onclick="() => RemoveAsync(row)">Sichtung löschen</button>
+            </MoreMenu>
+        }
+    };
+
+    private async Task ChangedAsync(string done)
+    {
+        Snackbar.Add(done, Severity.Success);
+        await LoadAsync();
+        await Changed.InvokeAsync();
+    }
+
+    private async Task AddAsync()
+    {
+        var stations = await RouteService.GetStationsAsync(RouteId, ViewerScope.From(User));
+        if (await RouteSightingSheet.ShowAsync(DialogService, stations, input => RouteService.SightingAddAsync(RouteId, input, User)))
+        {
+            await ChangedAsync("Sichtung eingetragen.");
+        }
+    }
+
+    private async Task EditAsync(DrugRouteSightingRow row)
+    {
+        var stations = await RouteService.GetStationsAsync(RouteId, ViewerScope.From(User));
+        if (await RouteSightingSheet.ShowAsync(DialogService, stations, input => RouteService.SightingChangeAsync(row.Id, input, User),
+                initial: row))
+        {
+            await ChangedAsync("Sichtung gespeichert.");
+        }
+    }
+
+    private async Task RemoveAsync(DrugRouteSightingRow row)
+    {
+        if (!await ConfirmDialog.ShowAsync(DialogService, "Sichtung löschen?",
+                $"Die Sichtung vom {RouteEntries.Moment(row.SeenAt)} zählt danach nicht mehr in der Statistik."))
+        {
+            return;
+        }
+        try
+        {
+            await RouteService.SightingRemoveAsync(row.Id, User);
+            await ChangedAsync("Sichtung gelöscht.");
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Error);
+        }
+    }
+}

@@ -4,6 +4,10 @@ using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Components;
 using NOOSE_Website.Authorization;
 using NOOSE_Website.Models.Common;
+using NOOSE_Website.Models.Enums;
+using NOOSE_Website.Models.Personnel;
+using NOOSE_Website.Models.Tests;
+using NOOSE_Website.Models.WantedDesk;
 using NOOSE_Website.Navigation;
 using NOOSE_Website.Services;
 
@@ -95,7 +99,7 @@ public sealed class SectionPoliciesTests
             .Concat([
                 FinancingConfigService.SettingKey, FoodLimitConfigService.SettingKey, InactivityRadarService.SettingKey,
                 ProbationRules.SettingKey, LlmQuotaConfigService.SettingKey, NooseiPrompts.AddendumKey,
-                NooseiProviderService.SettingKey, InventoryScanBudget.SettingKey, CareerRequirementsService.SettingKey,
+                NooseiProviderService.SettingKey, InventoryScanBudget.SettingKey, "KarriereAnforderungen",
                 RecruitingAutomationService.EnabledKey, RecruitingAutomationService.TemplateKey,
                 SystemSettingKeys.DiscordWebhookPrefix + "x", SystemSettingKeys.DiscordRolePrefix + "x",
             ]);
@@ -158,7 +162,7 @@ public sealed class SectionPoliciesTests
         var pages = RailPages();
 
         // no empty scan
-        foreach (var route in new[] { "/einstellungen", "/nachweis", "/finanzierungen", "/verpflegung", "/kasse", "/fahndung" })
+        foreach (var route in new[] { "/bewerbungen" })
         {
             Assert.True(pages.ContainsKey(route), $"Seite für {route} nicht gefunden");
         }
@@ -175,9 +179,18 @@ public sealed class SectionPoliciesTests
         {
             Assert.True(pages.ContainsKey(route), $"Seite für {route} nicht gefunden");
         }
-        Assert.Contains(("kenntnisnahme", nameof(Policies.LeadershipPage)),
-            ProtectedSections(File.ReadAllText(pages["/dienstverordnung/absatz/{Id}"])));
         Assert.DoesNotContain("/dienstverordnung/absatz/{Id}", MergedPageSections.ByRoute.Keys);
+    }
+
+    [Theory]
+    [InlineData("/dienstverordnung/absatz/{Id}", "Active.Slug == RegulationPages.Receipts", "<RegulationQuotaPanel", "kenntnisnahme")]
+    [InlineData("/dienstverordnung", "_place.Show == RegulationShow.Trash", "<RegulationTrash", "papierkorb")]
+    public void The_closed_pages_of_the_regulation_are_guarded_like_their_links(string route, string shown, string part, string tab)
+    {
+        var text = File.ReadAllText(RoutePages().Pages.GetValueOrDefault(route) ?? Path.Combine(SourceRoot(), "Components", "Pages", "Regulation", "RegulationPage.razor"));
+
+        Assert.Matches(Regex.Escape($"else if ({shown})") + @"\s*\{\s*<AuthorizeView Policy=""@Policies\.LeadershipPage""[^>]*>\s*" + part, text);
+        Assert.Equal(Policies.LeadershipPage, SectionPolicies.For(Concrete(route), tab));
     }
 
     [Fact]
@@ -204,12 +217,55 @@ public sealed class SectionPoliciesTests
     }
 
     [Fact]
+    public void The_internal_pages_of_the_wanted_desk_are_guarded_like_their_links()
+    {
+        Assert.Equal(WantedPages.InternalOnly.Order(), SectionPolicies.ByRoute["/fahndung"].Keys.Order());
+        Assert.All(SectionPolicies.ByRoute["/fahndung"].Values, policy => Assert.Equal(Policies.InternalAgent, policy));
+        Assert.All(WantedPages.InternalOnly, tab => Assert.Equal(WantedPages.Board, WantedPages.Known(tab, internalAgent: false)));
+    }
+
+    [Fact]
+    public async Task The_guarded_sections_of_the_settings_are_closed_by_their_page_model()
+    {
+        var open = await SettingsPages.OpenAsync(_ => Task.FromResult(false));
+        var guarded = SectionPolicies.ByRoute[SettingsPages.Address].Keys.ToList();
+
+        Assert.NotEmpty(guarded);
+        Assert.Equal(guarded.Order(), SettingsPages.All.Select(e => e.Slug).Except(open).Order());
+        Assert.All(guarded, slug => Assert.Null(SettingsPages.Known(slug, open)));
+    }
+
+    [Fact]
+    public void The_guarded_pages_of_the_personnel_area_are_closed_by_their_page_model()
+    {
+        var ordinary = ClaimsPrincipalBuilder.Agent().WithRank(Rank.SpecialAgent).Build();
+        Assert.Equal(StaffPages.Tabs.Where(tab => !StaffPages.Offered(tab, ordinary)).Append(StaffPages.Ranking).Order(),
+            SectionPolicies.ByRoute[StaffPages.Address].Keys.Order());
+        Assert.False(StaffPages.Offered(StaffPages.Ranking, ClaimsPrincipalBuilder.Anonymous()));
+    }
+
+    [Fact]
+    public void The_guarded_pages_of_the_tests_are_closed_by_their_page_model()
+    {
+        var ordinary = ClaimsPrincipalBuilder.Agent().WithRank(Rank.SpecialAgent).Build();
+
+        Assert.Equal(TestPages.Tabs.Where(tab => !TestPages.Offered(tab, ordinary)).Order(), SectionPolicies.ByRoute[TestPages.Address].Keys.Order());
+        Assert.All(TestPages.Tabs, tab => Assert.Contains(tab, MergedPageSections.BySiblings[TestPages.Address]));
+        Assert.All(SectionPolicies.ByRoute[TestPages.Address].Keys, tab => Assert.Equal(TestPages.Mine, TestPages.Known(tab, ordinary)));
+    }
+
+    [Fact]
     public void Every_mapped_section_exists_and_is_wrapped_by_its_page()
     {
         var pages = ScannedPages();
         var problems = new List<string>();
         foreach (var (route, sections) in SectionPolicies.ByRoute)
         {
+            // tested separately
+            if (MergedPageSections.BySiblings.ContainsKey(route) || route == "/dienstverordnung/absatz/{Id}")
+            {
+                continue;
+            }
             if (!pages.TryGetValue(route, out var file))
             {
                 problems.Add($"{route}: keine Seite gefunden");

@@ -184,6 +184,30 @@ public static class NooseiProposalRules
         return due;
     }
 
+    /// <summary>Clock and lead of a reminder; the whole day without a clock.</summary>
+    public static (TimeOnly? Time, ReminderLead Lead) Time(NooseiProposalDraft draft, out string? error)
+    {
+        error = null;
+        if (draft.Time is not { } text)
+        {
+            return (null, ReminderLead.None);
+        }
+        if (!TimeOnly.TryParseExact(text, ["HH:mm", "H:mm"], CultureInfo.InvariantCulture, DateTimeStyles.None, out var time))
+        {
+            error = "uhrzeit bitte als HH:MM angeben oder weglassen.";
+            return (null, ReminderLead.None);
+        }
+        var lead = (ReminderLead)(draft.LeadMinutes ?? 0);
+        if (!Enum.IsDefined(lead))
+        {
+            error = "vorlauf_minuten ist 0, 10, 60 oder 1440.";
+        }
+        return (time, lead);
+    }
+
+    /// <summary>The stored instant of a proposed reminder.</summary>
+    public static DateTime Instant(DateOnly due, TimeOnly? time) => MeetingTime.ToUtc(due.ToDateTime(time ?? TimeOnly.MinValue));
+
     public static void RequireDue(DateOnly due)
     {
         if (due < Today)

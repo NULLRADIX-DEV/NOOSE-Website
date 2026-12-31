@@ -1,0 +1,138 @@
+@using NOOSE_Website.Models.Analysis
+@using NOOSE_Website.Models.CounterIntel
+@using NOOSE_Website.Navigation.Shell
+@inject ICounterIntelRuleService RuleService
+@inject ICounterIntelService CounterIntel
+@inject IMentionService Mentions
+@inject IDialogService DialogService
+@inject ISnackbar Snackbar
+
+<AnalysisSide Blocks="Blocks" />
+
+@if (_view is null)
+{
+    <ListLoading />
+}
+else
+{
+    <InsightPage View="_view" Actions="PageActions" Tools="@(_rules.Count > 0 ? RuleTools : null)" OnPick="EditAsync" />
+}
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<SideBlock> Blocks { get; set; } = [];
+
+    [Parameter, EditorRequired] public ClaimsPrincipal User { get; set; } = default!;
+
+    private InsightView? _view;
+    private IReadOnlyList<CounterIntelRuleView> _rules = [];
+    private bool _refused;
+
+    protected override Task OnInitializedAsync() => LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        try
+        {
+            var rules = await RuleService.GetAllAsync(User);
+            var hits = (await CounterIntel.GetFlagsAsync(User)).GroupBy(f => f.RuleId).ToDictionary(g => g.Key, g => g.Count());
+            var about = await MentionWords.ReadAsync(Mentions, rules.Select(r => r.Description).ToList(), ViewerScope.From(User));
+            (_rules, _view) = (rules, CounterIntelInsights.Rules(rules, hits, about));
+        }
+        catch (UnauthorizedAccessException ex)
+        {
+            _rules = [];
+            _refused = true;
+            _view = AnalysisWords.Refused(ex.Message);
+        }
+    }
+
+    private RenderFragment PageActions => __builder =>
+    {
+        @if (!_refused)
+        {
+            <button class="knopf" type="button" @onclick="NewAsync">Neue Regel</button>
+            <button class="leise" type="button" @onclick="RestoreDefaultsAsync">Standard-Regeln</button>
+        }
+    };
+
+    private RenderFragment<int> RuleTools => place => __builder =>
+    {
+        @if (place < _rules.Count)
+        {
+            var rule = _rules[place];
+            <div class="handgriff">
+                <input class="schalter" type="checkbox" role="switch" aria-label="@($"{rule.Name} eingeschaltet")" @key="rule.Id"
+                       @bind:get="rule.IsActive" @bind:set="v => ToggleAsync(rule, v)" />
+                <MoreMenu Down="true" Label="@($"Mehr zu {rule.Name}")">
+                    <button type="button" @onclick="() => EditAsync(place)">Bearbeiten</button>
+                    <button type="button" @onclick="() => DuplicateAsync(rule)">Duplizieren</button>
+                    <button type="button" @onclick="() => DeleteAsync(rule)">Löschen</button>
+                </MoreMenu>
+            </div>
+        }
+    };
+
+    private async Task NewAsync()
+    {
+        if (await RuleSheet.ShowAsync(DialogService) is { } input)
+        {
+            await RunAsync(() => RuleService.CreateAsync(input, User), "Regel angelegt.");
+        }
+    }
+
+    private async Task EditAsync(int place)
+    {
+        if (place >= _rules.Count)
+        {
+            return;
+        }
+        var rule = _rules[place];
+        if (await RuleSheet.ShowAsync(DialogService, rule) is { } input)
+        {
+            await RunAsync(() => RuleService.UpdateAsync(rule.Id, input, User), "Regel gespeichert.");
+        }
+    }
+
+    private Task DuplicateAsync(CounterIntelRuleView rule)
+        => RunAsync(() => RuleService.DuplicateAsync(rule.Id, User), "Kopie angelegt, sie ist noch ausgeschaltet.");
+
+    private Task ToggleAsync(CounterIntelRuleView rule, bool active)
+        => RunAsync(() => RuleService.SetActiveAsync(rule.Id, active, User), active ? "Regel eingeschaltet." : "Regel ausgeschaltet.");
+
+    private async Task DeleteAsync(CounterIntelRuleView rule)
+    {
+        if (await ConfirmDialog.ShowAsync(DialogService, "Regel löschen?", $"„{rule.Name}“ wird gelöscht und meldet keine Auffälligkeiten mehr."))
+        {
+            await RunAsync(() => RuleService.DeleteAsync(rule.Id, User), "Regel gelöscht.");
+        }
+    }
+
+    private async Task RestoreDefaultsAsync()
+    {
+        try
+        {
+            var added = await RuleService.RestoreDefaultsAsync(User);
+            Snackbar.Add(added == 0 ? "Alle Standard-Regeln sind schon da."
+                : $"{NumberWords.Start(NumberWords.Count(added, "eine Standard-Regel", "Standard-Regeln"))} wiederhergestellt.", added == 0 ? Severity.Info : Severity.Success);
+            await LoadAsync();
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Error);
+        }
+    }
+
+    private async Task RunAsync(Func<Task> action, string success)
+    {
+        try
+        {
+            await action();
+            Snackbar.Add(success, Severity.Success);
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Error);
+        }
+        await LoadAsync();
+    }
+}

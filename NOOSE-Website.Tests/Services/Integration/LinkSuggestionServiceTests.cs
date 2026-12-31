@@ -528,7 +528,7 @@ public sealed class LinkSuggestionServiceTests
 
         var s = Assert.Single(result);
         Assert.Equal(3, s.Strength);
-        Assert.Equal("gleiche Telefonnummer (55512) \u00b7 gleicher Nachname: Mueller \u00b7 gemeinsamer Alias: Ghost", s.Reason);
+        Assert.Equal("gleiche Telefonnummer (55512), gleicher Nachname: Mueller, gemeinsamer Alias: Ghost", s.Reason);
     }
 
     [Fact]

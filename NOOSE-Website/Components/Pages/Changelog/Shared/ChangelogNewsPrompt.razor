@@ -26,6 +26,11 @@
         {
             return;
         }
+        // the film ends on the dashboard; the news wait for the next visit
+        if (!user.IsDemo() && await PlayIntroOnceAsync(agentId))
+        {
+            return;
+        }
         // the page itself is the acknowledgement and stamps on its own
         if (OnChangelogPage())
         {
@@ -84,6 +89,26 @@
             await NavPreferences.SetNeuerungenLastSeenAsync(agentId, readAt);
         }
         catch { /* best effort */ }
+    }
+
+    private async Task<bool> PlayIntroOnceAsync(string agentId)
+    {
+        try
+        {
+            if ((await NavPreferences.GetAsync(agentId)).IntroSeenUtc is not null)
+            {
+                return false;
+            }
+            // reload won't replay
+            await NavPreferences.SetIntroSeenAsync(agentId, DateTime.UtcNow);
+            await IntroVideoDialog.ShowAsync(DialogService, firstTime: true);
+            return true;
+        }
+        catch
+        {
+            /* best effort */
+            return false;
+        }
     }
 
     private bool OnChangelogPage()

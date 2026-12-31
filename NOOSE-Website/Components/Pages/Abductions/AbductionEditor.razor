@@ -1,6 +1,8 @@
 @page "/entfuehrungen/neu"
 @page "/entfuehrungen/{Id}/bearbeiten"
 @attribute [Authorize(Policy = Policies.WriteAccess)]
+@using NOOSE_Website.Components.Abductions.Nr
+@using NOOSE_Website.Models.Organisations
 @inject IAbductionService AbductionService
 @inject IAgentManagementService Agents
 @inject IFactionService FactionService
@@ -12,122 +14,96 @@
 
 <PageTitle>@(IsEdit ? "Entführung bearbeiten" : "Entführung dokumentieren") · FIB</PageTitle>
 
-<PageHeader Icon="@Icons.Material.Filled.PersonOff"
-            Title="@(IsEdit ? "Entführung bearbeiten" : "Entführung dokumentieren")"
-            Subtitle="Wer hat den Agenten entführt, und welche Informationen sind abgeflossen?"
-            BackHref="@(IsEdit ? $"/entfuehrungen/{Id}" : "/entfuehrungen")" />
+<RecordSide Links="Links" />
+<UnsavedGuard @ref="_guard" IsDirty="Dirty" />
 
 @if (_load)
 {
-    <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
+    <section class="kapitel start seite" aria-busy="true">
+        <h1 class="anker">&nbsp;</h1>
+        <BlankLines Count="4" />
+    </section>
 }
 else
 {
-    <MudPaper Class="pa-4" Elevation="1">
-        <MudForm @ref="_form">
-            <MudStack Spacing="4">
-                <MudGrid>
-                    <MudItem xs="12" md="6">
-                        <MudSelect T="string" Label="Entführter Agent" @bind-Value="_input.VictimAgentId" Required="true"
-                                   RequiredError="Bitte den Agenten wählen" Variant="Variant.Outlined"
-                                   Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.Badge">
-                            @foreach (var a in _agents)
-                            {
-                                <MudSelectItem Value="a.Id">@a.Codename</MudSelectItem>
-                            }
-                        </MudSelect>
-                    </MudItem>
-                    <MudItem xs="12" md="6">
-                        <MudSelect T="AbductionOutcome" Label="Ausgang" @bind-Value="_input.Outcome" Variant="Variant.Outlined">
-                            @foreach (var o in AbductionOutcomeDisplay.All)
-                            {
-                                <MudSelectItem Value="o">@AbductionOutcomeDisplay.Name(o)</MudSelectItem>
-                            }
-                        </MudSelect>
-                    </MudItem>
-                </MudGrid>
+    <SectionPage Key="bearbeiten" Name="@(IsEdit ? "Bearbeiten" : "Dokumentieren")" Heading="@Question" Scene="Way">
+        <ChoiceChips Label="Schritt" Choices="Steps" Value="@_step.ToString()" ValueChanged="v => _step = int.Parse(v)" />
 
-                <MudDivider />
-                <MudText Typo="Typo.subtitle2">Täter</MudText>
-                <MudRadioGroup T="string" Value="_perpType" ValueChanged="PerpTypeChanged">
-                    <MudRadio T="string" Value="@nameof(Faction)" Color="Color.Primary" Dense="true">Fraktion</MudRadio>
-                    <MudRadio T="string" Value="@nameof(PersonGroup)" Color="Color.Primary" Dense="true">Personengruppe</MudRadio>
-                    <MudRadio T="string" Value="@nameof(Person)" Color="Color.Primary" Dense="true">Einzelperson</MudRadio>
-                </MudRadioGroup>
-                <MudAutocomplete T="AffiliationDialog.RecordHit" Label="Täter-Akte (verknüpft)" @bind-Value="_perp"
+        @* keeps drafts alive *@
+        <div hidden="@(_step != 1)">
+            <FieldRow Index="0" Scene="Way" Label="Entführter Agent" For="e-agent">
+                <select class="feld" id="e-agent" @bind="_input.VictimAgentId">
+                    <option value="">Bitte wählen</option>
+                    @foreach (var agent in _agents)
+                    {
+                        <option value="@agent.Id">@agent.Codename</option>
+                    }
+                </select>
+            </FieldRow>
+            <FieldRow Index="1" Scene="Way">
+                <ChoiceChips Label="Wer war es?" Choices="Kinds" Value="@_perpType" ValueChanged="PerpTypeChanged" />
+                <MudAutocomplete T="AffiliationDialog.RecordHit" Label="Täter-Akte (Pflicht)" @bind-Value="_perp"
                                  SearchFunc="@SearchPerpetrator" ToStringFunc="@(a => a?.Name ?? string.Empty)"
                                  Variant="Variant.Outlined" Clearable="true" CoerceText="false" CoerceValue="false"
-                                 ResetValueOnEmptyText="true" MinCharacters="0" Immediate="true"
-                                 HelperText="Bestehende Fraktion, Personengruppe oder Person verknüpfen (Pflicht).">
+                                 ResetValueOnEmptyText="true" MinCharacters="0" Immediate="true">
                     <ItemTemplate Context="a">
-                        <MudStack Row="true" Spacing="2" AlignItems="AlignItems.Center">
-                            <MudText Typo="Typo.body2">@a.Name</MudText>
-                            <MudText Typo="Typo.caption" Class="mud-text-secondary">@a.CaseNumber</MudText>
-                        </MudStack>
+                        <span>@a.Name <span class="muted">@a.CaseNumber</span></span>
                     </ItemTemplate>
                 </MudAutocomplete>
+            </FieldRow>
+        </div>
 
-                <MudDivider />
-                <MudGrid>
-                    <MudItem xs="12" sm="7" md="4">
-                        <MudDatePicker Label="Datum der Entführung" @bind-Date="_date" Required="true"
-                                       RequiredError="Datum ist erforderlich" DateFormat="dd.MM.yyyy" />
-                    </MudItem>
-                    <MudItem xs="12" sm="5" md="2">
-                        <MudTimePicker Label="Uhrzeit" @bind-Time="_time" />
-                    </MudItem>
-                    <MudItem xs="12" sm="7" md="4">
-                        <MudDatePicker Label="Freigelassen am (optional)" @bind-Date="_releasedDate" DateFormat="dd.MM.yyyy" Clearable="true" />
-                    </MudItem>
-                    <MudItem xs="12" sm="5" md="2">
-                        <MudTimePicker Label="Uhrzeit" @bind-Time="_releasedTime" />
-                    </MudItem>
-                </MudGrid>
-                <MudTextField @bind-Value="_input.Location" Label="Ort (optional)" Variant="Variant.Outlined" />
-                <MudSwitch T="bool" @bind-Value="_input.TruthSerum" Color="Color.Primary" Label="Wahrheitsserum verabreicht" />
+        <div hidden="@(_step != 2)">
+            <FieldRow Index="2" Scene="Way">
+                <ChoiceChips Label="Ausgang" Choices="Outcomes" Value="@_input.Outcome.ToString()"
+                             ValueChanged="v => _input.Outcome = Enum.Parse<AbductionOutcome>(v)" />
+            </FieldRow>
+            <FieldRow Index="3" Scene="Way">
+                <MudDatePicker Label="Datum der Entführung" @bind-Date="_date" DateFormat="dd.MM.yyyy" />
+                <TimeInput Label="Uhrzeit" @bind-Time="_time" />
+                <MudDatePicker Label="Freigelassen am (optional)" Date="_releasedDate" DateChanged="PickRelease" DateFormat="dd.MM.yyyy" Clearable="true" />
+                <TimeInput Label="Uhrzeit der Freilassung (leer, wenn unbekannt)" @bind-Time="_releasedTime" />
+            </FieldRow>
+            <FieldRow Index="4" Scene="Way" Label="Ort (optional)" For="e-ort">
+                <input class="feld" id="e-ort" autocomplete="off" @bind="_input.Location" @bind:event="oninput" />
+                <SwitchRow Label="Wahrheitsserum verabreicht" Value="_input.TruthSerum" ValueChanged="v => _input.TruthSerum = v" />
+            </FieldRow>
+        </div>
 
-                <MudDivider />
-                <MudSwitch T="bool" @bind-Value="_input.InformationLeaked" Color="Color.Warning" Label="Informationen sind abgeflossen" />
+        <div hidden="@(_step != 3)">
+            <FieldRow Index="5" Scene="Way">
+                <SwitchRow Label="Informationen sind abgeflossen" Value="_input.InformationLeaked" ValueChanged="v => _input.InformationLeaked = v" />
                 @if (_input.InformationLeaked)
                 {
-                    <MudSelect T="LeakSeverity" Label="Schweregrad des Abflusses" @bind-Value="_input.LeakSeverity" Variant="Variant.Outlined">
-                        @foreach (var sev in LeakSeverityDisplay.All)
-                        {
-                            <MudSelectItem Value="sev">@LeakSeverityDisplay.Name(sev)</MudSelectItem>
-                        }
-                    </MudSelect>
-                    <div>
-                        <MudText Typo="Typo.subtitle2" Class="mb-1">Betroffene Kategorien</MudText>
-                        <MudStack Row="true" Wrap="Wrap.Wrap" Spacing="2">
-                            @foreach (var cat in LeakCategoryDisplay.All)
-                            {
-                                <MudCheckBox T="bool" Dense="true" Color="Color.Primary"
-                                             Value="@_input.LeakCategories.HasFlag(cat)"
-                                             ValueChanged="@(on => ToggleCategory(cat, on))"
-                                             Label="@LeakCategoryDisplay.Name(cat)" />
-                            }
-                        </MudStack>
-                    </div>
-                    <div>
-                        <MudText Typo="Typo.subtitle2" Class="mb-1">Kompromittierte Akten</MudText>
-                        <AbductionCompromiseField Items="_input.Compromises" />
-                    </div>
+                    <ChoiceChips Label="Schweregrad" Choices="Severities" Value="@_input.LeakSeverity.ToString()"
+                                 ValueChanged="v => _input.LeakSeverity = Enum.Parse<LeakSeverity>(v)" />
+                    <ChoiceChips Label="Betroffen" Multiple="true" Choices="Categories" Values="PickedCategories"
+                                 Toggled="t => ToggleCategory(Enum.Parse<LeakCategory>(t.Key), t.On)" />
+                    <AbductionCompromiseField Items="_input.Compromises" />
                 }
+            </FieldRow>
+            <FieldRow Index="6" Scene="Way">
+                <MentionInput Text="@(_input.Notes ?? string.Empty)" TextChanged="@(v => _input.Notes = v)" Label="Bemerkungen (optional)"
+                              Lines="2" HelperText="@MentionInput.Hint" DraftKey='@DraftKeys.In(DraftScope, "notizen")' />
+            </FieldRow>
+        </div>
 
-                <MentionInput Text="@(_input.Notes ?? string.Empty)" TextChanged="@(v => _input.Notes = v)"
-                              Label="Bemerkungen (optional)" Lines="2" HelperText="@MentionInput.Hint"
-                              DraftKey='@DraftKeys.In(DraftScope, "notizen")' />
+        @if (_problem is not null)
+        {
+            <p class="lead" role="alert">@_problem</p>
+        }
 
-                <FormActions Busy="@_saving">
-                    <MudButton Href="@(IsEdit ? $"/entfuehrungen/{Id}" : "/entfuehrungen")">Abbrechen</MudButton>
-                    <MudButton Color="Color.Primary" Variant="Variant.Filled" OnClick="SaveAsync" Disabled="_saving"
-                               StartIcon="@Icons.Material.Filled.Save">
-                        @(IsEdit ? "Änderungen speichern" : "Entführung dokumentieren")
-                    </MudButton>
-                </FormActions>
-            </MudStack>
-        </MudForm>
-    </MudPaper>
+        <div class="taten">
+            @if (_step < 3)
+            {
+                <button class="knopf" type="button" @onclick="() => _step++">Weiter</button>
+            }
+            <button class="@(_step < 3 ? "leise" : "knopf")" type="button" disabled="@_saving" @onclick="SaveAsync">
+                @(IsEdit ? "Änderungen speichern" : "Entführung dokumentieren")
+            </button>
+            <a class="leise" href="@BackHref">Abbrechen</a>
+        </div>
+    </SectionPage>
 }
 
 @code {
@@ -136,7 +112,63 @@ else
 
     private bool IsEdit => !string.IsNullOrEmpty(Id);
 
-    private MudForm _form = default!;
+    private int _step = 1;
+    private string? _problem;
+    private UnsavedGuard? _guard;
+    private string _start = string.Empty;
+
+    private static readonly IReadOnlyList<(string Key, string Label)> Steps = [("1", "1. Wer"), ("2", "2. Wann und wo"), ("3", "3. Abfluss")];
+    private static readonly IReadOnlyList<(string Key, string Label)> Kinds =
+        [(nameof(Faction), "Fraktion"), (nameof(PersonGroup), "Personengruppe"), (nameof(Person), "Einzelperson")];
+    private static readonly IReadOnlyList<(string Key, string Label)> Outcomes =
+        AbductionOutcomeDisplay.All.Select(o => (o.ToString(), AbductionOutcomeDisplay.Name(o))).ToList();
+    private static readonly IReadOnlyList<(string Key, string Label)> Severities =
+        LeakSeverityDisplay.All.Select(s => (s.ToString(), LeakSeverityDisplay.Name(s))).ToList();
+    private static readonly IReadOnlyList<(string Key, string Label)> Categories =
+        LeakCategoryDisplay.All.Select(c => (c.ToString(), LeakCategoryDisplay.Name(c))).ToList();
+
+    private string Question => _step switch
+    {
+        1 => "Wen hat wer mitgenommen?",
+        2 => "Wann, wo, und wie ging es aus?",
+        _ => "Was ist abgeflossen?",
+    };
+
+    private string BackHref => IsEdit ? $"/entfuehrungen/{Id}" : "/entfuehrungen";
+
+    private IReadOnlyList<SectionLink> Links =>
+        [new(OrgSections.List, IsEdit ? "Zur Akte" : "Alle Entführungen", string.Empty, string.Empty, BackHref)];
+
+    private IReadOnlyList<string> PickedCategories => LeakCategoryDisplay.Flags(_input.LeakCategories).Select(c => c.ToString()).ToList();
+
+    private Scene Way => AbductionRules.Path(new AgentAbduction
+    {
+        Timestamp = Moment(_date ?? DateTime.Now, _time),
+        ReleasedAt = _releasedDate is { } released ? Moment(released, _releasedTime) : null,
+        ReleaseHasTime = _releasedTime is not null,
+        TruthSerum = _input.TruthSerum,
+        Outcome = _input.Outcome,
+    }, DateTime.UtcNow);
+
+    // server-local to UTC
+    private static DateTime Moment(DateTime date, TimeSpan? time)
+        => DateTime.SpecifyKind(date.Date + (time ?? TimeSpan.Zero), DateTimeKind.Local).ToUniversalTime();
+
+    private string Snapshot => string.Join('\u001f', _input.VictimAgentId, _perpType, _perp?.Id, _date, _time, _releasedDate, _releasedTime,
+        _input.Location, _input.TruthSerum, _input.InformationLeaked, _input.LeakCategories, _input.LeakSeverity, _input.Outcome,
+        _input.Notes, string.Join(",", _input.Compromises.Select(c => c.TargetId)));
+
+    // now by default
+    private void PickRelease(DateTime? day)
+    {
+        if (_releasedDate is null && day is not null)
+        {
+            _releasedTime ??= DateTime.Now.TimeOfDay;
+        }
+        _releasedDate = day;
+    }
+
+    private bool Dirty() => !_load && Snapshot != _start;
     private AbductionInput _input = new();
     private List<Agent> _agents = new();
     private ClaimsPrincipal _user = default!;
@@ -174,6 +206,9 @@ else
         _time = DateTime.Now.TimeOfDay;
         _releasedDate = null;
         _releasedTime = null;
+        _step = 1;
+        _problem = null;
+        _guard?.Arm();
 
         _user = (await AuthStateTask).User;
         _agents = await Agents.GetSelectableAsync();
@@ -220,10 +255,11 @@ else
                 {
                     var rl = rel.ToLocalTime();
                     _releasedDate = rl.Date;
-                    _releasedTime = rl.TimeOfDay;
+                    _releasedTime = KnownTime.Of(rel, a.ReleaseHasTime) ? rl.TimeOfDay : null;
                 }
             }
         }
+        _start = Snapshot;
         _load = false;
     }
 
@@ -253,27 +289,40 @@ else
     private void ToggleCategory(LeakCategory cat, bool on)
         => _input.LeakCategories = on ? _input.LeakCategories | cat : _input.LeakCategories & ~cat;
 
+    private void Refuse(int step, string problem)
+    {
+        _step = step;
+        _problem = problem;
+    }
+
     private async Task SaveAsync()
     {
-        await _form.ValidateAsync();
-        if (!_form.IsValid)
+        if (_saving)
         {
+            return;
+        }
+        _problem = null;
+        if (string.IsNullOrEmpty(_input.VictimAgentId))
+        {
+            Refuse(1, "Bitte den Agenten wählen.");
             return;
         }
         if (_perp is null)
         {
-            Snackbar.Add("Bitte einen Täter (Fraktion, Personengruppe oder Person) verknüpfen.", Severity.Warning);
+            Refuse(1, "Bitte einen Täter (Fraktion, Personengruppe oder Person) verknüpfen.");
+            return;
+        }
+        if (_date is null)
+        {
+            Refuse(2, "Das Datum ist erforderlich.");
             return;
         }
 
         _input.PerpetratorType = _perpType;
         _input.PerpetratorId = _perp.Id;
-        // local input → UTC (Blazor Server treats "Local" as the server timezone)
-        var date = (_date ?? DateTime.Now).Date;
-        _input.Timestamp = DateTime.SpecifyKind(date + (_time ?? TimeSpan.Zero), DateTimeKind.Local).ToUniversalTime();
-        _input.ReleasedAt = _releasedDate is { } rd
-            ? DateTime.SpecifyKind(rd.Date + (_releasedTime ?? TimeSpan.Zero), DateTimeKind.Local).ToUniversalTime()
-            : null;
+        _input.Timestamp = Moment(_date.Value, _time);
+        _input.ReleasedAt = _releasedDate is { } rd ? Moment(rd, _releasedTime) : null;
+        _input.ReleaseHasTime = _releasedTime is not null;
 
         _saving = true;
         try
@@ -283,6 +332,7 @@ else
                 await AbductionService.UpdateAsync(Id!, _input, _user);
                 await TextDraft.DiscardScopeAsync(JS, _user.GetAgentId(), DraftScope);
                 Snackbar.Add("Entführung aktualisiert.", Severity.Success);
+                _guard?.Release();
                 Nav.NavigateTo($"/entfuehrungen/{Id}");
             }
             else
@@ -290,12 +340,13 @@ else
                 var created = await AbductionService.CreateAsync(_input, _user);
                 await TextDraft.DiscardScopeAsync(JS, _user.GetAgentId(), DraftScope);
                 Snackbar.Add($"Entführung {created.CaseNumber} dokumentiert.", Severity.Success);
+                _guard?.Release();
                 Nav.NavigateTo($"/entfuehrungen/{created.Id}");
             }
         }
         catch (Exception ex) when (ex is InvalidOperationException or UnauthorizedAccessException)
         {
-            Snackbar.Add(ex.Message, Severity.Error);
+            _problem = ex.Message;
         }
         finally
         {

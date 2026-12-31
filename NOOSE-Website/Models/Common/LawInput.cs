@@ -33,7 +33,17 @@ public sealed record LawBookSummary(
     string Name,
     string? Description,
     int SortOrder,
-    int ParagraphCount);
+    int ParagraphCount)
+{
+    /// <summary>Latest change of a paragraph the viewer can see.</summary>
+    public DateTime? ChangedAt { get; init; }
+
+    /// <summary>Chapters in reading order.</summary>
+    public IReadOnlyList<string> Sections { get; init; } = [];
+
+    /// <summary>The first few titles, to tell what the book is about.</summary>
+    public IReadOnlyList<string> Titles { get; init; } = [];
+}
 
 /// <summary>One law book with its paragraphs in reading order.</summary>
 public sealed record LawBookContent(LawBookSummary Book, IReadOnlyList<Data.Entities.Common.Law> Paragraphs);

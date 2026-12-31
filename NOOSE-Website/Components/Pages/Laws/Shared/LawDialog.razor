@@ -2,59 +2,59 @@
 @inject ILawService LawService
 
 @* a long form with a rich-text editor: full screen below 600px *@
-<MudDialog Class="noose-dialog-lang">
+<MudDialog Class="noose-dialog-lang" AriaLabelledBy="@_headingId">
     <DialogContent>
-        <MudStack Spacing="3">
+        <div class="nr">
+            <h2 id="@_headingId">@Title</h2>
             @if (_loaded && _books.Count == 0)
             {
-                <MudAlert Severity="Severity.Info" Variant="Variant.Outlined" Dense="true">
-                    Es gibt noch kein Gesetzbuch. Lege zuerst unter „Neues Gesetzbuch“ eines an.
-                </MudAlert>
+                <p class="muted" role="status">Es gibt noch kein Gesetzbuch. Lege zuerst unter „Neues Gesetzbuch“ eines an.</p>
             }
-            <MudStack Row="true" Spacing="2" Wrap="Wrap.Wrap">
-                <MudSelect T="string" Value="_input.LawBook" ValueChanged="BookChangedAsync" Label="Gesetzbuch"
-                           Variant="Variant.Outlined" Required="true" RequiredError="Gesetzbuch ist erforderlich"
-                           Style="min-width:240px;" Class="noose-breite-frei">
-                    @foreach (var book in _books)
-                    {
-                        <MudSelectItem T="string" Value="@book.Abbreviation">@book.Abbreviation – @book.Name</MudSelectItem>
-                    }
-                </MudSelect>
-                <MudTextField @bind-Value="_input.Paragraph" Label="Paragraf" Variant="Variant.Outlined" Immediate="true"
-                              Required="true" RequiredError="Paragraf ist erforderlich" MaxLength="32"
-                              Placeholder="z. B. § 31" Style="max-width:160px;" />
-                <MudNumericField T="int" @bind-Value="_input.SortOrder" Label="Reihenfolge" Variant="Variant.Outlined"
-                                 Min="0" HelperText="0 = ans Ende des Buchs" Style="max-width:170px;" />
-            </MudStack>
-            <MudTextField @bind-Value="_input.Title" Label="Titel" Variant="Variant.Outlined" Immediate="true"
-                          Required="true" RequiredError="Titel ist erforderlich" MaxLength="256"
-                          Placeholder="z. B. Landfriedensbruch" />
-            <MudAutocomplete T="string" @bind-Value="_input.Section" Label="Abschnitt (optional)" Variant="Variant.Outlined"
-                             SearchFunc="SearchSectionsAsync" CoerceValue="true" CoerceText="false" Clearable="true"
-                             MaxLength="256" Placeholder="z. B. II. – Straftaten gegen das Leben"
-                             HelperText="Überschrift, unter der der Paragraf im Gesetzbuch steht." />
-
-            <MudText Typo="Typo.subtitle2" Class="mt-2">Gesetzestext</MudText>
+            <label class="zeig" for="p-buch">Gesetzbuch</label>
+            <select class="feld" id="p-buch" @bind:get="_input.LawBook" @bind:set="BookChangedAsync">
+                @if (_books.All(b => b.Abbreviation != _input.LawBook))
+                {
+                    <option value="@_input.LawBook">@_input.LawBook</option>
+                }
+                @foreach (var book in _books)
+                {
+                    <option value="@book.Abbreviation">@book.Abbreviation, @book.Name</option>
+                }
+            </select>
+            <div class="paar">
+                <div>
+                    <label class="zeig" for="p-nummer">Paragraf</label>
+                    <input class="feld" id="p-nummer" autocomplete="off" maxlength="32" placeholder="z. B. § 31" @bind="_input.Paragraph" @bind:event="oninput" />
+                </div>
+                <div>
+                    <label class="zeig" for="p-folge">Reihenfolge, 0 heißt ans Ende</label>
+                    <NumberInput Id="p-folge" Min="0" @bind-Value="_input.SortOrder" />
+                </div>
+            </div>
+            <label class="zeig" for="p-titel">Titel</label>
+            <input class="feld" id="p-titel" autocomplete="off" maxlength="256" placeholder="z. B. Landfriedensbruch" @bind="_input.Title" @bind:event="oninput" />
+            <p class="zeig">Abschnitt (optional), die Überschrift, unter der der Paragraf steht</p>
+            <SuggestInput Label="z. B. II. Straftaten gegen das Leben" Value="@_input.Section" ValueChanged="@((string v) => _input.Section = v)" Suggestions="_sections" />
+            <p class="zeig">Gesetzestext</p>
             <RichTextEditor @ref="_editor" @bind-Value="_text" MinHeight="300px" Mentions="true"
                             DraftKey="@TextDraftKey(LawId)" />
-
-            <MudTextField @bind-Value="_input.Sentence" Label="Strafmaß / Rechtsfolge (optional)" Variant="Variant.Outlined"
-                          Immediate="true" MaxLength="512"
-                          Placeholder="z. B. Freiheitsstrafe bis zu 20 Hafteinheiten oder Geldstrafe" />
-        </MudStack>
+            <label class="zeig" for="p-folgen">Strafmaß / Rechtsfolge (optional)</label>
+            <input class="feld" id="p-folgen" autocomplete="off" maxlength="512" placeholder="z. B. Freiheitsstrafe bis zu 20 Hafteinheiten oder Geldstrafe" @bind="_input.Sentence" @bind:event="oninput" />
+            <div class="taten">
+                <button class="knopf" type="button" disabled="@(string.IsNullOrWhiteSpace(_input.LawBook) || string.IsNullOrWhiteSpace(_input.Paragraph) || string.IsNullOrWhiteSpace(_input.Title))" @onclick="Save">Speichern</button>
+                <button class="leise" type="button" @onclick="Cancel">Abbrechen</button>
+            </div>
+        </div>
     </DialogContent>
-    <DialogActions>
-        <MudButton OnClick="Cancel">Abbrechen</MudButton>
-        <MudButton Color="Color.Primary" Variant="Variant.Filled" OnClick="Save"
-                   Disabled="@(string.IsNullOrWhiteSpace(_input.LawBook) || string.IsNullOrWhiteSpace(_input.Paragraph)
-                               || string.IsNullOrWhiteSpace(_input.Title))">
-            Speichern
-        </MudButton>
-    </DialogActions>
 </MudDialog>
 
 @code {
     [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = default!;
+
+    [Parameter] public string Title { get; set; } = string.Empty;
+
+    // names the dialog
+    private readonly string _headingId = $"blatt-{Guid.NewGuid():N}";
 
     [Parameter] public LawInput? Preset { get; set; }
 
@@ -132,14 +132,6 @@
                   .ToList() ?? new();
     }
 
-    private Task<IEnumerable<string>> SearchSectionsAsync(string value, CancellationToken cancellationToken)
-    {
-        IEnumerable<string> hits = string.IsNullOrWhiteSpace(value)
-            ? _sections
-            : _sections.Where(s => s.Contains(value.Trim(), StringComparison.OrdinalIgnoreCase));
-        return Task.FromResult(hits);
-    }
-
     private void Cancel() => MudDialog.Cancel();
 
     private async Task Save()
@@ -163,11 +155,12 @@
     {
         var parameters = new DialogParameters<LawDialog>
         {
+            { x => x.Title, title },
             { x => x.Preset, preset },
             { x => x.LawId, lawId },
         };
         var reference = await dialog.ShowAsync<LawDialog>(title, parameters,
-            new DialogOptions { MaxWidth = MaxWidth.Large, FullWidth = true, CloseOnEscapeKey = true });
+            new DialogOptions { MaxWidth = MaxWidth.Large, FullWidth = true, CloseOnEscapeKey = true, NoHeader = true });
         var result = await reference.Result;
         return result is { Canceled: false, Data: LawInput e } ? e : null;
     }

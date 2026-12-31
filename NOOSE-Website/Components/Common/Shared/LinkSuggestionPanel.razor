@@ -2,72 +2,42 @@
 @inject ILinkService LinkService
 @inject ISnackbar Snackbar
 
-<MudStack Spacing="3">
-    <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2">
-        <MudIcon Icon="@Icons.Material.Filled.Link" Color="Color.Primary" />
-        <MudText Typo="Typo.subtitle1">Vorgeschlagene Verknüpfungen</MudText>
-        @if (!_load)
+@foreach (var v in _all ? _suggestions : _suggestions.Take(Shown).ToList())
+{
+    <p class="vorschlag" @key="v.TargetId">
+        @if (v.Href is not null)
         {
-            <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined">@_suggestions.Count</MudChip>
+            <a href="@v.Href">@v.Designation</a>
         }
-    </MudStack>
-
-    @if (_load)
-    {
-        <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
-    }
-    else if (_suggestions.Count == 0)
-    {
-        <MudText Typo="Typo.body2" Class="mud-text-secondary">
-            Keine Vorschläge – das FIB findet aktuell keine offensichtlich verwandte, noch unverknüpfte Akte.
-        </MudText>
-    }
-    else
-    {
-        @foreach (var v in _suggestions)
+        else
         {
-            <MudPaper Class="pa-3" Elevation="1">
-                <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween" Class="flex-wrap">
-                    <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2" Class="flex-wrap noose-eintrag-titel">
-                        <MudIcon Icon="@Icons.Material.Filled.Badge" Color="Color.Primary" Size="Size.Small" />
-                        @if (v.Href is not null)
-                        {
-                            <MudLink Href="@v.Href" Typo="Typo.body2"><b>@v.Designation</b></MudLink>
-                        }
-                        else
-                        {
-                            <MudText Typo="Typo.body2"><b>@v.Designation</b></MudText>
-                        }
-                        @if (!string.IsNullOrWhiteSpace(v.Subtitle))
-                        {
-                            <MudText Typo="Typo.caption" Class="mud-text-secondary">@v.Subtitle</MudText>
-                        }
-                        <MudChip T="string" Size="Size.Small" Color="Color.Info" Variant="Variant.Outlined">@v.Reason</MudChip>
-                    </MudStack>
-                    <MudStack Row="true" Spacing="1" AlignItems="AlignItems.Center">
-                        <MudTooltip Text="Im Beziehungsgraph anzeigen">
-                            <MudIconButton Icon="@Icons.Material.Filled.Hub" Size="Size.Small" Color="Color.Default"
-                                           Href="@($"/graph?typ={v.TargetType}&id={v.TargetId}")" aria-label="Im Graph anzeigen" />
-                        </MudTooltip>
-                        @if (_mayWrite)
-                        {
-                            <MudButton Size="Size.Small" Variant="Variant.Outlined" Color="Color.Primary"
-                                       StartIcon="@Icons.Material.Filled.AddLink" OnClick="@(() => LinkAsync(v))"
-                                       Disabled="@(_working == v.TargetId)">Verknüpfen</MudButton>
-                        }
-                    </MudStack>
-                </MudStack>
-            </MudPaper>
+            @v.Designation
         }
-    }
-</MudStack>
+        <span class="muted">@($" {v.Subtitle}".TrimEnd())</span> passt vermutlich dazu: @v.Reason.
+        <a class="leise" href="@($"/graph?typ={v.TargetType}&id={v.TargetId}")">Im Graph ansehen</a>
+        @if (_mayWrite)
+        {
+            <button class="leise" type="button" disabled="@(_working == v.TargetId)" @onclick="() => LinkAsync(v)">Ja, verknüpfen</button>
+        }
+    </p>
+}
+@if (!_all && _suggestions.Count > Shown)
+{
+    <p class="weiter"><button class="leise" type="button" @onclick="() => _all = true">Alle @_suggestions.Count Vorschläge</button></p>
+}
 
 @code {
     [Parameter, EditorRequired] public string EntityType { get; set; } = default!;
     [Parameter, EditorRequired] public string EntityId { get; set; } = default!;
     [Parameter, EditorRequired] public ClaimsPrincipal User { get; set; } = default!;
 
-    private bool _load = true;
+    /// <summary>Called after a suggestion became a link.</summary>
+    [Parameter] public EventCallback Linked { get; set; }
+
+    private const int Shown = 3;
+
+    private bool _all;
+
     private bool _mayWrite;
     private string? _working;
     private List<LinkSuggestion> _suggestions = new();
@@ -80,9 +50,7 @@
 
     private async Task LoadAsync()
     {
-        _load = true;
         _suggestions = await SuggestionService.GetSuggestionsAsync(EntityType, EntityId, User);
-        _load = false;
     }
 
     private async Task LinkAsync(LinkSuggestion v)
@@ -93,6 +61,7 @@
             await LinkService.CreateAsync(EntityType, EntityId, v.TargetType, v.TargetId, null, User);
             Snackbar.Add($"Verknüpfung zu „{v.Designation}“ angelegt.", Severity.Success);
             await LoadAsync();
+            await Linked.InvokeAsync();
         }
         catch (Exception ex)
         {

@@ -39,11 +39,11 @@ public static class ApplicationReferences
             .ToList();
         if (filled.Count == 0)
         {
-            return "Bitte gib mindestens eine Referenzperson an.";
+            return "Bitte geben Sie mindestens eine Referenzperson an.";
         }
         if (filled.Any(r => string.IsNullOrWhiteSpace(r.Name) || string.IsNullOrWhiteSpace(r.Phone)))
         {
-            return "Bitte gib bei jeder Referenzperson Name und Telefonnummer an.";
+            return "Bitte geben Sie bei jeder Referenzperson Name und Telefonnummer an.";
         }
         return null;
     }

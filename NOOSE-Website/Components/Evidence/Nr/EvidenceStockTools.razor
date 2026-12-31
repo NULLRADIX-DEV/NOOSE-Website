@@ -1,0 +1,80 @@
+@inject IDialogService DialogService
+@inject ISnackbar Snackbar
+
+@if (_mayWrite)
+{
+    <a class="@(Quiet ? "leise" : "knopf zwei")" href="/asservatenkammer/eintrag/neu">Neuer Eintrag</a>
+}
+<AuthorizeView Policy="@Policies.LeadershipPage" Context="fuehrung">
+    <MoreMenu Down="@(!Quiet)">
+        @if (_mayClear)
+        {
+            <a href="/asservatenkammer/item/neu">Neuer Gegenstand</a>
+            <button type="button" disabled="@Empty" @onclick="() => ClearAsync(null, Category)">@ClearLabel</button>
+            <button type="button" disabled="@Empty" @onclick="() => ClearAsync([], null)">Einzelne auswählen und räumen</button>
+        }
+        <a href="/papierkorb?tab=asservate-items">Papierkorb</a>
+    </MoreMenu>
+</AuthorizeView>
+
+@code {
+    [CascadingParameter] private Task<AuthenticationState> AuthStateTask { get; set; } = default!;
+
+    /// <summary>The category on show; null for the whole room.</summary>
+    [Parameter] public string? Category { get; set; }
+
+    /// <summary>No item exists yet.</summary>
+    [Parameter] public bool Empty { get; set; }
+
+    /// <summary>Plain links at the foot of the room.</summary>
+    [Parameter] public bool Quiet { get; set; }
+
+    /// <summary>After a sheet that may have booked.</summary>
+    [Parameter] public EventCallback Changed { get; set; }
+
+    private ClaimsPrincipal _user = new();
+    private bool _mayWrite;
+    private bool _mayClear;
+
+    private string ClearLabel => Category is null ? "Kammer räumen" : $"„{EvidenceCategories.Label(Category)}“ räumen";
+
+    protected override async Task OnInitializedAsync()
+    {
+        _user = (await AuthStateTask).User;
+        _mayWrite = _user.MayWrite();
+        _mayClear = _user.IsLeadership() && _user.MayWrite();
+    }
+
+    private async Task ClearAsync(IReadOnlyCollection<string>? preselected, string? category)
+    {
+        var outcome = await EvidenceClearingDialog.ShowAsync(DialogService, _user, preselected, category);
+        if (outcome is null)
+        {
+            return;
+        }
+        var result = outcome.Result;
+        await Changed.InvokeAsync();
+
+        if (!result.Booked)
+        {
+            Snackbar.Add("Nichts zu räumen, die ausgewählten Gegenstände standen bereits auf 0.", Severity.Warning);
+            return;
+        }
+
+        var parts = new List<string>();
+        if (result.ClearedItems > 0)
+        {
+            parts.Add($"{result.ClearedItems} {(result.ClearedItems == 1 ? "Gegenstand" : "Gegenstände")} entnommen ({result.ClearedPieces} Stück)");
+        }
+        if (result.CorrectedItems > 0)
+        {
+            parts.Add($"{result.CorrectedItems} {(result.CorrectedItems == 1 ? "negativer Bestand" : "negative Bestände")} korrigiert (+{result.CorrectedPieces} Stück)");
+        }
+        if (result.SkippedItems > 0)
+        {
+            parts.Add($"{result.SkippedItems} übersprungen");
+        }
+        // sheet sets scope
+        Snackbar.Add($"{outcome.Scope}: {string.Join(", ", parts)}.", Severity.Success);
+    }
+}

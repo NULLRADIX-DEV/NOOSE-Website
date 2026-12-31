@@ -1,156 +1,53 @@
 @* Discord DM switches and the applicant invite link; admins edit, leadership reads. *@
+@inherits SettingsSection
 @inject IDiscordDmService DirectMessages
-@inject ISnackbar Snackbar
 
-<MudText Typo="Typo.body2" Class="mud-text-secondary mb-6">
-    Der Bot kann Pings und Hinweise als Direktnachricht schicken statt als Erwähnung in einem Kanal, den alle sehen.
-    Die Texte sind dieselben neutralen Meldungen wie bisher, mit Link, ohne Titel einer Akte. Wo eine Direktnachricht
-    nicht ankommt, bleibt es beim bisherigen Weg. Die Schalter ändern nur Admins, die Führung sieht den Stand.
-</MudText>
-
-@if (_load)
-{
-    <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
-}
-else if (_loadError is not null)
-{
-    <MudAlert Severity="Severity.Error" Class="mb-3">Der Stand der Direktnachrichten ließ sich nicht laden.</MudAlert>
-    <MudButton Variant="Variant.Outlined" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Refresh"
-               OnClick="LoadAsync">Erneut laden</MudButton>
-}
-else
-{
-    <MudStack Spacing="4">
-        <section class="noose-karte">
-            <SectionHeader Title="Stand" Icon="@Icons.Material.Filled.Insights" Class="mb-2" />
-            <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Icon="@Icons.Material.Filled.Key"
-                     Color="@(_botConfigured ? Color.Success : Color.Warning)">
-                Bot-Token: @(_botConfigured ? "vorhanden" : "fehlt")
-            </MudChip>
-            @if (!_botConfigured)
-            {
-                <MudAlert Severity="Severity.Warning" Dense="true" Variant="Variant.Text" Class="mt-3">
-                    Auf dem Server ist kein Bot-Token hinterlegt, die Schalter bleiben ohne Wirkung.
-                </MudAlert>
-            }
-        </section>
-
-        <section class="noose-karte">
-            <MudSwitch T="bool" @bind-Value="_personal" Disabled="@(!_mayEdit)" Color="Color.Primary"
-                       Label="Agenten per Direktnachricht anpingen" />
-            <MudText Typo="Typo.caption" Class="mud-text-secondary d-block mb-4">
-                Jeder Agent legt im Profil fest, für welche Meldungen der Bot ihm schreibt, und ob Meldungen mit eigenem
-                Kanal lieber dort kommen. Ohne diesen Schalter pingen nur die Meldungen mit eigenem Kanal. Wer
-                Direktnachrichten gesperrt hat, bekommt diese weiter im Kanal, alle anderen gar nicht.
-            </MudText>
-
-            <MudSwitch T="bool" @bind-Value="_applicants" Disabled="@(!_mayEdit)" Color="Color.Primary"
-                       Label="Bewerber per Direktnachricht informieren" />
-            <MudText Typo="Typo.caption" Class="mud-text-secondary d-block">
-                Eingang, Test, Nachricht, neuer Stand: Bewerber bekommen kurze, feste Texte ohne Namen und Ergebnisse.
-            </MudText>
-
-            <MudSwitch T="bool" @bind-Value="_citizens" Disabled="@(!_mayEdit)" Color="Color.Primary" Class="mt-4"
-                       Label="Bürger per Direktnachricht informieren" />
-            <MudText Typo="Typo.caption" Class="mud-text-secondary d-block">
-                Antwort im Ticket, Rückfrage zum Hinweis, ausgezahlte Belohnung, Entscheidung zum Einspruch: ein fester
-                Satz mit Aktenzeichen und Link, nie der Inhalt. Der Bürger entscheidet beim Absenden selbst, ob er das
-                möchte.
-            </MudText>
-        </section>
-
-        <section class="noose-karte">
-            <SectionHeader Title="Einladung zum Discord-Server" Icon="@Icons.Material.Filled.PersonAdd" Class="mb-2" />
-            <MudTextField T="string" @bind-Value="_inviteLink" Label="Einladungslink" Variant="Variant.Outlined"
-                          Placeholder="@DiscordDmSettings.DefaultInviteLink" MaxLength="120" Disabled="@(!_mayEdit)"
-                          Class="mb-1" />
-            <MudText Typo="Typo.caption" Class="mud-text-secondary d-block">
-                Bewerben kann sich nur, wer auf dem Discord-Server ist. Wer es nicht ist, bekommt im Bewerbungsformular
-                und in der Fehlermeldung diesen Link. Er muss mit https://discord.gg/ oder https://discord.com/invite/
-                beginnen; leer lassen setzt den Standardlink zurück. Ist Discord nicht erreichbar, bleibt das Bewerben
-                trotzdem möglich.
-            </MudText>
-        </section>
-
-        @if (_mayEdit)
-        {
-            <MudStack Row="true" Justify="Justify.FlexEnd" Spacing="2" Wrap="Wrap.Wrap">
-                <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Save"
-                           OnClick="SaveAsync" Disabled="_busy">Speichern</MudButton>
-            </MudStack>
-        }
-    </MudStack>
-}
+<SettingsFrame Of="this" Slug="discord-direktnachrichten" Heading="Wem schreibt der Bot direkt?" Scene="@SettingsScenes.Desk([], [_personal, _applicants, _citizens])" Help="About"
+               Lead="@(_botConfigured ? "Neutrale Hinweise mit Link als Direktnachricht statt als Erwähnung im Kanal." : "Gerade niemandem: Auf dem Server ist kein Bot-Token hinterlegt, die Schalter wirken nicht.")">
+    <SwitchRow Label="Agenten" Hint="Ohne den Schalter pingen nur die Meldungen mit eigenem Kanal." @bind-Value="_personal" Disabled="!_mayEdit" />
+    <SwitchRow Label="Bewerber" Hint="Eingang, Test, Nachricht und neuer Stand, ohne Namen und Ergebnisse." @bind-Value="_applicants" Disabled="!_mayEdit" />
+    <SwitchRow Label="Bürger" Hint="Antworten, Rückfragen, Belohnungen und Entscheidungen, nie der Inhalt." @bind-Value="_citizens" Disabled="!_mayEdit" />
+    <SettingsText Id="d-einladung" Label="Einladung zum Discord-Server" @bind-Value="_inviteLink" Placeholder="@DiscordDmSettings.DefaultInviteLink" Max="120" Disabled="!_mayEdit"
+                  Hint="Bekommt, wer sich bewerben will und nicht auf dem Server ist. Leer setzt den Standardlink." />
+    <SettingsBar Of="this" Save="SaveAsync" MayEdit="_mayEdit" Closed="Ändern können das nur Admins." />
+</SettingsFrame>
 
 @code {
-    [CascadingParameter] private Task<AuthenticationState> AuthStateTask { get; set; } = default!;
+    private static readonly IReadOnlyList<string> About =
+    [
+        "Die Texte sind dieselben neutralen Meldungen wie im Kanal, mit Link, ohne Titel einer Akte. Wo eine Direktnachricht nicht ankommt, bleibt es beim bisherigen Weg.",
+        "Agenten legen im Profil fest, für welche Meldungen der Bot ihnen schreibt, und ob Meldungen mit eigenem Kanal lieber dort kommen. Wer Direktnachrichten gesperrt hat, bekommt diese weiter im Kanal, alle anderen gar nicht.",
+        "Bürger entscheiden beim Absenden selbst, ob sie eine Nachricht möchten. Sie bekommen einen festen Satz mit Aktenzeichen und Link.",
+        "Bewerben kann sich nur, wer auf dem Discord-Server ist. Der Einladungslink muss mit https://discord.gg/ oder https://discord.com/invite/ beginnen. Ist Discord nicht erreichbar, bleibt das Bewerben trotzdem möglich.",
+    ];
 
-    private ClaimsPrincipal _user = new();
     // twin of the service guards (write access, then admin); read-only supervision and the demo never edit
     private bool _mayEdit;
-    private bool _load = true;
-    private bool _busy;
-    private string? _loadError;
     private bool _personal;
     private bool _applicants;
     private bool _citizens;
     private bool _botConfigured;
     private string? _inviteLink;
 
-    protected override async Task OnInitializedAsync()
+    protected override string State => Shape(_personal, _applicants, _citizens, _inviteLink);
+
+    protected override Task PrepareAsync()
     {
-        _user = (await AuthStateTask).User;
-        _mayEdit = _user.IsAdmin() && _user.MayWrite();
-        await LoadAsync();
+        _mayEdit = User.IsAdmin() && User.MayWrite();
+        return Task.CompletedTask;
     }
 
-    private async Task LoadAsync()
+    protected override async Task ReadAsync()
     {
-        _load = true;
-        _loadError = null;
-        try
-        {
-            var settings = await DirectMessages.GetSettingsAsync();
-            _personal = settings.Personal;
-            _applicants = settings.Applicants;
-            _citizens = settings.Citizens;
-            _botConfigured = settings.BotConfigured;
-            _inviteLink = settings.InviteLink;
-        }
-        catch (Exception ex)
-        {
-            _loadError = ex.Message;
-            Snackbar.Add(ex.Message, Severity.Error);
-        }
-        finally
-        {
-            _load = false;
-        }
+        var settings = await DirectMessages.GetSettingsAsync();
+        (_personal, _applicants, _citizens) = (settings.Personal, settings.Applicants, settings.Citizens);
+        (_botConfigured, _inviteLink) = (settings.BotConfigured, settings.InviteLink);
     }
 
     // the write path checks the gate again, a disabled switch alone leaves the SignalR path open
-    private async Task SaveAsync()
+    private Task SaveAsync() => !_mayEdit ? Task.CompletedTask : RunAsync(async () =>
     {
-        if (!_mayEdit)
-        {
-            return;
-        }
-        _busy = true;
-        try
-        {
-            await DirectMessages.SaveSettingsAsync(_personal, _applicants, _inviteLink, _user);
-            await DirectMessages.SaveCitizensAsync(_citizens, _user);
-            Snackbar.Add("Gespeichert.", Severity.Success);
-            // read back: the switches and the link show what is stored
-            await LoadAsync();
-        }
-        catch (Exception ex)
-        {
-            Snackbar.Add(ex.Message, Severity.Error);
-        }
-        finally
-        {
-            _busy = false;
-        }
-    }
+        await DirectMessages.SaveSettingsAsync(_personal, _applicants, _inviteLink, User);
+        await DirectMessages.SaveCitizensAsync(_citizens, User);
+    }, "Gespeichert.");
 }

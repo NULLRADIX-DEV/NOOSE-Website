@@ -1,39 +1,48 @@
-@* One article on its own page - the address the help button and the search link to. *@
 @page "/handbuch/{Slug}"
 @attribute [Authorize(Policy = Policies.InternalAgent)]
+@using NOOSE_Website.Components.Handbook.Nr
 @inject IHandbookService HandbookService
 @inject INavPreferencesService NavPrefs
-@inject NavigationManager Nav
 
 <PageTitle>@(_article?.Title ?? "Handbuch") · FIB</PageTitle>
 
+<HandbookSide Chapters="_chapters" Chapter="@_article?.ChapterSlug" Article="@(_article?.Slug ?? Slug)" />
+
 @if (_load)
 {
-    <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
+    <section class="kapitel seite" aria-busy="true">
+        <h1 class="mittel">&nbsp;</h1>
+        <BlankLines Count="5" />
+    </section>
 }
 else if (_article is null)
 {
-    <PageHeader Icon="@Icons.Material.Filled.MenuBook" Title="Artikel nicht gefunden"
-                BackHref="/handbuch" BackText="Zum Handbuch" ShowHelp="false" />
-    <EmptyState Icon="@Icons.Material.Filled.SearchOff"
-                Title="Diesen Artikel gibt es nicht"
-                Text="Vielleicht wurde er umbenannt oder ausgeblendet. Im Handbuch findest du das Verzeichnis." />
+    <section class="kapitel seite">
+        <h1 class="mittel">Diesen Artikel gibt es nicht</h1>
+        <p class="lead">Vielleicht wurde er umbenannt oder ausgeblendet. Links stehen alle Kapitel.</p>
+        <div class="taten"><a class="knopf" href="@HandbookPages.Route">Zum Handbuch</a></div>
+    </section>
 }
 else
 {
-    <PageHeader Icon="@Icons.Material.Filled.Article"
-                Title="@_article.Title"
-                BackHref="@($"/handbuch?tab={_article.ChapterSlug}")"
-                BackText="@($"Zurück zu {_article.ChapterTitle}")"
-                ShowHelp="false">
-        <SubtitleContent>
-            <MudLink Href="@($"/handbuch?tab={_article.ChapterSlug}")" Typo="Typo.body2">
-                @_article.ChapterTitle
-            </MudLink>
-        </SubtitleContent>
-    </PageHeader>
-
-    <HandbookArticleReader Article="_article" />
+    var (before, after) = HandbookPages.Neighbours(_chapters, _article.Slug);
+    <section class="kapitel seite handbuch" data-k="0">
+        <article class="lesen">
+            <a class="leise zurueck" href="@HandbookPages.Chapter(_article.ChapterSlug)">@_article.ChapterTitle</a>
+            <h1 class="mittel">@_article.Title</h1>
+            <HandbookArticleReader Article="_article" />
+        </article>
+        <nav class="weiter" aria-label="Weiterlesen">
+            @if (before is not null)
+            {
+                <a href="@HandbookPages.Article(before.Slug)" rel="prev">Davor: @before.Title</a>
+            }
+            @if (after is not null)
+            {
+                <a href="@HandbookPages.Article(after.Slug)" rel="next">Danach: @after.Title</a>
+            }
+        </nav>
+    </section>
 }
 
 @code {
@@ -43,6 +52,7 @@ else
 
     private bool _load = true;
     private HandbookArticleView? _article;
+    private IReadOnlyList<HandbookChapterView> _chapters = [];
     private string? _loadedSlug;
 
     // OnParametersSetAsync, not OnInitializedAsync: two article addresses bind the same component type, so
@@ -55,6 +65,7 @@ else
         }
         _loadedSlug = Slug;
         _load = true;
+        _chapters = await HandbookService.GetChaptersAsync();
         _article = await HandbookService.GetArticleAsync(Slug);
         _load = false;
         await StampAsync();

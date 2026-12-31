@@ -9,6 +9,7 @@ using NOOSE_Website.Data.Entities.Taskforces;
 using NOOSE_Website.Infrastructure.Storage;
 using NOOSE_Website.Models.Enums;
 using NOOSE_Website.Models.Investigations;
+using NOOSE_Website.Models.Nr;
 
 namespace NOOSE_Website.Services;
 
@@ -180,7 +181,7 @@ public partial class InvestigationService(
                 .Where(v => Shows(v.Id))
                 .Select(v => new InvestigationInterrogationView(v.Id, v.InvestigationPersonId, v.Name, v.Role, v.Summons, v.HeldAt, v.Officers,
                     v.ProsecutorPresent, v.Summary, v.ProtocolReference, v.Usable,
-                    v.Entries.OrderBy(e => e.SortOrder).Select(e => new InvestigationQa(e.Question, e.Answer)).ToList())).ToList(),
+                    v.Entries.OrderBy(e => e.SortOrder).Select(e => new InvestigationQa(e.Question, e.Answer)).ToList(), v.HasTime)).ToList(),
             Tasks = !access.CanRead(InvestigationTabs.Tasks) ? [] : await TasksAsync(db, id, Shows, cancellationToken),
             Notes = !access.CanRead(InvestigationTabs.Notes) ? [] : (await db.InvestigationNotes.AsNoTracking()
                     .Where(n => n.InvestigationId == id).OrderByDescending(n => n.CreatedAt).ToListAsync(cancellationToken))
@@ -258,7 +259,7 @@ public partial class InvestigationService(
                         : InvestigationTabs.Cap(s, InvestigationAccess.RowLevel(probe, s, isPartner, unitDefaults));
                 });
                 var detail = r.PartnerUnitId is not null ? "ganze Einheit"
-                    : agent?.PartnerAgency is { } agency ? PartnerUnitDisplay.Full(agency, unit?.Name) : "FIB";
+                    : agent?.PartnerAgency is { } agency ? PageText.Commas(PartnerUnitDisplay.Full(agency, unit?.Name)) : "FIB";
                 return new InvestigationParticipantView(r.Id, r.AgentId, r.PartnerUnitId,
                     labels.GetValueOrDefault(r.AgentId ?? r.PartnerUnitId ?? string.Empty) ?? "—", detail, r.Role, r.PartnerUnitId is not null,
                     InvestigationTabAccess.Parse(r.TabAccessJson), defaults, isPartner);
@@ -334,16 +335,16 @@ public partial class InvestigationService(
             if (!MayCreateWithoutTaskforce(actor))
             {
                 throw new UnauthorizedAccessException(actor.IsPartner()
-                    ? "Partner legen eine Ermittlung nur an einer Taskforce an." : "Du darfst keine Ermittlung anlegen.");
+                    ? "Partner legen eine Ermittlung nur an einer Taskforce an." : "Keine Berechtigung, eine Ermittlung anzulegen.");
             }
         }
         else
         {
             var creatable = await CreatableTaskforcesAsync(db, actor, cancellationToken)
-                ?? throw new UnauthorizedAccessException("Du darfst keine Ermittlung anlegen.");
+                ?? throw new UnauthorizedAccessException("Keine Berechtigung, eine Ermittlung anzulegen.");
             if (!await creatable.AnyAsync(t => t.Id == input.TaskforceId, cancellationToken))
             {
-                throw new UnauthorizedAccessException("An dieser Taskforce darfst du keine Ermittlung anlegen.");
+                throw new UnauthorizedAccessException("An dieser Taskforce ist keine neue Ermittlung möglich.");
             }
         }
         var meId = actor.GetAgentId()!;
@@ -606,7 +607,7 @@ public partial class InvestigationService(
             }, cancellationToken);
         if (notify is not null && notify != actor.GetAgentId())
         {
-            await NotifyAsync(id, notify, NotificationType.InvestigationTask, "Dir wurde eine Aufgabe zugewiesen", cancellationToken);
+            await NotifyAsync(id, notify, NotificationType.InvestigationTask, "Neue Aufgabe in einer Ermittlung", cancellationToken);
         }
         return rowId;
     }
@@ -734,7 +735,7 @@ public partial class InvestigationService(
             // linking a person file needs that file to be visible; partners link only what was released to them
             if (actor is not null && !await Visibility.IsRecordVisibleAsync(db, "Person", personId, ViewerScope.From(actor), cancellationToken))
             {
-                throw new InvalidOperationException("Diese Personenakte kannst du nicht verknüpfen.");
+                throw new InvalidOperationException("Diese Personenakte lässt sich nicht verknüpfen.");
             }
         }
         row.Name = Clip(name, 200)!;
@@ -759,6 +760,7 @@ public partial class InvestigationService(
         row.Officer = Clip(input.Officer, 200);
         row.Status = input.Status;
         row.SecuredAt = input.SecuredAt;
+        row.HasTime = input.SecuredAt is null ? null : input.HasTime;
         return row;
     }
 
@@ -774,6 +776,7 @@ public partial class InvestigationService(
         row.Role = Clip(string.IsNullOrWhiteSpace(input.Role) ? "Zeuge" : input.Role.Trim(), 100)!;
         row.Summons = Clip(input.Summons, 300);
         row.HeldAt = input.HeldAt;
+        row.HasTime = input.HeldAt is null ? null : input.HasTime;
         row.Officers = Clip(input.Officers, 300);
         row.ProsecutorPresent = Clip(input.ProsecutorPresent, 200);
         row.Summary = ClipReferences(input.Summary, SummaryMaxLength);
@@ -804,21 +807,21 @@ public partial class InvestigationService(
         foreach (var a in await db.Users.AsNoTracking().OnlySelectable().OrderBy(a => a.Codename)
                      .Select(a => new { a.Id, a.Codename }).ToListAsync(cancellationToken))
         {
-            result.Add(new InvestigationTarget(a.Id, null, $"{a.Codename} · FIB"));
+            result.Add(new InvestigationTarget(a.Id, null, $"{a.Codename}, FIB"));
         }
         if (agencies.Count > 0)
         {
             foreach (var u in await db.PartnerUnits.AsNoTracking().Where(u => agencies.Contains(u.Agency))
                          .OrderBy(u => u.Agency).ThenBy(u => u.SortOrder).ToListAsync(cancellationToken))
             {
-                result.Add(new InvestigationTarget(null, u.Id, $"{PartnerUnitDisplay.Full(u.Agency, u.Name)} (ganze Einheit)", true));
+                result.Add(new InvestigationTarget(null, u.Id, $"{PageText.Commas(PartnerUnitDisplay.Full(u.Agency, u.Name))} (ganze Einheit)", true));
             }
             foreach (var a in await db.Users.AsNoTracking()
                          .Where(a => a.Status == AgentStatus.Active && a.PartnerAgency != null && agencies.Contains(a.PartnerAgency.Value))
                          .OrderBy(a => a.Codename).Select(a => new { a.Id, a.Codename, a.PartnerAgency, a.PartnerUnitId })
                          .ToListAsync(cancellationToken))
             {
-                result.Add(new InvestigationTarget(a.Id, null, $"{a.Codename} · {PartnerUnitDisplay.OfAccount(a.PartnerAgency, a.PartnerUnitId)}", true));
+                result.Add(new InvestigationTarget(a.Id, null, $"{a.Codename}, {PageText.Commas(PartnerUnitDisplay.OfAccount(a.PartnerAgency, a.PartnerUnitId))}", true));
             }
         }
         return result;
@@ -918,7 +921,7 @@ public partial class InvestigationService(
         await db.SaveChangesAsync(cancellationToken);
         if (isNew && input.AgentId is { } added && added != actor.GetAgentId())
         {
-            await NotifyAsync(id, added, NotificationType.InvestigationParticipation, "Du wurdest an einer Ermittlung beteiligt", cancellationToken);
+            await NotifyAsync(id, added, NotificationType.InvestigationParticipation, "Neue Beteiligung an einer Ermittlung", cancellationToken);
         }
         return row.Id;
     }
@@ -1189,7 +1192,7 @@ public partial class InvestigationService(
         var units = unitIds.Where(u => u != null).Distinct().ToList();
         foreach (var u in await db.PartnerUnits.AsNoTracking().IgnoreQueryFilters().Where(x => units.Contains(x.Id)).ToListAsync(cancellationToken))
         {
-            labels[u.Id] = PartnerUnitDisplay.Full(u.Agency, u.Name);
+            labels[u.Id] = PageText.Commas(PartnerUnitDisplay.Full(u.Agency, u.Name));
         }
         return labels;
     }

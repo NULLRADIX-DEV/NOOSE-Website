@@ -1,76 +1,62 @@
-@* Dialog to create/edit a training module; returns a ModuleInput. *@
-
-<MudDialog>
-    <DialogContent>
-        <MudForm @ref="_form">
-            <MudStack Spacing="3">
-                <MudTextField @bind-Value="_name" Label="Modul-Name" Variant="Variant.Outlined"
-                              Required="true" RequiredError="Name ist erforderlich"
-                              AutoFocus="true" Immediate="true" MaxLength="160" />
-                <MentionInput @bind-Text="_description" Label="Beschreibung (optional)" HelperText="@MentionInput.Hint"
-                              Lines="3" MaxLength="2000" />
-                <MudNumericField @bind-Value="_sorting" Label="Sortierung" Variant="Variant.Outlined"
-                                 Min="0" HelperText="Kleinere Werte erscheinen zuerst." />
-                <MudSwitch @bind-Value="_isActive" Color="Color.Primary" Label="Aktiv (in Personalakten abschließbar)" />
-                <MudSwitch @bind-Value="_isMandatory" Color="Color.Primary" Label="Pflichtmodul (Teil jeder Einarbeitung)" />
-            </MudStack>
-        </MudForm>
-    </DialogContent>
-    <DialogActions>
-        <MudButton OnClick="Cancel">Abbrechen</MudButton>
-        <MudButton Color="Color.Primary" Variant="Variant.Filled" OnClick="Save">Speichern</MudButton>
-    </DialogActions>
-</MudDialog>
+<FormSheet Title="@Title" Verb="Speichern" Save="SaveAsync" Dirty="@(Shape() != _start)">
+    <label class="zeig" for="m-name">Name</label>
+    <input class="feld" id="m-name" autocomplete="off" maxlength="160" @bind="_name" @bind:event="oninput" />
+    @if (_error)
+    {
+        <p class="muted" role="alert">Das Modul braucht einen Namen.</p>
+    }
+    <MentionInput @bind-Text="_description" Label="Beschreibung, freiwillig" HelperText="@MentionInput.Hint" Lines="2" AutoGrow="true" MaxLines="8" MaxLength="2000" />
+    <SwitchRow Label="Pflicht" Hint="Gehört zu jeder Einarbeitung." @bind-Value="_isMandatory" />
+    <SwitchRow Label="Aktiv" Hint="Lässt sich in Personalakten abschließen." @bind-Value="_isActive" />
+    <label class="zeig" for="m-ordnung">Reihenfolge, kleine Zahlen zuerst</label>
+    <NumberInput Id="m-ordnung" @bind-Value="_sorting" Min="0" />
+</FormSheet>
 
 @code {
-    [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = default!;
+    [Parameter, EditorRequired] public string Title { get; set; } = string.Empty;
 
     [Parameter] public ModuleInput? Value { get; set; }
 
-    private MudForm _form = default!;
+    /// <summary>Saves; true closes the sheet.</summary>
+    [Parameter, EditorRequired] public Func<ModuleInput, Task<bool>> Run { get; set; } = default!;
+
     private string _name = string.Empty;
-    private string? _description;
+    private string _description = string.Empty;
     private int _sorting;
     private bool _isActive = true;
     private bool _isMandatory;
+    private bool _error;
+    private string _start = string.Empty;
+
+    private string Shape() => $"{_name}\n{_description}\n{_sorting}\n{_isActive}\n{_isMandatory}";
 
     protected override void OnInitialized()
     {
         if (Value is not null)
         {
-            _name = Value.Name;
-            _description = Value.Description;
-            _sorting = Value.Sorting;
-            _isActive = Value.IsActive;
-            _isMandatory = Value.IsMandatory;
+            (_name, _description, _sorting, _isActive, _isMandatory) = (Value.Name, Value.Description ?? string.Empty, Value.Sorting, Value.IsActive, Value.IsMandatory);
         }
+        _start = Shape();
     }
 
-    private async Task Save()
+    private async Task<bool> SaveAsync()
     {
-        await _form.ValidateAsync();
-        if (!_form.IsValid)
-        {
-            return;
-        }
-        MudDialog.Close(DialogResult.Ok(new ModuleInput
+        _error = string.IsNullOrWhiteSpace(_name);
+        return !_error && await Run(new ModuleInput
         {
             Name = _name.Trim(),
             Description = string.IsNullOrWhiteSpace(_description) ? null : _description.Trim(),
             Sorting = _sorting,
             IsActive = _isActive,
             IsMandatory = _isMandatory,
-        }));
+        });
     }
 
-    private void Cancel() => MudDialog.Cancel();
-
-    /// <summary>Shows the create/edit dialog; returns null if cancelled.</summary>
-    public static async Task<ModuleInput?> ShowAsync(IDialogService dialog, string title, ModuleInput? value = null)
-    {
-        var parameters = new DialogParameters<ModuleDialog> { { x => x.Value, value } };
-        var reference = await dialog.ShowAsync<ModuleDialog>(title, parameters);
-        var result = await reference.Result;
-        return result is { Canceled: false, Data: ModuleInput e } ? e : null;
-    }
+    public static Task ShowAsync(IDialogService dialog, string title, Func<ModuleInput, Task<bool>> run, ModuleInput? value = null)
+        => dialog.ShowAsync<ModuleDialog>(null, new DialogParameters<ModuleDialog>
+        {
+            { x => x.Title, title },
+            { x => x.Run, run },
+            { x => x.Value, value },
+        }, FormSheet.Options);
 }

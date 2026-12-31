@@ -1,0 +1,94 @@
+@inject ISupervisionSheetService SheetService
+
+<SectionPage Key="@Link.Slug" Name="@Link.Name" Heading="@Link.Question" Lead="@(_sheet is null ? null : SupervisionWords.Sentence(_sheet))" Scene="@(Shown?.Scene)">
+    <label class="visually-hidden" for="aufsicht-tage">Zeitraum</label>
+    <select class="feld" id="aufsicht-tage" value="@Days" @onchange="PickDaysAsync">
+        @foreach (var days in SupervisionWindow.Choices)
+        {
+            <option value="@days">Die letzten @SupervisionDisplay.Window(days)</option>
+        }
+    </select>
+    @if (_error is not null)
+    {
+        <p class="lead" role="alert">@_error</p>
+    }
+    else if (_load)
+    {
+        <BlankLines Count="4" />
+    }
+    else if (_sheet is null)
+    {
+        <p class="lead muted">Bewerber führen noch keinen Dienst, über den die Führung wachen könnte.</p>
+    }
+    else if (Shown is { } look)
+    {
+        <div class="sichten" role="group" aria-label="Themen">
+            @foreach (var choice in _looks)
+            {
+                <button type="button" aria-pressed="@(choice.Key == look.Key ? "true" : "false")" @onclick="() => _look = choice.Key"><span data-name="@choice.Name">@choice.Name</span></button>
+            }
+        </div>
+        <p class="muted">@look.Note</p>
+        <ul class="eintraege zahlen aufsicht" @key="look.Key">
+            @for (var i = 0; i < look.Rows.Count; i++)
+            {
+                var row = look.Rows[i];
+                <Entry Item="@(new EntryView(row.Name, Scene: row.Scene ?? look.Scene))" Index="i" Still="true" Body="@Line(row)" />
+            }
+        </ul>
+        @if (look.Key == SupervisionWords.CounterIntel)
+        {
+            <p class="weiter"><a href="/nachweis?tab=auffaelligkeiten">Alle Auffälligkeiten</a></p>
+        }
+    }
+</SectionPage>
+
+@code {
+    [Parameter, EditorRequired] public SectionLink Link { get; set; } = default!;
+    [Parameter, EditorRequired] public Agent Agent { get; set; } = default!;
+    [Parameter, EditorRequired] public ClaimsPrincipal User { get; set; } = default!;
+    [Parameter] public int Days { get; set; } = SupervisionWindow.Default;
+
+    /// <summary>The print view shows the same window.</summary>
+    [Parameter] public EventCallback<int> DaysChanged { get; set; }
+
+    private SupervisionSheet? _sheet;
+    private IReadOnlyList<SupervisionLook> _looks = [];
+    private string? _look;
+    private bool _load = true;
+    private string? _error;
+
+    private SupervisionLook? Shown => _looks.FirstOrDefault(l => l.Key == _look) ?? _looks.FirstOrDefault();
+
+    protected override Task OnInitializedAsync() => LoadAsync();
+
+    private async Task PickDaysAsync(ChangeEventArgs e)
+    {
+        Days = SupervisionWindow.Normalize(int.TryParse(e.Value as string, out var days) ? days : null);
+        await DaysChanged.InvokeAsync(Days);
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        _load = true;
+        _error = null;
+        try
+        {
+            _sheet = await SheetService.GetAsync(Agent.Id, Days, User);
+            _looks = _sheet is null ? [] : SupervisionWords.Looks(_sheet);
+        }
+        catch (UnauthorizedAccessException ex)
+        {
+            _error = ex.Message;
+        }
+        _load = false;
+    }
+
+    private static RenderFragment Line(SupervisionLine row) => __builder =>
+    {
+        <span class="d @(row.Urgent ? "alarm" : null)">@row.Figure</span>
+        <span class="t">@row.Name</span>
+        <span class="m">@row.Team</span>
+    };
+}

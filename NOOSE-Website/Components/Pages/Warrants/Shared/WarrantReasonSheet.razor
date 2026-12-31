@@ -1,0 +1,57 @@
+<FormSheet Title="@Title" Hint="@Hint" Verb="@Verb" Save="SaveAsync" Dirty="@(!string.IsNullOrEmpty(_reason))">
+    <label class="zeig" for="w-grund">@Label</label>
+    <textarea class="feld" id="w-grund" maxlength="@WarrantRules.NoteMaxLength" @bind="_reason" @bind:event="oninput"></textarea>
+    @if (_problem is not null)
+    {
+        <p class="muted" role="alert">@_problem</p>
+    }
+</FormSheet>
+
+@code {
+    [Parameter, EditorRequired] public string Title { get; set; } = string.Empty;
+
+    [Parameter, EditorRequired] public string Hint { get; set; } = string.Empty;
+
+    [Parameter, EditorRequired] public string Label { get; set; } = string.Empty;
+
+    [Parameter, EditorRequired] public string Verb { get; set; } = string.Empty;
+
+    [Parameter] public bool Mandatory { get; set; }
+
+    /// <summary>Receives the reason before the sheet closes.</summary>
+    [Parameter, EditorRequired] public Action<string> Given { get; set; } = default!;
+
+    private string _reason = string.Empty;
+    private string? _problem;
+
+    private Task<bool> SaveAsync()
+    {
+        if (Mandatory && string.IsNullOrWhiteSpace(_reason))
+        {
+            _problem = "Bitte eine Begründung angeben.";
+            return Task.FromResult(false);
+        }
+        Given(_reason.Trim());
+        return Task.FromResult(true);
+    }
+
+    /// <summary>Shows the sheet; null on cancel.</summary>
+    public static async Task<string?> ShowAsync(IDialogService dialog, string title, string hint, string label, string verb,
+        bool mandatory = false)
+    {
+        string? reason = null;
+        Action<string> take = given => reason = given;
+        var parameters = new DialogParameters<WarrantReasonSheet>
+        {
+            { x => x.Title, title },
+            { x => x.Hint, hint },
+            { x => x.Label, label },
+            { x => x.Verb, verb },
+            { x => x.Mandatory, mandatory },
+            { x => x.Given, take },
+        };
+        var reference = await dialog.ShowAsync<WarrantReasonSheet>(null, parameters, FormSheet.Options);
+        var result = await reference.Result;
+        return result is { Canceled: false } ? reason : null;
+    }
+}

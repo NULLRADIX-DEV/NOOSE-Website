@@ -1,0 +1,233 @@
+@using NOOSE_Website.Components.Pages.Legal
+@using NOOSE_Website.Navigation.Shell
+@using NOOSE_Website.Services.Public
+@inject NavigationManager Nav
+@inject IPublicModuleService ModuleService
+@inject INotificationService Notifications
+@inject NotificationBroadcaster Broadcaster
+@implements IDisposable
+
+<div class="@(_signedIn ? "nr angemeldet" : "nr")" data-amt data-view="@ShellPageState.RecordView" data-breit="@(Wide ? "" : null)">
+    <header class="kopf" id="kopf">
+        <a class="marke" href="/" title="Zur Startseite" aria-label="FIB, zur Startseite">FIB</a>
+        @if (Bare)
+        {
+            <div></div>
+            @if (_agent)
+            {
+                <div class="kopf-rechts">@ToDashboard</div>
+            }
+        }
+        else
+        {
+            var areas = PublicMenu.Build(_modules, CurrentPath, _mine);
+            <nav id="nav" aria-label="Hauptnavigation">
+                <div class="navzeile" id="zeile-1">
+                    @foreach (var area in areas)
+                    {
+                        <a href="@area.Href" class="@(area.Current ? "an" : null)" data-bereich="@(area.Links.Count > 1 ? area.Label : null)"
+                           aria-current="@(area.Links.Count == 1 && area.Current ? "page" : null)"><span data-name="@area.Label">@area.Label</span></a>
+                    }
+                </div>
+                <div class="navzeile" id="zeile-2">
+                    @foreach (var area in areas.Where(a => a.Links.Count > 1))
+                    {
+                        <div data-reihe="@area.Label" hidden="@(!area.Current)">
+                            @foreach (var link in area.Links)
+                            {
+                                <a href="@link.Href" class="@(link.Current ? "an" : null)" aria-current="@(link.Current ? "page" : null)"><span data-name="@link.Label">@link.Label</span></a>
+                            }
+                        </div>
+                    }
+                </div>
+            </nav>
+            <div class="kopf-rechts">
+                @if (PublicMenu.Search(_modules) is { } search)
+                {
+                    <a class="suchknopf nur-amt" href="@search.Href">@search.Label</a>
+                }
+                @if (_agent)
+                {
+                    @* bell and sign-out are in there *@
+                    @ToDashboard
+                }
+                else if (_signedIn)
+                {
+                    @if (_unread > 0)
+                    {
+                        <a class="suchknopf nur-amt nur-breit" href="/buerger">Meldungen @_unread</a>
+                    }
+                    <form method="post" action="/Account/Logout" onsubmit="if (window.nooseEntwuerfeLoeschen) { window.nooseEntwuerfeLoeschen(); } if (window.noosePushAbmelden) { window.noosePushAbmelden(); }">
+                        <AntiforgeryToken />
+                        <input type="hidden" name="returnUrl" value="/" />
+                        <button type="submit" class="suchknopf nur-amt">Abmelden</button>
+                    </form>
+                }
+                else if (_modules.IsEnabled(PublicModules.CitizenRegistration))
+                {
+                    <a class="suchknopf nur-amt" href="/#konto">Anmelden</a>
+                }
+            </div>
+        }
+    </header>
+
+    <main id="inhalt" tabindex="-1">
+        @if (ShowsOutage && _modules.KillSwitchActive)
+        {
+            <p class="meldezeile" role="status"><span class="alarm">Abgeschaltet</span> <span>Der öffentliche Bereich ist derzeit abgeschaltet. Bitte versuchen Sie es später erneut.</span></p>
+        }
+        @ChildContent
+    </main>
+
+    <div id="buehne" aria-hidden="true"></div>
+    <canvas id="schwarm" aria-hidden="true"></canvas>
+    <canvas id="uhr-feld" aria-hidden="true"></canvas>
+    <div class="vorn" aria-hidden="true"><div id="labels"></div><span id="zahl-gross" hidden></span></div>
+    <dialog id="gross" aria-labelledby="gross-titel">
+        <div id="gross-bild"></div>
+        <div class="gross-fuss">
+            <p><b id="gross-titel"></b></p>
+            <button class="knopf zwei" type="button" id="gross-zu">Schließen</button>
+        </div>
+    </dialog>
+
+    <footer class="leiste" aria-label="Werkzeuge">
+        <a class="macher" href="@LegalData.MakerUrl" target="_blank" rel="noopener noreferrer" title="Nullradix" aria-label="Nullradix, öffnet nullradix.de"><svg viewBox="0 0 1009 716" fill="currentColor" aria-hidden="true"><path d="M110.4 715.8L0 715.8L0 0L115.2 0L355.5 478L355.5 0L465.8 0L465.8 715.8L346.7 715.8L110.4 249L110.4 715.8ZM599 715.8L480.8 715.8L480.8 0L730.3 0Q826 0 867.1 19.3Q908.1 38.6 934.4 86.2Q960.8 133.8 960.8 200.2L960.8 200.2Q960.8 284.2 920.5 335.4Q880.2 386.7 806 399.9L806 399.9Q844.1 427.2 869 459.7Q893.9 492.2 936.9 576.2L936.9 576.2L1008.2 715.8L867.1 715.8L781.1 560.1Q734.7 475.6 718.1 454.3Q701.5 433.1 683 425Q664.4 417 623.4 417L623.4 417L599 417L599 715.8ZM599 121.1L599 302.7L686.9 302.7Q767.4 302.7 789.4 295.7Q811.4 288.6 825.1 267.1Q838.7 245.6 838.7 210L838.7 210Q838.7 175.8 825.1 155Q811.4 134.3 787.9 126.5L787.9 126.5Q771.3 121.1 691.8 121.1L691.8 121.1L599 121.1Z"/></svg></a>
+        <details data-werk="menue" class="nur-handy">
+            <summary>Menü</summary>
+            <nav id="baum" aria-label="Menü">
+                @if (!Bare)
+                {
+                    <ul>
+                        @if (_unread > 0)
+                        {
+                            <li><a href="/buerger">Meldungen @_unread</a></li>
+                        }
+                        @foreach (var area in PublicMenu.Build(_modules, CurrentPath, _mine))
+                        {
+                            <li>
+                                @if (area.Links.Count == 1)
+                                {
+                                    <a href="@area.Href" aria-current="@(area.Current ? "page" : null)">@area.Label</a>
+                                }
+                                else
+                                {
+                                    <details name="bereich" open="@area.Current">
+                                        <summary>@area.Label</summary>
+                                        <ul>
+                                            @foreach (var link in area.Links)
+                                            {
+                                                <li><a href="@link.Href" aria-current="@(link.Current ? "page" : null)">@link.Label</a></li>
+                                            }
+                                        </ul>
+                                    </details>
+                                }
+                            </li>
+                        }
+                    </ul>
+                }
+                <ul class="rechtliches">
+                    <li><a href="@LegalData.ImprintUrl" target="_blank" rel="noopener noreferrer">Impressum</a></li>
+                    <li><a href="/datenschutz" aria-current="@Here("/datenschutz")">Datenschutz</a></li>
+                    <li><a href="/nutzungsbedingungen" aria-current="@Here("/nutzungsbedingungen")">Nutzungsbedingungen</a></li>
+                </ul>
+            </nav>
+        </details>
+        @if (!Bare && _modules.IsEnabled(PublicModules.Tips))
+        {
+            <a class="nur-amt" href="/hinweis">Hinweis geben</a>
+        }
+        <a class="nur-amt nur-breit" href="@LegalData.ImprintUrl" target="_blank" rel="noopener noreferrer">Impressum</a>
+        <a class="nur-amt nur-breit" href="/datenschutz" aria-current="@Here("/datenschutz")">Datenschutz</a>
+        <a class="nur-amt nur-breit" href="/nutzungsbedingungen" aria-current="@Here("/nutzungsbedingungen")">Nutzungsbedingungen</a>
+        @* script writes time *@
+        <button type="button" id="uhr" aria-pressed="false" title="Uhrzeit"></button>
+    </footer>
+</div>
+
+@code {
+    [CascadingParameter] private Task<AuthenticationState>? AuthState { get; set; }
+
+    [Parameter, EditorRequired] public RenderFragment ChildContent { get; set; } = default!;
+
+    /// <summary>Without navigation: a page that is reached by one link only.</summary>
+    [Parameter] public bool Bare { get; set; }
+
+    /// <summary>The page takes the whole width and has no picture.</summary>
+    [Parameter] public bool Wide { get; set; }
+
+    /// <summary>Tells that the kill switch is on; the public site only.</summary>
+    [Parameter] public bool ShowsOutage { get; set; }
+
+    // off until read
+    private PublicModuleSnapshot _modules = new(false, []);
+    private IReadOnlyList<CitizenNavEntry> _mine = [];
+    private bool _signedIn;
+    // agents and partners only
+    private bool _agent;
+    private int _unread;
+    private ClaimsPrincipal? _user;
+
+    private string CurrentPath => "/" + Nav.ToBaseRelativePath(Nav.Uri).Split('?', '#')[0].Trim('/');
+
+    private static readonly RenderFragment ToDashboard = @<a class="suchknopf nur-amt" href="/dashboard">Dashboard</a>;
+
+    private string? Here(string path) => CurrentPath == path ? "page" : null;
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            _modules = await ModuleService.GetAsync();
+        }
+        catch
+        {
+            /* best effort */
+        }
+
+        if (AuthState is null || (await AuthState).User is not { Identity.IsAuthenticated: true } user)
+        {
+            return;
+        }
+        _signedIn = true;
+        _agent = user.GetStatus() == AgentStatus.Active;
+        _user = user;
+        _mine = CitizenNav.For(user);
+        await CountAsync();
+    }
+
+    private async Task CountAsync()
+    {
+        try
+        {
+            _unread = Bare || _agent || _user is null ? 0 : await Notifications.GetUnreadCountAsync(_user);
+        }
+        catch
+        {
+            /* best effort */
+        }
+    }
+
+    protected override void OnAfterRender(bool firstRender)
+    {
+        if (firstRender)
+        {
+            Broadcaster.Received += OnReceived;
+        }
+    }
+
+    private void OnReceived(string recipientId)
+    {
+        if (_user is null || recipientId != _user.GetAgentId())
+        {
+            return;
+        }
+        _ = InvokeAsync(async () =>
+        {
+            await CountAsync();
+            StateHasChanged();
+        });
+    }
+
+    public void Dispose() => Broadcaster.Received -= OnReceived;
+}

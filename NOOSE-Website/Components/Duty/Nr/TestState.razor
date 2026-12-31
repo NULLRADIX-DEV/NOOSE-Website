@@ -1,0 +1,24 @@
+@if (Row.IsOverdue(Now))
+{
+    <span class="standwort alarm"><DotSign Kind="DotSign.Sign.Late" /> Überfällig</span>
+}
+else
+{
+    <span class="standwort @(Quiet ? "leiser" : null)"><DotSign Kind="Look.Sign" /> @Look.Word</span>
+}
+
+@code {
+    [Parameter, EditorRequired] public AgentTestRow Row { get; set; } = default!;
+
+    [Parameter] public DateTime Now { get; set; } = DateTime.UtcNow;
+
+    private bool Quiet => Row.State is AgentTestState.Offen or AgentTestState.Korrigiert;
+
+    private (DotSign.Sign Sign, string Word) Look => Row.State switch
+    {
+        AgentTestState.Offen => (DotSign.Sign.Open, "Offen"),
+        AgentTestState.Laeuft => (DotSign.Sign.Half, "Läuft"),
+        AgentTestState.ZuKorrigieren => (DotSign.Sign.Rest, "Abgegeben"),
+        _ => (DotSign.Sign.Check, "Korrigiert"),
+    };
+}

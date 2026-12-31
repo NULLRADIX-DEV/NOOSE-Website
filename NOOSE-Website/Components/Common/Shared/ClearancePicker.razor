@@ -1,24 +1,21 @@
-<MudStack Spacing="2" Class="@Class">
-    <MudSelect T="DocumentClassification" Value="Level" ValueChanged="@((DocumentClassification v) => ValueChanged.InvokeAsync(v))" Label="Freigabestufe"
-               Variant="Variant.Outlined" Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.Lock"
-               Disabled="Disabled"
-               HelperText="@(DocumentClassificationRules.IsRestricted(Level) ? DocumentClassificationDisplay.ViolationHint : HelperText)">
+<div class="@Class">
+    <label class="zeig" for="@_id">Freigabestufe</label>
+    <select class="feld" id="@_id" disabled="@Disabled" value="@Level" @onchange="PickAsync">
         @foreach (var level in Draft.Options)
         {
-            <MudSelectItem T="DocumentClassification" Value="@level">@DocumentClassificationDisplay.Label(level)</MudSelectItem>
+            <option value="@level">@DocumentClassificationDisplay.Label(level)</option>
         }
-    </MudSelect>
+    </select>
+    <p class="muted small">@(DocumentClassificationRules.IsRestricted(Level) ? DocumentClassificationDisplay.ViolationHint : HelperText)</p>
     @if (Draft.IsOneWay(Level))
     {
-        <MudText Typo="Typo.caption" Color="Color.Warning">
-            „@DocumentClassificationDisplay.Label(Draft.Stored)“ kannst du danach nicht wieder einstellen.
-        </MudText>
+        <p role="alert">@($"„{DocumentClassificationDisplay.Label(Draft.Stored)}“ kannst du danach nicht wieder einstellen.")</p>
     }
     @if (Level == DocumentClassification.Sap)
     {
         <SapAgentSelect Draft="Draft" Disabled="Disabled" />
     }
-</MudStack>
+</div>
 
 @code {
     [Parameter, EditorRequired] public DocumentClassification? Value { get; set; }
@@ -33,6 +30,11 @@
     [Parameter] public string HelperText { get; set; } = "Bestimmt, wer die Akte sehen darf.";
 
     [Parameter] public string? Class { get; set; }
+
+    private readonly string _id = $"stufe-{Guid.NewGuid():N}";
+
+    private Task PickAsync(ChangeEventArgs e)
+        => Enum.TryParse<DocumentClassification>(e.Value as string, out var level) ? ValueChanged.InvokeAsync(level) : Task.CompletedTask;
 
     // unset means default
     private DocumentClassification Level => Value ?? Draft.Stored;

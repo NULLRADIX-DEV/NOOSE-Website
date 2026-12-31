@@ -1,0 +1,29 @@
+<div class="gruppe hoch" data-i="@Index" data-szene="@Scene?.ToAttribute()">
+    @if (Label is not null)
+    {
+        <label for="@For">@Label</label>
+    }
+    @ChildContent
+    @if (Error is not null)
+    {
+        <p class="muted" role="alert">@Error</p>
+    }
+</div>
+
+@code {
+    /// <summary>Position on the page, unique there.</summary>
+    [Parameter, EditorRequired] public int Index { get; set; }
+
+    /// <summary>Picture while the field is pointed at.</summary>
+    [Parameter] public Scene? Scene { get; set; }
+
+    /// <summary>Left out when the content brings its own label.</summary>
+    [Parameter] public string? Label { get; set; }
+
+    /// <summary>Id of the labelled control.</summary>
+    [Parameter] public string? For { get; set; }
+
+    [Parameter] public string? Error { get; set; }
+
+    [Parameter, EditorRequired] public RenderFragment ChildContent { get; set; } = default!;
+}

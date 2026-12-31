@@ -40,7 +40,7 @@ public static class BotCommandCatalog
             Str("kanal", "Kanal oder Frequenz (leer = ganzer Plan)", autocomplete: true), Share()),
 
         // me
-        Slash("fib", "Deine Dienst-Zentrale: Aufgaben, Wiedervorlagen, Quittierungen, Termine"),
+        Slash("fib", "Deine Dienst-Zentrale: Aufgaben, Reminder, Bestätigungen, Termine"),
         new SlashCommandProperties("abmeldung", "Abmeldung eintragen oder beenden")
         {
             Contexts = Where, IntegrationTypes = Install,
@@ -57,9 +57,9 @@ public static class BotCommandCatalog
         },
         Slash("termine", "Deine Termine und Besprechungen",
             Choice("zeitraum", "Zeitraum", ("Heute", "heute"), ("Diese Woche", "woche"), ("Nächste 14 Tage", "14"))),
-        Slash("quittieren", "Offene Kenntnisnahmen quittieren"),
+        Slash("quittieren", "Offene Kenntnisnahmen bestätigen"),
         Slash("aufgaben", "Deine offenen Aufgaben"),
-        Slash("wiedervorlagen", "Deine fälligen Wiedervorlagen"),
+        Slash("meine-reminder", "Deine fälligen und kommenden Reminder"),
 
         // leadership
         Slash("agent", "Agentenprofil: Dienstgrad, Abteilung, Abmeldung, Ehrungen",
@@ -72,7 +72,7 @@ public static class BotCommandCatalog
         Slash("notiz", "Notiz an eine Akte hängen",
             Str("akte", "Akte (Name oder Aktenzeichen)", required: true, autocomplete: true),
             Str("text", "Notiz", required: true, max: 1800)),
-        Slash("wiedervorlage", "Wiedervorlage an einer Akte setzen",
+        Slash("reminder", "Reminder an einer Akte setzen",
             Str("akte", "Akte (Name oder Aktenzeichen)", required: true, autocomplete: true),
             Str("wann", "Wann: morgen, +7, 20.11. 18:00", required: true),
             Str("notiz", "Notiz (optional)", max: 500)),
@@ -100,9 +100,9 @@ public static class BotCommandCatalog
     [
         ("📁", "Akten", ["akte", "fahndung", "kopfgeld", "suche", "fraktion", "route"]),
         ("📚", "Wissen", ["gesetz", "dvo", "fibi", "lage", "funk"]),
-        ("🗂️", "Mein Dienst", ["fib", "abmeldung", "termine", "quittieren", "aufgaben", "wiedervorlagen"]),
+        ("🗂️", "Mein Dienst", ["fib", "abmeldung", "termine", "quittieren", "aufgaben", "meine-reminder"]),
         ("🎖️", "Führung", ["agent", "abgemeldet", "offen", "inaktiv"]),
-        ("✍️", "Erfassen", ["notiz", "wiedervorlage", "aufgabe", "schusswaffe", "alarm"]),
+        ("✍️", "Erfassen", ["notiz", "reminder", "aufgabe", "schusswaffe", "alarm"]),
         ("🖱️", "Rechtsklick-Menü", [AgentProfile, AttachToRecord]),
     ];
 

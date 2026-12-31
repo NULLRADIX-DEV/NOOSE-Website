@@ -1,0 +1,90 @@
+@using NOOSE_Website.Models.Lists
+@using NOOSE_Website.Models.WantedDesk
+@using NOOSE_Website.Navigation.Shell
+@inject IObservationService ObservationService
+@inject IMentionService Mentions
+@inject IDialogService DialogService
+@inject NavigationManager Nav
+
+@if (_rows is null || _kind is null)
+{
+    <ListLoading />
+}
+else
+{
+    <RecordListPage @key="_round" TRow="ObservationDisplay" TFilter="NoFilter" TExtras="ObservationDisplay" Kind="_kind"
+                    Title="Wen haben wir im Auge?" Placeholder="Person, Aktenzeichen oder Ort" Pages="Pages"
+                    FirstText="Noch keine Observation erfasst. Angelegt wird sie in der Personenakte unter „Überwachung“.">
+        <Lead>Neue Observationen legst du in der Personenakte unter „Überwachung“ an.</Lead>
+        <Actions Context="list"></Actions>
+    </RecordListPage>
+}
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<SideLink> Pages { get; set; } = [];
+    [Parameter, EditorRequired] public ClaimsPrincipal User { get; set; } = default!;
+
+    /// <summary>The entry to open.</summary>
+    [Parameter] public string? Entry { get; set; }
+
+    private List<ObservationDisplay>? _rows;
+    private MemoryListKind<ObservationDisplay, NoFilter>? _kind;
+    private readonly Dictionary<string, string?> _words = new(StringComparer.Ordinal);
+    private string? _opened;
+    private int _round;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadAsync();
+        _kind = new MemoryListKind<ObservationDisplay, NoFilter>
+        {
+            EntityType = nameof(Observation),
+            Plural = "Observationen",
+            NoneFound = "Dazu gibt es keine Observation",
+            Orders = ObservationRules.Orders,
+            Everything = new(),
+            Presets = ObservationRules.Presets,
+            Pairs = _ => [("tab", WantedPages.Observations)],
+            Read = _ => new(),
+            Source = (_, search, order, _) => Task.FromResult(ObservationRules.Ordered(
+                (_rows ?? []).Where(r => ObservationRules.Matches(r, search)), order)),
+            Prepare = PrepareAsync,
+            Id = row => row.Obs.Id,
+            View = (row, order) => ObservationRules.View(row, _words.GetValueOrDefault(row.Obs.Id), order == "neu", DateTime.UtcNow),
+        };
+    }
+
+    private async Task LoadAsync() => _rows = await ObservationService.GetAllAsync(ViewerScope.From(User));
+
+    private async Task PrepareAsync(IReadOnlyList<ObservationDisplay> page, ViewerScope scope, CancellationToken cancellationToken)
+    {
+        var words = await MentionWords.ReadAsync(Mentions, page.Select(r => (string?)r.Obs.Sighting).ToList(), scope, cancellationToken);
+        for (var i = 0; i < page.Count; i++)
+        {
+            _words[page[i].Obs.Id] = words[i];
+        }
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (string.IsNullOrEmpty(Entry))
+        {
+            _opened = null;
+            return;
+        }
+        if (Entry == _opened || _rows is null)
+        {
+            return;
+        }
+        _opened = Entry;
+        var display = _rows.FirstOrDefault(r => r.Obs.Id == Entry);
+        var modified = display is not null && await ObservationDetailDialog.ShowAsync(DialogService, display, User, showToRecord: true);
+        Nav.NavigateTo(WantedPages.Of(WantedPages.Observations), replace: true);
+        if (modified)
+        {
+            await LoadAsync();
+            _round++;
+            StateHasChanged();
+        }
+    }
+}

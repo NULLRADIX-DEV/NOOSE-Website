@@ -12,7 +12,7 @@ public enum FoodRequestStatus
     Withdrawn = 4,
 }
 
-/// <summary>Display labels, icons and chip colours per food-request stage.</summary>
+/// <summary>Display labels and icons per food-request stage.</summary>
 public static class FoodRequestStatusDisplay
 {
     public static string Name(FoodRequestStatus status) => status switch
@@ -33,16 +33,6 @@ public static class FoodRequestStatusDisplay
         FoodRequestStatus.Issued => Icons.Material.Filled.Restaurant,
         FoodRequestStatus.Withdrawn => Icons.Material.Filled.Undo,
         _ => Icons.Material.Filled.Fastfood,
-    };
-
-    public static Color ChipColor(FoodRequestStatus status) => status switch
-    {
-        FoodRequestStatus.Requested => Color.Info,
-        FoodRequestStatus.Approved => Color.Warning,
-        FoodRequestStatus.Rejected => Color.Error,
-        FoodRequestStatus.Issued => Color.Success,
-        FoodRequestStatus.Withdrawn => Color.Default,
-        _ => Color.Default,
     };
 
     /// <summary>Awaiting a decision, so it shows up in the leadership inbox and the nav badge.</summary>

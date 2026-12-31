@@ -16,6 +16,7 @@ public enum PersonField
     Vehicles,
     Locations,
     Weapons,
+    Look,
 }
 
 /// <summary>German label of a person field.</summary>
@@ -32,6 +33,7 @@ public static class PersonFieldDisplay
         PersonField.Vehicles => "Fahrzeuge",
         PersonField.Locations => "Bekannte Orte",
         PersonField.Weapons => "Waffen",
+        PersonField.Look => "Aussehen",
         _ => field.ToString(),
     };
 }
@@ -53,6 +55,7 @@ public static class PersonFieldFormat
         PersonField.Vehicles => FieldList.Pack(i.Vehicles.Select(v => ((string?)v.Designation, v.LicensePlate))),
         PersonField.Locations => FieldList.Pack(i.Locations.Where(l => !string.IsNullOrWhiteSpace(l.Text)).Select(l => ((string?)l.Text, l.Note))),
         PersonField.Weapons => FieldList.Pack(i.Weapons.Select(w => ((string?)w.Text, (string?)null))),
+        PersonField.Look => PersonLook.Stored(i.Look),
         _ => throw new ArgumentOutOfRangeException(nameof(field)),
     };
 
@@ -71,6 +74,7 @@ public static class PersonFieldFormat
             case PersonField.Vehicles: i.Vehicles = FieldList.Unpack(text).Select(r => new VehicleInput { Designation = r.Main, LicensePlate = r.Extra }).ToList(); break;
             case PersonField.Locations: i.Locations = FieldList.Unpack(text).Select(r => new LocationInput { Text = r.Main, Note = r.Extra }).ToList(); break;
             case PersonField.Weapons: i.Weapons = FieldList.Unpack(text).Select(r => new WeaponInput { Text = r.Main }).ToList(); break;
+            case PersonField.Look: i.Look = PersonLook.Parse(text); break;
             default: throw new ArgumentOutOfRangeException(nameof(field));
         }
     }

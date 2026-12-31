@@ -1,0 +1,144 @@
+@using NOOSE_Website.Models.Analysis
+@using NOOSE_Website.Navigation.Shell
+@implements IDisposable
+@inject IAgentTestService AgentTests
+@inject AgentTestBroadcaster Broadcaster
+
+<TestSide Pages="Pages" />
+
+<div class="testseite" data-geladen="@(_tests is null ? "false" : "true")">
+    <h1 class="mittel">Was steht an?</h1>
+    @if (_tests is not { } tests)
+    {
+        <BlankLines Count="5" />
+    }
+    else if (tests.Open.Count + tests.Done.Count == 0)
+    {
+        <p class="kern">@(_takes ? "Dir wurde noch kein Test zugewiesen." : "Dieses Konto liest nur mit und legt keine Tests ab.")</p>
+    }
+    else
+    {
+        <h2 class="testteil"><span>Zu erledigen</span> <b>@tests.Open.Count</b></h2>
+        @if (tests.Open.Count == 0)
+        {
+            <p class="muted">Nichts offen. Neue Tests erscheinen hier.</p>
+        }
+        else
+        {
+            <ul class="testgitter">
+                @foreach (var row in tests.Open)
+                {
+                    @Field(row)
+                }
+            </ul>
+        }
+        @if (tests.Done.Count > 0)
+        {
+            <h2 class="testteil"><span>Abgegeben</span> <b>@tests.Done.Count</b></h2>
+            <ul class="testgitter">
+                @foreach (var row in tests.Done)
+                {
+                    @Field(row)
+                }
+            </ul>
+        }
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<SideLink> Pages { get; set; } = [];
+
+    [Parameter, EditorRequired] public ClaimsPrincipal User { get; set; } = default!;
+
+    private OwnTests? _tests;
+    private bool _takes;
+    private string? _me;
+    private DateTime _now = DateTime.UtcNow;
+
+    private RenderFragment Field(AgentTestRow row) => __builder =>
+    {
+        <li class="testfeld testkarte" @key="row.AssignmentId">
+            <header>
+                <h3>@row.TestTitle</h3>
+                <TestState Row="row" Now="_now" />
+            </header>
+            <p class="muted small">@NumberWords.Start(TestWords.Assigned(row))</p>
+            <ul class="angaben">
+                @if (row.CompletedAt is { } completed)
+                {
+                    <li>@("Abgegeben ")<b>@TestWords.Day(completed)</b></li>
+                    @if (row.TimedOut)
+                    {
+                        <li>Zeit abgelaufen</li>
+                    }
+                }
+                else
+                {
+                    @if (row.DueAt is { } due)
+                    {
+                        <li>@("Fällig ")<b>@TestWords.Day(due)</b></li>
+                    }
+                    @if (row.TimeLimitMinutes is { } minutes)
+                    {
+                        <li><b>@minutes</b>@(minutes == 1 ? " Minute Zeit" : " Minuten Zeit")</li>
+                    }
+                    else
+                    {
+                        <li>Ohne Zeitlimit</li>
+                    }
+                }
+            </ul>
+            <footer>
+                @if (row.HasClock)
+                {
+                    <div class="rest"><TestCountdown DeadlineAt="row.DeadlineAt!.Value" StartedAt="row.StartedAt" /></div>
+                }
+                @if (row is { State: AgentTestState.Korrigiert, Percent: { } percent })
+                {
+                    <span class="prozent"><b>@($"{percent}\u00a0%")</b> <span class="muted small">@($"{row.Points} von {row.MaxPoints}")</span> <TestVerdict Passed="row.Passed" /></span>
+                }
+                else if (row.State == AgentTestState.ZuKorrigieren)
+                {
+                    <span class="muted small">Wird korrigiert</span>
+                }
+                <a class="@(row.CompletedAt is null ? "knopf" : "leise")" href="@TestPages.Take(row.AssignmentId)" aria-label="@($"{OwnTests.Verb(row)}: {row.TestTitle}")">@OwnTests.Verb(row)</a>
+            </footer>
+        </li>
+    };
+
+    protected override async Task OnInitializedAsync()
+    {
+        _me = User.GetAgentId();
+        _takes = TestPages.Takes(User);
+        Broadcaster.Modified += OnModified;
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        _now = DateTime.UtcNow;
+        _tests = OwnTests.Of(_takes ? await AgentTests.GetMineAsync(User) : []);
+    }
+
+    private void OnModified(string assignmentId, string agentId)
+    {
+        if (agentId != _me)
+        {
+            return;
+        }
+        _ = InvokeAsync(async () =>
+        {
+            try
+            {
+                await LoadAsync();
+                StateHasChanged();
+            }
+            catch (Exception)
+            {
+                /* next event reloads */
+            }
+        });
+    }
+
+    public void Dispose() => Broadcaster.Modified -= OnModified;
+}

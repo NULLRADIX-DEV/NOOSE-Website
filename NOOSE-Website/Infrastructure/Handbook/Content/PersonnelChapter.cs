@@ -4,715 +4,258 @@ using Step = NOOSE_Website.Infrastructure.Handbook.HandbookContent.SeededStep;
 
 namespace NOOSE_Website.Infrastructure.Handbook.Content;
 
-/// <summary>Chapter six: people, ranks, recruiting and money.</summary>
+/// <summary>The office: colleagues, training, meetings and money.</summary>
 internal static class PersonnelChapter
 {
     internal static readonly Chapter Chapter = new(
-        "kap-personal", "personal-und-fuehrung", "Personal & Führung",
-        "Personalakte, Beförderung, Ausbildung, Bewerbungen, Partner und Kasse.", "Groups",
+        "kap-personal", "personal-und-fuehrung", "Dienststelle",
+        "Personal, Ausbildung, Tests, Besprechungen, Kasse und Verpflegung.", "Groups",
         [
             new Article("art-personalakte", "personalakte", "Die Personalakte",
-                "Was über einen Agenten geführt wird - und wer es sieht.",
+                "Was über einen Agenten festgehalten wird und wer es sieht.",
                 """
-                <p>Zu jedem Agenten gehört eine <strong>Personalakte</strong>. Darin stehen der Verlauf seiner
-                Dienstgrade, Vermerke der Führung, Beförderungen, abgehakte Ausbildungsmodule und - falls es
-                dazu kam - das Ausscheiden.</p>
-                <p>Die Personalakte ist etwas anderes als die Personenakte. Die Personenakte beschreibt jemanden,
-                über den wir ermitteln; die Personalakte beschreibt einen von uns.</p>
-                <p>Der Abschnitt <em>Vermerke</em> ist dabei mehr als ein Notizzettel: Hier werden
-                <strong>Belobigungen</strong> festgehalten - und die <strong>Disziplinarmaßnahmen</strong>. Ein
-                Verweis ist hier ein Vermerk der Art <em>Negativer Vermerk</em>; die Bezeichnung lässt sich
-                überschreiben, wenn <em>Verweis</em> oder <em>Ermahnung</em> genauer trifft. Welche Maßnahme wer
-                verhängen darf, prüft die Seite nicht - das regelt die <em>Dienstverordnung</em> (Menü
-                <em>Wissen</em>).</p>
-                <p>Dienstliche <strong>Beurteilungen</strong> stehen nicht unter den Vermerken, sondern im eigenen
-                Reiter <em>Beurteilungen</em>: ein Titel (vorbelegt mit <em>Beurteilung vom</em> und dem Datum),
-                eine Note von 1 (sehr gut) bis 5 (ungenügend) und ein Text. Den Reiter sehen nur der Agent selbst,
-                die Führung, die Administration Division und die Aufsicht; eintragen und löschen dürfen Führung und
-                Administration Division. Liegt die letzte Beurteilung mehr als vier Wochen zurück, weist der Reiter
-                darauf hin.</p>
-                <p>Die Akte ist in <strong>Reiter</strong> gegliedert: <em>Dienstaufsicht</em> (vorn, für die
-                Führung und die Administration Division), <em>Dienstgrad-Verlauf</em>, <em>Vermerke</em>, <em>Beurteilungen</em>, <em>Beförderungen</em>,
-                <em>Finanzierung</em>, <em>Verpflegung</em>, <em>KI-Kontingent</em>, <em>Module</em>, <em>Auszeichnungen</em>,
-                <em>Entführungen</em>, <em>Schusswaffengebrauch</em>, <em>Sicherheitsfreigaben</em>, <em>Administration</em> und <em>Notizen</em>. Oben auf der Akte
-                stehen die Knöpfe für Dienstausweis, Druckansicht und - wenn jemand geht - <em>Arbeit
-                übergeben</em>.</p>
-                <p>Öffnen kann eine Personalakte jeder interne Agent, aber nicht jeder sieht alle Reiter. Dienstaufsicht
-                und Notizen lesen nur die Führung, die Administration Division und die Aufsicht. Persönliche Reiter
-                wie Beurteilungen, Finanzierung oder Sicherheitsfreigaben siehst du bei dir selbst, bei Kollegen nur mit
-                dem passenden Recht.</p>
+                <p>Jeder Agent hat eine <strong>Personalakte</strong>. Sie beschreibt einen von uns, eine Personenakte dagegen jemanden,
+                über den wir ermitteln. Du öffnest sie unter „Dienststelle“, „Personal“ oder mit einem Klick auf den Namen eines
+                Agenten.</p>
+                <p>Links stehen die Abschnitte:</p>
+                <ul>
+                <li>„Laufbahn“: Dienstgrade, Beförderungen, Module, Tests und Beurteilungen.</li>
+                <li>„Personal“: Vermerke, Ehrenzeichen, Abzeichen, Freigaben und Versetzungen.</li>
+                <li>„Einsatz“: Schusswaffengebrauch und Entführungen.</li>
+                <li>„Versorgung“: Finanzierung, Verpflegung und KI-Kontingent.</li>
+                <li>„Führung“: Dienstaufsicht und Notizen.</li>
+                </ul>
+                <p>Deine eigene Akte zeigt dir fast alles. Bei Kollegen siehst du nur, was deine Rechte erlauben. Dienstaufsicht und Notizen
+                lesen nur die Führung, die Administration Division und die Aufsicht.</p>
+                <p>Belobigungen und Disziplinarmaßnahmen stehen unter „Vermerke“, dienstliche Beurteilungen mit einer Note von 1 bis 5 unter
+                „Beurteilungen“.</p>
                 """,
                 NavKey: "personal"),
 
-            new Article("art-personal-board", "personal-board", "Das Personal-Board",
-                "Alle Agenten als Karten - und wer sie verschieben darf.",
+            new Article("art-personal-board", "personal-board", "Personal als Liste oder Board",
+                "Alle Agenten finden und in Spalten sehen.",
                 """
-                <p>Unter <em>Personal</em> steht jeder Agent des FIB als <strong>Karte</strong> in einer Spalte. Über dem
-                Board wählst du, wonach die Spalten geordnet sind: <em>Dienstgrad</em>, <em>Department</em> oder
-                <em>Abteilung</em>. Mit <em>Liste</em> wechselst du zur Tabelle. Die Seite merkt sich deine Wahl. Ein
-                Klick auf eine Karte öffnet die Personalakte.</p>
-                <p>Wer den Wert ändern darf, zieht die Karte in eine andere Spalte oder wählt das Ziel im Menü
-                <em>⋮</em> der Karte, auf dem Handy immer dort:</p>
-                <ul>
-                <li><strong>Dienstgrad</strong>: das Board of Directors, dazu Section Chief und Deputy Section Chief in
-                der eigenen Abteilung bis Special Agent in Charge.</li>
-                <li><strong>Department</strong>: die Administration Division und das Board of Directors, für Agenten von
-                Special Agent bis Special Agent in Charge.</li>
-                <li><strong>Abteilung</strong>: das Board of Directors. Das HRT ist ab Special Agent möglich.</li>
-                </ul>
-                <p>Vor jeder Änderung fragt die Seite nach. Danach wird der Agent abgemeldet und meldet sich neu
-                an.</p>
+                <p>Unter „Personal“ stehen alle Agenten. „Als Board zeigen“ macht Karten daraus, „Als Liste zeigen“ wieder eine Liste. Die
+                Seite merkt sich deine Wahl.</p>
+                <p>Auf dem Board wählst du links unter „Spalten nach“, ob nach „Dienstgrad“, „Department“ oder „Abteilung“ sortiert ist.</p>
+                <p>Wer den Wert ändern darf, zieht die Karte in eine andere Spalte oder nutzt „Verschieben“ an der Karte. Die Seite fragt
+                vorher nach. Der Agent wird danach einmal abgemeldet.</p>
                 """),
-
-            new Article("art-dienstausweis", "dienstausweis", "Der Dienstausweis",
-                "Der gedruckte Ausweis, was draufsteht und wie jemand von außen seine Echtheit prüft.",
-                """
-                <p>Jeder aktive Agent mit einer <strong>Dienstnummer</strong> von 01 bis 99 hat einen
-                <strong>Dienstausweis</strong>. Du druckst ihn in deinem <em>Profil</em> mit
-                <em>Dienstausweis drucken</em>; die Führung und die Administration Division finden denselben Knopf
-                oben in der <em>Personalakte</em> und drucken ihn für jeden Agenten. Teamleitungen, Partner und
-                Konten ohne Dienstnummer haben keinen.</p>
-                <p>Auf dem Ausweis stehen dein Lichtbild (das freigegebene Profilbild, sonst deine Initialen), dein
-                Name, dein Dienstgrad, deine Division (die Zeile heißt noch <em>Abteilung</em>), die Dienstnummer
-                und ein <strong>QR-Code</strong>. Der Name
-                ist dein Codename. Der Klarname steht nie darauf, auch nicht auf dem Ausweis, den die Führung für
-                dich druckt. Der Ausweis gilt, solange du im Dienst bist; ein Ablaufdatum gibt es nicht.</p>
-                <p>Scannt jemand den Code oder tippt die Adresse darunter ab, landet er auf der Prüfseite
-                <em>/ausweis/Nummer</em>. Sie sagt nur drei Dinge: ob der Ausweis gültig ist, wie sein Inhaber
-                heißt und welchen Rang er hat. Vergleiche beides mit dem Ausweis, den dir jemand zeigt. Ein Ausweis
-                eines ausgeschiedenen Agenten gilt dort als ungültig, ohne Namen und Rang.</p>
-                <p>Die Prüfseite ist <strong>standardmäßig abgeschaltet</strong>; die Führung schaltet das Modul
-                <em>Dienstausweis-Prüfung</em> bei den Einstellungen des öffentlichen Bereichs ein. Sie
-                antwortet außerdem nur für Agenten, die sich in ihrem Profil auf die öffentliche Mitarbeiterliste
-                gesetzt haben; für alle anderen, gesperrte Konten eingeschlossen, sagt sie dasselbe wie bei einer
-                erfundenen Nummer: gibt es nicht.</p>
-                """,
-                RoleplayHtml: """
-                <p>Im Rollenspiel ist der Ausweis das, was du auf Zuruf zeigst. Wer ihn prüfen will, scannt den
-                Code in der Spielwelt auf dem Handy; die Seite bestätigt, dass es dich gibt und dass du noch dabei
-                bist.</p>
-                """),
-
-            new Article("art-inaktivitaet", "inaktivitaets-radar", "Das Inaktivitäts-Radar",
-                "Wer seit Wochen kein Lebenszeichen gibt - und was die Führung dann tut.",
-                """
-                <p>Unter <em>Personal</em> hat die Führung einen Reiter <em>Inaktiv</em>. Er listet Agenten, von
-                denen die Seite seit einer Weile nichts gesehen hat. Als <strong>Lebenszeichen</strong> zählt
-                alles, was du hier tust: etwas schreiben, eine Akte öffnen oder die Seite überhaupt aufrufen.
-                Das jüngste davon steht in der Liste; fährst du mit der Maus über das Datum, siehst du alle drei
-                einzeln.</p>
-                <p><strong>Abgemeldete Tage zählen nicht.</strong> Wer zwei Wochen still war und davon zehn Tage
-                abgemeldet, kommt auf vier Tage ohne Lebenszeichen. Läuft gerade eine Abmeldung, steht in der
-                Zeile <em>abgemeldet bis …</em>. Ein frisch freigegebenes, entsperrtes oder wieder aufgenommenes
-                Konto zählt erst ab diesem Tag.</p>
-                <p>Die Liste ist nach Dauer gestuft, und jede Stufe bringt ihren Knopf mit:</p>
-                <ul>
-                <li><strong>Nachfassen</strong> (Grundwert ab 14 Tagen): Der Agent bekommt eine Benachrichtigung
-                und - wenn der Kanal dafür eingerichtet ist - einen Discord-Ping mit der Bitte, sich zu melden
-                oder eine Abmeldung einzutragen. Diese
-                Nachricht lässt sich nicht stummschalten. Die Zeile merkt sich, wer wann nachgefasst hat, und
-                ein zweites Nachfassen geht frühestens nach 24 Stunden - so schreibt niemand doppelt.</li>
-                <li><strong>Vermerk</strong> (ab 30 Tagen): Ein vorausgefüllter Eintrag in der Personalakte, Art
-                <em>Disziplinarisch</em>. Text und Art lassen sich vor dem Eintragen ändern.</li>
-                <li><strong>Kündigung prüfen</strong> (ab 60 Tagen): Der übliche Kündigungsdialog, der Grund ist
-                schon ausgefüllt. Danach öffnet sich <em>Arbeit übergeben</em> (siehe <em>Ausscheiden aus der
-                Behörde</em>).</li>
-                </ul>
-                <p>Die drei Schwellen stellt die Führung unter <em>Einstellungen → Inaktivitäts-Radar</em> ein.
-                Das Radar entscheidet nichts von selbst: es meldet sich nicht in der Glocke und kündigt niemanden.
-                Sobald der Agent wieder ein Lebenszeichen gibt, verschwindet er aus der Liste.</p>
-                <p>Die Seite sieht nur, was auf der Seite passiert. Wer im Spiel aktiv ist, aber nie hier
-                hereinschaut, steht trotzdem im Radar - deshalb ist Nachfassen der erste Schritt, nicht der
-                Vermerk. Wer gerade abgemeldet ist, bekommt keine Bitte um Rückmeldung.</p>
-                <p>Seitenbesuche zählt die Seite erst seit dem Update, mit dem das Radar kam. Vorher hinterließ wer
-                nur Listen oder das Brett las gar keine Spur. Steht ein Agent nur mit einer älteren Spur im Radar,
-                ist die Zeile deshalb <em>vorläufig</em>: bis die Besuche so lange gezählt wurden wie die erste
-                Schwelle, bietet das Radar dort nur <em>Nachfassen</em> an.</p>
-                """),
-
-            new Article("art-dienstaufsicht", "dienstaufsicht", "Die Dienstaufsicht",
-                "Ein Blatt mit allem, was vor einem Beförderungs-, Ermahnungs- oder Kündigungsgespräch zählt.",
-                """
-                <p>Der erste Reiter der Personalakte heißt <em>Dienstaufsicht</em>. Er sammelt auf einem Blatt, was
-                sonst über ein halbes Dutzend Seiten verteilt ist, und stellt jede Zahl neben den
-                <strong>Median</strong> aller aktiven Agenten - die Spalte <em>Team</em>. Oben wählst du den
-                Zeitraum: <strong>30</strong>, <strong>90</strong> oder <strong>365 Tage</strong>.</p>
-                <ul>
-                <li><strong>Aktivität</strong> - das letzte Lebenszeichen, die Tage ohne eines (abgemeldete
-                ausgenommen, wie im Inaktivitäts-Radar) und die Schreibleistung je Woche.</li>
-                <li><strong>Wiedervorlagen</strong> - wie viele im Zeitraum pünktlich, verspätet oder gar nicht
-                erledigt wurden.</li>
-                <li><strong>Besprechungen</strong> - anwesend, abgemeldet, gefehlt. Es zählen nur Besprechungen,
-                deren Anwesenheit abgeschlossen ist.</li>
-                <li><strong>Abmeldungen, Punkte, Vermerke</strong> - Abmeldetage, Punkte wie in der Bestenliste,
-                Abzeichen, Belobigungen und Disziplinarvermerke.</li>
-                <li><strong>Gegenaufklärung</strong> - Zugriffe, verschiedene Akten, Zugriffe zwischen 22 und 6 Uhr
-                und welche Regeln bei diesem Agenten anschlagen. Diesen Teil sieht nur die Führung, nicht die
-                Nur-Lese-Aufsicht.</li>
-                </ul>
-                <p>Das Blatt urteilt nicht. Eine Zahl weit unter dem Team ist ein Grund, nachzufragen, kein Befund:
-                wer viel im Einsatz ist, schreibt wenig. Für das Gespräch gibt es das Blatt auch auf Papier - die
-                <em>Druckansicht</em> der Personalakte nimmt den gewählten Zeitraum mit.</p>
-                <p>Die Dienstaufsicht sehen die Führung und die Nur-Lese-Aufsicht, bei jedem Agenten außer
-                Bewerbern.</p>
-                """),
-
-            new Article("art-wiedervorlagen-rueckstand", "wiedervorlagen-rueckstand", "Der Wiedervorlagen-Rückstand",
-                "Welche Wiedervorlagen in der Behörde liegen bleiben - und wie die Führung sie umhängt.",
-                """
-                <p>Unter <em>Wiedervorlagen-Rückstand</em> im Bereich <em>Leitung</em> sieht die Führung die
-                offenen <strong>Wiedervorlagen</strong> aller Agenten zu den Akten, die sie selbst lesen darf. Zuerst stehen nur die
-                <strong>überfälligen</strong> da; schaltest du <em>Nur überfällige</em> aus, kommen die noch
-                anstehenden dazu. Sortieren lässt sich nach <em>Zuständig</em>, nach <em>Alter</em> - wie lange sie
-                schon überfällig ist - und nach <em>Akte</em>.</p>
-                <p>Mit <em>Umhängen</em> gibst du eine Wiedervorlage einem anderen Agenten. Angeboten wird nur, wer
-                gerade zugeteilt werden kann, und wer die Akte nicht sehen darf, wird abgelehnt. Der neue Zuständige
-                bekommt eine Benachrichtigung. Steht in der Zeile <em>nicht zuteilbar</em>, ist der bisherige
-                Zuständige gekündigt, gesperrt oder gar nicht mehr da - dann wartet die Wiedervorlage auf
-                niemanden.</p>
-                <p>Ist eine Wiedervorlage <strong>sieben Tage</strong> überfällig, bekommt die Führung eine
-                Benachrichtigung. Es ist immer dieselbe Meldung, bis du sie gelesen hast, und sie nennt weder Akte
-                noch Agent - das steht hier in der Liste, als <em>gemeldet am …</em>. Jede Wiedervorlage meldet sich
-                nur einmal; erst ein neues Fälligkeitsdatum setzt das zurück. Im Profil lässt sich die Meldung
-                stummschalten.</p>
-                <p>Wiedervorlagen an Akten, deren Freigabestufe du nicht liest, fehlen in der Liste. Bist du selbst
-                zuständig, bleibt die Zeile stehen, aber ohne Akte und Notiz, und lässt sich nicht umhängen. Die
-                <strong>Nur-Lese-Aufsicht</strong> sieht die Liste, hängt aber nichts um.</p>
-                """,
-                NavKey: "wiedervorlagen.rueckstand"),
-
-            new Article("art-befoerderung", "befoerderung", "Beförderung",
-                "Vom Antrag bis zum neuen Dienstgrad.",
-                """
-                <p>Eine <strong>Beförderung</strong> beginnt als Antrag: jemand aus der Führung (ab Deputy Section
-                Chief) oder aus der Administration Division schlägt einen Agenten für den nächsten Dienstgrad vor
-                und begründet es. Der Antrag steht dann zur Entscheidung. Solange gegen den Agenten ein
-                Disziplinarverfahren läuft, lässt sich die Beförderung nicht genehmigen.</p>
-                <p>Gesperrt ist sie auch ohne passende <strong>Beurteilung</strong>: Die letzte darf höchstens 14 Tage
-                alt und nicht mangelhaft oder ungenügend sein. Der Grund steht am Antrag, beantragen kannst du
-                trotzdem. Das Board und Admins können die Sperre mit einer Begründung aufheben, sie landet im
-                Protokoll. Erstfreigabe und Degradierung sind davon nicht betroffen.</p>
-                <p>Fehlt die Beurteilung, forderst du sie mit <em>Beurteilung anfordern</em> an, in der Personalakte,
-                in den <em>Freigaben</em> oder gleich im Antrag. Die Administration Division und die Leitung der
-                Division des Agenten bekommen eine Meldung. Wartet eine Beförderung darauf, steht der Agent in der
-                Übersicht der Beurteilungen ganz oben.</p>
-                <p>Darfst du den Zieldienstgrad selbst vergeben, entfällt der Umweg über die Genehmigung: Der
-                Knopf im Antrag heißt dann <em>Befördern</em>, die Begründung ist Pflicht und wird zum
-                Beförderungsgrund, und die Beförderung gilt sofort. Scheitert sie, etwa an einem laufenden
-                Disziplinarverfahren, bleibt der Antrag offen stehen.</p>
-                <p>Entscheiden darf erst ab <strong>Deputy Section Chief</strong>, und nur so weit, wie der
-                Dienstgrad reicht: Das <strong>Board</strong> entscheidet für alle Divisions. Ein <strong>Section
-                Chief</strong> oder <strong>Deputy Section Chief</strong> entscheidet nur in seiner eigenen
-                Division, und nur über Dienstgrade bis zum Special Agent in Charge; wer Deputy Section Chief,
-                Section Chief oder Assistant Director werden soll, den befördert nur das Board. Die Schwelle
-                fällt mit der „Führung“ zusammen, bleibt aber an die eigene Division gebunden - wer befördert,
-                verändert dauerhaft die Rechte eines Kontos.</p>
-                <p>Dieselbe Grenze gilt für jeden anderen Weg, einen Dienstgrad zu vergeben: ein neues Konto
-                freigeben, einen Bewerber annehmen oder den Dienstgrad in der Agenten-Verwaltung ändern. Die
-                Liste der offenen Anträge, der Zähler im Menü und die Knöpfe zeigen dir nur, was du auch
-                entscheiden darfst: einem Section Chief oder Deputy Section Chief die Anträge seiner Division,
-                dem Board alle.</p>
-                <p>Wer genehmigt, schreibt einen <strong>Beförderungsgrund</strong> dazu; wer ablehnt, kann einen
-                Grund angeben. Der Grund steht danach am Antrag in der Personalakte. Mit der Entscheidung wird der
-                Dienstgrad gesetzt und im Verlauf festgehalten. Wird jemand vom Trainee zum Special Agent
-                befördert und entscheidet die Administration Division oder das Board, wählt der Entscheider dabei
-                auch das <strong>Department</strong>; ohne Auswahl lässt sich die Beförderung nicht bestätigen.
-                Entscheidet ein Section Chief oder Deputy Section Chief, bleibt das Department offen, bis die
-                Administration Division es zuordnet. Wer zum Deputy Section Chief oder höher aufsteigt, verliert
-                sein Department. Der Betroffene wird einmal abgemeldet und muss sich neu
-                anmelden, damit die neuen Rechte greifen.</p>
-                <p>Eine genehmigte Beförderung erscheint mit Beförderungsgrund im Beförderungskanal auf Discord und
-                pingt den Beförderten, der zusätzlich eine Benachrichtigung bekommt. Eine Herabstufung über einen
-                Antrag und eine Ablehnung erscheinen dort nicht. Im Dienstgrad-Verlauf und am Antrag heißt eine
-                Herabstufung <strong>Degradierung</strong> und zeigt einen Pfeil nach unten.</p>
-                <p>Die Seite prüft <strong>nicht</strong>, ob der Zielgrad der nächsthöhere ist - sie lässt auch
-                einen Sprung oder eine Herabstufung zu. Das ist Absicht, denn die Behördenleitung darf einen
-                Agenten auch außer der Reihe einstufen. Ein Section Chief oder Deputy Section Chief darf das nur
-                innerhalb der Grenze von oben.</p>
-                <p>Welche Voraussetzungen für einen Dienstgrad gelten, regelt die <em>Dienstverordnung</em> (Menü
-                <em>Wissen</em>). Diese Voraussetzungen prüft ein Mensch, nicht die Seite; die Begründung des
-                Antrags ist der Ort, an dem sie belegt werden.</p>
-                """,
-                DiagramKey: "befoerderung"),
-
-            new Article("art-ehrungen", "ehrungen-und-urkunden", "Ehrungen und Urkunden",
-                "Ehrenzeichen verleihen, bekanntgeben, aberkennen und als Urkunde drucken.",
-                """
-                <p>Die Führung und die Administration Division können einem Agenten ein <strong>Ehrenzeichen</strong>
-                verleihen - etwa eine Verdienst- oder Tapferkeitsmedaille. Jeder Agent kann einen Kollegen dafür
-                vorschlagen, im Reiter <em>Auszeichnungen</em> seiner Personalakte. Welche es gibt, legt die Führung unter
-                <em>Einstellungen → Ehrenzeichen</em> fest. Dort steht zu jedem auch ein Standardtext, der beim
-                Verleihen schon eingetragen ist.</p>
-                <p>Verliehen wird in der Personalakte, Reiter <em>Auszeichnungen</em>, über
-                <em>Ehrenzeichen verleihen</em>: Ehrenzeichen wählen, Tag der Verleihung und Verleihungstext
-                eintragen. Drei Schalter entscheiden über die Bekanntgabe: ein Eintrag am Schwarzen Brett, ein
-                Beitrag im Discord-Kanal für Ehrungen, der den Geehrten erwähnt, und eine Meldung in seiner Glocke.
-                Genannt wird immer nur der Codename. Dasselbe Ehrenzeichen kann ein Agent mehrfach bekommen; sich
-                selbst kann niemand etwas verleihen.</p>
-                <p>Verliehene Ehrenzeichen erscheinen als kleine <strong>Plaketten</strong> in der Personalakte, im
-                eigenen Profil, im Organigramm, in der Bestenliste und einige Wochen lang im Lagezentrum. Nach außen
-                gehen sie nicht.</p>
-                <p>Eine Ehrung lässt sich korrigieren - dann ändert sich auch der Eintrag am Schwarzen Brett - oder
-                <strong>aberkennen</strong>. Eine aberkannte Ehrung bleibt mit dem Grund durchgestrichen und
-                ausgegraut in der Personalakte stehen, verschwindet aber aus Profil, Organigramm, Bestenliste und
-                Lagezentrum, und ihr Eintrag am Schwarzen Brett wandert in den Papierkorb. Über die eigenen Ehrungen
-                entscheidet immer jemand anderes.</p>
-                <p>Zu jeder Ehrung gibt es eine <strong>Urkunde</strong> im Querformat, ebenso zu jeder Ernennung
-                und Beförderung im Dienstgrad-Verlauf. Drucken dürfen die Führung und der Geehrte selbst. Vor dem
-                Druck wählst du, ob der Codename oder der Klarname darauf steht. Unterschrieben ist sie von dem
-                Unterzeichner, den die Führung unter <em>Einstellungen → Ehrenzeichen</em> einträgt: einen für die
-                ganze Behörde und auf Wunsch je einen für ID und HRT. Die Urkunde eines Agenten trägt die
-                Unterschrift seiner Division, und wo dort keiner steht, die der Behörde. Unterzeichner kann das
-                Board sein oder in der eigenen Division ein Section Chief oder Deputy Section Chief. Eine
-                Ehrungs-Urkunde behält die
-                Unterschrift vom Tag der Verleihung.</p>
-                """,
-                RoleplayHtml: """
-                <p>Eine Ehrung ist ein feierlicher Moment. Trag sie hier ein - mit dem Tag der Übergabe als Datum -,
-                druck die Urkunde aus und übergib Medaille und Urkunde dann im Spiel, bei einem Antreten oder einer
-                Besprechung.</p>
-                """),
-
-            new Article("art-ausbildung", "ausbildungsmodule", "Ausbildungsmodule",
-                "Die Abhak-Liste der Einarbeitung.",
-                """
-                <p>In der Personalakte steht eine Liste von <strong>Ausbildungsmodulen</strong> - Schulungen,
-                Unterweisungen, Nachweise, die jeder Agent durchlaufen soll. Jedes Modul wird einzeln
-                abgehakt, mit Datum und dem Namen dessen, der es abgenommen hat.</p>
-                <p>Abhaken dürfen die <strong>Administration Division</strong>, das <strong>Board</strong> und
-                jeder Agent ab <strong>Assistant Special Agent in Charge</strong> (im HRT Assistant Leading
-                Operator). Die Administration Division braucht dafür keinen Rang, ein Special Agent mit ihrem
-                Kennzeichen darf es also auch. Die eigenen Module trägt nur die Administration Division ein.
-                Wer ein Modul irrtümlich abgehakt hat, kann den Haken wieder entfernen; der Vorgang steht im
-                Protokoll.</p>
-                <p>Die <strong>Liste der Module</strong> selbst ist etwas anderes: sie anzulegen, zu ändern oder
-                zu löschen bleibt der Führung vorbehalten. Ein gelöschtes Modul nimmt die Haken aller Agenten mit.</p>
-                <p>Die Führung kann an ein Modul <strong>Dokumente</strong> aus der Bibliothek hängen, etwa
-                Ausbildungsunterlagen oder Prüfbögen, über das Dokument-Symbol in der Modulliste der Einstellungen.
-                In der Personalakte erscheinen sie beim Modul als Link, jeweils nur für Agenten, die das Dokument
-                lesen dürfen.</p>
-                <p>Die Liste wird <strong>leer ausgeliefert</strong>. Welche Module es gibt, entscheidet die
-                Führung, damit sie zur geltenden Fassung der <em>Dienstverordnung</em> passt (Menü
-                <em>Wissen</em>). Dort steht auch, welche Ausbildung Voraussetzung wofür ist.</p>
-                <p>Für den Agenten selbst ist die Liste vor allem eine Orientierung: sie sagt, was von ihm
-                erwartet wird, bevor ihn jemand danach fragt.</p>
-                """),
-
-            new Article("art-einarbeitung", "einarbeitung-und-probezeit", "Einarbeitung und Probezeit",
-                "Pate, Pflichtmodule und Probezeit-Ende für neue Agenten.",
-                """
-                <p>Wird ein neuer Agent freigegeben oder ein Bewerber hochgestuft, beginnt für ihn von selbst eine
-                <strong>Einarbeitung</strong>. Sie besteht aus drei Dingen: den <strong>Pflichtmodulen</strong>,
-                einem <strong>Paten</strong> und dem Ende der <strong>Probezeit</strong>.</p>
-                <p>Welche Ausbildungsmodule Pflicht sind, legt die Führung in den Einstellungen unter
-                <em>Module</em> fest; dort steht auch, wie viele Tage die Probezeit dauert (vorgegeben sind 14).
-                Den Paten wählst du gleich bei der Freigabe aus, du kannst das Feld aber auch leer lassen und ihn
-                später eintragen. Der Pate bekommt eine Benachrichtigung.</p>
-                <p>In der Personalakte, Reiter <em>Module</em>, zeigt eine <strong>Ampel</strong>, wie es steht:
-                grün, solange die erledigten Pflichtmodule mit der verstrichenen Zeit Schritt halten, gelb, wenn
-                der Agent hinterherhängt, rot, wenn die Probezeit vorbei ist und noch Module offen sind.
-                Pate und Frist ändern die Administration Division und das Board.</p>
-                <p>Drei Tage vor dem Ende und noch einmal am Ende erinnert die Glocke den Paten, die Section
-                Chiefs und Deputy Section Chiefs der Division und das Board. Abschließen darf nur die Führung:
-                <em>Bestanden</em> oder
-                <em>Nicht bestanden</em>, auf Wunsch mit einem Satz dazu. Das Ergebnis steht danach als Vermerk
-                in der Personalakte.</p>
-                <p>Agenten, die vor dieser Funktion freigegeben wurden, haben keine Einarbeitung. Für sie startest
-                du sie bei Bedarf in der Personalakte von Hand.</p>
-                """,
-                RoleplayHtml: """
-                <p>Der Pate ist der erste Ansprechpartner des Neuen: er nimmt ihn auf Streife mit, zeigt ihm die
-                Abläufe und sagt der Führung vor dem Ende der Probezeit, wie er sich macht.</p>
-                """),
-
-            new Article("art-interne-tests", "interne-tests", "Interne Tests",
-                "Tests für Agenten: zuweisen, ablegen, korrigieren.",
-                """
-                <p>Unter <em>Interne Tests</em> findest du die Tests, die dir die <strong>Administration
-                Division</strong> oder die <strong>Führung</strong> zugewiesen hat. Es ist derselbe Baukasten wie beim Eignungstest der
-                Bewerber: Auswahlfragen, Ja/Nein und Freitext, auf Wunsch mit Bearbeitungszeit.</p>
-                <p>Hat ein Test eine Bearbeitungszeit, startet die Uhr erst, wenn du auf <em>Test jetzt
-                starten</em> klickst. Sie läuft dann durch, auch wenn du das Fenster schließt; bei Ablauf wird
-                abgegeben, was du eingetragen hast. Deine Antworten werden laufend gespeichert. Steht eine
-                <strong>Frist</strong> dabei, wirst du einen Tag vorher und bei Überschreitung erinnert.</p>
-                <p>Ein Test kann <strong>Seiten sperren</strong>, etwa die Dienstverordnung bei einem Test über
-                sie. Vom Start bis zur Abgabe zeigt jede gesperrte Seite nur einen Hinweis, auch in einem zweiten
-                Tab. Die Suche findet dort nichts, der Discord-Bot antwortet nicht dazu, und FIBI ist in dieser Zeit
-                ganz gesperrt. Welche Seiten betroffen sind, steht vor dem Start auf der Testseite.</p>
-                <p>Manche Tests sind ein <strong>Fragenpool</strong>, etwa die interne Aufstiegsprüfung. Dann
-                bekommst du nicht alle Fragen, sondern eine feste Zahl zufällig gezogener, auf Wunsch je Kategorie. Fragen, die
-                du in einem früheren Versuch schon hattest, kommen deutlich seltener wieder. Bei Fragen mit Kästchen
-                sind mehrere Antworten richtig: Jede richtig angekreuzte bringt Punkte, jede falsch angekreuzte
-                zieht welche ab, nie unter null.</p>
-                <p>Nach der Korrektur siehst du deine <strong>Punkte</strong>, den Prozentwert und ob du
-                bestanden hast - nicht, welche Frage falsch war. Das Ergebnis steht als Vermerk in deiner
-                Personalakte. Ist mit dem Test ein <strong>Ausbildungsmodul</strong> verknüpft, wird es beim
-                Bestehen automatisch abgehakt.</p>
-                <p>Administration Division und Board weisen Tests einzelnen Agenten oder einer Gruppe zu (HRT,
-                Administration Division, eine Taskforce oder ab einem Dienstgrad). Wer den Test schon offen hat, wird übersprungen. Nach einem nicht
-                bestandenen Test kannst du ihn <em>erneut zuweisen</em>; der alte Versuch bleibt sichtbar.
-                Den Katalog teilen sich interne Tests und Eignungstests - die <em>Verwendung</em> am Test legt
-                fest, wohin er vergeben werden darf.</p>
-                <p>Im <strong>Test-Editor</strong> stehen links die Fragen so, wie sie im Test erscheinen, die
-                richtigen Antworten grün markiert. Ein Klick auf eine Frage öffnet sie zum Bearbeiten; erst
-                <em>Speichern</em> übernimmt die Änderungen, <em>Abbrechen</em> verwirft sie. Mit
-                <em>Speichern und nächste</em> legst du viele Fragen hintereinander an. Fragen ohne Lösung sind gelb
-                markiert: sie müssen von Hand korrigiert werden. Rechts stehen die Einstellungen des Tests.</p>
-                <p>Unter <em>Fragen je Versuch</em> legst du fest, ob jeder Versuch alle Fragen bekommt, eine feste
-                Zahl zufälliger Fragen oder je Kategorie eine feste Zahl. Das geht nur bei Tests, die ausschließlich
-                intern verwendet werden.</p>
-                <p>In der <strong>Korrektur</strong> steht oben das Ergebnis, darunter jede Frage mit den angekreuzten
-                und den richtigen Antworten. Mit <em>Richtig</em> und <em>Falsch</em> bewertest du eine Frage von
-                Hand, bei mehreren Punkten auch mit einer Zahl. Der Filter zeigt zum Beispiel nur die offenen
-                Fragen. <em>Korrektur abschließen</em> geht, sobald keine Frage mehr offen ist.</p>
-                """,
-                NavKey: "tests"),
-
-            new Article("art-agenten-verwalten", "agenten-verwalten", "Konten freigeben und verwalten",
-                "Wer hereinkommt, mit welchem Dienstgrad und welchen Kennzeichen.",
-                """
-                <p>Unter <em>Agenten-Verwaltung</em> werden neue Konten freigegeben. Ein frisch angemeldetes
-                Konto steht auf <strong>ausstehend</strong> und sieht nichts, bis jemand es freigibt und dabei
-                Dienstgrad und Division setzt. Geben die Administration Division oder das Board frei, fragt die
-                Seite von Special Agent bis Special Agent in Charge auch nach dem Department; sonst bleibt es offen.</p>
-                <p>Wer freigeben darf, hängt vom Dienstgrad ab: das Board und Admins geben jeden Dienstgrad in
-                jede Division frei, ein Section Chief oder Deputy Section Chief nur in die eigene Division und
-                nur unterhalb von Deputy Section Chief.</p>
-                <p>Hier werden auch die <strong>Division</strong>, das <strong>Department</strong> und die
-                <strong>Kennzeichen</strong> vergeben; in der Liste heißt die Spalte der Division noch
-                <em>Abteilung</em>. Die Division - ID oder HRT - ändern bei einem bestehenden Agenten nur das
-                Board und Admins; das Board selbst ergibt sich aus dem Dienstgrad. Das Department - DOA, GIU oder
-                CIU - setzen die Administration Division und das Board, in der Spalte <em>Department</em>.
-                Der Filter <em>Nur Department offen</em> zeigt, wer noch keines hat. Kennzeichen sind Admin, die
-                Administration Division und die Nur-Lese-Aufsicht. Sie sind keine Dienstgrade - ein Deputy
-                Director muss nicht in der Administration Division sein, und ein Special Agent kann es sein.</p>
-                <p>Für das <strong>HRT</strong> und ein <strong>Department</strong> gilt dabei eine Schwelle: beides
-                lässt sich erst ab dem Dienstgrad <strong>Special Agent</strong> setzen. Bei einem Trainee ist die
-                Auswahl deshalb gesperrt. Wird jemand unter diese Schwelle herabgestuft, wechselt er aus dem HRT in
-                die ID und verliert sein Department; das kommt ins Protokoll. Ebenso endet das Department mit dem
-                Aufstieg zum Deputy Section Chief: die Führung ist für alle Departments zuständig und hat keines. Die
-                <strong>Administration Division</strong> steht dagegen jedem Dienstgrad offen, auch dem Trainee, und
-                bleibt bei einer Herabstufung erhalten.</p>
-                <p>Die Divisions haben <strong>Platzgrenzen</strong>: Board 4, ID 27, HRT 9. Die Departments haben
-                keine. Ist eine Einheit voll, fragt die Seite ausdrücklich nach, bevor jemand darüber hinaus
-                eingeteilt wird.</p>
-                <p>Jede Änderung an Dienstgrad, Kennzeichen oder Status meldet den Betroffenen einmal ab. Das
-                ist kein Fehler: die Rechte stecken in seiner Anmeldung, und sie werden erst beim nächsten
-                Anmelden neu ausgestellt.</p>
-                """,
-                NavKey: "admin.agenten"),
-
-            new Article("art-einzelvergabe", "aap-und-rap-vergeben", "AAP und RAP einzeln vergeben",
-                "Einem Agenten eine Freigabe geben, die er nach Dienstgrad und Division nicht hätte.",
-                """
-                <p>Die meisten Freigaben ergeben sich von selbst: FAP hat jeder Agent mit Dienstgrad, EAP das Board, RAP
-                das HRT, AAP die Administration Division, und jedes Department liest seine eigene Stufe. Für alle anderen
-                Fälle lassen sich <strong>AAP</strong> und <strong>RAP</strong> einzeln vergeben. Was die Stufen öffnen,
-                steht unter <em>Freigabestufen</em>.</p>
-                <ul>
-                <li><strong>AAP</strong> vergeben und entziehen das Board, Admins und die Administration Division ab
-                Deputy Section Chief.</li>
-                <li><strong>RAP</strong> vergeben und entziehen das Board, Admins und die Leitung des HRT, also
-                Commanding Operator und Deputy Commanding Operator.</li>
-                </ul>
-                <p>Du vergibst in der Personalakte unter <em>Sicherheitsfreigaben</em> oder in der
-                <em>Agenten-Verwaltung</em>. Dort trägst du ein Ende mit Datum und Uhrzeit ein oder schaltest
-                <em>Unbefristet</em> ein. Hat der Agent die Freigabe schon einzeln, ersetzt du damit Ende und
-                Begründung. Dir selbst kannst du nichts vergeben. Bei einer gemeldeten Personalbeziehung lehnt die Seite
-                Vergabe und Entzug ab.</p>
-                <p><strong>Sie endet</strong> mit dem eingetragenen Ende, mit <em>Entziehen</em>, mit einer Kündigung und
-                beim Wechsel zu einer Partnerbehörde. Wird eine Kündigung zurückgenommen, kommt sie nicht wieder. Während
-                einer Sperre ruht sie nur. Eine Degradierung oder ein Divisionswechsel ändert an ihr nichts, dann musst
-                du sie selbst entziehen.</p>
-                <p><strong>Lesen</strong> können den Abschnitt der Agent selbst, das Board, Admins, die Administration
-                Division und die Nur-Lese-Aufsicht, die Leitung des HRT nur die Vergaben von RAP. Der Agent liest auch die
-                Begründung. Eine Benachrichtigung bekommt er nicht, aber er wird nach jeder Änderung einmal
-                abgemeldet.</p>
-                """,
-                Steps:
-                [
-                    new Step("Badge", "Personalakte öffnen",
-                        "Abschnitt Sicherheitsfreigaben, dann Freigabe vergeben. In der Agenten-Verwaltung steht dieselbe Aktion in der Zeile."),
-                    new Step("Event", "Ende festlegen",
-                        "Datum und Uhrzeit eintragen oder Unbefristet einschalten. Mit dem Ende endet der Zugriff von selbst."),
-                    new Step("LockOpen", "Entziehen",
-                        "Im selben Abschnitt neben der Freigabe. Abgelaufene Vergaben bleiben grau stehen."),
-                ]),
-
-            new Article("art-bewerbungen", "bewerbungen", "Bewerbungen",
-                "Der Weg von außen in die Behörde.",
-                """
-                <p>Wer zum FIB will, bewirbt sich über den öffentlichen Bereich. Die Bewerbung durchläuft
-                feste Stufen: <em>Eingereicht</em> → <em>Sicherheitsüberprüfung</em> → <em>Test</em> →
-                <em>Vorstellungsgespräch</em> → <em>Angenommen</em> oder <em>Abgelehnt</em>.</p>
-                <p>Daneben gibt es die <strong>mündliche Bewerbung</strong>: dasselbe Formular ohne Anschreiben und ohne
-                Anhang. Sie läuft <em>Eingereicht</em> → <em>Sicherheitsüberprüfung</em> → <em>Vorstellungsgespräch</em> →
-                <em>Angenommen</em>, ganz ohne Test. Wie bei der schriftlichen entsteht das Dokument zur
-                Sicherheitsüberprüfung, sobald du sie übernimmst oder die Überprüfung startest; für mündliche Bewerbungen
-                kannst du unter <em>Automatik</em> eine eigene, kürzere Vorlage wählen. Ist sie bestanden, geht es
-                zum Gespräch, und erst dann kann sie angenommen werden. Ältere mündliche Bewerbungen, die schon im
-                Gespräch ohne Überprüfung stehen, schickst du von dort in die Sicherheitsüberprüfung. Ob die Karriereseite
-                beim Klick auf <em>Bewerben</em> die Wahl zwischen schriftlich und mündlich anbietet, schaltest du ebenfalls
-                unter <em>Automatik</em>; ausgeschaltet
-                laufen begonnene mündliche Bewerbungen normal weiter. In der Übersicht trägt sie den Hinweis
-                <em>Mündlich</em>.</p>
-                <p>Im Gespräch bewertet jeder, der dabei war, den Bewerber im Abschnitt <strong>Bewertung</strong> der
-                Bewerbung: je Kategorie eine Zahl von 1 bis 10. Daraus entsteht der Score, der Schnitt über alle aktiven
-                Kategorien. Schnitt und die Bögen der anderen siehst du erst, wenn du selbst bewertet hast, damit sich
-                niemand an fremden Noten orientiert; nach der Entscheidung sehen ihn alle. Deinen Bogen änderst du, bis die
-                Bewerbung abgeschlossen ist. Die Kategorien pflegst du unter <em>Bewertungskategorien</em>. Der Bewerber
-                sieht von alldem nichts.</p>
-                <p>Abschicken kann eine Bewerbung nur, wer auf dem Discord-Server des FIB ist; wer es nicht ist, sieht
-                im Formular den Einladungslink, den Admins unter <em>Einstellungen → Discord-Direktnachrichten</em>
-                pflegen. Antwortet Discord nicht, geht die Bewerbung trotzdem durch.</p>
-                <p>Bearbeitet wird sie von der <strong>Administration Division</strong> und dem Board. Es gibt einen
-                Schriftwechsel mit dem Bewerber; er sieht dabei nie den Namen des Agenten, der ihm schreibt -
-                die Anschreiben sind so gebaut, dass der Name automatisch geschwärzt wird.</p>
-                <p>Oben auf der Bewerbung zeigt eine Leiste, in welcher Stufe sie steht. Darunter steht der
-                <strong>nächste Schritt</strong> mit den passenden Knöpfen, der Notiz und <em>Ablehnen</em> oder
-                <em>Schließen</em>. Rechts liegen die Nachrichten in zwei Reitern: <em>Bewerber</em> für den
-                Schriftwechsel und <em>Intern</em> für Administration Division und Board.</p>
-                <p>Der Bewerber sieht außerdem einen <strong>vergröberten Status</strong>: Test und
-                Vorstellungsgespräch erscheinen ihm als eine Stufe. Sonst wüsste er nach dem Weiterrücken,
-                dass er den Test bestanden hat, bevor die Entscheidung gefallen ist.</p>
-                <p>Eine angenommene oder abgelehnte Bewerbung holst du mit <em>Wieder öffnen</em> zurück und wählst
-                dabei den Schritt, in dem sie weiterläuft. War sie abgelehnt, fällt die 14-Tage-Sperre weg. Die alte
-                Entscheidung bleibt im internen Thread stehen. In der Übersicht findest du jede Bewerbung über die
-                Suche nach Name, Aktenzeichen, Bearbeiter oder Arbeitgeber.</p>
-                <p>In den Angaben steht, ob der Bewerber einem <strong>Stream</strong> seiner Bewerbung
-                zugestimmt hat. Steht dort <em>Nicht streamen</em>, bleibt die Bearbeitung, auch das Gespräch, aus dem
-                Stream heraus. Ältere Bewerbungen zeigen <em>keine Angabe</em>; dann fragst du im Schriftwechsel nach.</p>
-                <p>Ist <em>Bewerber per Direktnachricht informieren</em> eingeschaltet (<em>Einstellungen →
-                Discord-Direktnachrichten</em>), schreibt der Bot dem Bewerber kurz in Discord: wenn seine Bewerbung
-                eingegangen ist, ein Test freigegeben wurde oder abgelaufen ist, eine neue Nachricht da ist und wenn es
-                einen neuen Stand gibt. Jede Nachricht ist ein fester Satz mit Link ins Portal. Sie nennt nie einen Namen,
-                einen Dienstgrad, ein Ergebnis oder einen Grund, und der neue Stand sagt nicht, welcher es ist.
-                Der Schritt vom Test zum Vorstellungsgespräch löst keine Nachricht aus, denn der Bewerber sieht beide
-                als eine Stufe. Hat er Direktnachrichten gesperrt, bleibt ihm die Glocke im Portal; im Kanal taucht
-                nichts dafür auf. Hat der Bewerber auf seiner Statusseite Benachrichtigungen fürs Handy eingeschaltet,
-                kommt derselbe feste Satz auch dorthin, unabhängig vom Discord-Schalter.</p>
-                """,
-                DiagramKey: "bewerbung-ablauf",
-                NavKey: "bewerbungen",
-                Steps:
-                [
-                    new Step("Inbox", "Bewerbung sichten",
-                        "Neue Bewerbungen stehen im Eingang. Lies zuerst, ob eine Sperre am Discord-Konto liegt."),
-                    new Step("Security", "Sicherheitsüberprüfung",
-                        "Gibt es eine Personenakte? Gibt es Verbindungen, die gegen eine Einstellung sprechen?"),
-                    new Step("Quiz", "Test freigeben",
-                        "Der Eignungstest läuft mit Zeitlimit. Die Uhr startet, wenn der Bewerber auf „Test starten“ klickt."),
-                    new Step("RecordVoice", "Gespräch führen",
-                        "Termin über den Schriftwechsel abstimmen. Der Bewerber sieht weiter nur „Test“."),
-                    new Step("HowToReg", "Entscheiden",
-                        "Annehmen legt das Konto an. Ablehnen und Schließen sperren das Discord-Konto für 14 Tage."),
-                ]),
-
-            new Article("art-eignungstest", "eignungstest", "Der Eignungstest",
-                "Fragen, Zeitlimit und was beim Zurücksetzen passiert.",
-                """
-                <p>Der <strong>Eignungstest</strong> ist ein Fragebogen, den ein Bewerber im Rahmen seiner
-                Bewerbung ausfüllt. Die Fragen pflegt die Administration Division; es gibt Auswahlfragen und Freitextfragen.</p>
-                <p>Eine Bewerbung kann <strong>mehrere Tests</strong> bekommen, etwa den Einstellungstest und den
-                psychologischen Eignungstest, jeden aber nur einmal. Jeder Test hat eine eigene Uhr, eine eigene
-                Korrektur und einen eigenen Knopf im Portal des Bewerbers. Eine Frage mit 0 Punkten, zum Beispiel
-                eine Selbsteinschätzung, musst du nicht bewerten.</p>
-                <p>Der Test hat eine <strong>Bearbeitungszeit</strong>. Sie beginnt in dem Moment, in dem der
-                Bewerber die Fragen zum ersten Mal abruft - nicht, wenn du ihn freigibst. Braucht jemand aus
-                gutem Grund länger, kannst du <strong>Zusatzminuten</strong> gewähren, ohne den Test neu zu
-                starten.</p>
-                <p>Ein <strong>Zurücksetzen</strong> löscht die bisherigen Antworten dieses einen Tests und startet
-                seine Zeit neu. Es gibt je Test nur einen laufenden Versuch - sei also sicher, bevor du zurücksetzt.</p>
-                <p>Über <strong>Anonym korrigieren</strong> in der Bewerbungsliste korrigierst du abgegebene Tests,
-                ohne zu sehen, von wem sie sind. Jede Abgabe trägt nur ein Kürzel; Name und Aktenzeichen
-                erscheinen erst, wenn du die Korrektur abgeschlossen hast.</p>
-                """),
-
-            new Article("art-sperren", "bewerbungssperren", "Bewerbungssperren",
-                "Wer 14 Tage draußen bleibt - und warum automatisch.",
-                """
-                <p>Drei Dinge lösen eine <strong>Sperre von 14 Tagen</strong> aus: eine abgelehnte Bewerbung,
-                eine geschlossene Bewerbung und eine nicht bestandene Sicherheitsüberprüfung. Die Sperre wird
-                automatisch gesetzt, niemand muss daran denken.</p>
-                <p>Sie hängt am <strong>Discord-Konto</strong>, nicht am Namen. Ein neuer Name mit demselben
-                Konto kommt also nicht durch.</p>
-                <p>Daneben gibt es die <strong>Blacklist</strong>: eine dauerhafte Sperre, die von Hand gesetzt
-                wird. Sie ist für die Fälle gedacht, in denen es nicht um Eignung geht, sondern um etwas
-                Grundsätzliches.</p>
-                """),
-
-            new Article("art-partner", "partner-freigaben", "Partnerbehörden",
-                "LSPD, DoJ, LSMD und Parlament - und was sie sehen dürfen.",
-                """
-                <p>Konten von <strong>Partnerbehörden</strong> sind keine FIB-Agenten. Sie sehen
-                standardmäßig <strong>nichts</strong> - und das ändert sich nur durch ausdrückliche
-                Freigaben.</p>
-                <p>Eine Akte wird auf zwei Wegen freigegeben:</p>
-                <ul>
-                <li>Die <strong>Einzelfreigabe</strong> gibt eine bestimmte Akte für eine Behörde oder ein
-                einzelnes Konto frei.</li>
-                <li>Die <strong>Regelfreigabe</strong> gibt alle passenden Akten eines Typs frei - auch die,
-                die erst später angelegt werden. Beim Parlament sind das zum Beispiel alle Badfraks und
-                deren aktuelle Mitglieder.</li>
-                </ul>
-                <p>Jedes Partnerkonto gehört zu einer <strong>Einheit</strong> seiner Behörde, bei der DoJ etwa SID,
-                State Attorney Office oder Chief. Beide Freigaben gehen an eine Behörde, eine Einheit oder ein einzelnes
-                Konto. Die <strong>Typ-Erlaubnis</strong> je Einheit schränkt danach nur noch ein; sie gibt nichts
-                frei. Ein Partner sieht nur Akten der Freigabestufe <em>Offen</em>, auch FAP bleibt im FIB. Gibst du eine
-                Akte auf FAP frei, wird sie nach einer Rückfrage auf <em>Offen</em> gestuft. Bekommt eine
-                freigegebene Akte eine andere Stufe, verschwindet sie sofort für den Partner. Ein Konto kann als <strong>Leitung</strong> seiner Einheit
-                markiert sein; ob eine Leitung alle Ermittlungen der beteiligten Taskforces sieht, stellt die Einheit
-                ein.</p>
-                <p>Eine Einzelfreigabe lässt sich <strong>befristen</strong>: beim Freigeben wählst du
-                1 Tag, 7 Tage, 30 Tage, ein Datum oder unbegrenzt. Mit dem Ablauf endet der Zugriff sofort; im
-                Verlauf der Akte steht, dass die Freigabe abgelaufen ist. Die Frist lässt sich später
-                verlängern oder verkürzen. Wer eine Freigabe beantragt, kann ein Ende vorschlagen.</p>
-                <p>Unter <em>Einstellungen → Partnerbehörden</em> steht außerdem, welche Inhalte eine Behörde
-                <strong>nie</strong> sieht - zum Beispiel Doks und Befragungen. Das schlägt jede Freigabe,
-                auch eine Einzelfreigabe mit „Ganze Akte“.</p>
-                <p>Je Behörde lassen sich dort auch <strong>Funktionen</strong> freischalten: die
-                FIBI-Rechtsauskunft, Beziehungsgraph, Funkplan, Lageberichte und Anfragen. Die Rechtsauskunft
-                kennt nur die Gesetzbücher; ihr Wochenkontingent je Konto legt der KI-Eigner fest. Graph und Funkplan zeigen einem Partner nur, was für ihn
-                freigegeben ist; Lageberichte bekommt er ohne Doks, ohne Namen von Personen und ohne Finanzen.</p>
-                <p>Über <em>Freigaben anfragen</em> bittet eine Behörde in eigenen Worten um weitere Akten. Die
-                Anfrage landet im Eingang unter <em>Anfragen von Partnern</em>. Wer sie genehmigt, wählt die passende
-                Akte aus und gibt sie damit frei; die Behörde bekommt Bescheid.</p>
-                <p>Partner dürfen wenig schreiben: Dokumente, Quellen, Beiträge im Taskforce-Chat, Anfragen und in
-                <em>Ermittlungen</em>, an denen sie beteiligt sind, die Tabs, die sie bearbeiten dürfen. Alles andere ist
-                für sie nur zu lesen.</p>
-                """,
-                DiagramKey: "partner-freigabe",
-                NavKey: "admin.freigaben"),
 
             new Article("art-organigramm", "organigramm", "Organigramm",
-                "Wer über wem steht - und wer es nach außen sieht.",
+                "Wer führt wen?",
                 """
-                <p>Das <strong>Organigramm</strong> ist ein Abschnitt der Seite <em>Personal</em> im Bereich
-                <em>Dienststelle</em>. Es zeigt den Aufbau der Behörde: oben das <strong>Board of
-                Directors</strong> mit seinen Plätzen („besetzt / 4“), darunter die ID und das HRT als Spalten,
-                jede mit „besetzt / Limit“. Die ID ist nach Departments geteilt: oben ihre Führung, darunter je
-                ein Block für DOA, GIU und CIU, ganz unten Trainees und alle, deren Department noch offen ist. Die
-                Administration Division läuft quer durch die Divisions, die
-                genehmigten Taskforces stehen darunter. Intern zeigt es alle aktiven Agenten mit ihrem
-                Codenamen; im HRT stehen die HRT-Titel wie Operator oder Commanding Operator.</p>
-                <p>Nach außen gibt es stattdessen die öffentliche Seite <strong>Mitarbeiter</strong>. Dort steht
-                jeder aktive Agent mit hinterlegtem Klarnamen, der sich dafür eingeschaltet hat. Die Führung ab
-                Deputy Section Chief steht obenan als Organigramm, eine Ebene je Dienstgrad, jede Karte mit
-                Foto und Telefonnummer. Alle anderen stehen darunter nur mit Klarnamen, ohne Codename, Dienstgrad,
-                Division, Department, Dienstnummer und Foto. Teamleitungen und Partnerbehörden erscheinen nie.</p>
-                <p>Telefonnummer und Foto trägt die Führung in den <em>Einstellungen</em> unter
-                <em>Mitarbeiterliste</em> ein; ohne Nummer bleibt die Zeile „Tel.:“ leer, ohne Foto zeigt die Karte
-                die Initialen. Das Foto ist eine eigene Kopie, dein Profilbild geht nie nach außen. Wer befördert,
-                degradiert oder entlassen wird, wandert nach spätestens einer halben Minute an die richtige Stelle
-                oder verschwindet, samt Foto.</p>
-                <p>Ob du selbst dort stehst, entscheidest du in deinem <em>Profil</em> unter <em>Öffentliche
-                Mitarbeiterliste</em>. Anfangs ist der Schalter aus, du stehst also nicht dort, bis du ihn
-                einschaltest; schaltest du ihn wieder aus, fehlst du sofort, mit Karte und Foto. Die Seite verrät
-                nicht, dass jemand fehlt. So wirkt die Liste vollständig, und ein Name, der draußen die Runde macht,
-                aber dort nicht steht, gilt schnell als erfunden.</p>
+                <p>Das Organigramm findest du bei „Personal“ links. Oben steht das Board of Directors, darunter ID und HRT mit ihren Agenten
+                und den besetzten Plätzen. Links wählst du einen „Teil des Hauses“, etwa ein Department oder eine Taskforce. „Ganzes Haus
+                zeigen“ führt zurück.</p>
                 """,
                 NavKey: "organigramm"),
 
-            new Article("art-kasse", "kasse", "Die Kasse",
-                "Zwei Konten, drei Buchungsarten, ein Beleg.",
+            new Article("art-bestenliste", "bestenliste", "Bestenliste",
+                "Punkte für Ermittlungsarbeit und wie sie entstehen.",
                 """
-                <p>Die <strong>Kasse</strong> führt zwei getrennte Konten: <strong>Schwarzgeld</strong> und
-                <strong>Grüngeld</strong>. Jede Bewegung ist eine Buchung mit Betrag, Grund und Datum.</p>
-                <p>Es gibt drei Arten: <em>Einzahlung</em>, <em>Auszahlung</em> und <em>Korrektur</em>. Die
-                Korrektur setzt den Stand auf einen Wert - sie ist für die Fälle da, in denen die Buchhaltung
-                auseinandergelaufen ist, und gehört in die Hand der Führung.</p>
-                <p>Einzahlen darf jeder Agent. Auszahlen darfst du ab <strong>Senior Special Agent</strong>; die
-                Auszahlung steht dann immer auf deinem eigenen Namen. Nur die Führung bucht eine Auszahlung für
-                jemand anderen ein.</p>
-                <p>Der Kontostand ergibt sich aus den Buchungen. Du kannst ihn nicht direkt ändern, und das ist
-                der Punkt: jede Zahl lässt sich bis zu ihrer Buchung zurückverfolgen.</p>
+                <p>Die Bestenliste findest du bei „Personal“ links. Sie vergleicht Agenten nach Woche, Monat oder insgesamt.</p>
+                <p>Punkte bekommt, wer etwas anlegt. Für geschriebenen Text gibt es mehr, je länger, desto weniger je Zeichen und nur bis zu
+                einer Grenze. Aufblähen lohnt sich also nicht.</p>
+                <table>
+                <thead><tr><th>Was du tust</th><th>Punkte</th><th>dazu für Text</th></tr></thead>
+                <tbody>
+                <tr><td>Operation oder Ermittlung anlegen</td><td>10</td><td>bis 20</td></tr>
+                <tr><td>Vorgang anlegen</td><td>5</td><td>bis 10</td></tr>
+                <tr><td>Fraktion, Gruppe, Partei oder Route anlegen</td><td>5</td><td>bis 6</td></tr>
+                <tr><td>Person anlegen</td><td>3</td><td>bis 4</td></tr>
+                <tr><td>Vernehmung</td><td>6</td><td>bis 15</td></tr>
+                <tr><td>Dokument</td><td>4</td><td>bis 20</td></tr>
+                <tr><td>Dok</td><td>4</td><td>bis 10</td></tr>
+                <tr><td>Observation</td><td>3</td><td>bis 8</td></tr>
+                <tr><td>Eintrag im Einsatztagebuch</td><td>2</td><td>bis 6</td></tr>
+                <tr><td>An einer Operation teilnehmen</td><td>3</td><td></td></tr>
+                <tr><td>Eine Operation leiten</td><td>5</td><td></td></tr>
+                <tr><td>Einstufung setzen</td><td>3</td><td></td></tr>
+                <tr><td>Vorgang lösen</td><td>10</td><td></td></tr>
+                <tr><td>Foto hochladen, höchstens fünf je Akte</td><td>2</td><td></td></tr>
+                <tr><td>Verknüpfung oder Mitglied eintragen</td><td>1</td><td></td></tr>
+                </tbody>
+                </table>
+                <p>Ergänzt du den Text eines Kollegen, zählt dein Teil für dich. Gelöschte Akten zählen nicht.</p>
+                <p>Die Führung ab Deputy Section Chief steht unter „Außer Wertung“ und belegt keinen Platz.</p>
                 """,
-                NavKey: "kasse"),
+                NavKey: "bestenliste"),
 
-            new Article("art-finanzierungen", "finanzierungen", "Finanzierungen",
-                "Geld für die eigene Ausrüstung beantragen.",
+            new Article("art-dienstausweis", "dienstausweis", "Der Dienstausweis",
+                "Ausweis drucken und seine Echtheit prüfen.",
                 """
-                <p>Eine <strong>Finanzierung</strong> ist ein Antrag auf Geld aus der Kasse - für Ausrüstung,
-                Fahrzeuge, einen Einsatz. Du stellst ihn selbst; die Führung entscheidet.</p>
-                <p>Jeder Agent hat ein <strong>Monatsbudget</strong>. Ein genehmigter Antrag reserviert davon,
-                die Auszahlung bucht es ab. Deinen Stand siehst du auf derselben Seite. Wie hoch das Budget ist
-                und welche Positionen du beantragen kannst, hängt an deiner Division und deinem Dienstgrad; das
-                Board richtet sich nach seiner Heimatdivision.</p>
-                <p>Was du beantragen kannst, steht im <em>Katalog</em> auf dieser Seite. Er wird nicht
-                mitgeliefert, sondern von der Führung gepflegt, mit Preis, Zuschussanteil und Mindestdienstgrad
-                je Position, getrennt für die ID und das HRT. Was die Fraktionskasse übernimmt und in welcher
-                Menge, regelt die
-                <em>Dienstverordnung</em> (Menü <em>Wissen</em>).</p>
-                <p>Mit dem <strong>Gehalt</strong> hat das Monatsbudget nichts zu tun: Es ist ein Rahmen für
-                Anträge, kein Lohn. Gehalt zahlt die Seite nicht aus.</p>
-                <p>Begründe den Antrag so, dass er ohne Rückfrage entschieden werden kann. Ein Antrag ohne
-                Zweck bleibt liegen.</p>
+                <p>Jeder aktive Agent mit einer Dienstnummer hat einen Ausweis. Du druckst ihn im Profil unter „Mehr“ mit „Dienstausweis
+                drucken“. Er zeigt Foto, Codename, Dienstgrad, Abteilung, Dienstnummer und einen QR-Code. Dein Klarname steht nie
+                darauf.</p>
+                <p>Wer den Code scannt, liest, ob der Ausweis gilt, wie sein Inhaber heißt und welchen Dienstgrad er hat.</p>
+                <p>Das klappt nur, wenn ein Admin die „Dienstausweis-Prüfung“ eingeschaltet hat und du dich im Profil unter
+                „Mitarbeiterliste“ zeigst. Sonst antwortet die Seite, als gäbe es die Nummer nicht.</p>
                 """,
-                NavKey: "finanzierungen"),
+                RoleplayHtml: """
+                <p>Zeig den Ausweis, wenn dich jemand danach fragt. Wer dir nicht glaubt, scannt den Code mit dem Handy.</p>
+                """),
 
-            new Article("art-verpflegung", "verpflegung", "Verpflegung",
-                "Essen und Trinken aus dem Bestand anfordern.",
+            new Article("art-ehrungen", "ehrungen-und-urkunden", "Ehrungen und Urkunden",
+                "Kollegen vorschlagen, Ehrenzeichen verleihen und Urkunden drucken.",
                 """
-                <p>Unter <strong>Verpflegung</strong> forderst du Essen und Getränke an, die das FIB in der
-                Asservatenkammer vorrätig hat. Du wählst aus dem <em>Katalog</em> und gibst die Menge an; die
-                Führung entscheidet und kann einzelne Positionen kürzen.</p>
-                <p>Jeder Agent hat ein <strong>Wochenlimit</strong>, getrennt für Essen und für Trinken. Die Woche
-                beginnt am Montag. Eine angenommene Anforderung zählt gegen das Limit der Woche, in der sie
-                angenommen wurde; deinen Stand siehst du auf derselben Seite. Wie hoch die Limits sind, hängt an
-                deiner Division und deinem Dienstgrad, die Führung kann für einzelne Agenten eigene Werte setzen.
-                Über das Limit hinaus geht eine Anforderung nur mit einer Begründung der Führung.</p>
-                <p>Ausgegeben wird ab Senior Special Agent. Die Ausgabe bucht die genehmigten Mengen als
-                <strong>Herausnahme aus dem FIB-Bestand</strong> der Asservatenkammer, mit dem Aktenzeichen der
-                Anforderung in der Notiz. Liegt zu wenig auf Lager, lässt sich nicht ausgeben. Eine falsche
-                Ausgabe storniert die Führung an der Anforderung, nicht in der Asservatenkammer; der Bestand
-                stimmt danach wieder.</p>
-                <p>Was im Katalog steht, pflegt die Führung: Jede Position ist ein Gegenstand der
-                Asservatenkammer, als Essen oder Trinken eingeordnet und mit einer Höchstmenge je Anforderung.</p>
+                <p><strong>Vorschlagen</strong> darf jeder: in der Personalakte des Kollegen unter „Ehrenzeichen“ mit „Für eine Ehrung
+                vorschlagen“. Die Administration Division entscheidet.</p>
+                <p><strong>Verleihen</strong> dürfen Führung und Administration Division, nie an sich selbst. Welche Ehrenzeichen es gibt,
+                steht in den „Einstellungen“ unter „Ehrenzeichen“. Mit „Korrigieren“ und „Aberkennen“ unter „Mehr“ lässt sich eine Ehrung
+                ändern oder zurücknehmen.</p>
+                <p>Zu jeder Ehrung und jeder Beförderung gibt es eine <strong>Urkunde</strong>. Drucken können sie die Führung und der
+                Geehrte. Du wählst vorher, ob Codename oder Klarname darauf steht.</p>
                 """,
-                NavKey: "verpflegung"),
-
-            new Article("art-ausscheiden", "ausscheiden", "Ausscheiden aus der Behörde",
-                "Kündigung, Sperrung und was mit den Akten passiert.",
-                """
-                <p>Wenn ein Agent die Behörde verlässt, wird sein Konto nicht gelöscht, sondern
-                <strong>beendet</strong>. Der Grund und das Datum stehen in der Personalakte.</p>
-                <p>Das Konto verliert damit jeden Zugriff, verschwindet aus allen Auswahllisten - bleibt aber
-                in den Protokollen und an seinen Akten sichtbar. Das muss so sein: sonst wäre die
-                Nachvollziehbarkeit von Monaten Arbeit weg.</p>
-                <p>Kündigen und eine Kündigung zurücknehmen dürfen die Führung und die <strong>Administration
-                Division</strong>. Ohne Führungsrang kündigt die Administration keine Führungskräfte, keine Admins und
-                keine eigenen Mitglieder, das bleibt bei der Führung. Wer mit dem Betroffenen in einer gemeldeten
-                Personalbeziehung steht, kündigt ihn nicht.</p>
-                <p>Was noch an ihm hängt, übergibt die Führung oder die Administration mit <em>Arbeit übergeben</em> oben in seiner
-                Personalakte an Nachfolger. Nach einer Kündigung öffnet sich das Fenster von selbst. Es listet alles
-                Offene: seine Wiedervorlagen und Aufgaben, die Vorgänge, Operationen, Taskforces, Fraktionen,
-                Personengruppen und Parteien, denen er zugeteilt ist, und die V-Personen, die er führt. Der
-                <strong>Nachfolger</strong> oben gilt für alle Zeilen; einzelne Zeilen stellst du auf jemand anderen
-                um oder wählst sie ab. Eine Leitung oder Taskforce-Rolle geht mit über, außer der Nachfolger hat
-                dort schon eine eigene.</p>
-                <p>Einzeln vergebene Freigaben (<strong>AAP</strong> und <strong>RAP</strong>) enden mit der Kündigung und
-                kommen auch nicht zurück, wenn sie zurückgenommen wird.</p>
-                <p>Zwei Dinge gehen nicht über, sondern enden mit dem Ausscheiden: offene
-                <strong>Finanzierungsanträge</strong> und <strong>Verpflegungsanforderungen</strong> werden zurückgezogen
-                oder abgelehnt, weil Auszahlung und Ausgabe an den Antragsteller gingen, und seine Teilnahme an künftigen <strong>Terminen</strong> wird gestrichen.
-                Einträge in Akten, die du selbst nicht öffnen darfst, zählt das Fenster nur mit und lässt sie, wie
-                sie sind. Abgewählte Zeilen erscheinen beim nächsten Öffnen wieder; mit <em>Später</em> schiebst du
-                die Übergabe auf. Jeder Nachfolger bekommt eine Meldung, was er übernommen hat.</p>
-                <p>Die <strong>Dienstnummer</strong> eines Gekündigten ist sofort wieder frei. Wird die Kündigung
-                zurückgenommen und trägt die Nummer inzwischen jemand anderes, wählt der Zurückgekehrte eine neue.</p>
-                <p>Kommt jemand zurück, meldet er sich mit demselben Discord-Konto an und findet seine
-                Personalakte vor. Eine Kündigung sperrt nicht für neue Bewerbungen, eine Wiedereinstellung bleibt
-                also möglich. Soll jemand nie wieder eingestellt werden, setzen die Administration Division oder das Board im Bewerbungswesen von Hand
-                eine Sperre.</p>
+                RoleplayHtml: """
+                <p>Druck die Urkunde vorher aus und übergib sie mit der Medaille bei einem Antreten oder einer Besprechung.</p>
                 """,
                 Steps:
                 [
-                    new Step("PersonOff", "Kündigung eintragen",
-                        "In der Personalakte, mit Grund und Datum. Das Konto verliert sofort jeden Zugriff."),
-                    new Step("MoveDown", "Arbeit übergeben",
-                        "Das Fenster öffnet sich danach von selbst. Nachfolger oben wählen, einzelne Zeilen umstellen."),
-                    new Step("NotificationsActive", "Nachfolger informiert",
-                        "Jeder Nachfolger bekommt eine Meldung mit dem, was er übernommen hat."),
+                    new Step("MilitaryTech", "Ehrenzeichen wählen", "In der Personalakte auf „Ehrenzeichen verleihen“ klicken, Ehrenzeichen und Tag wählen."),
+                    new Step("Edit", "Verleihungstext", "Er steht so auf der Urkunde."),
+                    new Step("Campaign", "Bekanntgabe", "Wählen, ob es am Schwarzen Brett, in Discord und in den Meldungen des Agenten steht."),
                 ]),
+
+            new Article("art-einarbeitung", "einarbeitung-und-probezeit", "Einarbeitung und Probezeit",
+                "Pate, Pflichtmodule und das Ende der Probezeit.",
+                """
+                <p>Mit deiner Freigabe beginnt die Einarbeitung. Dazu gehören die Pflichtmodule, ein <strong>Pate</strong> und eine
+                Probezeit, sonst 14 Tage lang. Wie es steht, siehst du in deiner Personalakte unter „Module“.</p>
+                <p>Drei Tage vor dem Ende und am Ende erinnert die Seite den Paten und die Führung. Die Führung schließt mit „Probezeit
+                abschließen“ ab: „Bestanden“ oder „Nicht bestanden“. Das Ergebnis steht danach unter „Vermerke“.</p>
+                <p>Pate und Frist ändern Administration Division und Board mit „Pate oder Frist ändern“.</p>
+                """,
+                RoleplayHtml: """
+                <p>Der Pate nimmt den Neuen mit auf Streife, zeigt ihm die Abläufe und sagt der Führung, wie er sich macht.</p>
+                """),
+
+            new Article("art-ausbildung", "ausbildungsmodule", "Ausbildungsmodule",
+                "Was du gelernt haben sollst und wer es abhakt.",
+                """
+                <p>In der Personalakte unter „Module“ stehen die Schulungen, die jeder durchläuft. Hängt an einem Modul ein Dokument, liest du
+                es gleich dort.</p>
+                <p>Mit „Geschafft“ abhaken dürfen Agenten ab Assistant Special Agent in Charge und die Administration Division.
+                „Zurücksetzen“ nimmt einen Haken zurück. Die eigenen Module hakt nur die Administration Division ab.</p>
+                <p>Welche Module es gibt, legt die Führung in den „Einstellungen“ unter „Ausbildungsmodule“ fest. Wofür du eines brauchst,
+                regelt die „Dienstverordnung“.</p>
+                """),
+
+            new Article("art-interne-tests", "interne-tests", "Einen Test ablegen",
+                "Zugewiesene Tests starten, abgeben und das Ergebnis lesen.",
+                """
+                <p>Tests, die du ablegen sollst, stehen unter „Dienststelle“, „Interne Tests“, „Meine Tests“. Gibt es eine Frist, erinnert
+                dich die Seite am Tag davor und wenn sie vorbei ist.</p>
+                <p>Manche Tests <strong>sperren Seiten</strong>, zum Beispiel die Dienstverordnung. Welche, steht vor dem Start da. Bis zur
+                Abgabe bleiben sie zu, auch in einem zweiten Tab, und FIBI antwortet nicht.</p>
+                <p>Bei Fragen mit mehreren Antworten bringt jede richtige Punkte, jede falsche zieht welche ab.</p>
+                <p>Nach der Korrektur siehst du Punkte, Prozent und ob du bestanden hast. Welche Frage falsch war, siehst du nicht.</p>
+                """,
+                NavKey: "tests",
+                Steps:
+                [
+                    new Step("PlayArrow", "Starten", "Auf „Test jetzt starten“ klicken. Ab da läuft die Uhr, auch wenn du das Fenster schließt."),
+                    new Step("Edit", "Antworten", "Deine Antworten speichern sich von selbst."),
+                    new Step("TaskAlt", "Abgeben", "Ist die Zeit vorbei, wird abgegeben, was du bis dahin eingetragen hast."),
+                ]),
+
+            new Article("art-besprechungen", "besprechungen", "Besprechungen",
+                "Tagesordnung, Anwesenheit und Protokoll.",
+                """
+                <p>Besprechungen liegen unter „Dienststelle“, „Termine &amp; Aushänge“. Jede hat eine „Tagesordnung“, eine „Anwesenheit“ und
+                ein „Protokoll“.</p>
+                <p><strong>Kannst du nicht kommen?</strong> Klick unter „Anwesenheit“ auf „Für diese Besprechung abmelden“. Eine Abmeldung für
+                den Tag zählt auch.</p>
+                <p>Beschließt ihr etwas, hält die Führung es am Punkt mit „Maßnahme festhalten“ als Aufgabe oder Reminder fest. Ein Punkt, der
+                offen bleibt, wandert in die nächste Besprechung.</p>
+                <p>Vorher lesen nur die Eingeladenen mit. Zwei Stunden nach dem Ende kann jeder Agent Tagesordnung und Protokoll
+                nachlesen.</p>
+                """,
+                NavKey: "besprechungen"),
+
+            new Article("art-praesentationen", "praesentationen", "Präsentationen",
+                "Folien anlegen und live vorführen.",
+                """
+                <p>Präsentationen liegen unter „Dienststelle“, „Termine &amp; Aushänge“. Beim Anlegen wählst du, wer sie sehen darf: alle
+                Agenten, eine Gruppe oder nur Eingeladene. Du selbst und die Führung sehen sie immer.</p>
+                <p><strong>Zuschauen:</strong> Läuft gerade eine Vorführung, steht oben auf der Seite ein Hinweis. Ein Klick bringt dich
+                hinein.</p>
+                <p><strong>Vorführen:</strong> Du blätterst mit den Pfeiltasten und siehst deine Notizen und die nächste Folie. Bei „Alle folgen
+                mir“ sehen alle deine Folie, bei „Frei blättern“ blättert jeder selbst. Mit „Agenten einladen“ holst du jemanden nur für diese
+                Vorführung dazu.</p>
+                <p>Unter „Akten“ hängst du die Präsentation an einen Vorgang, eine Person oder eine Besprechung.</p>
+                """,
+                NavKey: "praesentationen",
+                Steps:
+                [
+                    new Step("Add", "Anlegen", "Auf „Neue Präsentation“ klicken, Titel eintragen und wählen, wer sie sehen darf."),
+                    new Step("Slideshow", "Folien füllen", "Mit „Folie hinzufügen“ eine Vorlage wählen und den Text schreiben."),
+                    new Step("CoPresent", "Vorführen", "Auf „Vorführen“ klicken. Wer online ist und sie sehen darf, bekommt Bescheid."),
+                ]),
+
+            new Article("art-google-import", "google-import", "Aus Google übernehmen",
+                "Präsentationen aus Google Slides und Dokumente aus Google Docs.",
+                """
+                <p>Liegt etwas schon bei Google, holst du es mit „Aus Google Slides importieren“ oder in der Bibliothek mit „Aus Google holen“.
+                Dafür gibt es drei Wege:</p>
+                <ul>
+                <li><strong>Link:</strong> In Google muss die Datei für jeden mit dem Link offen sein.</li>
+                <li><strong>Anmeldung bei Google:</strong> Du wählst die Datei selbst aus. Das FIB liest nur diese eine.</li>
+                <li><strong>Datei:</strong> In Google herunterladen, Präsentationen als PDF und Dokumente als gezippte Webseite, und hier
+                hochladen.</li>
+                </ul>
+                <p>Folien sehen danach aus wie in Google, nur ohne Animationen und Videos. Ändern kannst du sie in Google und holst dann mit
+                „Aktualisieren“ die neue Fassung. Deine Notizen bleiben.</p>
+                <p>Ein Dokument kommt als Original oder als bearbeitbare Kopie. Beim Original änderst du den Text in Google, die Kopie
+                bearbeitest du hier. Aus einem Original machst du später eine Kopie, zurück geht es nicht.</p>
+                """),
+
+            new Article("art-kasse", "kasse", "Die Kasse",
+                "Schwarzgeld und Grüngeld buchen.",
+                """
+                <p>Unter „Dienststelle“, „Kasse“ gibt es zwei Konten: „Schwarzgeld“ und „Grüngeld“. Der Stand ergibt sich aus den Buchungen und
+                darf nie unter null fallen.</p>
+                <ul>
+                <li><strong>Einzahlen</strong> darf jeder Agent.</li>
+                <li><strong>Auszahlen</strong> darfst du ab Senior Special Agent, immer auf deinen eigenen Namen.</li>
+                <li><strong>Den Stand setzen</strong>, für jemand anderen buchen und Buchungen ändern darf nur die Führung.</li>
+                </ul>
+                <p>Was ihr oft bucht, legt die Führung unter „Vorlagen“ an. „Aus Vorlage“ bucht es dann in zwei Klicks.</p>
+                """,
+                NavKey: "kasse",
+                Steps:
+                [
+                    new Step("AccountBalanceWallet", "Konto wählen", "Links „Schwarzgeld“ oder „Grüngeld“ öffnen und auf „Buchung eintragen“ klicken."),
+                    new Step("Edit", "Betrag", "Art und Betrag eintragen, zum Beispiel $1.250, und wofür."),
+                ]),
+
+            new Article("art-finanzierungen", "finanzierungen", "Finanzierungen",
+                "Geld für Ausrüstung beantragen.",
+                """
+                <p>Unter „Dienststelle“, „Finanzierungen“ beantragst du Geld für Ausrüstung. Was es gibt und wie viel das FIB zahlt, steht im
+                „Katalog“.</p>
+                <p>Du hast ein <strong>Budget im Monat</strong>. Wie hoch es ist, hängt an Division und Dienstgrad. Was noch übrig ist, siehst du
+                unter „Meine Anträge“. Es ist kein Gehalt, sondern ein Rahmen für Anträge.</p>
+                <p>Hast du etwas vergessen, nimm am Antrag „Etwas nachreichen“. „Zurückziehen“ beendet ihn, solange niemand entschieden hat. Du
+                bekommst Bescheid, wenn die Führung entscheidet.</p>
+                """,
+                NavKey: "finanzierungen",
+                Steps:
+                [
+                    new Step("Add", "Neuer Antrag", "Positionen suchen und hinzufügen."),
+                    new Step("Edit", "Wofür", "Kurz begründen. Die Führung soll nicht nachfragen müssen."),
+                    new Step("Send", "Antrag stellen", "Den Stand siehst du unter „Meine Anträge“."),
+                ]),
+
+            new Article("art-verpflegung", "verpflegung", "Verpflegung",
+                "Essen und Trinken aus der Asservatenkammer anfordern.",
+                """
+                <p>Unter „Dienststelle“, „Verpflegung“ forderst du mit „Neue Anforderung“ Essen und Getränke an. Die Führung entscheidet und kann
+                Mengen kürzen. Ausgeben darf ab Senior Special Agent.</p>
+                <p>Für Essen und Trinken gibt es je ein <strong>Wochenlimit</strong>. Die Woche beginnt am Montag. Was dir noch zusteht, siehst du
+                unter „Meine Anforderungen“.</p>
+                <p>Ausgegebenes geht vom Bestand der Asservatenkammer ab. Ist zu wenig da, lässt sich nichts ausgeben.</p>
+                """,
+                NavKey: "verpflegung"),
         ]);
 }

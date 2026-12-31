@@ -1,0 +1,53 @@
+@if (_shown.Count > 0)
+{
+    <dl class="fakten">
+        @for (var i = 0; i < _shown.Count; i++)
+        {
+            var fact = _shown[i];
+            <div class="@(Long(fact) ? "lang" : null)" data-i="@(fact.Scene is null ? (int?)null : i)" data-szene="@fact.Scene?.ToAttribute()" tabindex="@(fact.Scene is null ? null : "0")">
+                <dt>@fact.Label</dt>
+                <dd>
+                    @if (Contents is not null && Contents.TryGetValue(fact.Label, out var content))
+                    {
+                        @content
+                    }
+                    else if (Scene.LocalAddress(fact.Href) is { } href)
+                    {
+                        <a href="@href">@CaseNumberText.Of(fact.Value)</a>
+                    }
+                    else if (fact.Agents.Count > 0)
+                    {
+                        <AgentText Text="@fact.Value" Agents="fact.Agents" />
+                    }
+                    else if (fact.Level is { } level)
+                    {
+                        <LevelBars Level="level" />
+                    }
+                    else if (fact.Urgent)
+                    {
+                        <span class="alarm">@CaseNumberText.Of(fact.Value)</span>
+                    }
+                    else
+                    {
+                        @CaseNumberText.Of(fact.Value)
+                    }
+                </dd>
+            </div>
+        }
+    </dl>
+}
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<FactView> Facts { get; set; } = [];
+
+    /// <summary>Own content in place of a fact's value, by its label.</summary>
+    [Parameter] public IReadOnlyDictionary<string, RenderFragment>? Contents { get; set; }
+
+    private const int LongValue = 34;
+
+    private IReadOnlyList<FactView> _shown = [];
+
+    private bool Long(FactView fact) => fact.Value?.Length > LongValue && Contents?.ContainsKey(fact.Label) != true;
+
+    protected override void OnParametersSet() => _shown = Facts.Where(f => !string.IsNullOrWhiteSpace(f.Value)).ToList();
+}

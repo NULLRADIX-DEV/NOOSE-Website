@@ -109,7 +109,7 @@ public class AuditLogQueryService(IDbContextFactory<AppDbContext> dbFactory) : I
     /// <summary>Dropdown suffix flagging team leads and partner agencies; null for in-house staff.</summary>
     private static string? Marker(bool isTeamLead, PartnerAgency? agency) => (isTeamLead, agency) switch
     {
-        (true, not null) => $"Teamleitung · {PartnerAgencyDisplay.Name(agency)}",
+        (true, not null) => $"Teamleitung, {PartnerAgencyDisplay.Name(agency)}",
         (true, null) => "Teamleitung",
         (false, not null) => PartnerAgencyDisplay.Name(agency),
         _ => null,

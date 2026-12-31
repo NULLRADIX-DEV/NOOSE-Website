@@ -1,0 +1,41 @@
+<ul class="antwortbild @(Flat ? "flach" : null)" aria-label="@Label">
+    @foreach (var mark in Marks)
+    {
+        <li class="@(mark.Right is true ? "gilt" : null) @(mark.Slip ? "daneben" : null) @(mark.Ticked is true ? "gesetzt" : null)">
+            @if (mark.Ticked is not null)
+            {
+                <i class="kreuz" aria-hidden="true"></i>
+            }
+            <span class="a">@(string.IsNullOrWhiteSpace(mark.Label) ? "(leer)" : mark.Label)</span>
+            @if (mark.Ticked is true)
+            {
+                <span class="w">Angekreuzt</span>
+            }
+            else if (mark.Ticked is false)
+            {
+                <span class="visually-hidden">nicht angekreuzt</span>
+            }
+            @if (mark.Right is true)
+            {
+                <b class="w"><DotSign Kind="DotSign.Sign.Check" /> Richtig</b>
+            }
+            else if (mark.Slip)
+            {
+                <b class="w"><DotSign Kind="DotSign.Sign.Cross" /> Falsch</b>
+            }
+            else if (mark is { Right: false, Ticked: null })
+            {
+                <span class="visually-hidden">falsch</span>
+            }
+        </li>
+    }
+</ul>
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<AnswerMark> Marks { get; set; } = [];
+
+    /// <summary>Beside each other, for a list of many questions.</summary>
+    [Parameter] public bool Flat { get; set; }
+
+    [Parameter] public string Label { get; set; } = "Antworten";
+}

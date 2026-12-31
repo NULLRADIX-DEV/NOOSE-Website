@@ -1,0 +1,41 @@
+<FormSheet Title="@Title" Hint="@Hint" Verb="@Verb" Save="SaveAsync" Dirty="@(_note != (Note ?? string.Empty))">
+    @if (Targets.Count > 0)
+    {
+        <ChoiceChips Label="Zurück in den Schritt" Choices="_choices" @bind-Value="_target" />
+    }
+    <MentionInput @bind-Text="_note" Label="@Label" Lines="2" HelperText="@MentionInput.Hint" />
+</FormSheet>
+
+@code {
+    [Parameter, EditorRequired] public string Title { get; set; } = string.Empty;
+
+    [Parameter] public string? Hint { get; set; }
+
+    [Parameter, EditorRequired] public string Verb { get; set; } = string.Empty;
+
+    [Parameter] public string Label { get; set; } = "Grund";
+
+    /// <summary>Text already written on the page.</summary>
+    [Parameter] public string? Note { get; set; }
+
+    /// <summary>Steps to reopen into; none for a rejection.</summary>
+    [Parameter] public IReadOnlyList<BewerbungStatus> Targets { get; set; } = [];
+
+    /// <summary>Saves; true closes the sheet.</summary>
+    [Parameter, EditorRequired] public Func<string?, BewerbungStatus?, Task<bool>> Run { get; set; } = default!;
+
+    private IReadOnlyList<(string Key, string Label)> _choices = [];
+    private string _note = string.Empty;
+    private string _target = string.Empty;
+
+    protected override void OnInitialized()
+    {
+        _note = Note ?? string.Empty;
+        _choices = Targets.Select(t => (t.ToString(), BewerbungStatusDisplay.Name(t))).ToList();
+        _target = Targets.Count > 0 ? Targets[0].ToString() : string.Empty;
+    }
+
+    private Task<bool> SaveAsync()
+        => Run(string.IsNullOrWhiteSpace(_note) ? null : _note,
+            Targets.Count > 0 ? Enum.Parse<BewerbungStatus>(_target) : null);
+}

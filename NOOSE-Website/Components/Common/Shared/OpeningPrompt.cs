@@ -17,7 +17,7 @@ public static class OpeningPrompt
         }
         catch (ReleaseOpeningRequiredException ex)
         {
-            if (!await ConfirmDialog.ShowAsync(dialog, "Auf „Offen“ stufen?", ex.Message, "Auf „Offen“ stufen", Color.Warning))
+            if (!await ConfirmDialog.ShowAsync(dialog, "Auf „Offen“ stufen?", ex.Message, "Auf „Offen“ stufen"))
             {
                 return false;
             }

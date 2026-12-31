@@ -1,0 +1,129 @@
+@using NOOSE_Website.Components.Organisations.Nr
+@using NOOSE_Website.Models.Organisations
+@inject IFactionService FactionService
+@inject IPersonService PersonService
+@inject IDialogService DialogService
+@inject ISnackbar Snackbar
+
+<OrgMembersSection Link="Link" Members="_members" MayWrite="_mayWrite" Notices="Notices" Add="AddAsync" Bulk="BulkAsync"
+                   Edit="EditAsync" Remove="RemoveAsync" />
+
+@code {
+    [Parameter, EditorRequired] public SectionLink Link { get; set; } = default!;
+
+    [Parameter, EditorRequired] public string FactionId { get; set; } = string.Empty;
+
+    [Parameter, EditorRequired] public ClaimsPrincipal User { get; set; } = default!;
+
+    [Parameter] public IReadOnlyList<string> Ranks { get; set; } = [];
+
+    /// <summary>Members the page already loaded; without them the section loads its own.</summary>
+    [Parameter] public IReadOnlyList<OrgMember>? Preloaded { get; set; }
+
+    /// <summary>Reloads the page's copy.</summary>
+    [Parameter] public EventCallback Changed { get; set; }
+
+    [Parameter] public RenderFragment? Notices { get; set; }
+
+    private bool _mayWrite;
+    private IReadOnlyList<OrgMember>? _members;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _mayWrite = User.MayWrite();
+        _members = await PreloadedList.OrLoadAsync(Preloaded, LoadMembersAsync);
+    }
+
+    private async Task<List<OrgMember>> LoadMembersAsync()
+        => FactionEntries.Members(await FactionService.GetMembersAsync(FactionId, ViewerScope.From(User)));
+
+    private async Task RefreshAsync()
+    {
+        _members = await LoadMembersAsync();
+        await Changed.InvokeAsync();
+    }
+
+    private async Task AddAsync()
+    {
+        var exclusion = (_members ?? []).Select(m => m.PersonId).ToList();
+        var input = await MemberDialog.ShowAsync(DialogService, ViewerScope.From(User), Ranks, exclusion, User);
+        if (input is null)
+        {
+            return;
+        }
+        if (!await DuplicateCheck.MayNewRecordCreateAsync(DialogService, PersonService, input.NewPersonName, ViewerScope.From(User)))
+        {
+            return;
+        }
+        try
+        {
+            var removed = await FactionService.MemberAddAsync(FactionId, input, User);
+            Snackbar.Add(removed switch
+            {
+                0 => "Mitglied hinzugefügt.",
+                1 => "Mitglied hinzugefügt und aus einer weiteren Fraktion entfernt.",
+                _ => $"Mitglied hinzugefügt und aus {removed} weiteren Fraktionen entfernt.",
+            }, Severity.Success);
+            await RefreshAsync();
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Error);
+        }
+    }
+
+    private async Task BulkAsync()
+    {
+        var result = await BulkMemberDialog.ShowAsync(DialogService, FactionId, User, Ranks, _members ?? []);
+        if (result is null)
+        {
+            return;
+        }
+        await RefreshAsync();
+        var text = $"{result.Created} neu, {result.AddedExisting} zugeordnet, {result.AlreadyMembers} bereits Mitglied, {result.Removed} entfernt.";
+        if (result.RemovedFromOtherFactions > 0)
+        {
+            text += $" Aus anderen Fraktionen entfernt: {result.RemovedFromOtherFactions}.";
+        }
+        Snackbar.Add(text, Severity.Success);
+    }
+
+    private async Task EditAsync(OrgMember member)
+    {
+        var input = await MemberDialog.ShowToEditAsync(DialogService, Ranks, member.Name, member.Rank, member.IsLead,
+            member.Suspected ? FactionMemberStatus.Suspected : FactionMemberStatus.Confirmed);
+        if (input is null)
+        {
+            return;
+        }
+        try
+        {
+            await FactionService.MemberChangeAsync(member.Id, input.Rank, input.IsLead, User, input.Status);
+            Snackbar.Add("Mitgliedschaft aktualisiert.", Severity.Success);
+            await RefreshAsync();
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Error);
+        }
+    }
+
+    private async Task RemoveAsync(OrgMember member)
+    {
+        if (!await ConfirmDialog.ShowAsync(DialogService, "Mitglied entfernen?",
+                $"„{member.Name}“ wird aus der Fraktion entfernt.", "Entfernen"))
+        {
+            return;
+        }
+        try
+        {
+            await FactionService.MemberRemoveAsync(member.Id, User);
+            Snackbar.Add("Mitglied entfernt.", Severity.Success);
+            await RefreshAsync();
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Error);
+        }
+    }
+}

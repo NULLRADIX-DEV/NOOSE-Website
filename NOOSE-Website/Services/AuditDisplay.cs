@@ -8,6 +8,8 @@ using NOOSE_Website.Data.Entities.Public;
 using NOOSE_Website.Data.Entities.Radio;
 using NOOSE_Website.Data.Entities.Warrants;
 using NOOSE_Website.Models.Enums;
+using NOOSE_Website.Models.Nr;
+using NOOSE_Website.Models.People;
 
 namespace NOOSE_Website.Services;
 
@@ -32,6 +34,8 @@ public static class AuditDisplay
         "MeetingId", "AttendanceClosedAt", "ReminderSentAt", "NotifiedAt",
         // leadership's escalation stamp
         "EscalatedAt",
+        // reading aid
+        "EndHasTime", "ReleaseHasTime",
         "PreviousMeetingId", "CarriedFromItemId", "AcknowledgedById", "DoneById", "MarkedById",
         // the follow-up worker's own stamp, exactly like NotifiedAt above: it says a reminder went out, which
         // the bell already did, and every waiting ticket would otherwise write a row into the protocol hourly
@@ -46,6 +50,7 @@ public static class AuditDisplay
         "InvestigationId", "InvestigationPersonId", "LawId", "PartnerUnitId", "ItemType", "ItemId", "SortOrder", "AssigneeId",
         // a linked record's id; participants may not see that record
         "RecordId",
+        "CaseClosedAt", "CaseStatusBefore",
         // evidence protocol bookkeeping
         "ProtocolId", "SecuredById", "Sort", "ReadAt",
     };
@@ -72,6 +77,7 @@ public static class AuditDisplay
         ["Erkennungsfarbe"] = "Erkennungsfarbe", ["Ziele"] = "Ziele",
         ["Rang"] = "Rang", ["Rolle"] = "Rolle", ["IstLeitung"] = "Leitung",
         ["GeschaetzteMitgliederzahl"] = "Geschätzte Mitgliederzahl", ["Label"] = "Bezeichnung",
+        ["Key"] = "Schlüssel", ["Value"] = "Wert",
         ["Codename"] = "Codename", ["Klarname"] = "Klarname", ["Dienstnummer"] = "Dienstnummer",
         ["VonDatum"] = "Von", ["BisDatum"] = "Bis (einschließlich)", ["Tage"] = "Tage",
         ["Abmeldegrund"] = "Abmeldegrund", ["KenntnisGenommenAm"] = "Kenntnis genommen am",
@@ -97,7 +103,7 @@ public static class AuditDisplay
         // hiding it would leave a re-assignment as a change row with no field in it
         ["HandlerId"] = "Bearbeiter",
         ["CompletedAt"] = "Abgeschlossen am", ["Priority"] = "Priorität",
-        ["DueDate"] = "Fällig am", ["DueAt"] = "Fällig am", ["DoneAt"] = "Erledigt am",
+        ["DueDate"] = "Fällig am", ["DueAt"] = "Fällig am", ["HasTime"] = "Mit Uhrzeit", ["Lead"] = "Vorlauf", ["DoneAt"] = "Erledigt am",
         ["Done"] = "Erledigt", ["IsRestricted"] = "Eingeschränkt",
         ["Radio"] = "Funk", ["IssuingTimes"] = "Aufstellungszeiten", ["Estate"] = "Anwesen",
         ["RecognitionColor"] = "Erkennungsfarbe", ["Targets"] = "Ziele",
@@ -112,7 +118,8 @@ public static class AuditDisplay
         ["SidCaseNumber"] = "Az. SID", ["FiveNetCaseNumber"] = "Az. 5Net", ["OpenedAt"] = "Eröffnet", ["Indictment"] = "Anklage",
         ["Paragraph"] = "Paragraf", ["LawBook"] = "Gesetzbuch", ["Check"] = "Prüfung", ["Phone"] = "Telefon",
         ["Number"] = "Nr.", ["Owner"] = "Besitzer", ["Officer"] = "Sichernder Beamter", ["SecuredAt"] = "Datum",
-        ["Summons"] = "Vorladung", ["HeldAt"] = "Zeitpunkt", ["Officers"] = "Beamte", ["ProsecutorPresent"] = "Staatsanwalt anwesend",
+        ["Summons"] = "Vorladung", ["HeldAt"] = "Zeitpunkt", ["MeetingDate"] = "Zeitpunkt", ["SeenAt"] = "Gesehen am",
+        ["ReleasedAt"] = "Freigelassen am", ["ActivityDate"] = "Zeitpunkt", ["Officers"] = "Beamte", ["ProsecutorPresent"] = "Staatsanwalt anwesend",
         ["ProtocolReference"] = "Protokoll-Verweis", ["Usable"] = "Verwertbar",
         // evidence protocols
         ["Origin"] = "Herkunft", ["LicensePlate"] = "Kennzeichen", ["VehicleName"] = "Fahrzeug", ["PersonName"] = "Person",
@@ -124,7 +131,7 @@ public static class AuditDisplay
         ["FromDate"] = "Von", ["ToDate"] = "Bis (einschließlich)", ["Days"] = "Tage",
         ["AcknowledgedAt"] = "Kenntnis genommen am", ["AcknowledgedByName"] = "Kenntnis genommen von",
         ["Sighting"] = "Wahrnehmung", ["IsInternalOnly"] = "Nur intern",
-        ["IsInvestigationLead"] = "Ermittlungsleitung",
+        ["IsInvestigationLead"] = "Ermittlungsleitung", ["IsCaseLead"] = "Vorgangsleitung",
         ["PageRoute"] = "Seite", ["PageTab"] = "Seiten-Tab",
         ["Response"] = "Antwort", ["DeciderName"] = "Entschieden von", ["DecidedAt"] = "Entschieden am",
         ["LawBook"] = "Gesetzbuch", ["Paragraph"] = "Paragraf", ["Sentence"] = "Strafmaß",
@@ -139,6 +146,8 @@ public static class AuditDisplay
         ["ValidFrom"] = "Gültig ab", ["ValidUntil"] = "Gültig bis", ["DecisionNote"] = "Entscheidungsnotiz",
         ["CancelledAt"] = "Aufgehoben am", ["CancelledByName"] = "Aufgehoben von",
         ["CancellationReason"] = "Grund der Aufhebung",
+        ["Look"] = "Aussehen", ["PhotoMarks"] = "Markierungen",
+        ["FocalPointX"] = "Ausschnitt von links (%)", ["FocalPointY"] = "Ausschnitt von oben (%)",
     };
 
     // whole-day values carry no instant, so they must never be shifted into a time zone
@@ -152,10 +161,13 @@ public static class AuditDisplay
         "Zeitpunkt", "TotBis", "Beginn", "Ende",
         "Timestamp", "DeadUntil", "Start", "End", "Expiry",
         "DueDate", "DueAt", "DoneAt", "CompletedAt", "ScoreCalculatedAt", "AcknowledgedAt", "DecidedAt",
-        "RevokedAt",
+        "RevokedAt", "SeenAt", "ActivityDate", "TriggeredAt", "PaidAt", "IssuedAt", "ClosedAt", "ArchivedAt",
     };
 
-    // qualified: a public warning's ValidUntil is a calendar day and must not be shifted
+    // midnight: time unknown
+    private static readonly HashSet<string> MaybeDayFields = new(StringComparer.Ordinal) { "HeldAt", "SecuredAt", "MeetingDate", "ReleasedAt" };
+
+    // calendar days excluded
     private static readonly HashSet<string> WarrantInstantFields = new(StringComparer.Ordinal)
     {
         "ValidFrom", "ValidUntil", "CancelledAt",
@@ -219,7 +231,10 @@ public static class AuditDisplay
     // a warrant's case is an id like its person; the page links both
     private static bool IsHiddenFor(string field, string? entityType)
         => (entityType == nameof(Warrant) && field == "CaseId")
-           // names stand beside ids
+           // reading aid
+           || (field == "HasTime" && entityType is "InvestigationEvidence" or "InvestigationInterrogation" or "InformantMeeting")
+           || (entityType == "DrugRoute" && field == "CategoryId")
+           // names beside ids
            || (IsRegulationType(entityType) && field is "RepealedById" or "SectionId" or "ParagraphId" or "PublishedById")
            // a link's label describes the linked record, which a history reader may not be allowed to see
            || (entityType == nameof(Data.Entities.Investigations.InvestigationLink) && field == "Label");
@@ -264,6 +279,11 @@ public static class AuditDisplay
             }
             var alt = Clip(Neutral(values.Length > 0 ? Format(field, values[0], entityType) : "—"), maxValueLength);
             var @new = Clip(Neutral(values.Length > 1 ? Format(field, values[1], entityType) : "—"), maxValueLength);
+            // kept part only
+            if (field == "Look" && alt == @new)
+            {
+                continue;
+            }
             list.Add(new FieldChange(LabelOf(field, entityType), alt, @new));
         }
         return list;
@@ -273,7 +293,7 @@ public static class AuditDisplay
     private static string Neutral(string value) => MentionParser.Neutralize(value, InvestigationReferences.IsType);
 
     private static string Clip(string value, int max)
-        => max <= 0 || value.Length <= max ? value : string.Concat(value.AsSpan(0, max), "…");
+        => max <= 0 ? value : PageText.Cut(value, max);
 
     private static string Format(string field, JsonElement value, string? entityType)
     {
@@ -293,6 +313,14 @@ public static class AuditDisplay
                 {
                     return "—";
                 }
+                if (field == "Look")
+                {
+                    return PersonLook.Parse(s)?.Describe() is { Length: > 0 } words ? words : "—";
+                }
+                if (field == "PhotoMarks")
+                {
+                    return PhotoMarkSet.Parse(s).Describe() is { Length: > 0 } marks ? marks : "—";
+                }
                 if (IsDay(field, entityType)
                     && DateOnly.TryParse(s, CultureInfo.InvariantCulture, DateTimeStyles.None, out var day))
                 {
@@ -303,6 +331,13 @@ public static class AuditDisplay
                     && DateTime.TryParse(s, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out var dayTime))
                 {
                     return dayTime.ToString("dd.MM.yyyy");
+                }
+                if ((MaybeDayFields.Contains(field) || (field == "End" && entityType == "Observation"))
+                    && DateTime.TryParse(s, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out var maybe))
+                {
+                    return KnownTime.Text(maybe, entityType == nameof(OperationEvidenceProtocol)
+                        // old meeting dates
+                        || (KnownTime.Of(maybe, null) && !(field == "MeetingDate" && maybe.TimeOfDay == TimeSpan.Zero)));
                 }
                 if (IsInstant(field, entityType)
                     && DateTime.TryParse(s, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out var dt))
@@ -334,13 +369,15 @@ public static class AuditDisplay
         // Scope is a RadioChannel block here and a Taskforce Geltungsbereich elsewhere, so it must be qualified
         "Bereich" or "Scope" when entityType == nameof(RadioChannel) => RadioScopeDisplay.Name((RadioScope)n),
         "Partnerbehoerde" or "Agency" => PartnerAgencyDisplay.Name((PartnerAgency)n),
+        "Lead" when entityType is null or nameof(Data.Entities.Common.Followup) => ReminderLeadDisplay.Name((ReminderLead)n),
         "Tier" => DecorationTierDisplay.Name((DecorationTier)n),
         "Status" when entityType == nameof(Ticket) => TicketStatusDisplay.Name((TicketStatus)n),
         "ClosingReason" when entityType == nameof(Ticket)
             => TicketAbschlussgrundDisplay.Name((TicketAbschlussgrund)n),
+        "Status" when entityType == "Case" => CaseStatusDisplay.Name((CaseStatus)n),
         "Status" when entityType == nameof(Warrant) => WarrantStatusDisplay.Name((WarrantStatus)n),
         "Type" when entityType == nameof(Warrant) => WarrantTypeDisplay.Name((WarrantType)n),
-        // the investigation's own enums; their history passes the entity type
+        // type passed along
         "Status" when entityType == "Investigation" => InvestigationDisplay.Name((InvestigationStatus)n),
         "Status" when entityType == "InvestigationPerson" => InvestigationDisplay.Name((InvestigationPersonStatus)n),
         "Status" when entityType == "InvestigationEvidence" => InvestigationDisplay.Name((InvestigationEvidenceStatus)n),

@@ -1,157 +1,226 @@
 @page "/besprechungen/{Id}"
 @attribute [Authorize(Policy = Policies.InternalAgent)]
+@using NOOSE_Website.Components.Duty.Nr
+@using NOOSE_Website.Components.Records.Nr
+@using NOOSE_Website.Infrastructure.Meetings
+@using NOOSE_Website.Models.Organisations
+@using NOOSE_Website.Models.Records
 @inject IMeetingService MeetingService
 @inject IRecordOpenService OpenService
+@inject ITimelineService TimelineService
+@inject ILinkService LinkService
+@inject ITagService TagService
+@inject IMentionService Mentions
 @inject IDialogService DialogService
 @inject ISnackbar Snackbar
 @inject NavigationManager Nav
-@inject IJSRuntime JS
+@inject MeetingBroadcaster Broadcaster
+@implements IDisposable
 
-<PageTitle>@(_meeting?.Title ?? "Besprechung") – FIB</PageTitle>
+<PageTitle>@(_meeting?.Title ?? "Besprechung") · FIB</PageTitle>
+
+<RecordSide Links="Links" Active="@Active.Slug" Counts="Counts" />
+<SectionScroll Shown="@(Tab ?? string.Empty)" />
 
 @if (_load)
 {
-    <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
+    <section class="kapitel start seite" aria-busy="true">
+        <h1 class="anker">&nbsp;</h1>
+        <BlankLines Count="4" />
+    </section>
 }
 else if (_meeting is null)
 {
-    <MudAlert Severity="Severity.Error" Variant="Variant.Outlined">Besprechung nicht gefunden.</MudAlert>
+    <section class="kapitel start seite">
+        <p class="lead" role="alert">Besprechung nicht gefunden.</p>
+        <p class="weiter"><a href="@MeetingRules.Address">Alle Besprechungen</a></p>
+    </section>
 }
 else
 {
-    <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween" Class="mb-4 flex-wrap">
-        <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2">
-            <MudIconButton Icon="@Icons.Material.Filled.ArrowBack" Href="/besprechungen" aria-label="Zurück" />
-            <MudStack Spacing="0">
-                <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2" Class="noose-kopf-umbruch">
-                    <MudText Typo="Typo.h5">@_meeting.Title</MudText>
-                    <MeetingStatusChip Status="@_meeting.Status" />
-                </MudStack>
-                <MudText Typo="Typo.caption" Class="mud-text-secondary">
-                    @_meeting.CaseNumber · @MeetingTime.Local(_meeting.Start).ToString("dd.MM.yyyy HH:mm") Uhr
-                    @if (_meeting.Location is { } ort)
-                    {
-                        <text> · @ort</text>
-                    }
-                </MudText>
-            </MudStack>
-        </MudStack>
-
-        <MudStack Row="true" Spacing="2" Class="flex-wrap">
-            @* rank AND write: a rank-3 read-only supervisor must not see controls that always throw *@
-            @if (_mayAgendaWrite)
+    var meeting = _meeting;
+    var link = Active;
+    if (link.Slug == OrgSections.Overview)
+    {
+        <div class="satzname">
+            <FileOverview @key="@($"{meeting.Id}:ueberblick")" Name="@meeting.Title" View="MeetingRecord.View(meeting, _rows, Own, Items, _now)"
+                          Chapters="MeetingRecord.Chapters(meeting, _rows, Items, _data, Links, _now)" Loaded="@(_data.Timeline is not null)"
+                          Urgent="MeetingRecord.Urgent(meeting, Rights, _items.Count, _now)" Actions="@Actions" />
+        </div>
+    }
+    else if (link.Slug == MeetingRecord.Agenda)
+    {
+        <MeetingAgendaSection @key="@($"{meeting.Id}:agenda")" Meeting="meeting" User="_user" Items="_items" Rows="_rows" Phase="Phase" Chosen="@ChosenItem"
+                              Revision="_revision" CanEdit="Rights.Plan" CanNote="Rights.Lead" Changed="AgendaChangedAsync" OnToggle="ToggleAsync" OnFinish="CloseAsync" />
+    }
+    else
+    {
+        <div @key="@($"{meeting.Id}:{link.Slug}")">
+            @switch (link.Slug)
             {
-                @* below 960px Bearbeiten stays, the other two give way to the ⋮ menu behind the same check;
-                   the d-contents wrappers add no box, so from 960px up the row is the one it was *@
-                <div class="d-contents noose-schmal-aus">
-                    <MudButton Size="Size.Small" Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.EventRepeat"
-                               OnClick="NextAsync" Disabled="@(_hasNext || _cloning)">
-                        Nächste Besprechung
-                    </MudButton>
-                </div>
-                <MudButton Size="Size.Small" Variant="Variant.Outlined" StartIcon="@Icons.Material.Outlined.Edit"
-                           Href="@($"/besprechungen/{Id}/bearbeiten")">Bearbeiten</MudButton>
-                <div class="d-contents noose-schmal-aus">
-                    <MudIconButton Icon="@Icons.Material.Filled.Delete" Color="Color.Error" Size="Size.Small"
-                                   OnClick="DeleteAsync" aria-label="Besprechung löschen" />
-                </div>
-                <HeaderMenu>
-                    <MudMenuItem Icon="@Icons.Material.Filled.EventRepeat" OnClick="NextAsync" Disabled="@(_hasNext || _cloning)">Nächste Besprechung</MudMenuItem>
-                    <MudDivider Class="my-1" />
-                    <MudMenuItem Icon="@Icons.Material.Filled.Delete" IconColor="Color.Error" OnClick="DeleteAsync">Besprechung löschen</MudMenuItem>
-                </HeaderMenu>
+                case MeetingRecord.Attendance:
+                    <MeetingAttendanceSection Link="link" Rows="_rows" Reasons="_reasons" Own="Own" Ahead="@(Phase is MeetingPhase.Planned or MeetingPhase.Soon or MeetingPhase.Running)"
+                                              CanManage="Rights.Lead" Closed="@(meeting.AttendanceClosedAt is not null)"
+                                              MaySignOff="MeetingRecord.MaySignOff(meeting, Rights, Own, _now)" MayComeBack="MeetingRecord.MayComeBack(meeting, Rights, Own, _now)"
+                                              OnSignOff="SignOffAsync" OnComeBack="ComeBackAsync" OnMark="MarkAsync" OnAllThere="AllThereAsync"
+                                              OnClose="CloseAsync" OnReopen="ReopenAsync" />
+                    break;
+                case MeetingRecord.Minutes:
+                    <MeetingMinutesSection Link="link" Meeting="meeting" CanWrite="Rights.Lead" Save="SaveMinutesAsync" />
+                    break;
+                case MeetingRecord.Links:
+                    <RecordLinkedSection Link="link" EntityType="@nameof(Meeting)" EntityId="@meeting.Id" User="_user" AddWord="Akte verknüpfen" Suggest="true"
+                                         Empty="Noch nichts verknüpft." Changed="ReloadOverviewAsync" />
+                    break;
+                case MeetingRecord.Comments:
+                    <CommentPanel Section="link" EntityType="@nameof(Meeting)" EntityId="@meeting.Id" User="_user"
+                                  Changed="ReloadOverviewAsync" />
+                    break;
+                case MeetingRecord.Sources:
+                    <SourcesPanel Section="link" EntityType="@nameof(Meeting)" EntityId="@meeting.Id" User="_user"
+                                  Changed="ReloadOverviewAsync" />
+                    break;
+                case MeetingRecord.History:
+                    <TimelinePanel Section="link" EntityType="@nameof(Meeting)" EntityId="@meeting.Id" User="_user" @key="_historyKey" />
+                    break;
             }
-        </MudStack>
-    </MudStack>
-
-    @* KeepPanelsAlive: switching tabs must not tear down the note editor and lose unsaved text *@
-    <MudTabs @bind-ActivePanelIndex="_activeTab" Elevation="1" Rounded="true" ApplyEffectsToContainer="true"
-             KeepPanelsAlive="true" Class="noose-reiter-handy"
-             @bind-ActivePanelIndex:after="@(() => TabUrlState.WriteAsync(JS, Nav, _renderTabs, _activeTab))">
-
-        @if (_mayAgenda)
-        {
-            <MudTabPanel Text="Tagesordnung" Icon="@Icons.Material.Filled.ChecklistRtl">
-                <MeetingAgendaPanel MeetingId="@Id" User="_user" CanEdit="_mayAgendaWrite" CanNote="_isLeadership" />
-            </MudTabPanel>
-        }
-
-        <MudTabPanel Text="Anwesenheit" Icon="@Icons.Material.Filled.HowToReg">
-            <MeetingAttendancePanel MeetingId="@Id" User="_user" CanManage="_isLeadership"
-                                    MeetingStart="_meeting.Start"
-                                    Closed="@(_meeting.AttendanceClosedAt is not null)"
-                                    Changed="ReloadAsync" @key="_attendanceKey" />
-        </MudTabPanel>
-
-        @if (_mayAgenda)
-        {
-            <MudTabPanel Text="Protokoll" Icon="@Icons.Material.Filled.Article">
-                @if (_isLeadership)
-                {
-                    <RichTextEditor @ref="_minutesEditor" Value="@_meeting.MinutesHtml" MinHeight="320px" Ai="TextAssistContext.MeetingMinutes" AiSubject="@_meeting.Title" Mentions="true"
-                                    DraftKey='@($"protokoll:{Id}")' />
-                    <MudStack Row="true" Justify="Justify.FlexEnd" Class="mt-2">
-                        <MudButton Color="Color.Primary" Variant="Variant.Filled" OnClick="MinutesSaveAsync"
-                                   Disabled="@_saving">Protokoll speichern</MudButton>
-                    </MudStack>
-                }
-                else if (!string.IsNullOrWhiteSpace(_meeting.MinutesHtml))
-                {
-                    <RichHtml Html="@_meeting.MinutesHtml" />
-                }
-                else
-                {
-                    <MudText Typo="Typo.body2" Class="mud-text-secondary">Noch kein Protokoll erfasst.</MudText>
-                }
-            </MudTabPanel>
-        }
-
-        <MudTabPanel Text="Verknüpfungen" Icon="@Icons.Material.Filled.Hub">
-            <RecordLinksPanel EntityType="@nameof(Meeting)" EntityId="@Id" User="_user" />
-            <MudDivider Class="my-3" />
-            <LinkSuggestionPanel EntityType="@nameof(Meeting)" EntityId="@Id" User="_user" />
-        </MudTabPanel>
-
-        <MudTabPanel Text="Notizen" Icon="@Icons.Material.Filled.StickyNote2">
-            <CommentPanel EntityType="@nameof(Meeting)" EntityId="@Id" User="_user" />
-        </MudTabPanel>
-
-        <MudTabPanel Text="Quellen" Icon="@Icons.Material.Filled.AttachFile">
-            <SourcesPanel EntityType="@nameof(Meeting)" EntityId="@Id" User="_user" />
-        </MudTabPanel>
-
-        <MudTabPanel Text="Zeitstrahl" Icon="@Icons.Material.Filled.Timeline">
-            <TimelinePanel EntityType="@nameof(Meeting)" EntityId="@Id" User="_user" @key="_historyKey" />
-        </MudTabPanel>
-    </MudTabs>
+        </div>
+    }
 }
 
 @code {
     [Parameter] public string Id { get; set; } = default!;
-    [CascadingParameter] private Task<AuthenticationState>? AuthStateTask { get; set; }
+    [SupplyParameterFromQuery(Name = "tab")] public string? Tab { get; set; }
+    [SupplyParameterFromQuery(Name = "punkt")] public string? Item { get; set; }
+    [CascadingParameter] private Task<AuthenticationState> AuthStateTask { get; set; } = default!;
 
-    private static readonly string[] _allTabs =
-    {
-        "agenda", "anwesenheit", "protokoll", "verknuepfungen", "kommentare", "quellen", "historie",
-    };
+    private const string ItemAnchor = "#top-";
 
+    private bool _load = true;
     private Meeting? _meeting;
     private ClaimsPrincipal _user = new();
-    private RichTextEditor? _minutesEditor;
-    private string? _loadedId;
-    private bool _load = true;
-    private bool _saving;
-    private bool _cloning;
+    private List<MeetingAgendaItem> _items = [];
+    private IReadOnlyList<MeetingAttendanceRow> _rows = [];
+    private IReadOnlyDictionary<string, string> _reasons = new Dictionary<string, string>();
+    private MeetingRecordData _data = MeetingRecordData.Loading;
     private bool _hasNext;
-    private bool _mayAgenda;
-    private bool _mayAgendaWrite;
-    private bool _isLeadership;
-    private int _activeTab;
+    private bool _saves;
+    private int _revision;
+    private DateTime _now = DateTime.UtcNow;
     private Guid _historyKey = Guid.NewGuid();
-    private Guid _attendanceKey = Guid.NewGuid();
+    private string? _loadedId;
+    private RecordPhases _phases = default!;
+    private LiveReload? _live;
+    private System.Threading.Timer? _clock;
+    private bool _subscribed;
+    private bool _disposed;
 
-    // the tab index counts rendered panels, so the gated ones must be filtered out first
-    private string[] _renderTabs = Array.Empty<string>();
+    // readers get nothing
+    private MeetingRights Rights => new(_user.MayWrite(),
+        _meeting is { } m && MeetingVisibility.MayReadAgenda(_user, m.Start, m.End, _now),
+        _user.MayHighestClassification() && _user.MayWrite(), _user.IsLeadership() && _user.MayWrite());
+
+    private MeetingPhase Phase => _meeting is { } m ? MeetingRecord.Phase(m, _now) : MeetingPhase.Planned;
+
+    private bool Running => Phase == MeetingPhase.Running;
+
+    private IReadOnlyList<MeetingAgendaItem>? Items => Rights.Agenda ? _items : null;
+
+    private MeetingAttendanceRow? Own => _user.GetAgentId() is { } me ? _rows.FirstOrDefault(r => r.AgentId == me) : null;
+
+    private IReadOnlyList<SectionLink> Links => _meeting is { } m ? MeetingRecord.Sections(m.Id, Rights.Agenda, Running) : [];
+
+    private SectionLink Active => Links.Count > 0
+        ? MeetingRecord.Find(Links, Tab, Running && _items.Count > 0)
+        : new SectionLink(OrgSections.Overview, "Besprechung", string.Empty, string.Empty, MeetingRules.Address);
+
+    private string? ChosenItem
+        => !string.IsNullOrEmpty(Item) ? Item
+            : new Uri(Nav.Uri).Fragment is { Length: > 5 } fragment && fragment.StartsWith(ItemAnchor, StringComparison.Ordinal)
+                ? Uri.UnescapeDataString(fragment[ItemAnchor.Length..]) : null;
+
+    private IReadOnlyDictionary<string, int> Counts
+    {
+        get
+        {
+            var counts = new Dictionary<string, int>(StringComparer.Ordinal);
+            if (_meeting is not null)
+            {
+                counts[MeetingRecord.Agenda] = _items.Count;
+                counts[MeetingRecord.Attendance] = _rows.Count(r => r.Status == MeetingAttendanceStatus.Present);
+            }
+            if (_data.Timeline is not null)
+            {
+                counts[MeetingRecord.Links] = _data.Links;
+            }
+            return counts;
+        }
+    }
+
+    private RenderFragment Actions => __builder =>
+    {
+        if (_meeting is not { } meeting)
+        {
+            return;
+        }
+        var record = MeetingRules.AddressOf(meeting.Id);
+        var rights = Rights;
+        var step = MeetingRecord.NextStep(meeting, rights, Own, _items.Count, _hasNext, _now);
+        <div class="taten">
+            @switch (step)
+            {
+                case MeetingStep.Join:
+                    <a class="knopf" href="@($"{record}?tab={MeetingRecord.Agenda}")">@(Running ? "Zur laufenden Besprechung" : "Besprechung öffnen")</a>
+                    break;
+                case MeetingStep.WriteAgenda:
+                    <a class="knopf" href="@($"{record}?tab={MeetingRecord.Agenda}")">Tagesordnung schreiben</a>
+                    break;
+                case MeetingStep.SignOff:
+                    <button class="knopf" type="button" disabled="@_saves" @onclick="SignOffAsync">Ich kann nicht kommen</button>
+                    break;
+                case MeetingStep.ComeBack:
+                    <button class="knopf" type="button" disabled="@_saves" @onclick="ComeBackAsync">Ich komme doch</button>
+                    break;
+                case MeetingStep.CloseAttendance:
+                    <a class="knopf" href="@($"{record}?tab={MeetingRecord.Attendance}")">Anwesenheit prüfen</a>
+                    break;
+                case MeetingStep.WriteMinutes:
+                    <a class="knopf" href="@($"{record}?tab={MeetingRecord.Minutes}")">Protokoll schreiben</a>
+                    break;
+                case MeetingStep.ReadMinutes:
+                    <a class="knopf" href="@($"{record}?tab={MeetingRecord.Minutes}")">Protokoll lesen</a>
+                    break;
+                case MeetingStep.PlanNext:
+                    <button class="knopf" type="button" disabled="@_saves" @onclick="NextAsync">Nächste Besprechung ansetzen</button>
+                    break;
+            }
+            @if (rights.Write)
+            {
+                <MoreMenu>
+                    @if (step != MeetingStep.SignOff && MeetingRecord.MaySignOff(meeting, rights, Own, _now))
+                    {
+                        <button type="button" disabled="@_saves" @onclick="SignOffAsync">Ich kann nicht kommen</button>
+                    }
+                    @if (rights.Plan)
+                    {
+                        <a href="@($"{record}/bearbeiten")">Bearbeiten</a>
+                        if (step != MeetingStep.PlanNext && !_hasNext)
+                        {
+                            <button type="button" disabled="@_saves" @onclick="NextAsync">Nächste Besprechung ansetzen</button>
+                        }
+                    }
+                    <button type="button" @onclick="EditTagsAsync">Tags ändern</button>
+                    @if (rights.Plan)
+                    {
+                        <hr />
+                        <button type="button" @onclick="DeleteAsync">Löschen</button>
+                    }
+                </MoreMenu>
+            }
+        </div>
+    };
+
+    protected override void OnInitialized() => _phases = new RecordPhases(() => InvokeAsync(StateHasChanged));
 
     protected override async Task OnParametersSetAsync()
     {
@@ -160,99 +229,265 @@ else
         {
             return;
         }
-
-        _user = (await AuthStateTask!).User;
-        // read-only supervision passes the rank checks but must never get a write control
-        _mayAgendaWrite = _user.MayHighestClassification() && _user.MayWrite();
-        _isLeadership = _user.IsLeadership() && _user.MayWrite();
-        // fresh keys per meeting so the kept-alive panels reload when navigating A -> B
-        _attendanceKey = Guid.NewGuid();
-        _historyKey = Guid.NewGuid();
-        _cloning = false;
-
-        _load = true;
-        var id = Id;
-        var opened = await OpenService.OpenAsync(nameof(Meeting), id, ViewerScope.From(_user),
-            c => MeetingService.GetDetailAsync(id, c));
-        await ApplyAsync(opened.Head);
-
-        // agenda and minutes open to any internal agent 2h after the meeting; leadership sees them at once
-        _mayAgenda = _meeting is not null
-            && MeetingVisibility.MayReadAgenda(_user, _meeting.Start, _meeting.End, DateTime.UtcNow);
-        _renderTabs = _allTabs.Where(t => _mayAgenda || (t != "agenda" && t != "protokoll")).ToArray();
-        _activeTab = TabUrlState.Read(Nav, _renderTabs);
+        _user = (await AuthStateTask).User;
         _loadedId = Id;
-    }
-
-    private async Task LoadAsync()
-    {
         _load = true;
-        await ApplyAsync(await MeetingService.GetDetailAsync(Id));
+        _meeting = null;
+        _items = [];
+        _rows = [];
+        _data = MeetingRecordData.Loading;
+        var id = Id;
+        var run = _phases.Begin();
+        RecordOpenResult<Meeting> opened;
+        try
+        {
+            opened = await OpenService.OpenAsync(nameof(Meeting), id, ViewerScope.From(_user), c => MeetingService.GetDetailAsync(id, c), run);
+        }
+        catch (OperationCanceledException) when (run.IsCancellationRequested)
+        {
+            return;
+        }
+        if (run.IsCancellationRequested)
+        {
+            return;
+        }
+        await ApplyAsync(id, opened.Head);
+        if (_meeting is not null && !run.IsCancellationRequested)
+        {
+            StateHasChanged();
+            await LoadOverviewAsync(id);
+        }
     }
 
-    private async Task ApplyAsync(Meeting? meeting)
+    protected override void OnAfterRender(bool firstRender)
     {
-        _meeting = meeting;
-        _hasNext = _meeting is not null && await MeetingService.HasNextAsync(Id);
+        // prerender would leak
+        if (!firstRender || !RendererInfo.IsInteractive || _subscribed || _disposed)
+        {
+            return;
+        }
+        _live = new LiveReload(TimeSpan.FromMilliseconds(400), () => InvokeAsync(FollowAsync));
+        Broadcaster.Changed += OnMeetingChanged;
+        _clock = new System.Threading.Timer(_ => Tick(), null, TimeSpan.FromSeconds(15), TimeSpan.FromSeconds(15));
+        _subscribed = true;
+    }
+
+    private void Tick()
+    {
+        try
+        {
+            _ = InvokeAsync(() =>
+            {
+                if (_disposed || _meeting is not { } meeting)
+                {
+                    return;
+                }
+                var before = (MeetingRecord.Phase(meeting, _now), Rights.Agenda);
+                _now = DateTime.UtcNow;
+                if (before == (MeetingRecord.Phase(meeting, _now), Rights.Agenda))
+                {
+                    return;
+                }
+                StateHasChanged();
+                _live?.Request();
+            });
+        }
+        catch (InvalidOperationException)
+        {
+            /* circuit gone */
+        }
+    }
+
+    private void OnMeetingChanged(string meetingId, object? sender)
+    {
+        if (meetingId == _loadedId && !ReferenceEquals(sender, this))
+        {
+            _live?.Request();
+        }
+    }
+
+    private async Task FollowAsync()
+    {
+        if (_disposed || _loadedId is not { } id)
+        {
+            return;
+        }
+        await ApplyAsync(id, await MeetingService.GetDetailAsync(id));
+        _revision++;
+        StateHasChanged();
+    }
+
+    private async Task ApplyAsync(string id, Meeting? meeting)
+    {
+        var scope = ViewerScope.From(_user);
+        var now = DateTime.UtcNow;
+        var hasNext = meeting is not null && await MeetingService.HasNextAsync(id);
+        // classified readers only
+        List<MeetingAttendanceRow> rows = meeting is null ? [] : await MeetingService.GetAttendanceAsync(id, _user.MayClassifiedRead(), _user.GetAgentId());
+        // service gates agenda
+        List<MeetingAgendaItem> items = meeting is null ? [] : await MeetingService.GetAgendaAsync(id, scope);
+        var given = rows.Where(r => !string.IsNullOrWhiteSpace(r.Reason)).ToList();
+        var words = await MentionWords.ReadAsync(Mentions, given.Select(r => r.Reason).ToList(), scope);
+        // another meeting meanwhile
+        if (id != Id)
+        {
+            return;
+        }
+        (_meeting, _hasNext, _rows, _items, _now) = (meeting, hasNext, rows, items, now);
+        _reasons = given.Zip(words).Where(p => p.Second is not null).ToDictionary(p => p.First.AgentId, p => p.Second!, StringComparer.Ordinal);
         _load = false;
+    }
+
+    private Task ReloadOverviewAsync() => LoadOverviewAsync(Id);
+
+    private async Task LoadOverviewAsync(string id)
+    {
+        if (_meeting is not { } meeting)
+        {
+            return;
+        }
+        var scope = ViewerScope.From(_user);
+        var timeline = await TimelineService.GetNewestAsync(nameof(Meeting), id, _user, OverviewTopics.RowLimit);
+        var links = await LinkService.GetForRecordAsync(nameof(Meeting), id, scope, LinkKind.Default);
+        var tags = await TagService.GetForRecordAsync(nameof(Meeting), id);
+        var minutes = Rights.Agenda ? (await MentionWords.ReadAsync(Mentions, [meeting.MinutesHtml], scope))[0] : null;
+        if (id != Id)
+        {
+            return;
+        }
+        _data = new MeetingRecordData(timeline, tags, links.Count(l => !l.Automatic), minutes);
     }
 
     private async Task ReloadAsync()
     {
-        await LoadAsync();
+        var id = Id;
+        await ApplyAsync(id, await MeetingService.GetDetailAsync(id));
         _historyKey = Guid.NewGuid();
+        Broadcaster.Report(id, this);
+        await LoadOverviewAsync(id);
     }
 
-    private async Task MinutesSaveAsync()
+    private async Task AgendaChangedAsync()
     {
-        if (_minutesEditor is null)
+        var id = Id;
+        _items = await MeetingService.GetAgendaAsync(id, ViewerScope.From(_user));
+        _historyKey = Guid.NewGuid();
+        Broadcaster.Report(id, this);
+    }
+
+    private Task ToggleAsync(MeetingAttendanceRow row)
+        => MarkAsync((row.AgentId, row.Status == MeetingAttendanceStatus.Present ? MeetingAttendanceStatus.Open : MeetingAttendanceStatus.Present));
+
+    private Task MarkAsync((string AgentId, MeetingAttendanceStatus Status) mark)
+        => RunAsync(() => MeetingService.AttendanceSetAsync(Id, mark.AgentId, mark.Status, _user));
+
+    private Task AllThereAsync()
+        => RunAsync(async () =>
         {
-            return;
-        }
-        _saving = true;
-        try
+            foreach (var row in _rows.Where(r => r.Status == MeetingAttendanceStatus.Open).ToList())
+            {
+                await MeetingService.AttendanceSetAsync(Id, row.AgentId, MeetingAttendanceStatus.Present, _user);
+            }
+        });
+
+    private async Task CloseAsync()
+    {
+        var missing = _rows.Count(r => r.Status is MeetingAttendanceStatus.Open or MeetingAttendanceStatus.Missing);
+        var everyoneMissing = _rows.Count > 0 && missing == _rows.Count;
+
+        var ok = everyoneMissing
+            ? await ConfirmDialog.ShowAsync(DialogService, "Wirklich alle als fehlend erfassen?",
+                $"Es wurde niemand als anwesend oder abgemeldet erfasst. {(_rows.Count == 1 ? "Ein Agent wird" : $"Alle {_rows.Count} Agenten werden")} "
+                + "dauerhaft als unentschuldigt fehlend gespeichert und fließen so in die Auffälligkeiten ein.",
+                "Alle als fehlend erfassen")
+            : await ConfirmDialog.ShowAsync(DialogService, "Anwesenheit abschließen?",
+                $"{(missing == 1 ? "Ein Agent wird" : $"{missing} Agenten werden")} als fehlend erfasst. Danach ist die Liste dauerhaft eingefroren und die Besprechung beendet.",
+                "Abschließen");
+        if (ok && await RunAsync(() => MeetingService.CloseAttendanceAsync(Id, everyoneMissing, _user)))
         {
-            // read the definitive HTML straight from Quill
-            var html = await _minutesEditor.GetHtmlAsync();
-            await MeetingService.MinutesAsync(Id, html, _user);
-            await _minutesEditor.MarkSavedAsync();
-            Snackbar.Add("Protokoll gespeichert.", Severity.Success);
-            await ReloadAsync();
+            Snackbar.Add("Anwesenheit abgeschlossen.", Severity.Success);
+            Nav.NavigateTo(MeetingRules.AddressOf(Id));
         }
-        catch (UnauthorizedAccessException ex)
+    }
+
+    private async Task ReopenAsync()
+    {
+        var ok = await ConfirmDialog.ShowAsync(DialogService, "Anwesenheit wieder öffnen?",
+            "Die erfassten Zeilen werden verworfen und die Besprechung zählt nicht mehr in der Auswertung.",
+            "Wieder öffnen");
+        if (ok)
         {
-            Snackbar.Add(ex.Message, Severity.Error);
+            await RunAsync(() => MeetingService.ReopenAttendanceAsync(Id, _user));
         }
-        catch (InvalidOperationException ex)
+    }
+
+    private async Task SignOffAsync()
+    {
+        var reason = await ReasonDialog.ShowAsync(DialogService, "Für diese Besprechung abmelden",
+            "Du wirst für diese Besprechung als abgemeldet geführt.", "Abmelden", "Grund (optional)",
+            mentions: true);
+        if (reason is not null)
         {
-            Snackbar.Add(ex.Message, Severity.Warning);
+            await RunAsync(() => MeetingService.SignOffAsync(Id, reason, _user));
         }
-        finally
+    }
+
+    private Task ComeBackAsync() => RunAsync(() => MeetingService.SignOffRevokeAsync(Id, _user));
+
+    private async Task<bool> SaveMinutesAsync(string html)
+    {
+        if (!await RunAsync(() => MeetingService.MinutesAsync(Id, html, _user)))
         {
-            _saving = false;
+            return false;
         }
+        Snackbar.Add("Protokoll gespeichert.", Severity.Success);
+        return true;
     }
 
     private async Task NextAsync()
     {
-        // guard the double click: the unique index would otherwise surface as a DB error
-        _cloning = true;
+        if (_saves)
+        {
+            return;
+        }
+        // unique index
+        _saves = true;
         try
         {
             var next = await MeetingService.NextCreateAsync(Id, _user);
             Snackbar.Add($"Folgebesprechung {next.CaseNumber} angelegt.", Severity.Success);
-            Nav.NavigateTo($"/besprechungen/{next.Id}");
+            Nav.NavigateTo(MeetingRules.AddressOf(next.Id));
         }
         catch (UnauthorizedAccessException ex)
         {
             Snackbar.Add(ex.Message, Severity.Error);
-            _cloning = false;
         }
         catch (InvalidOperationException ex)
         {
             Snackbar.Add(ex.Message, Severity.Warning);
             _hasNext = true;
-            _cloning = false;
+        }
+        finally
+        {
+            _saves = false;
+        }
+    }
+
+    private async Task EditTagsAsync()
+    {
+        var selected = await TagPickerDialog.ShowAsync(DialogService, _data.Tags.Select(t => t.Id).ToList(), _user);
+        if (selected is null)
+        {
+            return;
+        }
+        try
+        {
+            await TagService.SetAsync(nameof(Meeting), Id, selected, _user);
+            await LoadOverviewAsync(Id);
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Error);
         }
     }
 
@@ -268,7 +503,7 @@ else
         {
             await MeetingService.DeleteAsync(Id, _user);
             Snackbar.Add("Besprechung gelöscht.", Severity.Success);
-            Nav.NavigateTo("/besprechungen");
+            Nav.NavigateTo(MeetingRules.Address);
         }
         catch (UnauthorizedAccessException ex)
         {
@@ -278,5 +513,47 @@ else
         {
             Snackbar.Add(ex.Message, Severity.Warning);
         }
+    }
+
+    /// <summary>Runs a write and shows the service's own words when it refuses; the rows are read again either way.</summary>
+    private async Task<bool> RunAsync(Func<Task> action)
+    {
+        if (_saves)
+        {
+            return false;
+        }
+        _saves = true;
+        try
+        {
+            await action();
+            return true;
+        }
+        catch (UnauthorizedAccessException ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Error);
+        }
+        catch (InvalidOperationException ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Warning);
+        }
+        finally
+        {
+            _saves = false;
+            // partial writes possible
+            await ReloadAsync();
+        }
+        return false;
+    }
+
+    public void Dispose()
+    {
+        _disposed = true;
+        if (_subscribed)
+        {
+            Broadcaster.Changed -= OnMeetingChanged;
+        }
+        _clock?.Dispose();
+        _live?.Dispose();
+        _phases.Dispose();
     }
 }

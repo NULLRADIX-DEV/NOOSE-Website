@@ -1,19 +1,38 @@
-﻿<!DOCTYPE html>
+﻿@inject AuthenticationStateProvider Auth
+<!DOCTYPE html>
 <html lang="de">
 
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <base href="/" />
-    <ResourcePreloader />
-    <RobotoFonts />
-    <link rel="stylesheet" href="@Assets["_content/MudBlazor/MudBlazor.min.css"]" />
-    <link rel="stylesheet" href="@Assets["app.css"]" />
-    <link rel="stylesheet" href="@Assets["NOOSE-Website.styles.css"]" />
-    <ImportMap />
-    <script>
-        try { var f = localStorage.getItem('noose-fluid'); if (f === 'mittel' || f === 'krass') { document.documentElement.setAttribute('data-fluid', f); } } catch (e) { /* ignore */ }
-    </script>
+    @if (Visitor)
+    {
+        <NullradixFonts />
+        @if (PageRenderMode is not null)
+        {
+            <link rel="stylesheet" href="@Assets["_content/MudBlazor/MudBlazor.min.css"]" />
+        }
+        <link rel="stylesheet" href="@Assets["nr/amt-grund.css"]" />
+        <link rel="stylesheet" href="@Assets["nr/amt.css"]" />
+        <ImportMap ImportMapDefinition="@VisitorLook.ImportMap(Assets)" />
+    }
+    else
+    {
+        <ResourcePreloader />
+        <RobotoFonts />
+        <NullradixFonts />
+        <link rel="stylesheet" href="@Assets["_content/MudBlazor/MudBlazor.min.css"]" />
+        <link rel="stylesheet" href="@Assets["app.css"]" />
+        <link rel="stylesheet" href="@Assets["nr/nullradix.css"]" />
+        <link rel="stylesheet" href="@Assets["nr/weitere.css"]" />
+        <link rel="stylesheet" href="@Assets["nr/amt.css"]" />
+        <link rel="stylesheet" href="@Assets["NOOSE-Website.styles.css"]" />
+        <ImportMap />
+        <script>
+            try { var f = localStorage.getItem('noose-fluid'); if (f === 'mittel' || f === 'krass' || f === 'aus') { document.documentElement.setAttribute('data-fluid', f); } } catch (e) { /* ignore */ }
+        </script>
+    }
     <link rel="icon" type="image/png" href="favicon.png" />
     <link rel="apple-touch-icon" href="apple-touch-icon.png" />
     <link rel="manifest" href="manifest.webmanifest" />
@@ -25,22 +44,35 @@
     <HeadOutlet @rendermode="@PageRenderMode" />
 </head>
 
-<body>
+@* static pages reload *@
+<body data-enhance-nav="@(PageRenderMode is null ? "false" : null)">
     <Routes @rendermode="@PageRenderMode" />
-    <ReconnectModal />
-    <ReleaseCountdownNotice />
-    @* host-level so print/portal layouts surface circuit failures too *@
-    <div id="blazor-error-ui" data-nosnippet>
-        Ein unerwarteter Fehler ist aufgetreten.
-        @* not href=".": with <base href="/"> that resolves to the landing page instead of reloading *@
-        <a href="#" onclick="location.reload();return false;" class="reload">Neu laden</a>
-        <span class="dismiss">🗙</span>
-    </div>
-    <script src="@Assets["_framework/blazor.web.js"]"></script>
-    <script src="@Assets["_content/MudBlazor/MudBlazor.min.js"]"></script>
-    <script src="@Assets["js/oberflaeche.js"]"></script>
-    <script src="@Assets["js/gleiter.js"]"></script>
-    <script src="@Assets["js/fluid.js"]"></script>
+    @if (!Visitor || PageRenderMode is not null)
+    {
+        <ReconnectModal />
+        @* print and portal *@
+        <div id="blazor-error-ui" data-nosnippet>
+            Ein unerwarteter Fehler ist aufgetreten.
+            @* base href trap *@
+            <a href="#" onclick="location.reload();return false;" class="reload">Neu laden</a>
+            <span class="dismiss">🗙</span>
+        </div>
+        <script src="@Assets["_framework/blazor.web.js"]"></script>
+        <script src="@Assets["_content/MudBlazor/MudBlazor.min.js"]"></script>
+    }
+    @if (!Visitor)
+    {
+        <script src="@Assets["js/oberflaeche.js"]"></script>
+        <script src="@Assets["js/fluid.js"]"></script>
+        <script src="@Assets["nr/bedienung.js"]"></script>
+    }
+    <script src="@Assets["nr/huelle.js"]"></script>
+    @if (Draws)
+    {
+        <script type="module" src="@Assets["nr/amt.js"]"></script>
+    }
+    @if (!Visitor)
+    {
     <script>
         // stash for handy.js
         window.addEventListener('beforeinstallprompt', function (e) {
@@ -60,20 +92,23 @@
         window.nooseRevealTop = function (id) {
             var element = document.getElementById(id);
             if (!element) { return; }
-            var bar = document.querySelector('.mud-appbar');
+            var bar = document.querySelector('.kopf');
             var limit = (bar ? bar.getBoundingClientRect().bottom : 0) + 16;
             var top = element.getBoundingClientRect().top;
             if (top < limit) { window.scrollBy(0, top - limit); }
         };
-
-        // Drop every unsaved editor draft on sign-out. They hold the full text in the clear, classified
-        // documents included, and the housekeeping sweep inside richtext.js only runs when an editor is
-        // opened - so on a shared station nothing would ever remove them. Inline rather than in a module:
-        // the logout form is a plain post on a statically rendered page.
+    </script>
+    }
+    @if (!Visitor || _user.Identity?.IsAuthenticated == true)
+    {
+    @* drafts hold secrets *@
+    <script>
         window.nooseEntwuerfeLoeschen = function () {
-            // this page only: its flush on the way out must not write into the database being deleted
+            // blocks late flush
             window.nooseEntwuerfeGesperrt = true;
             try { indexedDB.deleteDatabase('noose-rte'); } catch (e) { /* ignore */ }
+            // searches name records
+            try { localStorage.removeItem('noose-suchen'); } catch (e) { /* ignore */ }
             return true;
         };
 
@@ -89,6 +124,7 @@
             return true;
         };
     </script>
+    }
 </body>
 
 </html>
@@ -100,4 +136,20 @@
 
     private IComponentRenderMode? PageRenderMode =>
         HttpContext.AcceptsInteractiveRouting() ? InteractiveServer : null;
+
+    // visitors get less
+    private bool PublicPage => VisitorLook.IsPublicPage(HttpContext);
+
+    private bool Draws => VisitorLook.Draws(HttpContext);
+
+    private bool Visitor => VisitorLook.Applies(HttpContext, _user);
+
+    private ClaimsPrincipal _user = new();
+
+    // same as layouts
+    protected override async Task OnInitializedAsync()
+    {
+        _user = HttpContext.User;
+        _user = (await Auth.GetAuthenticationStateAsync()).User;
+    }
 }

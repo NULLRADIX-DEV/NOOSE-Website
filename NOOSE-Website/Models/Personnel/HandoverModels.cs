@@ -79,7 +79,7 @@ public static class HandoverDisplay
 
     private static string Singular(HandoverKind kind) => kind switch
     {
-        HandoverKind.Followup => "Wiedervorlage",
+        HandoverKind.Followup => "Reminder",
         HandoverKind.Job => "Aufgabe",
         HandoverKind.Case => "Vorgang",
         HandoverKind.Operation => "Operation",
@@ -97,7 +97,7 @@ public static class HandoverDisplay
 
     private static string Plural(HandoverKind kind) => kind switch
     {
-        HandoverKind.Followup => "Wiedervorlagen",
+        HandoverKind.Followup => "Reminder",
         HandoverKind.Job => "Aufgaben",
         HandoverKind.Case => "Vorgänge",
         HandoverKind.Operation => "Operationen",

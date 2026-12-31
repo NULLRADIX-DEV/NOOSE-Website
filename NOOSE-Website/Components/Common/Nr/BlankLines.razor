@@ -1,0 +1,10 @@
+<ul class="eintraege" aria-hidden="true">
+    @for (var i = 0; i < Count; i++)
+    {
+        <li><span class="eintrag"><span class="t">&nbsp;</span><span class="s">&nbsp;</span></span></li>
+    }
+</ul>
+
+@code {
+    [Parameter] public int Count { get; set; } = 5;
+}

@@ -988,8 +988,11 @@ public sealed class PermissionTests
         AssertAllowed(() => Permission.RequireApplicant(actor));
     }
 
+    [Fact]
+    public void RequireApplicant_agentInService_allowed()
+        => AssertAllowed(() => Permission.RequireApplicant(ClaimsPrincipalBuilder.Agent().WithStatus(AgentStatus.Active)));
+
     [Theory]
-    [InlineData(AgentStatus.Active)]
     [InlineData(AgentStatus.Pending)]
     [InlineData(AgentStatus.Blocked)]
     [InlineData(AgentStatus.Terminated)]

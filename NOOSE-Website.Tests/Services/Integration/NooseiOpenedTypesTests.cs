@@ -180,7 +180,7 @@ public sealed class NooseiOpenedTypesTests
             db.SaveChanges();
         }
 
-        var (forbidden, allowed) = await ReadBothAsync(ctx, "Ankündigung", "a1", Junior(), Leader());
+        var (forbidden, allowed) = await ReadBothAsync(ctx, "Aushang", "a1", Junior(), Leader());
 
         Assert.DoesNotContain("Lagebesprechung", forbidden);
         Assert.Contains("Lagebesprechung", allowed);

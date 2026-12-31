@@ -5,188 +5,64 @@
 @inject IDossierSummaryService Dossier
 @inject ISnackbar Snackbar
 
-@if (_canGenerate)
-{
-    @* one place for all eight detail pages; the chat resolves the record against the asker's own scope again *@
-    <div class="d-flex justify-end mb-2">
-        <MudButton Variant="Variant.Text" Color="Color.Primary" Size="Size.Small"
-                   StartIcon="@Icons.Material.Filled.Forum" Href="@ChatHref">
-            FIBI zu dieser Akte fragen
-        </MudButton>
-    </div>
-}
-
-@if (!_loaded)
-{
-    <div class="d-flex justify-center pa-6">
-        <MudProgressCircular Indeterminate="true" Color="Color.Primary" Size="Size.Small" />
-    </div>
-}
-else if (_view is null)
-{
-    <EmptyState Icon="@Icons.Material.Filled.SmartToy" Text="Kein Zugriff auf diese Akte." />
-}
-else if (!_view.Exists)
-{
-    @if (!_view.Configured)
+<SectionPage Key="@Section.Slug" Name="@Section.Name" Heading="@Section.Question" Notices="Notices" Lead="@Age"
+             Scene="@NOOSE_Website.Models.Scenes.Scenes.Lines(5, -1)">
+    @if (!_loaded)
     {
-        <EmptyState Icon="@Icons.Material.Filled.SmartToy"
-                    Text="FIBI ist nicht konfiguriert. Ein Admin muss Endpoint, Modell und Schlüssel hinterlegen." />
+        <BlankLines Count="4" />
     }
-    else
+    else if (_view is null)
     {
-        <MudPaper Class="pa-6 d-flex flex-column align-center" Elevation="0" Style="gap:12px;">
-            <MudIcon Icon="@Icons.Material.Filled.SmartToy" Color="Color.Primary" Size="Size.Large" />
-            <MudText Typo="Typo.body2" Class="mud-text-secondary" Align="Align.Center">
-                Für diese Akte wurde noch kein FIBI-Kurzbrief erstellt.
-            </MudText>
-            @if (_canGenerate)
-            {
-                <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.SmartToy"
-                           OnClick="() => GenerateAsync(false)" Disabled="_busy">Kurzbrief erstellen</MudButton>
-            }
-        </MudPaper>
+        <p class="lead muted">Kein Zugriff auf diese Akte.</p>
     }
-}
-else if (_view.Brief is { } brief)
-{
-    <MudStack Spacing="3">
-        @if (_busy)
+    else if (!_view.Exists)
+    {
+        <p class="lead muted">@(_view.Configured ? "FIBI hat hier noch nichts zusammengefasst." : "FIBI ist nicht konfiguriert. Ein Admin muss Endpoint, Modell und Schlüssel hinterlegen.")</p>
+    }
+    else if (_view.Brief is { } brief)
+    {
+        if (_view.IsStale)
         {
-            <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
+            <p class="lead"><span class="alarm">Veraltet</span> Die Akte wurde seit dem letzten Kurzbrief geändert.</p>
         }
-
-        @if (_view.IsStale)
+        if (!string.IsNullOrWhiteSpace(brief.Tldr))
         {
-            <MudAlert Severity="Severity.Warning" Dense="true" Class="d-flex align-center"
-                      Icon="@Icons.Material.Filled.Update">
-                <div class="d-flex align-center justify-space-between" style="width:100%;gap:12px;">
-                    <span>Die Akte wurde seit dem letzten Kurzbrief geändert.</span>
-                    @if (_canGenerate)
-                    {
-                        <MudButton Size="Size.Small" Variant="Variant.Filled" Color="Color.Warning"
-                                   OnClick="() => GenerateAsync(true)" Disabled="_busy">Neu generieren</MudButton>
-                    }
-                </div>
-            </MudAlert>
+            <p class="lead">@brief.Tldr</p>
         }
-
-        @if (!string.IsNullOrWhiteSpace(brief.Tldr))
+        <h2 class="klein">Risiko: @RiskName(brief.Risiko.Level)</h2>
+        if (!string.IsNullOrWhiteSpace(brief.Risiko.Begruendung))
         {
-            <MudPaper Elevation="0" Class="pa-4 ki-brief-tldr">
-                <MudText Typo="Typo.overline" Color="Color.Primary">Kurzfassung</MudText>
-                <MudText Typo="Typo.body1">@brief.Tldr</MudText>
-            </MudPaper>
+            <p class="lead">@brief.Risiko.Begruendung</p>
         }
-
-        <MudPaper Elevation="0" Class="pa-3 d-flex align-center ki-brief-risk" Style="gap:12px;">
-            <MudIcon Icon="@Icons.Material.Filled.Shield" Color="@RiskColour(brief.Risiko.Level)" />
-            <div>
-                <MudText Typo="Typo.overline" Class="mud-text-secondary">Risiko-Einschätzung</MudText>
-                <MudText Typo="Typo.subtitle2" Color="@RiskColour(brief.Risiko.Level)">@RiskName(brief.Risiko.Level)</MudText>
-                @if (!string.IsNullOrWhiteSpace(brief.Risiko.Begruendung))
-                {
-                    <MudText Typo="Typo.body2" Class="mud-text-secondary">@brief.Risiko.Begruendung</MudText>
-                }
-            </div>
-        </MudPaper>
-
-        @if (brief.Kernpunkte.Count > 0)
+        @Points("Kernpunkte", brief.Kernpunkte.Select(p => new EntryView(p)).ToList(), 0)
+        if (!string.IsNullOrWhiteSpace(brief.EinstufungBewertung))
         {
-            <div>
-                <MudText Typo="Typo.overline" Class="mud-text-secondary">Kernpunkte</MudText>
-                <MudList T="string" Dense="true" Class="ki-brief-list">
-                    @foreach (var point in brief.Kernpunkte)
-                    {
-                        <MudListItem T="string" Icon="@Icons.Material.Filled.ChevronRight" Text="@point" />
-                    }
-                </MudList>
-            </div>
+            <h2 class="klein">Einstufung</h2>
+            <p class="lead">@brief.EinstufungBewertung</p>
         }
-
-        @if (!string.IsNullOrWhiteSpace(brief.EinstufungBewertung))
-        {
-            <div>
-                <MudText Typo="Typo.overline" Class="mud-text-secondary">Einstufung</MudText>
-                <MudText Typo="Typo.body2">@brief.EinstufungBewertung</MudText>
-            </div>
-        }
-
-        @if (brief.Verbindungen.Count > 0)
-        {
-            <div>
-                <MudText Typo="Typo.overline" Class="mud-text-secondary">Verbindungen</MudText>
-                <MudSimpleTable Dense="true" Hover="true" Elevation="0" Class="ki-brief-table">
-                    <tbody>
-                        @foreach (var link in brief.Verbindungen)
-                        {
-                            <tr>
-                                <td style="width:34%;"><strong>@link.Wer</strong></td>
-                                <td style="width:22%;">
-                                    @if (!string.IsNullOrWhiteSpace(link.Art))
-                                    {
-                                        <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Color="Color.Primary">@link.Art</MudChip>
-                                    }
-                                </td>
-                                <td class="mud-text-secondary">@link.Relevanz</td>
-                            </tr>
-                        }
-                    </tbody>
-                </MudSimpleTable>
-            </div>
-        }
-
-        @if (brief.Verlauf.Count > 0)
-        {
-            <div>
-                <MudText Typo="Typo.overline" Class="mud-text-secondary">Verlauf</MudText>
-                <MudSimpleTable Dense="true" Hover="true" Elevation="0" Class="ki-brief-table">
-                    <tbody>
-                        @foreach (var step in brief.Verlauf)
-                        {
-                            <tr>
-                                <td style="width:22%;white-space:nowrap;" class="mud-text-secondary ki-brief-wann">
-                                    @(string.IsNullOrWhiteSpace(step.Wann) ? "—" : step.Wann)
-                                </td>
-                                <td>@step.Was</td>
-                            </tr>
-                        }
-                    </tbody>
-                </MudSimpleTable>
-            </div>
-        }
-
-        @if (brief.OffenePunkte.Count > 0)
-        {
-            <div>
-                <MudText Typo="Typo.overline" Class="mud-text-secondary">Offene Punkte</MudText>
-                <MudList T="string" Dense="true" Class="ki-brief-list">
-                    @foreach (var open in brief.OffenePunkte)
-                    {
-                        <MudListItem T="string" Icon="@Icons.Material.Filled.HelpOutline" IconColor="Color.Warning" Text="@open" />
-                    }
-                </MudList>
-            </div>
-        }
-
-        <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween" Class="mt-1">
-            <MudText Typo="Typo.caption" Class="mud-text-secondary">
-                FIBI · KI-generiert, ungeprüft
-                @if (_view.GeneratedAt is { } g)
-                {
-                    <text> · erstellt @g.ToLocalTime().ToString("dd.MM.yyyy HH:mm")</text>
-                }
-            </MudText>
-            @if (_canGenerate && !_view.IsStale)
-            {
-                <MudButton Size="Size.Small" Variant="Variant.Text" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Refresh"
-                           OnClick="() => GenerateAsync(true)" Disabled="_busy">Neu generieren</MudButton>
-            }
-        </MudStack>
-    </MudStack>
-}
+        @Points("Verbindungen", brief.Verbindungen.Select(v => new EntryView(v.Wer, v.Art, v.Relevanz)).ToList(), 100)
+        @Points("Verlauf", brief.Verlauf.Select(v => new EntryView(v.Was, v.Wann)).ToList(), 200)
+        @Points("Offene Punkte", brief.OffenePunkte.Select(p => new EntryView(p)).ToList(), 300)
+    }
+    @if (_canGenerate)
+    {
+        <div class="taten">
+            <button class="knopf" type="button" disabled="@_busy" @onclick="() => GenerateAsync(_view is { Exists: true })">
+                @(_view is { Exists: true } ? "Neu erstellen" : "Kurzbrief erstellen")
+            </button>
+            <a class="leise" href="@ChatHref">FIBI zu dieser Akte fragen</a>
+        </div>
+    }
+    <p class="lead muted" role="status">@(_busy ? "FIBI schreibt …" : string.Empty)</p>
+</SectionPage>
 
 @code {
+    /// <summary>Set on a rebuilt record page: the panel is then the whole section of that page.</summary>
+    [Parameter, EditorRequired] public SectionLink Section { get; set; } = default!;
+
+    /// <summary>Sentences about the record, above the section.</summary>
+    [Parameter] public RenderFragment? Notices { get; set; }
+
     [Parameter, EditorRequired] public string EntityType { get; set; } = default!;
     [Parameter, EditorRequired] public string EntityId { get; set; } = default!;
     [Parameter] public ClaimsPrincipal? User { get; set; }
@@ -201,18 +77,32 @@ else if (_view.Brief is { } brief)
 
     private string ChatHref => $"/ki-assistent?akte={Uri.EscapeDataString($"{EntityType}:{EntityId}")}";
 
-    private static Color RiskColour(BriefRiskLevel level) => level switch
-    {
-        BriefRiskLevel.Niedrig => Color.Success,
-        BriefRiskLevel.Hoch => Color.Error,
-        _ => Color.Warning,
-    };
 
     private static string RiskName(BriefRiskLevel level) => level switch
     {
         BriefRiskLevel.Niedrig => "Niedrig",
         BriefRiskLevel.Hoch => "Hoch",
         _ => "Mittel",
+    };
+
+    private string? Age => _view is { Exists: true, GeneratedAt: { } written }
+        ? $"Von FIBI zusammengefasst am {written.ToLocalTime():dd.MM.yyyy} um {written.ToLocalTime():HH:mm} Uhr. KI-generiert, ungeprüft."
+        : null;
+
+    private RenderFragment Points(string title, IReadOnlyList<EntryView> points, int from) => __builder =>
+    {
+        if (points.Count == 0)
+        {
+            return;
+        }
+        <h2 class="klein">@title</h2>
+        <ul class="eintraege">
+            @for (var i = 0; i < points.Count; i++)
+            {
+                <Entry Item="@(points[i] with { Scene = NOOSE_Website.Models.Scenes.Scenes.Lines(Math.Min(points.Count, 12), i % 12) })"
+                       Index="@(from + i)" Still="true" />
+            }
+        </ul>
     };
 
     protected override async Task OnParametersSetAsync()

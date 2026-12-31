@@ -65,6 +65,16 @@ public static partial class RichTextAnchors
         return changed || !string.Equals(ausgabe, html, StringComparison.Ordinal) ? ausgabe : html;
     }
 
+    /// <summary>The headings of a stored text that can be jumped to, in reading order.</summary>
+    public static IReadOnlyList<(string Id, string Name)> Headings(string? html)
+        => string.IsNullOrWhiteSpace(html)
+            ? []
+            : Parse(html).QuerySelectorAll("h1, h2, h3")
+                .Where(h => IsOwnSlug(h.Id))
+                .Select(h => (h.Id!, Name: MentionParser.Strip(HtmlCleanup.PlainText(h.InnerHtml)).Trim()))
+                .Where(h => h.Name.Length > 0)
+                .ToList();
+
     /// <summary>Whether an id looks like one this class would have written.</summary>
     private static bool IsOwnSlug(string? id)
         => !string.IsNullOrEmpty(id)

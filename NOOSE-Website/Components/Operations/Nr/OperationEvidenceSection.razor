@@ -1,0 +1,206 @@
+@inject IOperationEvidenceService Evidence
+@inject IMentionService MentionService
+@inject IDialogService DialogService
+@inject ISnackbar Snackbar
+
+<SectionPage Key="@Link.Slug" Name="@Link.Name" Heading="@Link.Question" Notices="Notices" Scene="OperationEntries.ProtocolsScene(_protocols)">
+    @if (_load)
+    {
+        <BlankLines Count="3" />
+    }
+    else if (_cards.Count == 0)
+    {
+        <p class="lead muted">Noch nichts sichergestellt.</p>
+        @if (MayCreate)
+        {
+            <p class="lead muted">Halte je Fahrzeug oder Person fest, welche Gegenstände gefunden wurden.</p>
+        }
+    }
+    else
+    {
+        <ul class="eintraege">
+            @for (var i = 0; i < _cards.Count; i++)
+            {
+                @Row(_cards[i], i)
+            }
+        </ul>
+    }
+    @if (MayCreate)
+    {
+        <div class="taten">
+            <button class="knopf" type="button" @onclick="() => EditAsync(null)">Protokoll anlegen</button>
+        </div>
+    }
+</SectionPage>
+
+@code {
+    [Parameter, EditorRequired] public SectionLink Link { get; set; } = default!;
+
+    [Parameter, EditorRequired] public string OperationId { get; set; } = string.Empty;
+
+    [Parameter, EditorRequired] public ClaimsPrincipal User { get; set; } = default!;
+
+    /// <summary>An archived operation takes no new protocols.</summary>
+    [Parameter] public bool IsArchived { get; set; }
+
+    /// <summary>Raised after a write.</summary>
+    [Parameter] public EventCallback Changed { get; set; }
+
+    [Parameter] public RenderFragment? Notices { get; set; }
+
+    private sealed record Card(EvidenceProtocolView Protocol, IReadOnlyList<MentionSegment> Notes);
+
+    private readonly HashSet<string> _open = new(StringComparer.Ordinal);
+    private List<Card> _cards = [];
+    private IReadOnlyList<EvidenceProtocolView> _protocols = [];
+    private bool _load = true;
+    private bool? _archivedFor;
+
+    private bool MayCreate => User.MayWrite() && User.IsInternalAgent() && !IsArchived;
+
+    // archive changes rights
+    protected override async Task OnParametersSetAsync()
+    {
+        if (_archivedFor != IsArchived)
+        {
+            _archivedFor = IsArchived;
+            await LoadAsync();
+        }
+    }
+
+    private async Task LoadAsync()
+    {
+        var viewer = ViewerScope.From(User);
+        var protocols = await Evidence.GetAsync(OperationId, viewer, User);
+        var notes = await MentionService.ResolveManyAsync(protocols.Select(p => p.Notes).ToList(), viewer);
+        _protocols = protocols;
+        _cards = protocols.Select((p, i) => new Card(p, notes[i])).ToList();
+        _load = false;
+    }
+
+    private async Task ReloadAsync()
+    {
+        await LoadAsync();
+        await Changed.InvokeAsync();
+    }
+
+    private RenderFragment Row(Card card, int index) => __builder =>
+    {
+        var p = card.Protocol;
+        var view = new EntryView(OperationEntries.ProtocolTitle(p), RecordEntries.Moment(p.SecuredAt),
+            OperationEntries.ProtocolSubject(p), Scene: OperationEntries.ProtocolsScene(_protocols, index), Large: p.Photos.Count > 0);
+        <Entry @key="p.Id" Item="view" Index="index" Tools="@(p.MayEdit || p.MayDelete ? Menu(p) : null)">
+            <Below>
+                <p class="muted">Gesichert am @EvidenceProtocolText.Secured(p.SecuredAt, p.SecuredBy)</p>
+                @if (!string.IsNullOrWhiteSpace(p.PersonDisplay))
+                {
+                    <p>
+                        @EvidenceProtocolText.PersonLabel(p.Origin):
+                        @if (p.PersonHref is not null)
+                        {
+                            <a href="@p.PersonHref">@p.PersonDisplay</a>
+                        }
+                        else
+                        {
+                            @p.PersonDisplay
+                        }
+                    </p>
+                }
+                @if (EvidenceProtocolText.Total(p.Items) is { } total)
+                {
+                    <p>
+                        <b>@total:</b> @EvidenceProtocolText.Items(p.Items, _open.Contains(p.Id) ? int.MaxValue : EvidenceProtocolText.ShownItems)
+                        @if (EvidenceProtocolText.More(p.Items) is { } more)
+                        {
+                            <button type="button" class="leise" @onclick="() => Toggle(p.Id)">@(_open.Contains(p.Id) ? "weniger anzeigen" : more)</button>
+                        }
+                    </p>
+                }
+                @if (EvidenceProtocolText.MoneyLine(p.Cash, p.BlackMoney) is { } money)
+                {
+                    <p>@money</p>
+                }
+                @if (!string.IsNullOrWhiteSpace(p.Notes))
+                {
+                    <p><MentionText Segments="card.Notes" /></p>
+                }
+                @if (p.Photos.Count > 0)
+                {
+                    <p class="weiter">
+                        @for (var i = 0; i < p.Photos.Count; i++)
+                        {
+                            <button type="button" class="leise" data-gross="true"
+                                    data-szene="@OperationEntries.ProtocolScene(p, i).ToAttribute()">@(p.Photos.Count == 1 ? "Bild ansehen" : $"Bild {i + 1}")</button>
+                        }
+                    </p>
+                }
+                @if (p.EntryId is not null)
+                {
+                    <p>Eingelagert als <a href="@($"/asservatenkammer/eintrag/{p.EntryId}")">@p.EntryCaseNumber</a></p>
+                }
+                else if (p.Items.Count > 0)
+                {
+                    <p class="muted">Nicht eingelagert</p>
+                    @if (EvidenceProtocolText.MayDeposit(p))
+                    {
+                        <p class="weiter"><a href="@($"/asservatenkammer/eintrag/neu?protokoll={p.Id}")">In Asservatenkammer einlagern</a></p>
+                    }
+                    else if (EvidenceProtocolText.NeedsAccessToDeposit(p))
+                    {
+                        <p class="muted">Einlagern muss jemand mit Zugriff auf die Personenakte.</p>
+                    }
+                }
+            </Below>
+        </Entry>
+    };
+
+    private RenderFragment Menu(EvidenceProtocolView protocol) => __builder =>
+    {
+        <MoreMenu Down="true">
+            @if (protocol.MayEdit)
+            {
+                <button type="button" @onclick="() => EditAsync(protocol)">Bearbeiten</button>
+            }
+            @if (protocol.MayDelete)
+            {
+                <hr />
+                <button type="button" @onclick="() => DeleteAsync(protocol)">Löschen</button>
+            }
+        </MoreMenu>
+    };
+
+    private void Toggle(string id)
+    {
+        if (!_open.Remove(id))
+        {
+            _open.Add(id);
+        }
+    }
+
+    private async Task EditAsync(EvidenceProtocolView? protocol)
+    {
+        await OperationEvidenceDialog.ShowAsync(DialogService, OperationId, User, protocol);
+        // saved before cancelling
+        await ReloadAsync();
+    }
+
+    private async Task DeleteAsync(EvidenceProtocolView protocol)
+    {
+        var stored = protocol.EntryId is null ? string.Empty : $" Der Eintrag {protocol.EntryCaseNumber} in der Asservatenkammer bleibt.";
+        if (!await ConfirmDialog.ShowAsync(DialogService, "Beweismittelprotokoll löschen?",
+                $"Protokoll #{protocol.Number} kommt in den Papierkorb. Die Führung kann es wiederherstellen.{stored}"))
+        {
+            return;
+        }
+        try
+        {
+            await Evidence.DeleteAsync(protocol.Id, User);
+            Snackbar.Add("Beweismittelprotokoll gelöscht.", Severity.Success);
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or UnauthorizedAccessException)
+        {
+            Snackbar.Add(ex.Message, Severity.Error);
+        }
+        await ReloadAsync();
+    }
+}

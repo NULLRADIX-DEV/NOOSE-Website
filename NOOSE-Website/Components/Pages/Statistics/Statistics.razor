@@ -1,138 +1,247 @@
 @page "/statistik"
-@using NOOSE_Website.Models.Statistics
+@using NOOSE_Website.Components.Analysis.Nr
+@using NOOSE_Website.Models.Analysis
+@using NOOSE_Website.Navigation.Shell
+@inject IStatisticsInsights Insights
+@inject IAuthorizationService Authorization
+@inject ISituationReportService SituationReports
+@inject IDialogService DialogService
+@inject ISnackbar Snackbar
 @inject NavigationManager Nav
 @inject IJSRuntime JS
+@inject ILogger<Statistics> Logger
 
 <PageTitle>Statistik &amp; Auswertungen · FIB</PageTitle>
 
-<PageHeader Icon="@Icons.Material.Filled.QueryStats"
-            Title="Statistik &amp; Auswertungen"
-            Subtitle="Aggregierte Auswertungen über den Aktenbestand. Gezählt wird nur, was du lesen darfst." />
+@if (_open is not null)
+{
+    <AnalysisSide Blocks="Blocks" Range="_range" RangeChanged="PickRangeAsync" Restricted="@(_mayToggle ? (bool?)_includeRestricted : null)"
+                  RestrictedChanged="PickRestrictedAsync" />
+}
 
-@* one filter row for the whole page, so every section shows the same slice *@
-<StatisticsFilterBar Range="@_range" RangeChanged="@OnRangeChanged"
-                     IncludeClassified="@_includeClassified" IncludeClassifiedChanged="@OnClassifiedChanged"
-                     MayToggleClassified="@_mayReadClassified" />
-
-@* the report archive holds unfiltered aggregates, so it stays leadership-only *@
-<CascadingValue Value="@_scope">
-    <RecordSectionRail Opening="Rebuild">
-        <RecordSection Slug="ueberblick" Label="Überblick" Icon="@Icons.Material.Filled.Dashboard">
-            <OverviewPanel />
-        </RecordSection>
-
-        <RecordSection Slug="bestand" Label="Bestand" Icon="@Icons.Material.Filled.Inventory2">
-            <InventoryPanel />
-        </RecordSection>
-
-        <RecordSection Slug="aktivitaet" Label="Aktivität" Icon="@Icons.Material.Filled.Schedule">
-            <ActivityPanel />
-        </RecordSection>
-
-        <RecordSection Slug="bedrohung" Label="Bedrohungslage" Icon="@Icons.Material.Filled.TrendingUp">
-            <ThreatTrendPanel />
-        </RecordSection>
-
-        <RecordSection Slug="entfuehrungen" Label="Entführungen" Icon="@Icons.Material.Filled.PersonOff">
-            <AbductionStatisticsPanel />
-        </RecordSection>
-
-        <RecordSection Slug="netzwerk" Label="Netzwerk" Icon="@Icons.Material.Filled.Hub">
-            <NetworkPanel />
-        </RecordSection>
-
-        <RecordSection Slug="routen" Label="Routen" Icon="@Icons.Material.Filled.Route">
-            <DrugRouteStatisticsPanel />
-        </RecordSection>
-
-        <AuthorizeView Policy="@Policies.LeadershipPage" Context="kasseSection">
-            <RecordSection Slug="kasse" Label="Kasse" Icon="@Icons.Material.Filled.AccountBalanceWallet">
-                <KasseStatisticsPanel />
-            </RecordSection>
-        </AuthorizeView>
-
-        <AuthorizeView Policy="@Policies.LeadershipPage" Context="finanzierungSection">
-            <RecordSection Slug="finanzierung" Label="Finanzierungen" Icon="@Icons.Material.Filled.RequestQuote">
-                <FinancingStatisticsPanel />
-            </RecordSection>
-        </AuthorizeView>
-
-        <AuthorizeView Policy="@Policies.LeadershipPage" Context="verpflegungSection">
-            <RecordSection Slug="verpflegung" Label="Verpflegung" Icon="@Icons.Material.Filled.Restaurant">
-                <FoodStatisticsPanel />
-            </RecordSection>
-        </AuthorizeView>
-
-        <AuthorizeView Policy="@Policies.LeadershipPage" Context="workforceSection">
-            <RecordSection Slug="dienststelle" Label="Dienststelle" Icon="@Icons.Material.Filled.Groups2">
-                <WorkforcePanel />
-            </RecordSection>
-        </AuthorizeView>
-
-        <AuthorizeView Policy="@Policies.Admin" Context="usageSection">
-            <RecordSection Slug="nutzung" Label="Nutzung" Icon="@Icons.Material.Filled.TouchApp">
-                <UsagePanel />
-            </RecordSection>
-        </AuthorizeView>
-
-        <AuthorizeView Policy="@Policies.Admin" Context="loadTimeSection">
-            <RecordSection Slug="ladezeiten" Label="Ladezeiten" Icon="@Icons.Material.Filled.Speed">
-                <LoadTimePanel />
-            </RecordSection>
-        </AuthorizeView>
-
-        <AuthorizeView Policy="@Policies.LeadershipPage" Context="reportsSection">
-            <RecordSection Slug="lageberichte" Label="Lageberichte" Icon="@Icons.Material.Filled.Assessment">
-                <SituationReportsPanel />
-            </RecordSection>
-        </AuthorizeView>
-    </RecordSectionRail>
-</CascadingValue>
+@if (_failed)
+{
+    <section class="kapitel seite auswertung" data-szene="@AnalysisScenes.Quiet.ToAttribute()">
+        <h1 class="anker mittel">Das hat nicht geklappt</h1>
+        <p class="kern" role="alert">Die Zahlen ließen sich nicht laden.</p>
+        <div class="taten"><button class="knopf" type="button" @onclick="LoadAsync">Noch einmal versuchen</button></div>
+    </section>
+}
+else if (_shown is null)
+{
+    <ListLoading />
+}
+else if (All == "alle" && _shown.View.Topic(_topic).All is { } list)
+{
+    <InsightRows @key="_page" List="list" Back="@Address(_page)" />
+}
+else
+{
+    <InsightPage @key="_page" View="_shown.View" Topic="@_topic" TopicChanged="PickTopicAsync" ListAddress="@Address(_page, ("ansicht", "alle"))"
+                 Actions="PageActions" Tools="@(_page == AnalysisPages.Reports && _mayEdit && _shown.Reports.Count > 0 ? ReportTools : null)" />
+}
 
 @code {
     [CascadingParameter] private Task<AuthenticationState> AuthStateTask { get; set; } = default!;
 
-    private StatisticsRange _range = StatisticsRange.Months12;
-    private bool _includeClassified = true;
-    private bool _mayReadClassified;
+    [SupplyParameterFromQuery(Name = "tab")] public string? Tab { get; set; }
+
+    /// <summary>"alle" shows every line of a topic as a list.</summary>
+    [SupplyParameterFromQuery(Name = "ansicht")] public string? All { get; set; }
+
     private ClaimsPrincipal _user = new();
-    private StatisticsScope _scope = new(default, StatisticsRange.Months12);
+    private IReadOnlySet<string>? _open;
+    private StatisticsInsight? _shown;
+    private BuildChoice _builds = new();
+    private StatisticsRange _range = StatisticsRange.Months12;
+    private bool _includeRestricted = true;
+    private bool _mayToggle;
+    private bool _mayEdit;
+    private bool _failed;
+    private bool _busy;
+    private string? _topic;
+    private string? _loaded;
+    private string _page = AnalysisPages.Overview;
+    private int _round;
+
+    private IReadOnlyList<SideBlock> Blocks
+        => AnalysisPages.Blocks(AnalysisPages.Statistics, _page, _open!, AnalysisPages.Slice(_range, _includeRestricted));
+
+    private string Address(string tab, params (string Name, string? Value)[] more)
+        => AnalysisPages.Address(AnalysisPages.Statistics, tab, [.. AnalysisPages.Slice(_range, _includeRestricted), .. more]);
 
     protected override async Task OnInitializedAsync()
     {
         _user = (await AuthStateTask).User;
-
         _range = StatisticsRangeDisplay.Parse(QueryState.Read(Nav, "range"));
-        // the switch defaults to on; only an explicit vs=0 hides classified records
-        _includeClassified = QueryState.Read(Nav, "vs") != "0";
-        Rebuild();
+        // default on
+        _includeRestricted = QueryState.Read(Nav, "vs") != "0";
+        _topic = QueryState.Read(Nav, "thema");
+        _mayEdit = await AllowsAsync(Policies.Leadership);
+        _open = await AnalysisPages.OpenAsync(AnalysisPages.Statistics, AllowsAsync);
+        await OpenPageAsync();
     }
 
-    private async Task OnRangeChanged(StatisticsRange range)
+    protected override async Task OnParametersSetAsync()
+    {
+        if (_open is not null)
+        {
+            await OpenPageAsync();
+        }
+    }
+
+    private async Task<bool> AllowsAsync(string policy) => (await Authorization.AuthorizeAsync(_user, policy)).Succeeded;
+
+    // grants may expire
+    private async Task OpenPageAsync()
+    {
+        var page = AnalysisPages.Known(AnalysisPages.Statistics, Tab, _open!);
+        if (page == _loaded)
+        {
+            return;
+        }
+        if (_loaded is not null)
+        {
+            _topic = QueryState.Read(Nav, "thema");
+        }
+        (_page, _loaded, _shown) = (page, page, null);
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        var round = ++_round;
+        _failed = false;
+        var viewer = ViewerScope.From(_user);
+        _mayToggle = viewer.Clearance.SeesRestricted;
+        try
+        {
+            var read = await Insights.GetAsync(_page, _user, StatisticsScope.For(viewer, _range, _includeRestricted), _builds);
+            // later choice wins
+            if (round == _round)
+            {
+                _shown = read;
+            }
+        }
+        catch (Exception ex) when (round == _round)
+        {
+            Logger.LogWarning(ex, "Statistikseite {Page} ließ sich nicht laden.", _page);
+            _failed = true;
+        }
+        catch (Exception ex)
+        {
+            Logger.LogDebug(ex, "Überholtes Laden der Statistik brach ab.");
+        }
+    }
+
+    private Task PickRangeAsync(StatisticsRange range)
     {
         _range = range;
-        Rebuild();
-        await WriteUrlAsync();
+        return RenewAsync();
     }
 
-    private async Task OnClassifiedChanged(bool include)
+    private Task PickRestrictedAsync(bool include)
     {
-        _includeClassified = include;
-        Rebuild();
-        await WriteUrlAsync();
+        _includeRestricted = include;
+        return RenewAsync();
     }
 
-    /// <summary>Scope is what the viewer may see AND what the filter bar asks for.</summary>
-    private void Rebuild()
+    private async Task RenewAsync()
     {
-        // grants may expire
-        var viewer = ViewerScope.From(_user);
-        _mayReadClassified = viewer.Clearance.SeesRestricted;
-        _scope = StatisticsScope.For(viewer, _range, _includeClassified);
+        await WriteAddressAsync();
+        await LoadAsync();
     }
 
-    private async Task WriteUrlAsync()
-        => await QueryState.WriteAsync(JS, Nav,
-            ("range", StatisticsRangeDisplay.Token(_range)),
-            ("vs", _includeClassified ? null : "0"));
+    private Task PickTopicAsync(string key)
+    {
+        _topic = _shown?.View.Topics[0].Key == key ? null : key;
+        return WriteAddressAsync();
+    }
+
+    private Task WriteAddressAsync() => QueryState.WriteAsync(JS, Nav, [.. AnalysisPages.Slice(_range, _includeRestricted), ("thema", _topic)]);
+
+    private RenderFragment PageActions => __builder =>
+    {
+        switch (_page)
+        {
+            case AnalysisPages.Overview:
+                var period = StatisticsRangeDisplay.Token(_range);
+                <MoreMenu>
+                    <a href="/statistik/druck" target="_blank">Drucken oder als PDF</a>
+                    <a href="/statistik/export/verteilungen.csv" target="_blank">Verteilungen als CSV</a>
+                    <a href="@($"/statistik/export/bestand.csv?range={period}")" target="_blank">Bestand als CSV</a>
+                    <a href="@($"/statistik/export/durchlauf.csv?range={period}")" target="_blank">Durchlauf als CSV</a>
+                    <a href="@($"/statistik/export/bedrohung.csv?range={period}")" target="_blank">Bedrohung als CSV</a>
+                    <a href="/statistik/export/personen.csv" target="_blank">Personen als CSV</a>
+                </MoreMenu>
+                break;
+            case AnalysisPages.Usage:
+                <button class="leise" type="button" @onclick="@(() => WordsSheet.ShowAsync(DialogService, "Wie wird gezählt?", AnalysisWords.Usage))">Wie wird gezählt?</button>
+                break;
+            case AnalysisPages.LoadTimes:
+                <button class="knopf" type="button" disabled="@(_shown is not { Builds.Count: > 0 })" @onclick="PickBuildsAsync">Builds vergleichen</button>
+                <button class="leise" type="button" @onclick="@(() => WordsSheet.ShowAsync(DialogService, "Wie wird gemessen?", AnalysisWords.LoadTimes))">Wie wird gemessen?</button>
+                break;
+            case AnalysisPages.Reports when _mayEdit:
+                <button class="knopf" type="button" disabled="@_busy" @onclick="GenerateAsync">Bericht für diesen Monat erzeugen</button>
+                break;
+        }
+    };
+
+    private RenderFragment<int> ReportTools => place => __builder =>
+    {
+        var report = _shown!.Reports[place];
+        <MoreMenu Down="true" Label="@($"Mehr zu {report.Title}")">
+            <button type="button" @onclick="() => DeleteAsync(report)">Löschen</button>
+        </MoreMenu>
+    };
+
+    private async Task PickBuildsAsync()
+    {
+        if (_shown is null || await BuildSheet.ShowAsync(DialogService, _shown.Builds, _builds) is not { } picked)
+        {
+            return;
+        }
+        _builds = picked;
+        await LoadAsync();
+    }
+
+    private async Task GenerateAsync()
+    {
+        _busy = true;
+        try
+        {
+            var now = DateTime.UtcNow;
+            var report = await SituationReports.GenerateMonthAsync(now.Year, now.Month, replaceExisting: true, _user.GetAgentId());
+            await LoadAsync();
+            Snackbar.Add(report is null ? "Es wurde kein Bericht erzeugt." : $"{report.Title} erzeugt.", Severity.Success);
+        }
+        catch (Exception ex)
+        {
+            Logger.LogWarning(ex, "Lagebericht ließ sich nicht erzeugen.");
+            Snackbar.Add("Der Lagebericht konnte nicht erzeugt werden.", Severity.Error);
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private async Task DeleteAsync(SituationReportHead report)
+    {
+        if (!await ConfirmDialog.ShowAsync(DialogService, "Lagebericht löschen?", $"{report.Title} in den Papierkorb verschieben?"))
+        {
+            return;
+        }
+        try
+        {
+            await SituationReports.DeleteAsync(report.Id, _user);
+            await LoadAsync();
+            Snackbar.Add("Lagebericht in den Papierkorb verschoben.", Severity.Success);
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Error);
+        }
+    }
 }

@@ -14,8 +14,7 @@
         }
         else
         {
-            <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Color="Color.Warning"
-                     Icon="@Icons.Material.Filled.Lock" Class="mx-1">@MentionService.ClassifiedLabel</MudChip>
+            <span class="verdeckt">@MentionService.ClassifiedLabel</span>
         }
     }
     else if (seg.Type == nameof(TextImage))
@@ -27,10 +26,7 @@
         }
         else
         {
-            <MudLink Href="@seg.Href" Target="_blank" Underline="Underline.None">
-                <MudImage Src="@seg.Href" Alt="Eingefügtes Bild" ObjectFit="ObjectFit.Contain"
-                          Class="rounded my-1 d-block" Style="max-height:240px;max-width:100%;" />
-            </MudLink>
+            <a class="textbild" href="@seg.Href" target="_blank"><img src="@seg.Href" alt="Eingefügtes Bild" loading="lazy" decoding="async" /></a>
         }
     }
     else if (Plain)
@@ -39,14 +35,11 @@
     }
     else if (!string.IsNullOrEmpty(seg.Href))
     {
-        <MudLink Href="@seg.Href" Class="mx-1">
-            <MudIcon Icon="@MentionVisuals.Symbol(seg.Type)" Size="Size.Small" Class="mr-1" />@seg.Text
-        </MudLink>
+        <a class="erwaehnt" href="@seg.Href">@CaseNumberText.Of(PageText.Commas(seg.Text))</a>
     }
     else
     {
-        <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Color="Color.Primary"
-                 Icon="@MentionVisuals.Symbol(seg.Type)" Class="mx-1">@seg.Text</MudChip>
+        <b class="erwaehnt">@CaseNumberText.Of(PageText.Commas(seg.Text))</b>
     }
 }
 </span>

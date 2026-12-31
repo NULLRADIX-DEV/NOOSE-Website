@@ -70,9 +70,6 @@ public record PathResult(
     IReadOnlyList<GraphNode> Node,
     IReadOnlyList<GraphEdge> Edges);
 
-/// <summary>Record selection in graph UI (focus or path endpoint).</summary>
-public record GraphRecordChoice(string Type, string Id, string Designation);
-
 /// <summary>Everything a saved graph view restores besides the node positions.</summary>
 /// <param name="Kind">Edge-kind filter as the UI stores it ("alle"/"Standard"/"Konflikt"/"Buendnis").</param>
 public record GraphViewState(

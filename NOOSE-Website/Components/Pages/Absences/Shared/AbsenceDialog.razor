@@ -1,46 +1,32 @@
-<MudDialog>
-    <DialogContent>
-        <MudStack Spacing="3" Class="noose-min-breite-frei" Style="min-width:380px;">
-            @* click opens calendar *@
-            <MudDatePicker @bind-Date="_from" @bind-Date:after="SyncTo" Label="Von"
-                           Variant="Variant.Outlined" DateFormat="dd.MM.yyyy" />
+@using NOOSE_Website.Models.Analysis
 
-            <MudDatePicker @bind-Date="_to" Label="Bis (einschließlich)"
-                           Variant="Variant.Outlined" DateFormat="dd.MM.yyyy" />
-
-            @if (PastWarning is { } warning)
-            {
-                <MudAlert Severity="Severity.Warning" Variant="Variant.Filled" Dense="true">@warning</MudAlert>
-            }
-
-            <MudSelect T="AbsenceCategory" @bind-Value="_category" Label="Grund" Variant="Variant.Outlined" Dense="true"
-                       Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.Category">
-                @foreach (var c in AbsenceCategoryDisplay.All)
-                {
-                    <MudSelectItem Value="@c">@AbsenceCategoryDisplay.Name(c)</MudSelectItem>
-                }
-            </MudSelect>
-
-            @if (ShowReason)
-            {
-                <MentionInput @bind-Text="_reason" Label="Anmerkung (optional)" Lines="3" MaxLength="500"
-                              HelperText="@($"Nur die Führung sieht diesen Text. {MentionInput.Hint}")" />
-            }
-
-            @if (_days > 0)
-            {
-                <MudText Typo="Typo.caption" Class="mud-text-secondary">@_days Tag(e) abgemeldet.</MudText>
-            }
-        </MudStack>
-    </DialogContent>
-    <DialogActions>
-        <MudButton OnClick="Cancel">Abbrechen</MudButton>
-        <MudButton Color="Color.Primary" Variant="Variant.Filled" OnClick="Save" Disabled="@(!Valid)">Speichern</MudButton>
-    </DialogActions>
-</MudDialog>
+<FormSheet Title="@Title" Hint="Wer abgemeldet ist, gilt bei Besprechungen als entschuldigt." Verb="@(From is null ? "Abmelden" : "Speichern")" Save="Save" Dirty="Changed">
+    <div class="paar">
+        <MudDatePicker @bind-Date="_from" @bind-Date:after="SyncTo" Label="Von" Variant="Variant.Outlined" DateFormat="dd.MM.yyyy" />
+        <MudDatePicker @bind-Date="_to" Label="Bis (einschließlich)" Variant="Variant.Outlined" DateFormat="dd.MM.yyyy" />
+    </div>
+    @if (Valid)
+    {
+        <p class="lead" role="status">@($"{NumberWords.Start(AbsenceWords.Days(Days))} weg.")</p>
+    }
+    @if (AbsenceWords.PastWarning(_from, _to, MeetingTime.Day(DateTime.UtcNow)) is { } warning)
+    {
+        <p class="lead" role="alert"><span class="alarm">@warning</span></p>
+    }
+    <ChoiceChips Label="Grund" Choices="Kinds" Value="@_category.ToString()" ValueChanged="v => _category = Enum.Parse<AbsenceCategory>(v)" />
+    @if (ShowReason)
+    {
+        <MentionInput @bind-Text="_reason" Label="Anmerkung (optional)" Lines="3" MaxLength="500"
+                      HelperText="@($"Nur die Führung sieht diesen Text. {MentionInput.Hint}")" />
+    }
+    @if (_problem is not null)
+    {
+        <p class="lead" role="alert">@_problem</p>
+    }
+</FormSheet>
 
 @code {
-    [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = default!;
+    [Parameter] public string Title { get; set; } = Question;
 
     [Parameter] public DateTime? From { get; set; }
     [Parameter] public DateTime? To { get; set; }
@@ -50,30 +36,25 @@
     /// <summary>False for a foreign absence whose note the editor may not read.</summary>
     [Parameter] public bool ShowReason { get; set; } = true;
 
+    [Parameter, EditorRequired] public Action<AbsenceInput> Chosen { get; set; } = default!;
+
+    private const string Question = "Wann bist du weg?";
+
+    private static readonly IReadOnlyList<(string Key, string Label)> Kinds = AbsenceCategoryDisplay.All.Select(c => (c.ToString(), AbsenceCategoryDisplay.Name(c))).ToList();
+
     private DateTime? _from;
     private DateTime? _to;
     private AbsenceCategory _category = AbsenceCategory.Vacation;
     private string? _reason;
+    private string? _problem;
+    // state at load
+    private (DateTime?, DateTime?, AbsenceCategory, string) _start;
 
     private bool Valid => _from is not null && _to is not null && _to >= _from;
 
-    private int _days => Valid ? (_to!.Value.Date - _from!.Value.Date).Days + 1 : 0;
+    private int Days => Valid ? (_to!.Value.Date - _from!.Value.Date).Days + 1 : 0;
 
-    /// <summary>Loud hint when the chosen period lies in the past, the usual typo.</summary>
-    private string? PastWarning
-    {
-        get
-        {
-            var today = MeetingTime.Local(DateTime.UtcNow).Date;
-            if (_from is not { } from || from.Date >= today)
-            {
-                return null;
-            }
-            return _to is { } to && to.Date < today
-                ? "Achtung: Der gewählte Zeitraum liegt komplett in der Vergangenheit. Bitte prüfe Von und Bis."
-                : "Achtung: Der Zeitraum beginnt in der Vergangenheit. Bitte prüfe das Von-Datum.";
-        }
-    }
+    private bool Changed => (_from, _to, _category, _reason ?? string.Empty) != _start;
 
     protected override void OnInitialized()
     {
@@ -81,6 +62,7 @@
         _to = To ?? _from;
         _category = Category;
         _reason = Reason;
+        _start = (_from, _to, _category, _reason ?? string.Empty);
     }
 
     // the most common sign-off is a single day, so mirror the start
@@ -96,39 +78,40 @@
         }
     }
 
-    private void Save()
+    private Task<bool> Save()
     {
-        if (!Valid)
+        _problem = Valid ? null : _from is null || _to is null ? "Wähle beide Tage." : "Das Ende liegt vor dem Anfang.";
+        if (_problem is null)
         {
-            return;
+            Chosen(new AbsenceInput
+            {
+                From = _from,
+                To = _to,
+                Category = _category,
+                Reason = ShowReason ? _reason : null,
+                KeepReason = !ShowReason,
+            });
         }
-        MudDialog.Close(DialogResult.Ok(new AbsenceInput
-        {
-            From = _from,
-            To = _to,
-            Category = _category,
-            Reason = ShowReason ? _reason : null,
-            KeepReason = !ShowReason,
-        }));
+        return Task.FromResult(_problem is null);
     }
 
-    private void Cancel() => MudDialog.Cancel();
-
-    /// <summary>Shows the dialog; returns the input or null on cancel.</summary>
-    public static async Task<AbsenceInput?> ShowAsync(IDialogService dialog, string title = "Abmelden",
+    /// <summary>Shows the sheet; returns the input or null on cancel.</summary>
+    public static async Task<AbsenceInput?> ShowAsync(IDialogService dialog, string title = Question,
         DateTime? from = null, DateTime? to = null, AbsenceCategory category = AbsenceCategory.Vacation, string? reason = null,
         bool showReason = true)
     {
+        AbsenceInput? chosen = null;
         var parameters = new DialogParameters<AbsenceDialog>
         {
+            { x => x.Title, title },
             { x => x.From, from },
             { x => x.To, to },
             { x => x.Category, category },
             { x => x.Reason, reason },
             { x => x.ShowReason, showReason },
+            { x => x.Chosen, input => chosen = input },
         };
-        var reference = await dialog.ShowAsync<AbsenceDialog>(title, parameters);
-        var result = await reference.Result;
-        return result is { Canceled: false, Data: AbsenceInput input } ? input : null;
+        var reference = await dialog.ShowAsync<AbsenceDialog>(null, parameters, FormSheet.Options);
+        return await reference.Result is { Canceled: false } ? chosen : null;
     }
 }

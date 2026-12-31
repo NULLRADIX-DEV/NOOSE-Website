@@ -1,0 +1,60 @@
+@using NOOSE_Website.Components.Staff.Nr
+@using NOOSE_Website.Models.Analysis
+@using NOOSE_Website.Navigation
+@using NOOSE_Website.Navigation.Shell
+@inject IFoodService FoodRequests
+@inject IFoodLimitService Limits
+
+<StaffSide Pages="Pages" Column="true" />
+
+<SectionPage Key="meine" Name="Meine Anforderungen" Heading="Was steht dir noch zu?" Scene="@(_limit is null ? null : FoodRecord.Larder(_limit))">
+    @if (_limit is not { } limit || _own is not { } own)
+    {
+        <BlankLines Count="5" />
+    }
+    else
+    {
+        <p class="kern">@FoodRecord.StandingLimit(limit)</p>
+        @if (_open > 0)
+        {
+            <p class="stand"><a href="@AreaPages.Food.Of(AreaPages.Everyone)">@($"{NumberWords.Start(NumberWords.Count(_open, "eine Anforderung", "Anforderungen"))} {NumberWords.Verb(_open, "wartet", "warten")} auf eine Entscheidung")</a></p>
+        }
+        @if (User.MayWrite())
+        {
+            <div class="taten"><a class="knopf" href="/verpflegung/neu">Neue Anforderung</a></div>
+        }
+        <EntryList Items="FoodRows.Own(own).Take(_shown).ToList()" Empty="Du hast noch nichts angefordert." />
+        @if (own.Count > _shown)
+        {
+            <p class="weiter"><button class="leise" type="button" @onclick="() => _shown = own.Count">Alle @own.Count zeigen</button></p>
+        }
+    }
+</SectionPage>
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<SideLink> Pages { get; set; } = [];
+
+    [Parameter, EditorRequired] public ClaimsPrincipal User { get; set; } = default!;
+
+    private FoodLimitStatus? _limit;
+    private IReadOnlyList<FoodRequestDisplay>? _own;
+    private int _open;
+    private int _shown = 5;
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (User.GetAgentId() is { Length: > 0 } me)
+        {
+            _limit = await Limits.GetStatusAsync(me);
+            _own = await FoodRequests.GetOwnAsync(User);
+        }
+        else
+        {
+            (_limit, _own) = (FoodLimitStatus.Empty, []);
+        }
+        if (User.IsLeadership() && User.MayWrite())
+        {
+            _open = await FoodRequests.GetOpenCountAsync();
+        }
+    }
+}

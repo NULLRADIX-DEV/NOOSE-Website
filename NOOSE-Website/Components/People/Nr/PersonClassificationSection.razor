@@ -1,0 +1,34 @@
+<SectionPage Key="@Link.Slug" Name="@Link.Name" Heading="@Link.Question" Notices="Notices" Lead="@Lead"
+             Scene="@PersonEntries.SectionScene(Link.Slug, Picture)">
+    <ClassificationPanel Current="Person.Classification" History="History" User="User" OnSet="Set"
+                         EntityType="@nameof(Person)" EntityId="@Person.Id" TargetDesignation="@($"{Person.Name} ({Person.CaseNumber})")" />
+    @* partners lack Fahndung *@
+    @if (IsPartner && Person.IsWanted)
+    {
+        <p class="lead">Zur Fahndung ausgeschrieben.</p>
+        @if (!string.IsNullOrWhiteSpace(Person.WantedReason))
+        {
+            <p class="lead muted"><MentionDisplay Text="@Person.WantedReason" User="User" /></p>
+        }
+    }
+</SectionPage>
+
+@code {
+    [Parameter, EditorRequired] public SectionLink Link { get; set; } = default!;
+
+    [Parameter, EditorRequired] public Person Person { get; set; } = default!;
+
+    [Parameter, EditorRequired] public PersonPicture Picture { get; set; } = default!;
+
+    [Parameter, EditorRequired] public ClaimsPrincipal User { get; set; } = default!;
+
+    [Parameter] public bool IsPartner { get; set; }
+
+    [Parameter] public List<ClassificationHistory> History { get; set; } = [];
+
+    [Parameter] public EventCallback<(Classification New, string? Justification)> Set { get; set; }
+
+    [Parameter] public RenderFragment? Notices { get; set; }
+
+    private string? Lead => User.MayWrite() ? "Wähle eine Stufe und begründe sie. Jede Änderung bleibt im Verlauf sichtbar." : null;
+}

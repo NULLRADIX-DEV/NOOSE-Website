@@ -1,0 +1,50 @@
+@{
+    var hits = Loading || string.IsNullOrWhiteSpace(_search) ? null : Hits;
+}
+
+<Chapter View="@View" Number="0" Single="true">
+    <h1 class="anker mittel">@Heading</h1>
+    <label class="visually-hidden" for="in-akte">In dieser Akte suchen</label>
+    <input class="feld" id="in-akte" type="search" autocomplete="off" placeholder="In dieser Akte suchen"
+           @bind:get="_search" @bind:set="v => _search = v" @bind:event="oninput" />
+    @if (Loading)
+    {
+        <BlankLines Count="3" />
+    }
+    else if (hits is not null)
+    {
+        <EntryList Items="hits" Empty="Dazu steht nichts in dieser Akte." />
+    }
+    @if (!Loading && Unsearched.Count > 0)
+    {
+        <p class="fuss">Nicht durchsucht: @(string.Join(", ", Unsearched)).</p>
+    }
+    @* live region first *@
+    <p class="visually-hidden" role="status">@(hits is null ? null : $"{hits.Count} Treffer")</p>
+</Chapter>
+
+@code {
+    [Parameter, EditorRequired] public string Heading { get; set; } = string.Empty;
+
+    /// <summary>Builds the entries of each section; asked only once something is typed.</summary>
+    [Parameter, EditorRequired] public Func<IReadOnlyList<SectionEntries>> Sections { get; set; } = default!;
+
+    /// <summary>True while the page still loads what is searched.</summary>
+    [Parameter] public bool Loading { get; set; }
+
+    [Parameter] public Scene? Scene { get; set; }
+
+    /// <summary>Names of the sections the search leaves out.</summary>
+    [Parameter] public IReadOnlyList<string> Unsearched { get; set; } = [];
+
+    private string? _search;
+    private IReadOnlyList<SectionEntries>? _built;
+
+    protected override void OnParametersSet() => _built = null;
+
+    private ChapterView View => new("suche", "In dieser Akte suchen", Scene: Scene);
+
+    private List<EntryView> Hits => RecordPageSearch.Find(_built ??= Sections(), _search)
+        .SelectMany(s => s.Entries.Select(e => e with { Meta = s.Section.Name, Href = e.Href ?? s.Section.Href, Large = false }))
+        .ToList();
+}

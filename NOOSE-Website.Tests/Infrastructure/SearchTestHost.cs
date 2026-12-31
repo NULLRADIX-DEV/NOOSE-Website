@@ -8,6 +8,7 @@ using NOOSE_Website.Infrastructure;
 using NOOSE_Website.Authorization;
 using NOOSE_Website.Data;
 using NOOSE_Website.Models.Common;
+using NOOSE_Website.Models.Enums;
 using NOOSE_Website.Services;
 using NOOSE_Website.Services.Search;
 
@@ -98,6 +99,11 @@ public static class SearchTestHost
         public Task<IReadOnlySet<string>?> GetVisibleTabsAsync(
             ClaimsPrincipal user, string typeKey, string recordId, CancellationToken cancellationToken = default)
             => Task.FromResult<IReadOnlySet<string>?>(null);
+
+        public Task<IReadOnlyDictionary<string, IReadOnlySet<string>?>> GetVisibleTabsManyAsync(PartnerAgency agency,
+            string? meId, string typeKey, IReadOnlyCollection<string> recordIds, CancellationToken cancellationToken = default)
+            => Task.FromResult<IReadOnlyDictionary<string, IReadOnlySet<string>?>>(
+                recordIds.ToDictionary(id => id, _ => (IReadOnlySet<string>?)null));
     }
 
     /// <summary>A partner rank restricted to the named type keys.</summary>
@@ -111,5 +117,10 @@ public static class SearchTestHost
         public Task<IReadOnlySet<string>?> GetVisibleTabsAsync(
             ClaimsPrincipal user, string typeKey, string recordId, CancellationToken cancellationToken = default)
             => Task.FromResult<IReadOnlySet<string>?>(null);
+
+        public Task<IReadOnlyDictionary<string, IReadOnlySet<string>?>> GetVisibleTabsManyAsync(PartnerAgency agency,
+            string? meId, string typeKey, IReadOnlyCollection<string> recordIds, CancellationToken cancellationToken = default)
+            => Task.FromResult<IReadOnlyDictionary<string, IReadOnlySet<string>?>>(
+                recordIds.ToDictionary(id => id, _ => (IReadOnlySet<string>?)null));
     }
 }

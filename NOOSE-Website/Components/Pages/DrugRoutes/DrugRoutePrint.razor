@@ -26,6 +26,7 @@ else
                 <tbody>
                     <tr><th>Bezeichnung</th><td>@_route.Designation</td></tr>
                     <tr><th>Aktenzeichen</th><td>@_route.CaseNumber</td></tr>
+                    <tr><th>Kategorie</th><td>@(_route.Category?.Name ?? "—")</td></tr>
                     <tr><th>Ware</th><td>@(string.IsNullOrWhiteSpace(_route.Substance) ? "—" : _route.Substance)</td></tr>
                     <tr><th>Fraktion</th><td>@(_route.Faction?.Name ?? (_route.FactionId is null ? "unbekannt" : "nicht einsehbar"))</td></tr>
                     @if (TabOn("einstufung"))

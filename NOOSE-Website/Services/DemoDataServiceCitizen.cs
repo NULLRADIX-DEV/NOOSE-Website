@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using NOOSE_Website.Data;
 using NOOSE_Website.Data.Entities;
+using NOOSE_Website.Data.Entities.Common;
 using NOOSE_Website.Data.Entities.Kasse;
 using NOOSE_Website.Data.Entities.Public;
 using NOOSE_Website.Infrastructure;
@@ -345,8 +346,19 @@ public partial class DemoDataService
                     AuthorAgentId = null,
                 };
                 db.TicketNachrichten.Add(message);
-                stamps.Add(new TimeStamp(nameof(TicketNachricht), message.Id, created.AddHours(step++ * 5)));
+                var written = created.AddHours(step++ * 5);
+                stamps.Add(new TimeStamp(nameof(TicketNachricht), message.Id, written));
                 added++;
+                if (!fromCitizen && spec.Status == TicketStatus.WartetAufBuerger)
+                {
+                    message.ModifiedAt = written.AddMinutes(6);
+                    db.MessageVersions.Add(new MessageVersion
+                    {
+                        TicketMessageId = message.Id, Text = "Vielen Dank für Ihre Nachricht. Die Ausschreibung ist weiterhin gültig.",
+                        WrittenAt = written, ReplacedAt = message.ModifiedAt.Value,
+                    });
+                    added++;
+                }
             }
             foreach (var text in spec.InternalThread)
             {

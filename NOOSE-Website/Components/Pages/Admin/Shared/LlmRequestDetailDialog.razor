@@ -1,96 +1,62 @@
 @using NOOSE_Website.Models.Llm
 
-<MudDialog>
+<MudDialog AriaLabelledBy="anfrage-titel" Class="noose-dialog-lang">
     <DialogContent>
-        <MudText Typo="Typo.body2" Class="mud-text-secondary mb-2">
-            @Detail.Row.TimestampUtc.ToLocalTime().ToString("dd.MM.yyyy HH:mm:ss") ·
-            @(Detail.Row.AgentName ?? "—") · @LlmFeatureDisplay.Name(Detail.Row.Feature)
-            @if (Detail.Row.ToolRounds > 0)
+        <div class="nr">
+            <h2 id="anfrage-titel">@(Detail.Row.AgentName ?? "Unbekannt")</h2>
+            <p class="muted">@Detail.Row.TimestampUtc.ToLocalTime().ToString("dd.MM.yyyy HH:mm:ss"), @LlmFeatureDisplay.Name(Detail.Row.Feature)</p>
+            @if (!Detail.Row.Success)
             {
-                <text> · @Detail.Row.ToolRounds Werkzeugrunden</text>
+                <p class="stand alarm" role="alert">@Detail.Row.ErrorMessage</p>
             }
-        </MudText>
-
-        <MudSimpleTable Dense="true" Elevation="0" Class="mb-3">
-            <tbody>
-                <tr>
-                    <td>Tokens</td>
-                    <td>
-                        @Detail.Row.PromptTokens.ToString("N0") ein · @Detail.Row.CompletionTokens.ToString("N0") aus
-                        @if (Detail.Row.CachedTokens > 0)
-                        {
-                            <text> · @Detail.Row.CachedTokens.ToString("N0") aus dem Cache</text>
-                        }
-                    </td>
-                </tr>
-                <tr>
-                    <td>Kontingent</td>
-                    <td>
-                        @Detail.Row.QuotaTokens.ToString("N0") Token
-                        @if (MaySeeCost)
-                        {
-                            <text> (@LlmQuotaMath.ToCents(Detail.Row.QuotaTokens).ToString("0.##") ¢)</text>
-                        }
-                    </td>
-                </tr>
+            @if (Detail.TextWithheld)
+            {
+                <p class="lead">Eingabe, Antwort und berührte Akten fremder Anfragen sieht nur das Board.</p>
+            }
+            else
+            {
+                <h3>Frage</h3>
+                <p class="umbruch">@(Detail.Prompt ?? "Nichts gespeichert.")</p>
+                <h3>Antwort</h3>
+                <p class="umbruch">@(Detail.Answer ?? "Keine.")</p>
+            }
+            @if (Detail.ContextRefs.Count > 0)
+            {
+                <h3>Berührte Akten und Werkzeuge</h3>
+                <ul class="gewaehlt">
+                    @foreach (var reference in Detail.ContextRefs)
+                    {
+                        <li>
+                            @if (Route(reference) is { } href)
+                            {
+                                <a href="@href">@(reference.Name ?? reference.Kind)</a>
+                            }
+                            else
+                            {
+                                <span>@(reference.Name ?? reference.Kind)</span>
+                            }
+                        </li>
+                    }
+                </ul>
+            }
+            <h3>Zahlen</h3>
+            <dl class="zeilen">
+                <div><dt>Token</dt><dd>@Detail.Row.PromptTokens.ToString("N0") ein, @Detail.Row.CompletionTokens.ToString("N0") aus@(Detail.Row.CachedTokens > 0 ? $", {Detail.Row.CachedTokens:N0} aus dem Cache" : "")</dd></div>
+                <div><dt>Kontingent</dt><dd>@Detail.Row.QuotaTokens.ToString("N0") Token@(MaySeeCost ? $" ({LlmQuotaMath.ToCents(Detail.Row.QuotaTokens):0.##} ¢)" : "")</dd></div>
                 @if (MaySeeCost)
                 {
-                    <tr>
-                        <td>Echte Kosten</td>
-                        <td>@Detail.Row.CostUsd.ToString("0.000000") $</td>
-                    </tr>
+                    <div><dt>Echte Kosten</dt><dd>$@(Detail.Row.CostUsd.ToString("0.000000"))</dd></div>
                 }
-                <tr>
-                    <td>Modell / Anbieter</td>
-                    <td class="mud-text-secondary">@(Detail.Row.Model ?? "—") / @(Detail.Row.Provider ?? "—")</td>
-                </tr>
-                @if (!Detail.Row.Success)
+                @if (Detail.Row.ToolRounds > 0)
                 {
-                    <tr>
-                        <td>Fehler</td>
-                        <td><MudText Color="Color.Error" Typo="Typo.body2">@Detail.Row.ErrorMessage</MudText></td>
-                    </tr>
+                    <div><dt>Werkzeugrunden</dt><dd>@Detail.Row.ToolRounds</dd></div>
                 }
-            </tbody>
-        </MudSimpleTable>
-
-        @if (Detail.ContextRefs.Count > 0)
-        {
-            <MudText Typo="Typo.overline" Class="mud-text-secondary">Berührte Akten und Werkzeuge</MudText>
-            <div class="mb-3">
-                @foreach (var reference in Detail.ContextRefs)
-                {
-                    <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined"
-                             Color="@(reference.Kind == "tool" ? Color.Default : Color.Primary)"
-                             Href="@Route(reference)">
-                        @(reference.Name ?? reference.Kind)
-                    </MudChip>
-                }
-            </div>
-        }
-
-        @if (Detail.TextWithheld)
-        {
-            <MudAlert Severity="Severity.Info" Dense="true">
-                Eingabe, Antwort und berührte Akten fremder Anfragen sieht nur das Board.
-            </MudAlert>
-        }
-        else
-        {
-            <MudText Typo="Typo.overline" Class="mud-text-secondary">Eingabe</MudText>
-            <MudPaper Elevation="0" Class="pa-3 mb-3" Style="background:rgba(255,255,255,0.04);border-radius:8px;">
-                <MudText Typo="Typo.body2" Style="white-space:pre-wrap;">@(Detail.Prompt ?? "—")</MudText>
-            </MudPaper>
-
-            <MudText Typo="Typo.overline" Class="mud-text-secondary">Antwort</MudText>
-            <MudPaper Elevation="0" Class="pa-3" Style="background:rgba(113,97,74,0.1);border-radius:8px;">
-                <MudText Typo="Typo.body2" Style="white-space:pre-wrap;">@(Detail.Answer ?? "—")</MudText>
-            </MudPaper>
-        }
+                <div><dt>Modell</dt><dd>@(Detail.Row.Model ?? "Unbekannt")</dd></div>
+                <div><dt>Anbieter</dt><dd>@(Detail.Row.Provider ?? "Unbekannt")</dd></div>
+            </dl>
+            <div class="taten"><button type="button" class="knopf" @onclick="Close">Schließen</button></div>
+        </div>
     </DialogContent>
-    <DialogActions>
-        <MudButton OnClick="Close">Schließen</MudButton>
-    </DialogActions>
 </MudDialog>
 
 @code {
@@ -98,8 +64,7 @@
 
     [Parameter, EditorRequired] public LlmRequestDetail Detail { get; set; } = default!;
 
-    /// <summary>Whether to show real money. Handed down by the opener, which already resolved the AI owner —
-    /// the default is off, so a new call site cannot leak a price by forgetting the flag.</summary>
+    /// <summary>Show costs in money, off unless the opener passes it.</summary>
     [Parameter] public bool MaySeeCost { get; set; }
 
     private static string? Route(LlmContextRef reference)
@@ -111,12 +76,12 @@
 
     public static async Task ShowAsync(IDialogService dialogs, LlmRequestDetail detail, bool maySeeCost = false)
     {
-        var options = new DialogOptions { MaxWidth = MaxWidth.Large, FullWidth = true, CloseOnEscapeKey = true };
+        var options = new DialogOptions { NoHeader = true, CloseOnEscapeKey = true };
         var parameters = new DialogParameters<LlmRequestDetailDialog>
         {
             { x => x.Detail, detail },
             { x => x.MaySeeCost, maySeeCost },
         };
-        await dialogs.ShowAsync<LlmRequestDetailDialog>("FIBI-Anfrage", parameters, options);
+        await dialogs.ShowAsync<LlmRequestDetailDialog>(null, parameters, options);
     }
 }

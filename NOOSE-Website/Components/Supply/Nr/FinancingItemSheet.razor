@@ -1,0 +1,166 @@
+@using NOOSE_Website.Components.Staff.Nr
+@inject IFinancingCatalogService Catalog
+@inject IProfileSuggestionService Suggestions
+@inject ISnackbar Snackbar
+
+<FormSheet Title="@(Item is null ? "Was soll das FIB bezahlen?" : "Was hat sich geändert?")" Verb="@(_step == 1 && Item is null ? "Weiter" : "Speichern")"
+           Save="SaveAsync" Dirty="@(Snapshot != _start)">
+    <SheetSteps Names="Steps" @bind-Step="_step" />
+    <div hidden="@(_step != 1)">
+        <label class="zeig" for="p-name">Bezeichnung</label>
+        <input class="feld" id="p-name" autocomplete="off" maxlength="200" @bind="_input.Name" @bind:event="oninput" />
+        <span class="zeig">Kategorie (optional)</span>
+        <SuggestInput Label="Kategorie" Value="@_input.Category" ValueChanged="v => _input.Category = v" Suggestions="_categories" />
+        <label class="zeig" for="p-text">Hinweis (optional)</label>
+        <textarea class="feld" id="p-text" rows="2" maxlength="1000" @bind="_input.Description" @bind:event="oninput"></textarea>
+        <SwitchRow Label="Zu haben" Hint="Nur dann kann man es beantragen." Value="_input.IsActive" ValueChanged="v => _input.IsActive = v" />
+    </div>
+    <div hidden="@(_step != 2)">
+        <div class="paar">
+            <div>
+                <label class="zeig" for="p-preis">Preis je Stück in $</label>
+                <NumberInput Id="p-preis" Min="0" @bind-Value="_price" Immediate="true" />
+            </div>
+            <div>
+                <label class="zeig" for="p-anteil">Das FIB zahlt, in %</label>
+                <NumberInput Id="p-anteil" Min="1" Max="100" @bind-Value="_input.SubsidyPercent" Immediate="true" />
+            </div>
+            <div>
+                <label class="zeig" for="p-menge">Höchstens je Antrag</label>
+                <NumberInput Id="p-menge" Min="1" @bind-Value="_input.MaxQuantity" Immediate="true" />
+            </div>
+            <div>
+                <label class="zeig" for="p-platz">Platz in der Liste</label>
+                <NumberInput Id="p-platz" Min="0" @bind-Value="_input.Sorting" />
+            </div>
+            <div>
+                <label class="zeig" for="p-rang">Ab Dienstgrad im ID</label>
+                <select class="feld" id="p-rang" @bind="_input.MinimumRank">
+                    @foreach (var rank in RankDisplay.All)
+                    {
+                        <option value="@rank">@RankDisplay.Name(rank)</option>
+                    }
+                </select>
+            </div>
+            <div>
+                <label class="zeig" for="p-hrt">Ab Dienstgrad im HRT</label>
+                <select class="feld" id="p-hrt" @bind="HrtRank">
+                    @foreach (var rank in RankDisplay.All.Where(r => DivisionRules.MayHold(Division.Hrt, r)))
+                    {
+                        <option value="@rank">@RankDisplay.Name(rank, Division.Hrt)</option>
+                    }
+                </select>
+            </div>
+        </div>
+        <p class="lead" role="status">@FinancingRows.Full(Typed())</p>
+    </div>
+    @if (_problem is not null)
+    {
+        <p class="lead" role="alert">@_problem</p>
+    }
+</FormSheet>
+
+@code {
+    /// <summary>Null for a new one.</summary>
+    [Parameter] public FinancingItem? Item { get; set; }
+
+    [Parameter, EditorRequired] public ClaimsPrincipal User { get; set; } = default!;
+
+    private static readonly string[] Steps = ["Was es ist", "Was es kostet"];
+
+    private int _step = 1;
+    private FinancingItemInput _input = new();
+    private decimal? _price;
+    private IReadOnlyList<string> _categories = [];
+    private string _start = string.Empty;
+    private string? _problem;
+
+    private string Snapshot => string.Join('\u001f', _input.Name, _input.Category, _input.Description, _price, _input.SubsidyPercent, _input.MaxQuantity,
+        _input.Sorting, _input.MinimumRank, _input.MinimumRankHrt, _input.IsActive);
+
+    private Rank HrtRank
+    {
+        get
+        {
+            var rank = _input.MinimumRankHrt ?? _input.MinimumRank;
+            return rank < DivisionRules.HrtMinimumRank ? DivisionRules.HrtMinimumRank : rank;
+        }
+        set => _input.MinimumRankHrt = value;
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (Item is { } item)
+        {
+            _input = new FinancingItemInput
+            {
+                Name = item.Name,
+                Category = item.Category,
+                Description = item.Description,
+                SubsidyPercent = item.SubsidyPercent,
+                MinimumRank = item.MinimumRank,
+                MinimumRankHrt = FinancingItemRanks.For(item, Division.Hrt),
+                MaxQuantity = item.MaxQuantity,
+                IsActive = item.IsActive,
+                Sorting = item.Sorting,
+            };
+            _price = item.UnitPrice;
+        }
+        _start = Snapshot;
+        _categories = await Suggestions.GetAsync(SuggestionType.FinancingCategory);
+    }
+
+    private FinancingItemInput Typed()
+    {
+        _input.UnitPrice = _price ?? 0m;
+        return _input;
+    }
+
+    private async Task<bool> SaveAsync()
+    {
+        _problem = null;
+        if (string.IsNullOrWhiteSpace(_input.Name))
+        {
+            (_step, _problem) = (1, "Wie heißt die Position?");
+            StateHasChanged();
+            return false;
+        }
+        if (_step == 1 && Item is null)
+        {
+            _step = 2;
+            StateHasChanged();
+            return false;
+        }
+        // input ignores bounds
+        _input.SubsidyPercent = Math.Clamp(_input.SubsidyPercent, 1, 100);
+        _input.MaxQuantity = Math.Max(1, _input.MaxQuantity);
+        _input.Sorting = Math.Max(0, _input.Sorting);
+        try
+        {
+            if (Item is null)
+            {
+                await Catalog.CreateAsync(Typed(), User);
+                Snackbar.Add("Position angelegt.", Severity.Success);
+            }
+            else
+            {
+                await Catalog.UpdateAsync(Item.Id, Typed(), User);
+                Snackbar.Add("Position geändert.", Severity.Success);
+            }
+            return true;
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or UnauthorizedAccessException)
+        {
+            _problem = ex.Message;
+            return false;
+        }
+    }
+
+    /// <summary>Shows the sheet; true once something was saved.</summary>
+    public static async Task<bool> ShowAsync(IDialogService dialog, FinancingItem? item, ClaimsPrincipal user)
+    {
+        var parameters = new DialogParameters<FinancingItemSheet> { { x => x.Item, item }, { x => x.User, user } };
+        var reference = await dialog.ShowAsync<FinancingItemSheet>(null, parameters, FormSheet.Options);
+        return await reference.Result is { Canceled: false };
+    }
+}

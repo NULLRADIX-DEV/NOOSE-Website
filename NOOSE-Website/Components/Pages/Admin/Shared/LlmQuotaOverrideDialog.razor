@@ -1,49 +1,33 @@
 @using NOOSE_Website.Models.Llm
 
-<MudDialog>
-    <DialogContent>
-        <MudText Typo="Typo.body2" Class="mud-text-secondary mb-3">
-            Individuelles Wochenkontingent für <b>@Status.Codename</b>. Ohne Häkchen gilt der Wert des Dienstgrads.
-        </MudText>
-        <MudSwitch T="bool" @bind-Value="_custom" Color="Color.Primary" Label="Individuelles Kontingent verwenden" />
-        @if (_custom)
-        {
-            <MudNumericField T="long" @bind-Value="_amount" Min="0" Step="1000" Label="Grundkontingent"
-                             Variant="Variant.Outlined" Margin="Margin.Dense" Class="mt-3"
-                             Adornment="Adornment.End" AdornmentText="Token" />
-            <MudText Typo="Typo.caption" Class="mud-text-secondary">
-                @if (Status.BoostPercent > 0)
-                {
-                    <text>
-                        Mit dem Aufschlag des aktiven Anbieters (+@Status.BoostPercent %) wirksam:
-                        @Effective.ToString("N0") Token.<br />
-                    </text>
-                }
-                Höchstbestand mit @Status.CarryPercent % Übertrag:
-                @LlmQuotaMath.Ceiling(Effective, Status.CarryPercent).ToString("N0") Token
-                @if (MaySeeCost)
-                {
-                    <text>(≈ @LlmQuotaMath.ToCost(LlmQuotaMath.Ceiling(Effective, Status.CarryPercent)).ToString("0.00") $ pro Woche)</text>
-                }
-            </MudText>
-        }
-    </DialogContent>
-    <DialogActions>
-        <MudButton OnClick="Cancel">Abbrechen</MudButton>
-        <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="Confirm">Übernehmen</MudButton>
-    </DialogActions>
-</MudDialog>
+<FormSheet Title="@($"Kontingent von {Status.Codename}")" Verb="Speichern" Save="() => Run(_custom ? _amount : null)" Dirty="@(_custom != Status.IsOverride || (_custom && _amount != Status.RawBaseWeekly))">
+    <SwitchRow Label="Eigenes Kontingent" Hint="Aus: Es gilt der Wert des Dienstgrads." @bind-Value="_custom" />
+    @if (_custom)
+    {
+        <label class="zeig" for="ko-menge">Token in der Woche</label>
+        <NumberInput TValue="long" Id="ko-menge" @bind-Value="_amount" Min="0" Step="1000" Immediate="true" />
+        <p class="stand">
+            @if (Status.BoostPercent > 0)
+            {
+                <text>Mit dem Aufschlag des Anbieters (@Status.BoostPercent %) sind das @Effective.ToString("N0") Token. </text>
+            }
+            Mit @Status.CarryPercent % Übertrag höchstens @LlmQuotaMath.Ceiling(Effective, Status.CarryPercent).ToString("N0") Token.
+            @if (MaySeeCost)
+            {
+                <text>Das sind $@(LlmQuotaMath.ToCost(LlmQuotaMath.Ceiling(Effective, Status.CarryPercent)).ToString("0.00")) in der Woche.</text>
+            }
+        </p>
+    }
+</FormSheet>
 
 @code {
-    [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = default!;
-
     [Parameter, EditorRequired] public LlmQuotaStatus Status { get; set; } = default!;
 
-    /// <summary>Whether to show real money. Only the AI owner can open this dialog today, but the flag is passed
-    /// in rather than assumed — default off, so the gate survives the opener being relaxed later.</summary>
+    /// <summary>Show costs in money, off unless the opener passes it.</summary>
     [Parameter] public bool MaySeeCost { get; set; }
 
-    public readonly record struct Choice(long? Amount);
+    /// <summary>Saves the amount, null for the rank's; true closes the sheet.</summary>
+    [Parameter, EditorRequired] public Func<long?, Task<bool>> Run { get; set; } = default!;
 
     private bool _custom;
     private long _amount;
@@ -59,19 +43,11 @@
         _amount = Status.RawBaseWeekly;
     }
 
-    private void Confirm() => MudDialog.Close(DialogResult.Ok(new Choice(_custom ? _amount : null)));
-
-    private void Cancel() => MudDialog.Cancel();
-
-    public static async Task<Choice?> ShowAsync(IDialogService dialogs, LlmQuotaStatus status, bool maySeeCost = false)
-    {
-        var parameters = new DialogParameters<LlmQuotaOverrideDialog>
+    public static Task ShowAsync(IDialogService dialogs, LlmQuotaStatus status, Func<long?, Task<bool>> run, bool maySeeCost = false)
+        => dialogs.ShowAsync<LlmQuotaOverrideDialog>(null, new DialogParameters<LlmQuotaOverrideDialog>
         {
             { x => x.Status, status },
+            { x => x.Run, run },
             { x => x.MaySeeCost, maySeeCost },
-        };
-        var reference = await dialogs.ShowAsync<LlmQuotaOverrideDialog>("KI-Kontingent anpassen", parameters);
-        var result = await reference.Result;
-        return result is { Canceled: false, Data: Choice choice } ? choice : null;
-    }
+        }, FormSheet.Options);
 }

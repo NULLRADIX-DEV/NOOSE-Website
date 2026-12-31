@@ -3,246 +3,101 @@
 @inject NavigationManager Nav
 @using System.Collections.Frozen
 @using NOOSE_Website.Models.Navigation
+@using NOOSE_Website.Navigation
+@using NOOSE_Website.Navigation.Shell
 @inject ICurrentLocation CurrentLocation
 @inject LayoutSnapshotLoader Loader
 @inject IPartnerVisibilityPolicyService PartnerPolicy
 @inject IPartnerAgencyProfileService PartnerProfiles
 @inject INavPreferencesService NavPrefs
 @inject IDialogService DialogService
+@inject IAuthorizationService Authorization
+@inject ShellPageState ShellState
 @inject IJSRuntime JS
 
-<MudThemeProvider Theme="_theme" IsDarkMode="true" />
+<MudThemeProvider Theme="NullradixTheme.Theme" IsDarkMode="true" />
 <MudPopoverProvider />
 <MudDialogProvider />
 <MudSnackbarProvider />
 
-@* noose-intern: icon-only buttons in app.css *@
-<MudLayout Class="noose-intern">
-    <MudAppBar Elevation="2">
-        @* One button per width: only the desktop one remembers the drawer state. Below 960px the drawer starts
-           closed and closes after a tap on an entry (MudBlazor's responsive drawer does both), so a phone must not
-           overwrite the state the desktop restores. *@
-        <MudIconButton Icon="@Icons.Material.Filled.Menu" Color="Color.Inherit" Edge="Edge.Start"
-                       OnClick="ToggleDrawer" aria-label="Navigation umschalten" Class="noose-schmal-aus" />
-        <MudIconButton Icon="@Icons.Material.Filled.Menu" Color="Color.Inherit" Edge="Edge.Start"
-                       OnClick="ToggleDrawerNarrow" aria-label="Navigation umschalten" Class="noose-nur-schmal" />
-        @* logo + wordmark are the only way back to the public home *@
-        <MudLink Href="/" Underline="Underline.None" Color="Color.Inherit" Class="d-flex align-center mr-3" title="Zur Startseite">
-            <MudImage Src="@(_configuration?.HasLogo == true ? "/system/logo" : "FibIcon-128.png")" Alt="Wappen des FIB" Height="36" Class="mr-3" />
-            <MudText Typo="Typo.h6" Class="noose-mobil-aus" Style="font-weight:700;letter-spacing:.12em;">F.I.B.</MudText>
-        </MudLink>
-        <MudText Typo="Typo.caption" Class="mud-text-secondary d-none d-md-flex">
-            Federal Investigation Bureau
-        </MudText>
-        <MudSpacer />
-        <AuthorizeView>
-            <Authorized Context="auth">
-                @* phones: 4px between the buttons instead of 12px (noose-appbar-aktionen in app.css) *@
-                <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="3" Class="noose-appbar-aktionen">
-                    @* Quick-add new records from the topbar; on phones it sits in the avatar menu below. *@
-                    <AuthorizeView Policy="@Policies.WriteAccess" Context="schreib">
-                        <MudTooltip Text="Schnellerfassung – neue Akte anlegen" RootClass="noose-mobil-aus">
-                            <MudIconButton Icon="@Icons.Material.Filled.AddCircle" Color="Color.Inherit"
-                                           OnClick="QuickAddAsync" aria-label="Schnellerfassung" />
-                        </MudTooltip>
-                    </AuthorizeView>
-                    @* firearm-use quick report, shown to in-house writers only *@
-                    <FirearmUseButton Class="noose-mobil-aus" />
-                    <DetaineeRightsButton Class="noose-mobil-aus" />
-                    <MudTextField T="string" @bind-Value="_search" Placeholder="Suchen…" Immediate="true"
-                                  Margin="Margin.Dense" Variant="Variant.Outlined"
-                                  Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.Search"
-                                  OnKeyDown="SearchKeyDown" Class="d-none d-md-flex mt-0" Style="max-width:240px;" />
-                    @* Small screens have no search field and no Ctrl+K, so open the palette here. *@
-                    <MudIconButton Icon="@Icons.Material.Filled.Search" Color="Color.Inherit" OnClick="OpenPaletteAsync"
-                                   Class="d-flex d-md-none" aria-label="Suchen und springen" title="Suchen und springen" />
-                    @* FIBI one click away; on phones it stays in the drawer's Analyse group *@
-                    <AuthorizeView Policy="@Policies.InternalAgent" Context="fibi">
-                        <MudTooltip Text="FIBI fragen" RootClass="noose-mobil-aus">
-                            <MudIconButton Icon="@Icons.Material.Filled.SmartToy" Color="Color.Inherit" Href="/ki-assistent"
-                                           aria-label="FIBI fragen" />
-                        </MudTooltip>
-                        @* phones read the same entries in the avatar menu below *@
-                        <HelpMenu Class="noose-mobil-aus" OnShortcuts="ShowShortcuts" />
-                    </AuthorizeView>
-                    <NotificationBell User="auth.User" />
-                    @* profile, personal lists and logout for every width; phones also find the bar's own buttons here *@
-                    <MudMenu AnchorOrigin="Origin.BottomRight" TransformOrigin="Origin.TopRight">
-                        <ActivatorContent>
-                            <MudButton OnClick="@context.ToggleAsync" Color="Color.Inherit" Variant="Variant.Text"
-                                       Class="pa-1 noose-avatar-knopf" aria-label="Profilmenü" title="Profilmenü">
-                                @* MudStack's d-flex beats d-none *@
-                                <MudStack Spacing="0" AlignItems="AlignItems.End" Class="noose-mobil-aus mr-3">
-                                    <MudText Typo="Typo.body2" Style="line-height:1.2;text-transform:none;">@DisplayName(auth.User)</MudText>
-                                    <MudText Typo="Typo.caption" Class="mud-text-secondary" Style="line-height:1.2;text-transform:none;">
-                                        @RankRow(auth.User)
-                                    </MudText>
-                                </MudStack>
-                                @AvatarOf(auth.User)
-                            </MudButton>
-                        </ActivatorContent>
-                        <ChildContent>
-                            <div class="px-4 py-2 noose-nur-handy">
-                                <MudText Typo="Typo.body2" Style="line-height:1.2;">@DisplayName(auth.User)</MudText>
-                                <MudText Typo="Typo.caption" Class="mud-text-secondary" Style="line-height:1.2;">
-                                    @RankRow(auth.User)
-                                </MudText>
-                            </div>
-                            @if (_isPartner)
-                            {
-                                <MudMenuItem Icon="@Icons.Material.Filled.AccountCircle" Href="/profil">Mein Profil</MudMenuItem>
-                            }
-                            <NavEntryMenu Area="NOOSE_Website.Navigation.NavArea.Ich" />
-                            <AuthorizeView Policy="@Policies.WriteAccess" Context="schreibMenue">
-                                <MudMenuItem Icon="@Icons.Material.Filled.AddCircle" OnClick="QuickAddAsync" Class="noose-nur-handy">Schnellerfassung</MudMenuItem>
-                            </AuthorizeView>
-                            <FirearmUseButton AsMenuItem="true" Class="noose-nur-handy" />
-                            <DetaineeRightsButton AsMenuItem="true" Class="noose-nur-handy" />
-                            <AuthorizeView Policy="@Policies.InternalAgent" Context="hilfeHandy">
-                                <MudDivider Class="noose-nur-handy" />
-                                <MudText Typo="Typo.overline" Class="px-4 pt-1 mud-text-secondary noose-nur-handy">Hilfe &amp; Nachschlagen</MudText>
-                                <NavEntryMenu Area="NOOSE_Website.Navigation.NavArea.Hilfe" ItemClass="noose-nur-handy" />
-                            </AuthorizeView>
-                            <MudDivider />
-                            <MudMenuItem Icon="@Icons.Material.Filled.Tune" OnClick="CustomizeNavAsync">Navigation anpassen</MudMenuItem>
-                            <form method="post" action="/Account/Logout" onsubmit="if (window.nooseEntwuerfeLoeschen) { window.nooseEntwuerfeLoeschen(); } if (window.noosePushAbmelden) { window.noosePushAbmelden(); }">
-                                <AntiforgeryToken />
-                                <MudButton ButtonType="ButtonType.Submit" Variant="Variant.Text" Color="Color.Inherit"
-                                           FullWidth="true" StartIcon="@Icons.Material.Filled.Logout"
-                                           Class="justify-start px-4 py-2">Abmelden</MudButton>
-                            </form>
-                        </ChildContent>
-                    </MudMenu>
-                </MudStack>
-            </Authorized>
-        </AuthorizeView>
-    </MudAppBar>
+<HeadContent>
+    <link rel="preload" href="@Assets[NullradixFonts.DisplayPath]" as="font" type="font/woff2" crossorigin="anonymous" />
+    <link rel="preload" href="@Assets[NullradixFonts.BodyPath]" as="font" type="font/woff2" crossorigin="anonymous" />
+</HeadContent>
 
-    @* one labelled column; capped so it fits small phones *@
-    <MudDrawer @bind-Open="_drawerOpen" Elevation="1" ClipMode="DrawerClipMode.Always"
-               Variant="DrawerVariant.Responsive" Breakpoint="Breakpoint.Md"
-               Width="@(_classicNav ? "300px" : "264px")"
-               Class="@(_classicNav ? "noose-drawer noose-drawer--klassisch" : "noose-drawer")" Style="max-width:88vw;">
-        @* signed in is not enough: a citizen on an internal URL lands here, and most sections only shut out partners *@
-        <AuthorizeView Policy="@Policies.ActiveAgent">
+<CascadingValue Value="ShellState" IsFixed="true">
+    @* app.css hook *@
+    <div class="nr noose-intern @(_fluid == FluidLevel.Aus ? "calm" : null)"
+         data-view="@(ShellState.View ?? (CurrentLocation.Current.IsRecord ? ShellPageState.RecordView : ShellPageState.ListView))"
+         data-breit="@(ShellState.Wide ? "" : null)"
+         data-gross="@(ShellState.LargeStage ? "" : null)"
+         data-amt="@(ShellState.Public ? "" : null)">
+        <div class="geist" aria-hidden="true">FIB</div>
+        <ShellHeader Viewer="_viewer" AvatarUrl="@_avatarUrl" HasLogo="@(_configuration?.HasLogo == true)"
+                     IsPartner="_isPartner" OnCustomize="CustomizeNavAsync" />
+
+        @* citizens land here *@
+        <AuthorizeView Policy="@Policies.ActiveAgent" Context="verzeichnis">
             <Authorized>
-                <NavMenu OpenPalette="OpenPaletteAsync" />
+                <ShellMenuTree Viewer="_viewer" Open="_menuOpen" OnClose="CloseMenu" />
+                <ShellSide Viewer="_viewer" />
             </Authorized>
         </AuthorizeView>
-    </MudDrawer>
 
-    <MudMainContent>
-        <MudContainer MaxWidth="MaxWidth.ExtraLarge" Class="px-3 px-sm-4 py-3 py-md-6 noose-seite-inhalt">
-            @* first thing under the app bar: a call-in outranks every notice *@
-            <EmergencyAlarmBanner />
-            <AuthorizeView Policy="@Policies.OnlyReadMode" Context="ro">
-                <MudAlert Severity="Severity.Info" Dense="true" Class="mb-4 noose-layout-hinweis">
-                    Nur-Lese-Modus (Aufsicht): Sie können alle Inhalte einsehen, aber keine Änderungen speichern.
-                </MudAlert>
-            </AuthorizeView>
+        <main id="inhalt" tabindex="-1">
+            <ShellNotices Configuration="_configuration" IsDemo="_isDemo" IsAdmin="_isAdmin"
+                          PageOpen="@(!UnderMaintenance && GateFor(CurrentPath) == PartnerGate.Open)" />
 
-            @if (_isDemo)
-            {
-                <MudAlert Severity="Severity.Info" Dense="true" Class="mb-4 no-print noose-layout-hinweis">
-                    Demo-Modus: schreibgeschützte Vorschau mit Beispieldaten. Änderungen sind nicht möglich.
-                </MudAlert>
-            }
+            <div class="noose-seite-inhalt">
+                @if (UnderMaintenance)
+                {
+                    <SectionPage Key="wartung" Name="Wartung" Heading="Gerade wird gewartet" Scene="@Scenes.Figure("schloss")"
+                                 Lead="@(_configuration!.MaintenanceModeText ?? "Das System wird gerade gewartet. Bitte versuche es in Kürze erneut.")">
+                        <div class="taten">
+                            <a class="knopf zwei" href="@Nav.Uri">Noch einmal versuchen</a>
+                        </div>
+                    </SectionPage>
+                }
+                else if (GateFor(CurrentPath) == PartnerGate.Blocked)
+                {
+                    <SectionPage Key="gesperrt" Name="Kein Zugriff" Heading="Kein Zugriff" Scene="@Scenes.Figure("schloss")"
+                                 Lead="Dieser Bereich ist für Partnerbehörden nicht freigegeben. Sie sehen nur Akten, die für Ihre Behörde freigegeben sind.">
+                        <div class="taten">
+                            <a class="knopf" href="/dashboard">Zur Startseite</a>
+                        </div>
+                    </SectionPage>
+                }
+                else if (GateFor(CurrentPath) == PartnerGate.Open)
+                {
+                    @* keeps circuit alive *@
+                    <PageErrorBoundary @key="CurrentLocation.Path">
+                        @Body
+                    </PageErrorBoundary>
+                }
+            </div>
+        </main>
 
-            @* Announcement banner, maintained by leadership/admins under /einstellungen?tab=system. *@
-            @if (!string.IsNullOrWhiteSpace(_configuration?.BannerText))
-            {
-                <MudAlert Severity="@BannerSeverity" Dense="true" Class="mb-4 no-print noose-layout-hinweis">@_configuration!.BannerText</MudAlert>
-            }
+        <ShellStage />
 
-            @if (_configuration?.MaintenanceModeActive == true && _isAdmin)
-            {
-                <MudAlert Severity="Severity.Error" Dense="true" Class="mb-4 no-print">
-                    Wartungsmodus aktiv – normale Agenten sehen derzeit nur die Wartungsseite.
-                    Deaktivieren unter <MudLink Href="/einstellungen?tab=system" Color="Color.Inherit"><b>System</b></MudLink>.
-                </MudAlert>
-            }
+        <ShellTools Viewer="_viewer" MenuOpen="_menuOpen" OnMenu="ToggleMenu" OnSearch="OpenPaletteAsync" OnShortcuts="ShowShortcuts" />
 
-            @* Maintenance mode: blocks content for everyone except admins. *@
-            @if (_configuration?.MaintenanceModeActive == true && !_isAdmin)
-            {
-                <MudStack AlignItems="AlignItems.Center" Spacing="3" Class="pa-12">
-                    <MudIcon Icon="@Icons.Material.Filled.Construction" Color="Color.Warning" Style="font-size:4rem;" />
-                    <MudText Typo="Typo.h5">Wartungsmodus</MudText>
-                    <MudText Typo="Typo.body1" Class="mud-text-secondary" Style="max-width:480px;text-align:center;">
-                        @(_configuration!.MaintenanceModeText ?? "Das System wird gerade gewartet. Bitte versuche es in Kürze erneut.")
-                    </MudText>
-                </MudStack>
-            }
-            else if (GateFor(CurrentPath) == PartnerGate.Blocked)
-            {
-                @* partner read access: released areas only *@
-                <MudStack AlignItems="AlignItems.Center" Spacing="3" Class="pa-12">
-                    <MudIcon Icon="@Icons.Material.Filled.Lock" Color="Color.Warning" Style="font-size:4rem;" />
-                    <MudText Typo="Typo.h5">Kein Zugriff</MudText>
-                    <MudText Typo="Typo.body1" Class="mud-text-secondary" Style="max-width:480px;text-align:center;">
-                        Dieser Bereich ist für Partnerbehörden nicht freigegeben. Sie sehen ausschließlich die für Ihre
-                        Behörde freigegebenen Akten.
-                    </MudText>
-                    <MudButton Href="/dashboard" Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Home">Zur Startseite</MudButton>
-                </MudStack>
-            }
-            else if (GateFor(CurrentPath) == PartnerGate.Open)
-            {
-                <NavBreadcrumbs />
-                @* once after an update: what changed since the last visit; not over the maintenance page *@
-                <ChangelogNewsPrompt />
-                @* someone presents live: a notice with a way in, for whoever may watch *@
-                <LivePresentationBanner />
-                @* safety net: a single page error must not kill the whole circuit *@
-                <PageErrorBoundary @key="CurrentLocation.Path">
-                    @Body
-                </PageErrorBoundary>
-            }
-        </MudContainer>
-
-        @* Legal footer, reachable from anywhere. *@
-        <MudContainer MaxWidth="MaxWidth.ExtraLarge" Class="px-3 px-sm-4 pb-4 no-print">
-            <MudDivider Class="mb-2" />
-            <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.Center" Spacing="2">
-                <MudLink Href="@LegalData.ImprintUrl" Target="_blank" rel="noopener noreferrer"
-                         Typo="Typo.caption" Color="Color.Default">Impressum</MudLink>
-                <MudText Typo="Typo.caption" Class="mud-text-secondary">·</MudText>
-                <MudLink Href="/datenschutz" Typo="Typo.caption" Color="Color.Default">Datenschutz</MudLink>
-                <MudText Typo="Typo.caption" Class="mud-text-secondary">·</MudText>
-                <MudLink Href="/nutzungsbedingungen" Typo="Typo.caption" Color="Color.Default">Nutzungsbedingungen</MudLink>
-            </MudStack>
-        </MudContainer>
-    </MudMainContent>
-
-
-    @* outside the page's error boundary *@
-    @if (_configuration?.MaintenanceModeActive != true || _isAdmin)
-    {
-        <QuickCreateButton Path="@CurrentLocation.Path" />
-    }
-
-    @* Command palette (Ctrl+K) and the keyboard shortcuts, only for active agents. *@
-    <AuthorizeView Policy="@Policies.ActiveAgent">
-        <Authorized Context="cp">
-            <CommandPalette @ref="_palette" />
-            <KeyboardShortcuts @ref="_shortcuts" />
-            <RecentsTracker />
-            <PresenceStamp />
-            <UsageStamp />
-            <LoadTimeProbe />
-            <PushReconcile />
-            <PrefetchHost />
-        </Authorized>
-    </AuthorizeView>
-</MudLayout>
+        <AuthorizeView Policy="@Policies.ActiveAgent">
+            <Authorized Context="cp">
+                <CommandPalette @ref="_palette" />
+                <KeyboardShortcuts @ref="_shortcuts" />
+                <RecentsTracker />
+                <PresenceStamp />
+                <UsageStamp />
+                <LoadTimeProbe />
+                <PushReconcile />
+                <PrefetchHost />
+            </Authorized>
+        </AuthorizeView>
+    </div>
+</CascadingValue>
 
 @code {
     [CascadingParameter] private Task<AuthenticationState>? AuthStateTask { get; set; }
-
-    private bool _drawerOpen = true;
-
-    // the classic icon rail is wider at rest and folds to its rail on desktop (app.css)
-    private bool _classicNav;
 
     private FluidLevel _fluid = FluidLevel.Krass;
     private FluidLevel? _fluidSent;
@@ -259,7 +114,8 @@
         var level = _fluid;
         try
         {
-            await JS.InvokeVoidAsync("nooseFluid.setLevel", level == FluidLevel.Mittel ? "mittel" : "krass");
+            var name = level switch { FluidLevel.Aus => "aus", FluidLevel.Mittel => "mittel", _ => "krass" };
+            await JS.InvokeVoidAsync("nooseFluid.setLevel", name);
             _fluidSent = level;
         }
         catch (Exception ex) when (ex is JSDisconnectedException or JSException or InvalidOperationException)
@@ -268,25 +124,75 @@
         }
     }
 
-    // the customizer switches the look within this circuit; the drawer follows without a reload
     private void OnNavPrefsChanged()
         => _ = InvokeAsync(async () =>
         {
             if (!string.IsNullOrEmpty(_agentId))
             {
                 var prefs = await NavPrefs.GetAsync(_agentId);
-                _classicNav = prefs.UsesClassicNav;
+                _prefs = prefs;
                 _fluid = prefs.Bewegung;
+                BuildViewer();
                 StateHasChanged();
                 await PushFluidAsync();
             }
         });
 
-    public void Dispose() => NavPrefs.Changed -= OnNavPrefsChanged;
+    public void Dispose()
+    {
+        NavPrefs.Changed -= OnNavPrefsChanged;
+        ShellState.Changed -= OnShellChanged;
+        CurrentLocation.Changed -= OnResolved;
+        Nav.LocationChanged -= OnLocationChanged;
+    }
+
+    private (bool Wide, bool LargeStage, bool Public, string? View) _shown = (true, false, false, null);
+
+    private void OnShellChanged()
+    {
+        var now = (ShellState.Wide, ShellState.LargeStage, ShellState.Public, ShellState.View);
+        if (_shown != now)
+        {
+            _shown = now;
+            _ = InvokeAsync(StateHasChanged);
+        }
+    }
+
+    // record or list
+    private void OnResolved() => _ = InvokeAsync(StateHasChanged);
+
+    private bool _menuOpen;
+
+    private void ToggleMenu() => _menuOpen = !_menuOpen;
+
+    private void CloseMenu() => _menuOpen = false;
+
+    private void OnLocationChanged(object? sender, LocationChangedEventArgs e)
+    {
+        if (_menuOpen)
+        {
+            _menuOpen = false;
+            _ = InvokeAsync(StateHasChanged);
+        }
+    }
+
     private string? _agentId;
-    private string _search = string.Empty;
     private SystemConfiguration? _configuration;
-    private MudTheme _theme = NooseTheme.Theme;
+    private NavPreferences _prefs = new();
+    private ShellViewer _viewer = ShellViewer.Closed;
+    private readonly Dictionary<string, bool> _policyOk = new(StringComparer.Ordinal);
+
+    private bool UnderMaintenance => _configuration?.MaintenanceModeActive == true && !_isAdmin;
+
+    private bool Allowed(NavEntry entry) => _policyOk.GetValueOrDefault(NavSectionPolicy.For(entry.Section));
+
+    private void BuildViewer()
+    {
+        IReadOnlyList<NavEntry> partner = _isPartner
+            ? NavPersonalization.Apply(NavCatalog.PartnerRecordEntries(_allowedPartnerTypes, _partnerFeatures), _prefs)
+            : [];
+        _viewer = new ShellViewer(Allowed, _prefs, partner);
+    }
     private bool _isAdmin;
     private bool _isPartner;
     // held until known
@@ -327,8 +233,15 @@
                 Snapshot = state;
             }
         }
+        foreach (var policy in NavAreaCatalog.DistinctPolicies)
+        {
+            _policyOk[policy] = (await Authorization.AuthorizeAsync(user, policy)).Succeeded;
+        }
         Apply(state, user);
 
+        ShellState.Changed += OnShellChanged;
+        CurrentLocation.Changed += OnResolved;
+        Nav.LocationChanged += OnLocationChanged;
         _agentId = user.GetAgentId();
         if (!string.IsNullOrEmpty(_agentId))
         {
@@ -363,17 +276,16 @@
     {
         _state = state;
         _configuration = state.Configuration;
-        _theme = NooseTheme.WithColours(_configuration.ThemePrimary, _configuration.ThemeSecondary, _configuration.ThemeTertiary);
         _isAdmin = user.IsAdmin();
         _isDemo = user.IsDemo();
         _isPartner = state.IsPartner;
         _allowedPartnerTypes = state.AllowedPartnerTypes?.ToFrozenSet();
         _partnerFeatures = state.PartnerFeatures;
-        _drawerOpen = state.Prefs.DrawerOpen;
-        _classicNav = state.Prefs.UsesClassicNav;
+        _prefs = state.Prefs;
         _fluid = state.Prefs.Bewegung;
         _fluidKnown = true;
         _avatarUrl = state.AvatarUrl;
+        BuildViewer();
     }
 
     private string? _partnerGatePath;
@@ -394,50 +306,14 @@
         var user = (await AuthStateTask).User;
         _allowedPartnerTypes = await PartnerPolicy.GetAllowedTypesAsync(user);
         _partnerFeatures = await PartnerProfiles.GetFeaturesAsync(user);
+        BuildViewer();
     }
 
     // partner gate
     private PartnerGate GateFor(string path)
         => PartnerRoutes.LayoutGate(_signInKnown ? _isPartner : null, _state is not null, path, _partnerFeatures, _allowedPartnerTypes);
 
-    private Severity BannerSeverity => _configuration?.BannerLevel switch
-    {
-        BannerLevels.Warning => Severity.Warning,
-        BannerLevels.Error => Severity.Error,
-        _ => Severity.Info,
-    };
-
-    private Task QuickAddAsync() => QuickAddDialog.ShowAsync(DialogService);
-
     private Task CustomizeNavAsync() => NOOSE_Website.Components.Common.Navigation.NavCustomizeDialog.ShowAsync(DialogService);
-
-    private void ToggleDrawer()
-    {
-        _drawerOpen = !_drawerOpen;
-        if (!string.IsNullOrEmpty(_agentId))
-        {
-            // remember preference (fire-and-forget)
-            _ = NavPrefs.SetDrawerOpenAsync(_agentId, _drawerOpen);
-        }
-    }
-
-    // below 960px: open or close for this visit only, NavPreferences.DrawerOpen belongs to the desktop
-    private void ToggleDrawerNarrow() => _drawerOpen = !_drawerOpen;
-
-    // the same avatar in the app bar (tablet and desktop) and on the phone's profile menu button
-    private RenderFragment AvatarOf(System.Security.Claims.ClaimsPrincipal user) => __builder =>
-    {
-        if (_avatarUrl is not null)
-        {
-            <MudAvatar Size="Size.Medium">
-                <MudImage Src="@_avatarUrl" Alt="Mein Profilbild" />
-            </MudAvatar>
-        }
-        else
-        {
-            <MudAvatar Color="Color.Primary" Size="Size.Medium">@Initial(DisplayName(user))</MudAvatar>
-        }
-    };
 
     private CommandPalette? _palette;
     private KeyboardShortcuts? _shortcuts;
@@ -445,36 +321,4 @@
     private void ShowShortcuts() => _shortcuts?.ShowOverview();
 
     private Task OpenPaletteAsync() => _palette?.Open() ?? Task.CompletedTask;
-
-    private void SearchKeyDown(KeyboardEventArgs e)
-    {
-        if (e.Key == "Enter" && !string.IsNullOrWhiteSpace(_search))
-        {
-            Nav.NavigateTo($"/suche?q={Uri.EscapeDataString(_search.Trim())}");
-        }
-    }
-
-    private static string Initial(string? name)
-        => string.IsNullOrWhiteSpace(name) ? "?" : name.Trim()[..1].ToUpperInvariant();
-
-    private static string DisplayName(System.Security.Claims.ClaimsPrincipal user)
-    {
-        var codename = user.GetCodename();
-        return string.IsNullOrWhiteSpace(codename) ? "Unbenannter Agent" : codename;
-    }
-
-    private static string RankRow(System.Security.Claims.ClaimsPrincipal user)
-    {
-        var parts = new List<string>();
-        var badgeNumber = user.GetBadgeNumber();
-        if (!string.IsNullOrWhiteSpace(badgeNumber)) parts.Add($"Nr. {badgeNumber}");
-        var rank = user.GetRank();
-        var unit = DivisionRules.Of(rank, user.GetDivision(), user.IsTRU());
-        parts.Add(RankDisplay.Name(rank, unit.Home));
-        if (!unit.IsNone) parts.Add(DivisionRules.Label(unit));
-        if (user.GetDepartment() is { } department) parts.Add(DepartmentDisplay.Short(department));
-        if (user.IsHRB()) parts.Add(AdministrationMembershipRules.ColumnLabel);
-        if (user.IsAdmin()) parts.Add("Admin");
-        return string.Join(" · ", parts);
-    }
 }

@@ -24,7 +24,7 @@ public partial class InvestigationService
                 .ToListAsync(cancellationToken))
             .ToLookup(p => p.EvidenceId);
         return rows.Select(e => new InvestigationEvidenceView(e.Id, e.Number, e.Name, e.Description, e.Owner, e.Officer, e.Status, e.SecuredAt,
-                photos[e.Id].Select(p => new InvestigationPhotoView(p.Id, p.OriginalName)).ToList()))
+                photos[e.Id].Select(p => new InvestigationPhotoView(p.Id, p.OriginalName)).ToList(), e.HasTime == true))
             .ToList();
     }
 

@@ -106,6 +106,56 @@ public class FeedbackServiceTests
         Assert.Empty(db.Feedbacks.ToList());
     }
 
+    // ---------- EditAsync ----------
+
+    [Fact]
+    public async Task EditAsync_keeps_the_wording_before_and_marks_the_report_only_by_that()
+    {
+        using var ctx = new SqliteTestContext();
+        var (svc, notifications) = Build(ctx);
+        var entry = SeedFeedback(ctx, "a1");
+        await svc.SetStatusAsync(entry.Id, FeedbackStatus.InProgress, "Schauen wir uns an.", Leader());
+        Assert.Null(Assert.Single(await svc.GetMyAsync(Owner("a1"))).EditedAt);
+        notifications.ClearReceivedCalls();
+
+        await svc.EditAsync(entry.Id, "  Die Seite lädt im Handy ewig.  ", Owner("a1"));
+        await svc.EditAsync(entry.Id, "Die Seite lädt im Handy ewig.", Owner("a1"));
+
+        var row = Assert.Single(await svc.GetInboxAsync(Leader()));
+        Assert.Equal("Die Seite lädt im Handy ewig.", row.Text);
+        Assert.NotNull(row.EditedAt);
+        Assert.Empty(notifications.ReceivedCalls());
+        foreach (var reader in new[] { Owner("a1"), Leader() })
+        {
+            var wordings = await svc.GetVersionsAsync(entry.Id, reader);
+            Assert.Equal(["Die Seite lädt im Handy ewig.", "Die Seite lädt ewig."], wordings.Select(w => w.Text).ToArray());
+            // status ignored
+            Assert.Equal(entry.CreatedAt, wordings[1].WrittenAt);
+        }
+        foreach (var reader in new[] { Owner("a2"), LeadingOnlyReader(), Partner() })
+        {
+            await Assert.ThrowsAsync<UnauthorizedAccessException>(() => svc.GetVersionsAsync(entry.Id, reader));
+        }
+    }
+
+    [Theory]
+    [InlineData(FeedbackStatus.Done)]
+    [InlineData(FeedbackStatus.Rejected)]
+    public async Task EditAsync_refuses_a_finished_report_and_a_foreign_one(FeedbackStatus status)
+    {
+        using var ctx = new SqliteTestContext();
+        var (svc, _) = Build(ctx);
+        var finished = SeedFeedback(ctx, "a1", f => f.Status = status);
+        var open = SeedFeedback(ctx, "a2");
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => svc.EditAsync(finished.Id, "Anders", Owner("a1")));
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() => svc.EditAsync(open.Id, "Anders", Leader()));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => svc.EditAsync(open.Id, "   ", Owner("a2")));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => svc.EditAsync(open.Id, new string('x', FeedbackInput.MaxTextLength + 1), Owner("a2")));
+        await using var db = ctx.NewContext();
+        Assert.False(await db.MessageVersions.AnyAsync());
+    }
+
     // ---------- GetMyAsync ----------
 
     [Fact]

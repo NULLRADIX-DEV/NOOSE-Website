@@ -1,0 +1,99 @@
+<section class="testfeld frage" id="@($"frage-{Number}")">
+    <header class="bogenkopf">
+        <span class="fragennr"><span class="visually-hidden">Frage </span>@Number</span>
+        <span class="standwort @(Item.IsGraded ? null : "alarm")"><DotSign Kind="Sign" /> @TestGradingWords.StateWord(Item)</span>
+        @if (!string.IsNullOrWhiteSpace(Item.Category))
+        {
+            <span>@Item.Category</span>
+        }
+        <span class="wert">
+            @if (Item.ManualPoints is not null)
+            {
+                <span>@("Von Hand, ")</span>
+            }
+            @if (Item is { IsGraded: true, Points: > 0 })
+            {
+                <b>@Item.AwardedPoints</b>
+                <span>@($" von {Item.Points}")</span>
+            }
+            else
+            {
+                <span>@TestGradingWords.PointsWord(Item)</span>
+            }
+        </span>
+    </header>
+    <h2>@Item.Prompt</h2>
+    @if (_marks.Count > 0)
+    {
+        <AnswerKey Marks="_marks" Label="@($"Antworten auf Frage {Number}")" />
+        @if (_marks.All(m => m.Ticked is not true))
+        {
+            <p class="muted">Nichts angekreuzt.</p>
+        }
+        @if (Item.Points > 0 && _marks.All(m => m.Right is null))
+        {
+            <p class="muted">Zu dieser Frage ist keine Lösung hinterlegt.</p>
+        }
+    }
+    else
+    {
+        @if (string.IsNullOrWhiteSpace(Item.AnswerText))
+        {
+            <p class="muted">Keine Antwort.</p>
+        }
+        else
+        {
+            <p class="freitext">@Item.AnswerText</p>
+        }
+        @if (Item.MatchedKeywords.Count + Item.MissedKeywords.Count > 0)
+        {
+            <ul class="schlagworte" aria-label="Schlagwörter">
+                @foreach (var word in Item.MatchedKeywords)
+                {
+                    <li class="da"><DotSign Kind="DotSign.Sign.Check" /> <span>@word</span></li>
+                }
+                @foreach (var word in Item.MissedKeywords)
+                {
+                    <li><DotSign Kind="DotSign.Sign.Cross" /> <span>@($"{word} fehlt")</span></li>
+                }
+            </ul>
+        }
+        else if (Item.CorrectAnswer is { Length: > 0 } right)
+        {
+            <p class="muted">@($"Lösung: {right}")</p>
+        }
+        else if (Item.Points > 0)
+        {
+            <p class="muted">Ohne Schlagwörter: bitte von Hand bewerten.</p>
+        }
+    }
+    @if (Editable && Item.Points > 0)
+    {
+        <PointsPicker Item="Item" Number="Number" Busy="Busy" Worded="true" OnSetPoints="OnSetPoints" />
+    }
+</section>
+
+@code {
+    [Parameter, EditorRequired] public TestEvaluationItem Item { get; set; } = default!;
+
+    [Parameter, EditorRequired] public int Number { get; set; }
+
+    [Parameter] public bool Editable { get; set; }
+
+    [Parameter] public bool Busy { get; set; }
+
+    [Parameter] public EventCallback<(string QuestionId, int? Points)> OnSetPoints { get; set; }
+
+    private IReadOnlyList<AnswerMark> _marks = [];
+
+    private DotSign.Sign Sign => TestGradingWords.StateOf(Item) switch
+    {
+        "richtig" => DotSign.Sign.Check,
+        "teilweise" => DotSign.Sign.Half,
+        "falsch" => DotSign.Sign.Cross,
+        TestGradingWords.Open => DotSign.Sign.Open,
+        _ => DotSign.Sign.Rest,
+    };
+
+    protected override void OnParametersSet() => _marks = AnswerMarks.Of(Item);
+}

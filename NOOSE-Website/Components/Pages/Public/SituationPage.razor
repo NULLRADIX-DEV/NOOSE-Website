@@ -11,68 +11,41 @@
              Description="Die Einschätzung des Federal Investigation Bureau für das gesamte Staatsgebiet." />
 
 <PublicModuleGate Module="@PublicModules.HazardLevel" Title="Gefahrenlage">
-<MudPaper Elevation="4" Class="pa-4 pa-sm-8">
-    <MudStack Spacing="4">
-        <MudText Typo="Typo.h4">Aktuelle Gefahrenlage</MudText>
-        <MudText Typo="Typo.body1" Class="mud-text-secondary">
-            Die Einschätzung des Federal Investigation Bureau für das gesamte Staatsgebiet. Sie wird von
-            der Behörde festgelegt und gilt, bis sie geändert wird.
-        </MudText>
-
-        @if (_state is null)
+<SectionPage Key="lage" Name="Gefahrenlage" Heading="Wie gefährlich ist es gerade?" Scene="@(_state is null ? Scenes.Figure("auge") : PublicScenes.Situation(_state.Level))"
+             Lead="Unsere Einschätzung für das gesamte Staatsgebiet.">
+    @if (_state is null)
+    {
+        <p class="lead muted">Derzeit liegt keine Einschätzung vor.</p>
+    }
+    else
+    {
+        <p class="kern">@Sentence(_state)</p>
+        @if (_state.Note.Length > 0)
         {
-            <MudAlert Severity="Severity.Normal" Variant="Variant.Outlined" Dense="true">
-                Derzeit liegt keine Einschätzung vor.
-            </MudAlert>
+            @* unsanitized, keep plain *@
+            <p class="lead klartext">@_state.Note</p>
         }
-        else
-        {
-            <MudDivider />
-
-            <MudPaper Outlined="true" Class="pa-6">
-                <MudStack Spacing="3">
-                    <MudStack Row="true" Spacing="3" AlignItems="AlignItems.Center" Wrap="Wrap.Wrap">
-                        <MudIcon Icon="@Icons.Material.Filled.Speed" Style="@PublicSituationLevelDisplay.TextStyle(_state.Level)" Size="Size.Large" />
-                        <MudText Typo="Typo.h3" Style="@(PublicSituationLevelDisplay.TextStyle(_state.Level) + "font-weight:700;")">
-                            @PublicSituationLevelDisplay.Name(_state.Level)
-                        </MudText>
-                    </MudStack>
-
-                    <MudText Typo="Typo.body1">@PublicSituationLevelDisplay.Hint(_state.Level)</MudText>
-
-                    <MudStack Row="true" Spacing="2" AlignItems="AlignItems.Center" Wrap="Wrap.Wrap">
-                        @if (_state.Since is { } since)
-                        {
-                            <MudText Typo="Typo.caption" Class="mud-text-secondary">
-                                Gültig seit @since.ToLocalTime().ToString("dd.MM.yyyy")
-                            </MudText>
-                        }
-                        @if (_state.Previous is { } previous)
-                        {
-                            @* the trend a traffic light can honestly carry: what stood before this *@
-                            <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined"
-                                     Style="@PublicSituationLevelDisplay.OutlineStyle(previous)">
-                                zuvor: @PublicSituationLevelDisplay.Name(previous)
-                            </MudChip>
-                        }
-                    </MudStack>
-
-                    @if (_state.Note.Length > 0)
-                    {
-                        <MudDivider />
-                        @* plain text, deliberately not markup: the assessment never goes through HtmlCleanup, so
-                           rendering it as HTML would be an anonymously reachable, unfiltered markup surface *@
-                        <MudText Typo="Typo.body1" Style="white-space:pre-wrap;">@_state.Note</MudText>
-                    }
-                </MudStack>
-            </MudPaper>
-        }
-    </MudStack>
-</MudPaper>
+        <h2 class="klein">Was die Stufen bedeuten</h2>
+        <ul class="eintraege">
+            @for (var i = 0; i < PublicSituationLevelDisplay.All.Count; i++)
+            {
+                var level = PublicSituationLevelDisplay.All[i];
+                <Entry Item="@(new EntryView(PublicSituationLevelDisplay.Name(level), Mark(level), PublicSituationLevelDisplay.Hint(level), Scene: PublicScenes.Situation(level)))"
+                       Index="i" Still="true" Current="@(level == _state.Level)" />
+            }
+        </ul>
+    }
+</SectionPage>
 </PublicModuleGate>
 
 @code {
     private PublicSituationState? _state;
+
+    private static string Sentence(PublicSituationState state)
+        => PublicSituationLevelDisplay.Name(state.Level) + (state.Since is { } since ? $", seit dem {PublicRows.Day(since)}." : ".");
+
+    private string? Mark(PublicSituationLevel level)
+        => level == _state?.Level ? "Jetzt" : level == _state?.Previous ? "Davor" : null;
 
     protected override async Task OnInitializedAsync()
     {

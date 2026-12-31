@@ -5,169 +5,150 @@
 @inject IDialogService DialogService
 @inject ILogger<InventoryScanPanel> Logger
 
-<MudPaper Class="pa-3" Outlined="true" data-einfuegen-zone="@(Images is null ? "1" : null)">
-    <MudStack Spacing="3">
-        <div>
-            <MudText Typo="Typo.subtitle2">Screenshot auslesen</MudText>
-            <MudText Typo="Typo.caption" Class="mud-text-secondary d-block">@Intro</MudText>
-        </div>
+<div class="auslesen" data-einfuegen-zone="@(Images is null ? "1" : null)">
+    <h2 class="klein">Screenshot auslesen</h2>
+    <p class="muted">@Intro</p>
 
-        @if (_inventories is null)
+    @if (_inventories is null)
+    {
+        @if (Images is null)
         {
-            @if (Images is null)
+            <div class="taten">
+                <PasteImageButton OnPasted="@(p => AddFilesAsync([p.ToBrowserFile()]))" MaxBytes="@PasteImageButton.TransportMaxBytes"
+                                  IsAllowedType="IsAllowedType" Disabled="Locked" />
+                <MudFileUpload T="IReadOnlyList<IBrowserFile>" FilesChanged="AddFilesAsync" Accept="image/*"
+                               MaximumFileCount="int.MaxValue" Disabled="Locked">
+                    <CustomContent>
+                        <button class="leise" type="button" @onclick="context.OpenFilePickerAsync" disabled="@Locked">Bilder wählen</button>
+                    </CustomContent>
+                    <SelectedTemplate />
+                </MudFileUpload>
+            </div>
+            @if (_pictures.Count > 0)
             {
-                <MudStack Row="true" Spacing="2" AlignItems="AlignItems.Center" Wrap="Wrap.Wrap">
-                    <PasteImageButton OnPasted="@(p => AddFilesAsync([p.ToBrowserFile()]))" MaxBytes="@PasteImageButton.TransportMaxBytes"
-                                      IsAllowedType="IsAllowedType" Disabled="Locked" Size="Size.Small" />
-                    <MudFileUpload T="IReadOnlyList<IBrowserFile>" FilesChanged="AddFilesAsync" Accept="image/*"
-                                   MaximumFileCount="int.MaxValue" Disabled="Locked">
-                        <CustomContent>
-                            <MudButton Size="Size.Small" Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.Image"
-                                       OnClick="@context.OpenFilePickerAsync" Disabled="Locked">Bilder wählen</MudButton>
-                        </CustomContent>
-                        <SelectedTemplate />
-                    </MudFileUpload>
-                </MudStack>
-                @if (_pictures.Count > 0)
-                {
-                    <div class="d-flex flex-wrap gap-4">
-                        @foreach (var picture in _pictures)
-                        {
-                            <div @key="picture" class="noose-beweisbild-rahmen">
-                                <img src="@picture.Preview" alt="@picture.Name" title="@picture.Name" loading="lazy" decoding="async"
-                                     class="noose-beweisbild noose-beweisbild-gross" @onclick="@(() => EnlargeAsync(picture))" />
-                                <MudIconButton Icon="@Icons.Material.Filled.Close" Size="Size.Small" Color="Color.Error" Class="noose-beweisbild-weg"
-                                               OnClick="@(() => Remove(picture))" Disabled="Busy" aria-label="@($"{picture.Name} entfernen")" />
-                            </div>
-                        }
-                    </div>
-                }
-            }
-            else
-            {
-                <div class="d-flex flex-wrap gap-4">
-                    @foreach (var image in Images)
+                <div class="bilder">
+                    @foreach (var picture in _pictures)
                     {
-                        <div @key="image.Key" class="scan-auswahl">
-                            @if (image.PreviewUrl is not null)
-                            {
-                                <img src="@image.PreviewUrl" alt="@image.Name" title="@image.Name" loading="lazy" decoding="async"
-                                     class="noose-beweisbild noose-beweisbild-gross" @onclick="@(() => EnlargeAsync(image))" />
-                            }
-                            <MudCheckBox T="bool" Dense="true" Size="Size.Small" Color="Color.Primary" Label="@image.Name"
-                                         Value="@IsChosen(image)" ValueChanged="@(on => Choose(image, on))" Disabled="@(!MayChoose(image))" />
-                            @if (image.AlreadyRead)
-                            {
-                                <MudText Typo="Typo.caption" Class="mud-text-secondary d-block">schon ausgelesen</MudText>
-                            }
+                        <div @key="picture">
+                            <img src="@picture.Preview" alt="@picture.Name" title="@picture.Name" loading="lazy" decoding="async"
+                                 class="noose-beweisbild noose-beweisbild-gross" @onclick="@(() => EnlargeAsync(picture))" />
+                            <button class="leise" type="button" @onclick="@(() => Remove(picture))" disabled="@Busy"
+                                    aria-label="@($"{picture.Name} entfernen")">Entfernen</button>
                         </div>
                     }
                 </div>
             }
-
-            @if (_error is not null)
-            {
-                <MudAlert Severity="Severity.Error" Dense="true" Variant="Variant.Outlined">@_error</MudAlert>
-            }
-            @if (_reading is not null)
-            {
-                <div role="status">
-                    <MudText Typo="Typo.body2" Class="mb-2">FIBI liest gerade, das kann bis zu zwei Minuten dauern.</MudText>
-                    <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
-                </div>
-                <div>
-                    <MudButton Size="Size.Small" Variant="Variant.Outlined" OnClick="Cancel"
-                               Disabled="@_reading.IsCancellationRequested">Abbrechen</MudButton>
-                </div>
-            }
-            else
-            {
-                <MudStack Row="true" Spacing="2" AlignItems="AlignItems.Center" Wrap="Wrap.Wrap">
-                    <MudButton Size="Size.Small" Variant="Variant.Filled" Color="Color.Primary" OnClick="ReadAsync"
-                               Disabled="@(!MayRead)">Auslesen</MudButton>
-                    @if (_state is { Available: false } closed && closed.Reason != _error)
-                    {
-                        <MudText Typo="Typo.body2">@closed.Reason</MudText>
-                    }
-                </MudStack>
-            }
         }
         else
         {
-            <div class="d-flex flex-wrap gap-2">
-                @foreach (var picture in _pictures)
+            <div class="bilder">
+                @foreach (var image in Images)
                 {
-                    <img @key="picture" src="@picture.Preview" alt="@picture.Name" title="@picture.Name" loading="lazy" decoding="async"
-                         class="noose-beweisbild noose-beweisbild-gross" @onclick="@(() => EnlargeAsync(picture))" />
-                }
-                @foreach (var image in _readImages)
-                {
-                    @if (image.PreviewUrl is not null)
-                    {
-                        <img @key="image.Key" src="@image.PreviewUrl" alt="@image.Name" title="@image.Name" loading="lazy" decoding="async"
-                             class="noose-beweisbild noose-beweisbild-gross" @onclick="@(() => EnlargeAsync(image))" />
-                    }
-                    else
-                    {
-                        <MudButton @key="image.Key" Size="Size.Small" Variant="Variant.Outlined" OnClick="@(() => EnlargeAsync(image))">@image.Name</MudButton>
-                    }
+                    <div @key="image.Key" class="scan-auswahl">
+                        @if (image.PreviewUrl is not null)
+                        {
+                            <img src="@image.PreviewUrl" alt="@image.Name" title="@image.Name" loading="lazy" decoding="async"
+                                 class="noose-beweisbild noose-beweisbild-gross" @onclick="@(() => EnlargeAsync(image))" />
+                        }
+                        <label class="gruppe um">
+                            <input type="checkbox" @bind:get="IsChosen(image)" @bind:set="on => Choose(image, on)" disabled="@(!MayChoose(image))" />
+                            <span class="t">@image.Name</span>
+                        </label>
+                        @if (image.AlreadyRead)
+                        {
+                            <p class="muted">schon ausgelesen</p>
+                        }
+                    </div>
                 }
             </div>
-            <MudText Typo="Typo.caption" Class="mud-text-secondary">Klick ein Bild an, um es groß mit der Liste zu vergleichen.</MudText>
-            @if (SingleInventory && _inventories.Count > 1)
-            {
-                <MudText Typo="Typo.body2">Es sind mehrere Inventare zu sehen. Wähl eins davon aus.</MudText>
-                <MudRadioGroup T="int" Value="@PickedOne" ValueChanged="PickOne" Disabled="Disabled">
-                    @InventoryCards
-                </MudRadioGroup>
-            }
-            else
-            {
-                @InventoryCards
-            }
+        }
 
-            @if (_error is not null)
-            {
-                <MudAlert Severity="Severity.Error" Dense="true" Variant="Variant.Outlined">@_error</MudAlert>
-            }
-            @if (_partlyTaken)
-            {
-                <MudAlert Severity="Severity.Info" Dense="true" Variant="Variant.Outlined">@InventoryScanRules.RemainingText(_inventories.Count)</MudAlert>
-            }
-            @if (HasItems)
-            {
-                <MudText Typo="Typo.body2">
-                    @(_partlyTaken
-                        ? "Beim Dazuzählen kommt der Rest zur Liste. Ersetzen entfernt auch, was du gerade übernommen hast. Brauchst du den Rest nicht, verwirf ihn."
-                        : "In der Liste stehen schon Gegenstände. Beim Dazuzählen werden gleiche zusammengerechnet.")
-                </MudText>
-            }
-            <MudStack Row="true" Spacing="2" AlignItems="AlignItems.Center" Wrap="Wrap.Wrap">
-                @if (HasItems && _partlyTaken)
+        @if (_error is not null)
+        {
+            <p class="lead" role="alert">@_error</p>
+        }
+        @if (_reading is not null)
+        {
+            <p class="lead" role="status">FIBI liest gerade, das kann bis zu zwei Minuten dauern.</p>
+            <div class="taten">
+                <button class="leise" type="button" @onclick="Cancel" disabled="@_reading.IsCancellationRequested">Abbrechen</button>
+            </div>
+        }
+        else
+        {
+            <div class="taten">
+                <button class="knopf zwei" type="button" @onclick="ReadAsync" disabled="@(!MayRead)">Auslesen</button>
+                @if (_state is { Available: false } closed && closed.Reason != _error)
                 {
-                    @* replacing would drop what was just taken *@
-                    <MudButton Size="Size.Small" Variant="Variant.Filled" Color="Color.Primary" OnClick="@(() => ApplyAsync(false))"
-                               Disabled="@(!MayApply)">Dazuzählen</MudButton>
-                    <MudButton Size="Size.Small" Variant="Variant.Outlined" Color="Color.Primary" OnClick="@(() => ApplyAsync(true))"
-                               Disabled="@(!MayApply)">Ersetzen</MudButton>
+                    <span class="muted">@closed.Reason</span>
                 }
-                else if (HasItems)
+            </div>
+        }
+    }
+    else
+    {
+        <div class="bilder">
+            @foreach (var picture in _pictures)
+            {
+                <img @key="picture" src="@picture.Preview" alt="@picture.Name" title="@picture.Name" loading="lazy" decoding="async"
+                     class="noose-beweisbild noose-beweisbild-gross" @onclick="@(() => EnlargeAsync(picture))" />
+            }
+            @foreach (var image in _readImages)
+            {
+                @if (image.PreviewUrl is not null)
                 {
-                    <MudButton Size="Size.Small" Variant="Variant.Outlined" Color="Color.Primary" OnClick="@(() => ApplyAsync(true))"
-                               Disabled="@(!MayApply)">Ersetzen</MudButton>
-                    <MudButton Size="Size.Small" Variant="Variant.Outlined" Color="Color.Primary" OnClick="@(() => ApplyAsync(false))"
-                               Disabled="@(!MayApply)">Dazuzählen</MudButton>
+                    <img @key="image.Key" src="@image.PreviewUrl" alt="@image.Name" title="@image.Name" loading="lazy" decoding="async"
+                         class="noose-beweisbild noose-beweisbild-gross" @onclick="@(() => EnlargeAsync(image))" />
                 }
                 else
                 {
-                    <MudButton Size="Size.Small" Variant="Variant.Filled" Color="Color.Primary" OnClick="@(() => ApplyAsync(false))"
-                               Disabled="@(!MayApply)">Übernehmen</MudButton>
+                    <button @key="image.Key" class="leise" type="button" @onclick="@(() => EnlargeAsync(image))">@image.Name</button>
                 }
-                <MudButton Size="Size.Small" OnClick="Clear" Disabled="Disabled">Verwerfen</MudButton>
-            </MudStack>
+            }
+        </div>
+        <p class="muted">Klick ein Bild an, um es groß mit der Liste zu vergleichen.</p>
+        @if (SingleInventory && _inventories.Count > 1)
+        {
+            <p class="lead">Es sind mehrere Inventare zu sehen. Wähl eins davon aus.</p>
         }
-    </MudStack>
-</MudPaper>
+        @InventoryCards
+
+        @if (_error is not null)
+        {
+            <p class="lead" role="alert">@_error</p>
+        }
+        @if (_partlyTaken)
+        {
+            <p class="lead">@InventoryScanRules.RemainingText(_inventories.Count)</p>
+        }
+        @if (HasItems)
+        {
+            <p class="lead">
+                @(_partlyTaken
+                    ? "Beim Dazuzählen kommt der Rest zur Liste. Ersetzen entfernt auch, was du gerade übernommen hast. Brauchst du den Rest nicht, verwirf ihn."
+                    : "In der Liste stehen schon Gegenstände. Beim Dazuzählen werden gleiche zusammengerechnet.")
+            </p>
+        }
+        <div class="taten">
+            @if (HasItems && _partlyTaken)
+            {
+                @* replace loses input *@
+                <button class="knopf zwei" type="button" @onclick="@(() => ApplyAsync(false))" disabled="@(!MayApply)">Dazuzählen</button>
+                <button class="leise" type="button" @onclick="@(() => ApplyAsync(true))" disabled="@(!MayApply)">Ersetzen</button>
+            }
+            else if (HasItems)
+            {
+                <button class="knopf zwei" type="button" @onclick="@(() => ApplyAsync(true))" disabled="@(!MayApply)">Ersetzen</button>
+                <button class="knopf zwei" type="button" @onclick="@(() => ApplyAsync(false))" disabled="@(!MayApply)">Dazuzählen</button>
+            }
+            else
+            {
+                <button class="knopf zwei" type="button" @onclick="@(() => ApplyAsync(false))" disabled="@(!MayApply)">Übernehmen</button>
+            }
+            <button class="leise" type="button" @onclick="Clear" disabled="@Disabled">Verwerfen</button>
+        </div>
+    }
+</div>
 
 @code {
     /// <summary>The target already lists items, so the agent has to choose between replacing and adding.</summary>
@@ -230,8 +211,6 @@
         && (Images is null ? _pictures.Count : _chosen.Count) > 0;
 
     private bool MayApply => !Disabled && !_applying && _inventories is { } found && _picked.Any(i => InventoryScanRules.HasContent(found[i]));
-
-    private int PickedOne => _picked.Count == 1 ? _picked.First() : -1;
 
     protected override Task OnInitializedAsync() => RefreshStateAsync();
 
@@ -539,78 +518,81 @@
         _error = null;
     }
 
-    private RenderFragment InventoryCards => @<MudStack Spacing="2">
-        @for (var i = 0; i < (_inventories?.Count ?? 0); i++)
+    private RenderFragment InventoryCards => __builder =>
+    {
+        for (var i = 0; i < (_inventories?.Count ?? 0); i++)
         {
             var index = i;
             var inventory = _inventories![i];
             var title = inventory.Title ?? "Inventar";
-            <MudPaper Class="pa-3" Outlined="true">
-                <MudStack Row="true" Spacing="2" AlignItems="AlignItems.Center" Wrap="Wrap.Wrap">
-                    @if (_inventories.Count == 1 && !_partlyTaken)
+            @if (_inventories.Count == 1 && !_partlyTaken)
+            {
+                <h3 class="klein">@title</h3>
+            }
+            else
+            {
+                <label class="gruppe um">
+                    <input type="@(SingleInventory ? "radio" : "checkbox")" name="inventar" checked="@_picked.Contains(index)" disabled="@Disabled"
+                           @onchange="e => ChooseInventory(index, e.Value)" />
+                    <span class="t">@title</span>
+                </label>
+            }
+            <p class="muted">@InventoryScanRules.CountText(inventory)</p>
+            @if (inventory.Verified)
+            {
+                <p class="muted">Summe stimmt.</p>
+            }
+            @foreach (var warning in inventory.Warnings)
+            {
+                <p class="lead" role="alert">@warning</p>
+            }
+            @if (InventoryScanRules.MoneyText(inventory) is { } money && TakesMoney)
+            {
+                <p class="lead">@money</p>
+            }
+            else if (InventoryScanRules.MoneyText(inventory) is { } elsewhere)
+            {
+                <p class="lead">
+                    @elsewhere Schwarzgeld und Grüngeld werden nicht hier, sondern in der
+                    <a href="/kasse" target="_blank">Kasse</a> gebucht.
+                </p>
+            }
+            @if (inventory.Items.Count > 0)
+            {
+                <ul class="eintraege">
+                    @foreach (var item in inventory.Items)
                     {
-                        <MudText Typo="Typo.subtitle2">@title</MudText>
+                        <li>
+                            <div class="eintrag">
+                                <span class="t scan-name">@item.Name</span>
+                                <span class="m">@InventoryScanRules.Number(item.Quantity)</span>
+                                @if (item.ItemId is null)
+                                {
+                                    <span class="s">neu im Katalog</span>
+                                }
+                                @if (item.ReadAs is not null)
+                                {
+                                    <span class="s">gelesen als @item.ReadAs</span>
+                                }
+                            </div>
+                        </li>
                     }
-                    else if (SingleInventory)
-                    {
-                        <MudRadio T="int" Value="@index" Color="Color.Primary" Dense="true">@title</MudRadio>
-                    }
-                    else
-                    {
-                        <MudCheckBox T="bool" Dense="true" Color="Color.Primary" Label="@title" Value="@_picked.Contains(index)"
-                                     ValueChanged="@(on => Pick(index, on))" Disabled="Disabled" />
-                    }
-                    <MudText Typo="Typo.body2" Class="mud-text-secondary">@InventoryScanRules.CountText(inventory)</MudText>
-                    @if (inventory.Verified)
-                    {
-                        <MudIcon Icon="@Icons.Material.Filled.CheckCircle" Color="Color.Success" Size="Size.Small" Title="Summe stimmt" />
-                    }
-                </MudStack>
-                @foreach (var warning in inventory.Warnings)
-                {
-                    <MudAlert Severity="Severity.Warning" Dense="true" Variant="Variant.Outlined" Class="mt-2">@warning</MudAlert>
-                }
-                @if (InventoryScanRules.MoneyText(inventory) is { } money && TakesMoney)
-                {
-                    <MudText Typo="Typo.body2" Class="mt-2">@money</MudText>
-                }
-                else if (InventoryScanRules.MoneyText(inventory) is { } elsewhere)
-                {
-                    <MudAlert Severity="Severity.Warning" Dense="true" Variant="Variant.Outlined" Class="mt-2">
-                        @elsewhere Schwarzgeld und Grüngeld werden nicht hier, sondern in der
-                        <MudLink Href="/kasse" Target="_blank" Typo="Typo.body2"><b>Kasse</b></MudLink> gebucht.
-                    </MudAlert>
-                }
-                @if (inventory.Items.Count > 0)
-                {
-                    <MudSimpleTable Dense="true" Hover="true" Elevation="0" Class="mt-2">
-                        <thead>
-                            <tr><th>Gegenstand</th><th class="text-right">Menge</th></tr>
-                        </thead>
-                        <tbody>
-                            @foreach (var item in inventory.Items)
-                            {
-                                <tr>
-                                    <td class="scan-name">
-                                        @item.Name
-                                        @if (item.ItemId is null)
-                                        {
-                                            <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Color="Color.Info">neu im Katalog</MudChip>
-                                        }
-                                        @if (item.ReadAs is not null)
-                                        {
-                                            <MudText Typo="Typo.caption" Class="mud-text-secondary d-block">gelesen als @item.ReadAs</MudText>
-                                        }
-                                    </td>
-                                    <td class="text-right">@InventoryScanRules.Number(item.Quantity)</td>
-                                </tr>
-                            }
-                        </tbody>
-                    </MudSimpleTable>
-                }
-            </MudPaper>
+                </ul>
+            }
         }
-    </MudStack>;
+    };
+
+    private void ChooseInventory(int index, object? value)
+    {
+        if (SingleInventory)
+        {
+            PickOne(index);
+        }
+        else
+        {
+            Pick(index, value is true);
+        }
+    }
 
     public void Dispose() => _closed.Cancel();
 }

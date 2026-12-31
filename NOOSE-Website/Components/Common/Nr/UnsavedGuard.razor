@@ -1,0 +1,29 @@
+@inject IDialogService DialogService
+
+<NavigationLock OnBeforeInternalNavigation="BeforeAsync" ConfirmExternalNavigation="@(!_released && IsDirty())" />
+
+@code {
+    /// <summary>True while input would be lost; asked again at the moment of leaving.</summary>
+    [Parameter, EditorRequired] public Func<bool> IsDirty { get; set; } = default!;
+
+    private bool _released;
+
+    /// <summary>Lets the next navigation through, after saving.</summary>
+    public void Release() => _released = true;
+
+    /// <summary>Guards again, for a newly loaded form.</summary>
+    public void Arm() => _released = false;
+
+    private async Task BeforeAsync(LocationChangingContext context)
+    {
+        if (_released || !IsDirty())
+        {
+            return;
+        }
+        if (!await ConfirmDialog.ShowAsync(DialogService, "Ohne Speichern verlassen?", "Ungespeicherte Änderungen gehen verloren.",
+                confirmText: "Verlassen", cancelText: "Zurück"))
+        {
+            context.PreventNavigation();
+        }
+    }
+}

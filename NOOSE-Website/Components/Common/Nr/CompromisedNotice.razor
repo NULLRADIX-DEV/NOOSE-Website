@@ -1,0 +1,29 @@
+@using NOOSE_Website.Models.Abductions
+
+@if (Sources.Count > 0)
+{
+    var sources = Sources.DistinctBy(s => s.AbductionId).ToList();
+    <p class="lead">
+        <span class="alarm">Kompromittiert</span> durch
+        @for (var i = 0; i < sources.Count; i++)
+        {
+            var source = sources[i];
+            @(i > 0 ? ", " : null)
+            @if (Linked)
+            {
+                <a href="@($"/entfuehrungen/{source.AbductionId}")">@source.AbductionCaseNumber</a>
+            }
+            else
+            {
+                @source.AbductionCaseNumber
+            }
+        }
+    </p>
+}
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<CompromisedRecord> Sources { get; set; } = [];
+
+    /// <summary>Partners read the numbers without a way to the files.</summary>
+    [Parameter] public bool Linked { get; set; }
+}

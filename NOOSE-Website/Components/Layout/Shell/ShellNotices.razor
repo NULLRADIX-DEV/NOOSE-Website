@@ -1,0 +1,38 @@
+<div class="hinweise no-print">
+    <AuthorizeView Policy="@Policies.OnlyReadMode" Context="ro">
+        <p class="hinweiszeile">Nur-Lese-Modus (Aufsicht): Du kannst alle Inhalte ansehen, aber nichts speichern.</p>
+    </AuthorizeView>
+    @if (IsDemo)
+    {
+        <p class="hinweiszeile">Demo-Modus: schreibgeschützte Vorschau mit Beispieldaten. Änderungen sind nicht möglich.</p>
+    }
+    <AuthorizeView Policy="@Policies.ActiveAgent" Context="ansage">
+        @if (!string.IsNullOrWhiteSpace(Configuration?.BannerText))
+        {
+            <p class="@BannerClass">@Configuration!.BannerText</p>
+        }
+    </AuthorizeView>
+    @if (Configuration?.MaintenanceModeActive == true && IsAdmin)
+    {
+        <p class="hinweiszeile dringend">
+            <span>Wartungsmodus aktiv: normale Agenten sehen derzeit nur die Wartungsseite.</span>
+            <a href="/einstellungen?tab=system">Ausschalten unter System</a>
+        </p>
+    }
+    @if (PageOpen)
+    {
+        <ChangelogNewsPrompt />
+        <LivePresentationBanner />
+    }
+</div>
+
+@code {
+    [Parameter] public SystemConfiguration? Configuration { get; set; }
+    [Parameter] public bool IsDemo { get; set; }
+    [Parameter] public bool IsAdmin { get; set; }
+
+    /// <summary>True when the page itself is shown to this viewer.</summary>
+    [Parameter] public bool PageOpen { get; set; }
+
+    private string BannerClass => Configuration?.BannerLevel is BannerLevels.Warning or BannerLevels.Error ? "hinweiszeile dringend" : "hinweiszeile";
+}

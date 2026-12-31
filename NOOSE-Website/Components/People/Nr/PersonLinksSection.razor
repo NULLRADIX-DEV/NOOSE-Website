@@ -1,0 +1,246 @@
+@inject ILinkService LinkService
+@inject IRelationService RelationService
+@inject IMentionService Mentions
+@inject IPersonService PersonService
+@inject IDialogService DialogService
+@inject ISnackbar Snackbar
+@inject IPartnerAgencyProfileService PartnerProfiles
+
+<SectionPage Key="@Link.Slug" Name="@Link.Name" Heading="@Link.Question" Notices="Notices" Scene="@(_load ? Scenes.Figure("frage") : PersonEntries.Web(_contacts, -1))">
+    @if (_load)
+    {
+        <BlankLines Count="4" />
+    }
+    else
+    {
+        <EntryList Items="_entries" Empty="@(_fileLinks == 0 ? "Noch keine Verbindungen." : null)" Tools="@(_mayWrite ? Tools : null)" />
+        @if (_all.Count > _entries.Count)
+        {
+            <p class="weiter"><button class="leise" type="button" @onclick="ShowMore">Mehr zeigen (@(_all.Count - _entries.Count))</button></p>
+        }
+    }
+    @* participants only *@
+    <RecordInvestigationLinks From="_entries.Count" EntityType="@nameof(Person)" EntityId="@Person.Id" User="User" MayWrite="_mayWrite"
+                              CountChanged="@(n => _fileLinks = n)" />
+    @if (!IsPartner)
+    {
+        <LinkSuggestionPanel EntityType="@nameof(Person)" EntityId="@Person.Id" User="User" Linked="ReloadAsync" />
+    }
+    @if (_mayWrite)
+    {
+        <div class="taten">
+            <button class="knopf" type="button" @onclick="NewLinkAsync">Verknüpfen</button>
+            <button class="leise" type="button" @onclick="NewRelationAsync">Beziehung hinzufügen</button>
+        </div>
+    }
+    @if (_mayGraph)
+    {
+        <p class="weiter"><a href="@($"/graph?typ={nameof(Person)}&id={Person.Id}")">Im Beziehungsgraph anzeigen</a></p>
+    }
+</SectionPage>
+
+@code {
+    [Parameter, EditorRequired] public SectionLink Link { get; set; } = default!;
+
+    [Parameter, EditorRequired] public Person Person { get; set; } = default!;
+
+    [Parameter, EditorRequired] public ClaimsPrincipal User { get; set; } = default!;
+
+    [Parameter] public bool IsPartner { get; set; }
+
+    /// <summary>Raised after a write.</summary>
+    [Parameter] public EventCallback Changed { get; set; }
+
+    [Parameter] public RenderFragment? Notices { get; set; }
+
+    private bool _load = true;
+    private bool _mayWrite;
+    private bool _mayGraph;
+    private int _fileLinks;
+    private List<RelationDisplay> _relations = [];
+    // notes with names
+    private IReadOnlyList<RelationDisplay> _readable = [];
+    private List<LinkDisplay> _manual = [];
+    private List<LinkDisplay> _colleagues = [];
+    private List<DerivedRelation> _derived = [];
+    private List<(string Name, string? Href)> _contacts = [];
+    private List<EntryView> _all = [];
+    private List<EntryView> _entries = [];
+    private int _shown = PersonEntries.LinkedStep;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _mayWrite = User.MayWrite();
+        _mayGraph = !User.IsPartner() || await PartnerProfiles.HasFeatureAsync(User, PartnerFeature.Graph);
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        var scope = ViewerScope.From(User);
+        _relations = await RelationService.GetForPersonAsync(Person.Id, scope);
+        _readable = await MentionWords.RelationsAsync(Mentions, _relations, scope);
+        var links = await LinkService.GetForRecordAsync(nameof(Person), Person.Id, scope, LinkKind.Default);
+        _manual = links.Where(v => !v.Automatic).ToList();
+        _colleagues = links.Where(v => v.Automatic).ToList();
+        _derived = await PersonService.GetDerivedRelationsAsync(Person.Id, scope);
+        Build();
+        _load = false;
+    }
+
+    private async Task ReloadAsync()
+    {
+        await LoadAsync();
+        await Changed.InvokeAsync();
+    }
+
+    private void Build()
+    {
+        _contacts =
+        [
+            .. _relations.Select(r => (r.OtherPersonName, (string?)Record(r.OtherPersonId))),
+            .. _manual.Concat(_colleagues).Select(l => (l.Shown, Scene.LocalAddress(l.Href))),
+            .. _derived.Select(d => (d.PersonName, (string?)Record(d.PersonId))),
+        ];
+        _all =
+        [
+            .. _readable.Select(r => new EntryView(r.OtherPersonName, RelationTypeDisplay.Name(r.Type), r.OtherPersonCaseNumber,
+                PersonEntries.Plain(r.Note), Record(r.OtherPersonId))),
+            .. _manual.Select(l => new EntryView(l.Shown, RecordTypeDisplay.Name(l.OtherType), l.Label,
+                Href: Scene.LocalAddress(l.Href))),
+            .. _colleagues.Select(l => new EntryView(l.Shown, l.Label, AutoReason(l.Label), Href: Scene.LocalAddress(l.Href))),
+            .. _derived.Select(d => new EntryView(d.PersonName, d.Kind == LinkKind.Alliance ? "Verbündeter" : "Gegner",
+                $"{d.CaseNumber}, über {d.SourceName} und {d.PartnerName}", DerivedReason(d.Kind == LinkKind.Alliance), Record(d.PersonId))),
+        ];
+        _entries = PersonEntries.Linked(_all, _contacts, _shown);
+    }
+
+    private void ShowMore()
+    {
+        _shown += PersonEntries.LinkedStep;
+        _entries = PersonEntries.Linked(_all, _contacts, _shown);
+    }
+
+    private static string Record(string personId) => $"/personen/{Uri.EscapeDataString(personId)}";
+
+    private RenderFragment<int> Tools => index => __builder =>
+    {
+        if (index < _relations.Count)
+        {
+            var relation = _relations[index];
+            <MoreMenu Down="true">
+                <button type="button" @onclick="() => EditRelationAsync(relation)">Beziehung bearbeiten</button>
+                <hr />
+                <button type="button" @onclick="() => RemoveRelationAsync(relation)">Beziehung löschen</button>
+            </MoreMenu>
+        }
+        else if (index - _relations.Count < _manual.Count)
+        {
+            var link = _manual[index - _relations.Count];
+            <MoreMenu Down="true">
+                <button type="button" @onclick="() => RemoveLinkAsync(link)">Verknüpfung löschen</button>
+            </MoreMenu>
+        }
+        else
+        {
+            <span></span>
+        }
+    };
+
+    private async Task NewRelationAsync()
+    {
+        var input = await RelationDialog.ShowAsync(DialogService, ViewerScope.From(User), Person.Id);
+        if (input is null)
+        {
+            return;
+        }
+        try
+        {
+            await RelationService.CreateAsync(Person.Id, input.TargetPersonId, input.Type, input.Note, User);
+            Snackbar.Add("Beziehung gespeichert.", Severity.Success);
+            await ReloadAsync();
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Error);
+        }
+    }
+
+    private async Task EditRelationAsync(RelationDisplay relation)
+    {
+        if (await RelationEditDialog.ShowAsync(DialogService, relation.RelationId, relation.OtherPersonName, relation.Type, relation.Note))
+        {
+            await ReloadAsync();
+        }
+    }
+
+    private async Task NewLinkAsync()
+    {
+        var input = await LinkDialog.ShowAsync(DialogService,
+            // includes auto colleagues
+            excluded: LinkDialog.Exclusions(_manual.Concat(_colleagues).ToList(), nameof(Person), Person.Id));
+        if (input is null)
+        {
+            return;
+        }
+        try
+        {
+            await LinkService.CreateAsync(nameof(Person), Person.Id, input.TargetType, input.TargetId, input.Label, User);
+            Snackbar.Add("Verknüpfung gespeichert.", Severity.Success);
+            await ReloadAsync();
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Error);
+        }
+    }
+
+    private async Task RemoveRelationAsync(RelationDisplay relation)
+    {
+        if (!await ConfirmDialog.ShowAsync(DialogService, "Beziehung löschen?",
+                $"Die Beziehung zu „{relation.OtherPersonName}“ wird in den Papierkorb verschoben."))
+        {
+            return;
+        }
+        try
+        {
+            await RelationService.RemoveAsync(relation.RelationId, User);
+            Snackbar.Add("Beziehung gelöscht.", Severity.Success);
+            await ReloadAsync();
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Error);
+        }
+    }
+
+    private async Task RemoveLinkAsync(LinkDisplay link)
+    {
+        if (!await ConfirmDialog.ShowAsync(DialogService, "Verknüpfung löschen?",
+                $"Die Verknüpfung zu „{link.Shown}“ wird in den Papierkorb verschoben."))
+        {
+            return;
+        }
+        try
+        {
+            await LinkService.RemoveAsync(link.LinkId, User);
+            Snackbar.Add("Verknüpfung gelöscht.", Severity.Success);
+            await ReloadAsync();
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Error);
+        }
+    }
+
+    private static string AutoReason(string? label) => label switch
+    {
+        ColleaguesSync.GroupColleague => "Automatisch durch eine gemeinsame Personengruppe, wird mit der Mitgliedschaft gepflegt.",
+        ColleaguesSync.PartyColleague => "Automatisch durch eine gemeinsame Partei, wird mit der Mitgliedschaft gepflegt.",
+        _ => "Automatisch durch eine gemeinsame Fraktion, wird mit der Mitgliedschaft gepflegt.",
+    };
+
+    private static string DerivedReason(bool allied) => allied
+        ? "Automatisch durch ein Bündnis der Organisation, wird mit dem Bündnis gepflegt."
+        : "Automatisch durch einen Konflikt der Organisation, wird mit dem Konflikt gepflegt.";
+}

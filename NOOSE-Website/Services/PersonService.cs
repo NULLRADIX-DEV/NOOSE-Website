@@ -106,11 +106,25 @@ public class PersonService(
                 ? people.Where(p => me != null && (p.KeeperId == me || p.DeputyId == me))
                 : people.Where(p => p.KeeperId == null);
         }
+        // not for partners
+        if (scope.PartnerAgency is null && q.Wanted is { } onBoard)
+        {
+            people = people.Where(p => p.IsWanted == onBoard);
+        }
         if (ListSearch.Pattern(q.Request.Search) is { } pattern)
         {
-            people = people.Where(p => EF.Functions.Like(p.Name, pattern, ListSearch.Escape)
-                || EF.Functions.Like(p.CaseNumber, pattern, ListSearch.Escape)
-                || p.Aliases.Any(a => EF.Functions.Like(a.AliasName, pattern, ListSearch.Escape)));
+            // partners may hide
+            people = scope.PartnerAgency is null
+                ? people.Where(LookSearch.Or(
+                    p => EF.Functions.Like(p.Name, pattern, ListSearch.Escape)
+                        || EF.Functions.Like(p.CaseNumber, pattern, ListSearch.Escape)
+                        || p.Aliases.Any(a => EF.Functions.Like(a.AliasName, pattern, ListSearch.Escape))
+                        || p.Locations.Any(l => EF.Functions.Like(l.Text, pattern, ListSearch.Escape))
+                        || p.Observations.Any(o => o.Location != null && EF.Functions.Like(o.Location, pattern, ListSearch.Escape)),
+                    PersonLook.FragmentsFor(q.Request.Search)))
+                : people.Where(p => EF.Functions.Like(p.Name, pattern, ListSearch.Escape)
+                    || EF.Functions.Like(p.CaseNumber, pattern, ListSearch.Escape)
+                    || p.Aliases.Any(a => EF.Functions.Like(a.AliasName, pattern, ListSearch.Escape)));
         }
 
         var sorts = q.Request.Sorts.Count > 0 ? q.Request.Sorts : [new ListSort("gefaehrdung", true)];
@@ -183,6 +197,7 @@ public class PersonService(
         {
             person.ThreatDetailJson = ThreatDetailRedaction.WithoutContent(
                 person.ThreatDetailJson, await PartnerVisibility.BlockedContentAsync(db, agency, cancellationToken));
+            await HideMarksAsync(db, person, agency, scope.MeId, cancellationToken);
         }
         return person;
     }
@@ -194,7 +209,24 @@ public class PersonService(
         {
             return null;
         }
-        return await HeadProjection(db.People.Where(p => p.Id == id)).FirstOrDefaultAsync(cancellationToken);
+        var head = await HeadProjection(db.People.Where(p => p.Id == id)).FirstOrDefaultAsync(cancellationToken);
+        if (head is not null && scope.PartnerAgency is { } agency)
+        {
+            await HideMarksAsync(db, head, agency, scope.MeId, cancellationToken);
+        }
+        return head;
+    }
+
+    // released photos only
+    private static async Task HideMarksAsync(AppDbContext db, Person person, PartnerAgency agency, string? meId, CancellationToken cancellationToken)
+    {
+        var marked = person.Photos.Where(p => p.PhotoMarks is not null).ToList();
+        var released = await PartnerVisibility.FilterChildrenAsync(db, nameof(Person), person.Id, nameof(PersonPhoto), marked, p => p.Id,
+            agency, meId, cancellationToken);
+        foreach (var photo in marked.Except(released))
+        {
+            photo.PhotoMarks = null;
+        }
     }
 
     /// <summary>Head columns and light child lists of a person; no long text, no threat JSON.</summary>
@@ -204,6 +236,7 @@ public class PersonService(
             Id = p.Id,
             CaseNumber = p.CaseNumber,
             Name = p.Name,
+            Look = p.Look,
             LifeStatus = p.LifeStatus,
             DeadUntil = p.DeadUntil,
             Classification = p.Classification,
@@ -234,7 +267,7 @@ public class PersonService(
                 Id = f.Id, PersonId = f.PersonId, FileNameSaved = f.FileNameSaved, OriginalName = f.OriginalName,
                 ContentType = f.ContentType, SizeBytes = f.SizeBytes, CreatedAt = f.CreatedAt, CreatedById = f.CreatedById,
                 ModifiedAt = f.ModifiedAt, ModifiedById = f.ModifiedById, IsDeleted = f.IsDeleted, DeletedAt = f.DeletedAt,
-                DeletedById = f.DeletedById, FocalPointX = f.FocalPointX, FocalPointY = f.FocalPointY,
+                DeletedById = f.DeletedById, FocalPointX = f.FocalPointX, FocalPointY = f.FocalPointY, PhotoMarks = f.PhotoMarks,
             }).ToList(),
         }).AsSplitQuery();
 
@@ -408,6 +441,7 @@ public class PersonService(
             CaseNumber = await caseNumber.NextAsync(db, "P", cancellationToken),
             Name = input.Name.Trim(),
             Description = input.Description.TrimToNull(),
+            Look = PersonLook.Stored(input.Look),
             LifeStatus = input.LifeStatus,
             DeadUntil = input.LifeStatus == LifeStatus.Dead ? LifeStatusLogic.DeadUntilFrom(DateTime.UtcNow) : null,
             Classification = input.Classification,
@@ -516,6 +550,11 @@ public class PersonService(
 
         person.Name = input.Name.Trim();
         person.Description = input.Description.TrimToNull();
+        // keeps stored text
+        if (PersonLook.Stored(input.Look) != PersonLook.Stored(stored.Look))
+        {
+            person.Look = PersonLook.Stored(input.Look);
+        }
         var level = input.SecrecyLevel ?? person.SecrecyLevel;
         Permission.RequireMayAssignClassification(actor, person.SecrecyLevel, level);
         CriticalChange.NoteSecrecy(db, nameof(Person), id, person.SecrecyLevel, level, input.SecrecyReason, actor);

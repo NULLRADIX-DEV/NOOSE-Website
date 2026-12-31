@@ -1,0 +1,179 @@
+@typeparam TField where TField : struct, Enum
+@using NOOSE_Website.Models.Organisations
+@inject IDialogService DialogService
+
+<SectionPage Key="@Link.Slug" Name="@Link.Name" Heading="@Link.Question" Notices="Notices" Scene="Scene">
+    @if (!BodyLoaded)
+    {
+        <BlankLines Count="4" />
+    }
+    else
+    {
+        <EntryList Items="_entries" OnPick="EditAsync" />
+        @foreach (var block in Texts)
+        {
+            @if (MayInline || !string.IsNullOrWhiteSpace(block.Value))
+            {
+                <h2 class="klein">@FieldLabel(block.Field)</h2>
+                @if (!string.IsNullOrWhiteSpace(block.Value))
+                {
+                    <p class="lead"><MentionDisplay Text="@block.Value" User="User" /></p>
+                }
+                @if (MayInline)
+                {
+                    <p class="weiter">
+                        <button type="button" class="leise" @onclick="() => EditTextAsync(block)">
+                            @($"{FieldLabel(block.Field)} {(string.IsNullOrWhiteSpace(block.Value) ? "eintragen" : "ändern")}")
+                        </button>
+                    </p>
+                }
+            }
+        }
+        @if (EmptyTexts is not null && !MayInline && Texts.All(t => string.IsNullOrWhiteSpace(t.Value)))
+        {
+            <p class="lead muted">@EmptyTexts</p>
+        }
+
+        @AfterTexts
+
+        @if (_leaders.Count > 0)
+        {
+            <h2 class="klein">Leitung</h2>
+            <EntryList Items="_leaders" From="_entries.Count" />
+        }
+    }
+
+    @if (Freshness is { } fresh)
+    {
+        <h2 class="klein">Stand der Akte</h2>
+        <p class="lead muted">@Stand(fresh)</p>
+    }
+    @AfterLeaders
+    @if (MayInline)
+    {
+        <p class="lead muted">Ein Klick auf eine Angabe ändert sie.</p>
+    }
+    @if (User.MayWrite())
+    {
+        <div class="taten">
+            <a class="knopf" href="@EditHref">Bearbeiten</a>
+        </div>
+    }
+</SectionPage>
+
+@code {
+    [Parameter, EditorRequired] public SectionLink Link { get; set; } = default!;
+
+    /// <summary>Picture of the page.</summary>
+    [Parameter, EditorRequired] public Scene Scene { get; set; } = default!;
+
+    [Parameter, EditorRequired] public string EntityType { get; set; } = string.Empty;
+
+    [Parameter, EditorRequired] public string EntityId { get; set; } = string.Empty;
+
+    [Parameter, EditorRequired] public ClaimsPrincipal User { get; set; } = default!;
+
+    [Parameter] public bool BodyLoaded { get; set; }
+
+    [Parameter] public bool MayInline { get; set; }
+
+    [Parameter, EditorRequired] public IReadOnlyList<DetailRow<TField>> Rows { get; set; } = [];
+
+    [Parameter, EditorRequired] public IReadOnlyList<DetailText<TField>> Texts { get; set; } = [];
+
+    [Parameter, EditorRequired] public DateTime CreatedAt { get; set; }
+
+    [Parameter] public DateTime? ModifiedAt { get; set; }
+
+    /// <summary>The stored value of a field.</summary>
+    [Parameter, EditorRequired] public Func<TField, string?> Of { get; set; } = default!;
+
+    [Parameter, EditorRequired] public Func<TField, string?, string?, Task<InlineSaveOutcome>> Patch { get; set; } = default!;
+
+    [Parameter, EditorRequired] public Func<TField, string> FieldLabel { get; set; } = default!;
+
+    /// <summary>First part of the draft keys of the long texts.</summary>
+    [Parameter, EditorRequired] public string DraftPrefix { get; set; } = string.Empty;
+
+    [Parameter, EditorRequired] public string EditHref { get; set; } = string.Empty;
+
+    /// <summary>Members, only with the member list shown.</summary>
+    [Parameter] public IReadOnlyList<OrgMember>? Members { get; set; }
+
+    /// <summary>Said where no text is recorded; null says nothing.</summary>
+    [Parameter] public string? EmptyTexts { get; set; }
+
+    [Parameter] public RenderFragment? AfterTexts { get; set; }
+
+    /// <summary>The one stamp of a person group or party; factions draw their parts after the leaders.</summary>
+    [Parameter] public OrgFreshness? Freshness { get; set; }
+
+    [Parameter] public RenderFragment? AfterLeaders { get; set; }
+
+    [Parameter] public RenderFragment? Notices { get; set; }
+
+    private List<DetailRow<TField>?> _rows = [];
+    private List<EntryView> _entries = [];
+    private List<EntryView> _leaders = [];
+
+    protected override void OnParametersSet()
+    {
+        var shown = Rows.Where(r => MayInline || (!r.WritersOnly && !string.IsNullOrWhiteSpace(r.Value))).ToList();
+        _rows = shown.Cast<DetailRow<TField>?>().ToList();
+        _entries = shown.Select(r => Entry(r.Label, r.Value ?? "Offen")).ToList();
+        Add("Erstellt", CreatedAt);
+        if (ModifiedAt is { } modified)
+        {
+            Add("Zuletzt geändert", modified);
+        }
+        _leaders = Members is null ? [] : MemberList.Entries(Members.Where(m => m.IsLead).ToList());
+
+        void Add(string label, DateTime value)
+        {
+            _rows.Add(null);
+            _entries.Add(Entry(label, value.ToLocalTime().ToString("dd.MM.yyyy")));
+        }
+    }
+
+    private static string Stand(OrgFreshness fresh)
+        => $"{RecencyLevelDisplay.Name(fresh.Level)}, letzte Änderung am {fresh.Reference.ToLocalTime():dd.MM.yyyy}.";
+
+    private EntryView Entry(string label, string value) => new(label, value, Scene: Scene);
+
+    private Task EditAsync(EntryView entry)
+    {
+        var at = _entries.FindIndex(e => ReferenceEquals(e, entry));
+        if (!MayInline || at < 0 || _rows[at] is not { Field: { } field } row)
+        {
+            return Task.CompletedTask;
+        }
+        var parameters = Sheet(field);
+        if (row.Choices is { } choices)
+        {
+            parameters.Add(x => x.Choices, choices);
+        }
+        parameters.Add(x => x.Optional, row.Optional);
+        return DialogService.ShowAsync<FieldSheet>(null, parameters, FormSheet.Options);
+    }
+
+    private Task EditTextAsync(DetailText<TField> text)
+    {
+        var parameters = Sheet(text.Field);
+        parameters.Add(x => x.ImageOwnerType, EntityType);
+        parameters.Add(x => x.ImageOwnerId, EntityId);
+        parameters.Add(x => x.DraftKey, DraftKeys.In($"{DraftPrefix}:{EntityId}", text.Field.ToString().ToLowerInvariant()));
+        return DialogService.ShowAsync<FieldSheet>(null, parameters, FormSheet.Options);
+    }
+
+    private DialogParameters<FieldSheet> Sheet(TField field)
+    {
+        Func<string?, string?, Task<InlineSaveOutcome>> save = (expected, value) => Patch(field, expected, value);
+        return new DialogParameters<FieldSheet>
+        {
+            { x => x.Title, $"{FieldLabel(field)} ändern" },
+            { x => x.Label, FieldLabel(field) },
+            { x => x.Current, Of(field) },
+            { x => x.Save, save },
+        };
+    }
+}

@@ -1,0 +1,191 @@
+@inject IProbationService ProbationService
+@inject ITrainingModuleService ModuleService
+@inject IDialogService DialogService
+@inject ISnackbar Snackbar
+
+<SectionPage Key="@Link.Slug" Name="@Link.Name" Heading="@Link.Question" Lead="@StaffEntries.Training(_modules, _probation)" Scene="@StaffScenes.Progress(_modules)">
+    @if (_modules is null)
+    {
+        <BlankLines Count="4" />
+    }
+    else
+    {
+        @if (_probation is { } probation)
+        {
+            <FactGrid Facts="StaffEntries.Probation(probation)" />
+        }
+        @if (_modules.Count == 0)
+        {
+            <p class="lead muted">Es sind keine Module hinterlegt.</p>
+        }
+        else
+        {
+            <ul class="eintraege">
+                @for (var i = 0; i < _modules.Count; i++)
+                {
+                    var status = _modules[i];
+                    var index = i;
+                    <Entry @key="status.Module.Id" Item="StaffEntries.Module(status, StaffScenes.Progress(_modules, index))" Index="index" Still="true"
+                           Below="@(HasMore(status) ? More(status) : null)" Tools="@(MayTick(status) ? Tick(status) : null)" />
+                }
+            </ul>
+        }
+        <div class="taten">
+            @if (_mayManage)
+            {
+                @if (_probation is { IsOpen: true })
+                {
+                    @if (_mayClose)
+                    {
+                        <button class="knopf" type="button" disabled="@_busy" @onclick="CloseAsync">Probezeit abschließen</button>
+                    }
+                    <button class="knopf zwei" type="button" disabled="@_busy" @onclick="EditAsync">Pate oder Frist ändern</button>
+                }
+                else if (_mayStart)
+                {
+                    <button class="knopf zwei" type="button" disabled="@_busy" @onclick="StartAsync">@(_probation is null ? "Einarbeitung starten" : "Neue Einarbeitung starten")</button>
+                }
+            }
+            <AuthorizeView Policy="@Policies.Admin">
+                <a class="leise ganz" href="/einstellungen?tab=module">Module verwalten</a>
+            </AuthorizeView>
+        </div>
+    }
+</SectionPage>
+
+@code {
+    [Parameter, EditorRequired] public SectionLink Link { get; set; } = default!;
+    [Parameter, EditorRequired] public Agent Agent { get; set; } = default!;
+    [Parameter, EditorRequired] public ClaimsPrincipal User { get; set; } = default!;
+
+    private List<AgentModuleStatus>? _modules;
+    private Dictionary<string, List<ModuleDocumentRow>> _documents = [];
+    private ProbationView? _probation;
+    private bool _busy;
+    private bool _mayTick;
+    private bool _mayManage;
+    private bool _mayClose;
+    private bool _mayStart;
+
+    protected override async Task OnInitializedAsync()
+    {
+        // mirror service guards
+        _mayTick = User.MayModuleMark() && (User.MayStaffingWrite() || Agent.Id != User.GetAgentId());
+        _mayManage = User.MayStaffingWrite();
+        _mayClose = User.MayWrite() && User.IsLeadership();
+        _mayStart = AgentSelection.IsSelectable(Agent);
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        try
+        {
+            _probation = await ProbationService.GetAsync(Agent.Id, User);
+        }
+        catch
+        {
+            /* best effort */
+            _probation = null;
+        }
+        var modules = await ModuleService.GetStatusForAgentAsync(Agent.Id);
+        _documents = await ModuleService.GetDocumentsAsync(modules.Select(m => m.Module.Id).ToList(), User);
+        _modules = modules;
+    }
+
+    // ticked stays correctable
+    private bool MayTick(AgentModuleStatus status) => _mayTick && (_mayStart || status.IsCompleted);
+
+    private bool HasMore(AgentModuleStatus status)
+        => !string.IsNullOrWhiteSpace(status.Module.Description) || !string.IsNullOrWhiteSpace(status.Note) || _documents.ContainsKey(status.Module.Id);
+
+    private RenderFragment More(AgentModuleStatus status) => __builder =>
+    {
+        @if (!string.IsNullOrWhiteSpace(status.Module.Description))
+        {
+            <MentionDisplay Text="@status.Module.Description" />
+        }
+        @if (!string.IsNullOrWhiteSpace(status.Note))
+        {
+            <p>Notiz: @status.Note</p>
+        }
+        @if (_documents.TryGetValue(status.Module.Id, out var documents))
+        {
+            <p>
+                @for (var i = 0; i < documents.Count; i++)
+                {
+                    var document = documents[i];
+                    @(i > 0 ? ", " : null)<a href="@($"/dokumente/{document.DocumentId}")">@document.Title</a>
+                }
+            </p>
+        }
+    };
+
+    private RenderFragment Tick(AgentModuleStatus status) => __builder =>
+    {
+        <button class="leise" type="button" disabled="@_busy" aria-label="@($"{status.Module.Name}: {(status.IsCompleted ? "Abschluss zurücksetzen" : "als geschafft eintragen")}")"
+                @onclick="() => ToggleAsync(status)">@(status.IsCompleted ? "Zurücksetzen" : "Geschafft")</button>
+    };
+
+    private Task ToggleAsync(AgentModuleStatus status) => RunAsync(async () =>
+    {
+        if (status.CompletionId is { } completion)
+        {
+            if (!await ConfirmDialog.ShowAsync(DialogService, "Abschluss zurücksetzen?", $"Der Abschluss von „{status.Module.Name}“ wird entfernt.",
+                    "Zurücksetzen"))
+            {
+                return;
+            }
+            await ModuleService.UnmarkCompletedAsync(completion, User);
+            Snackbar.Add($"Abschluss von „{status.Module.Name}“ zurückgesetzt.", Severity.Info);
+        }
+        else
+        {
+            await ModuleService.MarkCompletedAsync(Agent.Id, status.Module.Id, null, User);
+            Snackbar.Add($"„{status.Module.Name}“ als abgeschlossen markiert.", Severity.Success);
+        }
+        await LoadAsync();
+    });
+
+    private Task StartAsync() => RunAsync(async () =>
+    {
+        await ProbationService.StartAsync(Agent.Id, null, User);
+        Snackbar.Add("Einarbeitung gestartet.", Severity.Success);
+        await LoadAsync();
+    });
+
+    private Task EditAsync() => RunAsync(async () =>
+    {
+        if (await ProbationSheet.ShowAsync(DialogService, Agent.Id, _probation!))
+        {
+            Snackbar.Add("Einarbeitung gespeichert.", Severity.Success);
+            await LoadAsync();
+        }
+    });
+
+    private Task CloseAsync() => RunAsync(async () =>
+    {
+        if (await ProbationCloseSheet.ShowAsync(DialogService, Agent.Id))
+        {
+            Snackbar.Add("Probezeit abgeschlossen.", Severity.Success);
+            await LoadAsync();
+        }
+    });
+
+    private async Task RunAsync(Func<Task> step)
+    {
+        _busy = true;
+        try
+        {
+            await step();
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Error);
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+}

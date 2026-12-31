@@ -71,16 +71,13 @@ public sealed class PageErrorBoundaryScanTests
 
     [Fact]
     public void Error_section_is_admin_only()
-        => Assert.Matches(
-            new Regex(@"<AuthorizeView Policy=""@Policies\.AdminPage""[^>]*>\s*<RecordSection\s[^>]*Slug=""fehler"""),
-            Read("Pages", "Admin", "Settings.razor"));
+        => Assert.Equal(NOOSE_Website.Authorization.Policies.AdminPage, NOOSE_Website.Navigation.SectionPolicies.For("/einstellungen", "fehler"));
 
     [Fact]
     public void Error_panel_writes_the_slug_of_its_section()
     {
         var written = Regex.Match(Read("Pages", "Admin", "Shared", "ErrorOverviewPanel.razor"), @"\(""tab"", ""([^""]+)""\)");
-        var section = Regex.Match(Read("Pages", "Admin", "Settings.razor"),
-            @"<RecordSection\s[^>]*Slug=""([^""]+)""[^>]*>\s*<ErrorOverviewPanel\b");
+        var section = Regex.Match(Read("Pages", "Admin", "Settings.razor"), @"case ""([^""]+)"": <ErrorOverviewPanel\b");
 
         Assert.True(written.Success);
         Assert.True(section.Success);

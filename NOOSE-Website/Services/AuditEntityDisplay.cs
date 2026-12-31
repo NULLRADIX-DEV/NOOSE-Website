@@ -21,6 +21,7 @@ public static class AuditEntityDisplay
         "PersonGroup" => "Personengruppe",
         "Party" => "Partei",
         "DrugRoute" => "Route",
+        "DrugRouteCategory" => "Routen-Kategorie",
         // no route for these: the audit row carries the child id, not the route it hangs on
         "DrugRouteStation" => "Route: Station",
         "DrugRouteSighting" => "Route: Sichtung",
@@ -36,7 +37,7 @@ public static class AuditEntityDisplay
         "Law" => "Gesetz",
         "LawBook" => "Gesetzbuch",
         "RadioChannel" => "Funkkanal",
-        "Announcement" => "Ankündigung",
+        "Announcement" => "Aushang",
         "Agent" => "Agent",
         "Meeting" => "Besprechung",
         "MeetingAgendaItem" => "Tagesordnungspunkt",
@@ -128,6 +129,8 @@ public static class AuditEntityDisplay
         "RegulationAcknowledgment" => "Kenntnisnahme (Dienstverordnung)",
         "EmergencyAlarmSettings" => "Einsatzalarm-Dauer",
         "InactivityThresholds" => "Inaktivitäts-Schwellen",
+        "JobPosting" => "Stellenausschreibung",
+        // audit rows from before 29.12.2026
         "CareerRequirements" => "Bewerbungs-Anforderungen",
         "RatingCategories" => "Bewertungskategorien",
         "LlmQuotaConfig" => "KI-Kontingente",
@@ -140,7 +143,7 @@ public static class AuditEntityDisplay
         // child rows below: the audit row carries the child's id, so none of them has a route
         "AbductionCompromise" => "Entführung: Kompromittierte Akte",
         "AgentTestAnswer" => "Test: Antwort",
-        "AnnouncementAcknowledgment" => "Ankündigung: Kenntnisnahme",
+        "AnnouncementAcknowledgment" => "Aushang: Kenntnisnahme",
         "AppointmentAssignment" => "Termin: Teilnehmer",
         "BewerbungMessage" => "Bewerbung: Nachricht",
         "Bewertungsbogen" => "Bewerbung: Bewertungsbogen",
@@ -204,7 +207,7 @@ public static class AuditEntityDisplay
         "BewerbungTestDrawRule" => "Ziehungsregel",
         // rows no link can open: personal, private or without a page of their own
         "Comment" => "Notiz",
-        "Followup" => "Wiedervorlage",
+        "Followup" => "Reminder",
         "GraphCanvasLayout" => "Graph-Layout",
         "LeadDismissal" => "Ermittlungshinweis: Verwerfung",
         "LibraryFile" => "Bibliotheksdatei",
@@ -319,7 +322,7 @@ public static class AuditEntityDisplay
         // global settings have no record page; point at the section that edits them
         "EmergencyAlarmSettings" => "/einstellungen?tab=einsatzalarm",
         "InactivityThresholds" => "/einstellungen?tab=inaktivitaet",
-        "CareerRequirements" => "/bewerbungen?tab=anforderungen",
+        "CareerRequirements" or "JobPosting" => "/bewerbungen?tab=stellen",
         "RatingCategories" => "/bewerbungen?tab=bewertung",
         "LlmQuotaConfig" => "/einstellungen?tab=ki-regeln",
         // the prompt addendum is edited in the same panel as the token rules
@@ -346,6 +349,7 @@ public static class AuditEntityDisplay
         "Tag" => "/einstellungen?tab=tags",
         "RecencyThreshold" => "/einstellungen?tab=aktualitaet",
         "ThreatScoreConfig" => "/einstellungen?tab=bedrohungs-score",
+        "DrugRouteCategory" => "/einstellungen?tab=routen-kategorien",
         "AgentInvite" => "/einstellungen?tab=einladungen",
         "TrainingModule" => "/einstellungen?tab=module",
         // the agency profile and the release rules are edited together in the partner section
@@ -410,7 +414,7 @@ public static class AuditEntityDisplay
             ProbationRules.SettingKey => "/einstellungen?tab=module",
             LlmQuotaConfigService.SettingKey or NooseiPrompts.AddendumKey => "/einstellungen?tab=ki-regeln",
             NooseiProviderService.SettingKey or InventoryScanBudget.SettingKey => "/einstellungen?tab=ki-anbieter",
-            CareerRequirementsService.SettingKey => "/bewerbungen?tab=anforderungen",
+            "KarriereAnforderungen" => "/bewerbungen?tab=stellen",
             RatingCategoryService.SettingKey => "/bewerbungen?tab=bewertung",
             RecruitingAutomationService.EnabledKey or RecruitingAutomationService.TemplateKey
                 or RecruitingAutomationService.OralEnabledKey or RecruitingAutomationService.OralTemplateKey

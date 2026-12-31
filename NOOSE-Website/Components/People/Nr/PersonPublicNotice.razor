@@ -1,0 +1,129 @@
+@* Public wanted notice of this file: create, edit and publish the snapshot that goes outside. *@
+@using NOOSE_Website.Models.Public
+@inject IPublicWantedService Wanted
+@inject ISnackbar Snackbar
+
+<h2 class="klein">Öffentliche Ausschreibung</h2>
+@if (_load)
+{
+    <BlankLines Count="3" />
+}
+else if (_row is null)
+{
+    <p class="lead muted">Für diese Akte gibt es keine öffentliche Ausschreibung.</p>
+    <p class="muted">@SnapshotHint</p>
+    <div class="taten">
+        @if (_mayWrite)
+        {
+            <button class="knopf zwei" type="button" disabled="@_busy" @onclick="CreateAsync">Ausschreibung anlegen</button>
+        }
+        <a class="leise" href="/fahndung?tab=oeffentlich">Alle Ausschreibungen</a>
+    </div>
+}
+else
+{
+    @* low ranks too *@
+    <PublicWantedEditor Id="@_row.Id" User="User" Changed="ReloadQuietlyAsync" Closed="ReloadQuietlyAsync">
+        <HeaderContent>
+            @if (_row.Status is PublicWantedStatus.Veroeffentlicht or PublicWantedStatus.Gefasst
+                or PublicWantedStatus.Abgelaufen)
+            {
+                @* the counter is an internal figure and lives on an internal projection, so it cannot reach a public page *@
+                <p class="muted">@_row.ViewCount öffentliche Aufrufe. Diese Zahl sehen nur wir.</p>
+            }
+            <p class="muted">@SnapshotHint</p>
+            <p class="weiter"><a href="/fahndung?tab=oeffentlich">Alle Ausschreibungen</a></p>
+        </HeaderContent>
+    </PublicWantedEditor>
+}
+
+@code {
+    [Parameter, EditorRequired] public string PersonId { get; set; } = default!;
+    [Parameter, EditorRequired] public ClaimsPrincipal User { get; set; } = default!;
+    [Parameter] public EventCallback Changed { get; set; }
+
+    /// <summary>Wording of the snapshot rule; unchanged from the paragraph it replaced.</summary>
+    private const string SnapshotHint =
+        "Was hier steht, ist ein eigener Publikations-Snapshot: spätere Änderungen an der Akte wirken sich erst "
+        + "beim nächsten Veröffentlichen aus. Ausschreiben lässt sich nur eine Akte mit der Freigabestufe „Offen“.";
+
+    private PublicWantedEdit? _row;
+    private bool _load = true;
+    private bool _busy;
+    private bool _mayWrite;
+    private bool _mayOpen;
+    private string? _loadedId;
+
+    protected override void OnInitialized()
+    {
+        _mayWrite = User.MayWrite() && !User.IsCitizen();
+        // mirrors Permission.RequirePublicWantedRecordRead; which notices actually resolve is decided by the file
+        _mayOpen = !User.IsPartner() && !User.IsCitizen();
+    }
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (_loadedId == PersonId)
+        {
+            return;
+        }
+        _loadedId = PersonId;
+        await LoadAsync();
+    }
+
+    private Task LoadAsync() => LoadAsync(showSpinner: true);
+
+    private async Task LoadAsync(bool showSpinner)
+    {
+        if (showSpinner)
+        {
+            _load = true;
+        }
+        try
+        {
+            _row = _mayOpen ? await Wanted.GetForPersonAsync(PersonId, User) : null;
+        }
+        catch
+        {
+            /* best effort */
+            _row = null;
+        }
+        finally
+        {
+            _load = false;
+        }
+    }
+
+    private async Task ReloadAsync()
+    {
+        await LoadAsync();
+        await Changed.InvokeAsync();
+    }
+
+    /// <summary>Refresh without the spinner; swapping the editor for a progress bar tears it down, and the
+    /// rebuilt one starts back on its first tab with the accusation editor unmounted again.</summary>
+    private async Task ReloadQuietlyAsync()
+    {
+        await LoadAsync(showSpinner: false);
+        await Changed.InvokeAsync();
+    }
+
+    private async Task CreateAsync()
+    {
+        _busy = true;
+        try
+        {
+            await Wanted.CreateDraftFromPersonAsync(PersonId, User);
+            Snackbar.Add("Entwurf angelegt, er ist noch nicht öffentlich.", Severity.Success);
+            await ReloadAsync();
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Error);
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+}

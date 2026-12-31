@@ -1,0 +1,104 @@
+@using NOOSE_Website.Components.Staff.Nr
+@using NOOSE_Website.Navigation.Shell
+@inject IKassenService Kasse
+@inject IKassenTemplateService TemplateService
+@inject IDialogService DialogService
+
+<StaffSide Pages="Pages" Column="true" />
+
+<SectionPage Key="@CashWords.Tab(Account)" Name="@KassenKontoDisplay.Name(Account)" Heading="Wie viel ist in der Kasse?"
+             Scene="@(_ledger is null ? null : CashWords.Curve(_ledger, outlook: Own?.Outlook))">
+    @if (_ledger is not { } ledger || Own is not { } summary)
+    {
+        <BlankLines Count="5" />
+    }
+    else
+    {
+        <p class="tageswert"><b>@Money.Format(summary.Balance)</b>@CashWords.Stand(summary, DateTime.Now)</p>
+        @if (summary is { Count: > 0, Outlook: { } outlook })
+        {
+            <p class="stand">@CashWords.Lasts(outlook)</p>
+        }
+        @if (_summaries.FirstOrDefault(s => s.Account != Account) is { } other)
+        {
+            <p class="stand">@CashWords.Other(other) <a href="@CashWords.Page(other.Account)">Ansehen</a></p>
+        }
+        <div class="taten">
+            @if (User.MayWrite())
+            {
+                <a class="knopf" href="@CashWords.NewAddress(Account)">Buchung eintragen</a>
+            }
+            @if (_templates.Count > 0)
+            {
+                <button class="leise" type="button" @onclick="BookTemplateAsync">Aus Vorlage</button>
+            }
+            @if (_bookers.Count > 1)
+            {
+                <div class="ganz">
+                    <label class="visually-hidden" for="k-wer">Gebucht von</label>
+                    <select class="feld" id="k-wer" value="@(_booker ?? string.Empty)" @onchange="PickBooker">
+                        <option value="">Alle Agenten</option>
+                        @foreach (var (id, name) in _bookers)
+                        {
+                            <option value="@id">@name</option>
+                        }
+                    </select>
+                </div>
+            }
+        </div>
+        <MoneyRows Days="CashWords.Days(ledger, _booker, _shown, DateTime.Now, summary.Outlook)" Empty="In dieser Kasse wurde noch nichts gebucht." />
+        @if (CashWords.Count(ledger, _booker) > _shown)
+        {
+            <p class="weiter"><button class="leise" type="button" @onclick="() => _shown += CashWords.PageSize">Ältere Buchungen</button></p>
+        }
+    }
+</SectionPage>
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<SideLink> Pages { get; set; } = [];
+
+    [Parameter, EditorRequired] public KassenKonto Account { get; set; }
+
+    [Parameter, EditorRequired] public ClaimsPrincipal User { get; set; } = default!;
+
+    private IReadOnlyList<KassenKontoSummary> _summaries = [];
+    private IReadOnlyList<KassenBuchungDisplay>? _ledger;
+    private IReadOnlyList<KassenBuchungVorlage> _templates = [];
+    private IReadOnlyList<(string Id, string Name)> _bookers = [];
+    private string? _booker;
+    private int _shown = CashWords.PageSize;
+
+    private KassenKontoSummary? Own => _summaries.FirstOrDefault(s => s.Account == Account);
+
+    protected override async Task OnInitializedAsync()
+    {
+        _templates = (await TemplateService.GetActiveAsync()).Where(t => User.MayKassenBook(t.Kind)).ToList();
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        _summaries = await Kasse.GetSummariesAsync();
+        var ledger = await Kasse.GetLedgerAsync(Account);
+        _bookers = CashWords.Bookers(ledger);
+        if (_booker is not null && _bookers.All(b => b.Id != _booker))
+        {
+            _booker = null;
+        }
+        _ledger = ledger;
+    }
+
+    private void PickBooker(ChangeEventArgs args)
+    {
+        _booker = args.Value is string { Length: > 0 } id ? id : null;
+        _shown = CashWords.PageSize;
+    }
+
+    private async Task BookTemplateAsync()
+    {
+        if (await TemplateBookingSheet.ShowAsync(DialogService, _templates, _summaries, Account, User))
+        {
+            await LoadAsync();
+        }
+    }
+}

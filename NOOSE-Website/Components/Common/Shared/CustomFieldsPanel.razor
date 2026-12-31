@@ -3,37 +3,53 @@
 @inject ISnackbar Snackbar
 @inject IJSRuntime JS
 
-<MudStack Spacing="3">
-    <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween" Class="noose-kopf-umbruch">
-        <MudText Typo="Typo.subtitle1">Zusatzfelder</MudText>
-        @if (_mayWrite && _fields.Count > 0)
+@if (_load)
+{
+    <BlankLines Count="3" />
+}
+else if (_fields.Count == 0 || (!_mayWrite && Filled.Count == 0))
+{
+    <p class="lead muted">Noch kein Zusatzfeld ausgefüllt.</p>
+    if (_fields.Count == 0 && _mayWrite)
+    {
+        <p class="muted">Welche Felder es gibt, legt die Führung fest.</p>
+        <p class="weiter"><a href="/einstellungen?tab=custom-felder">Zusatzfelder verwalten</a></p>
+    }
+}
+else if (!_mayWrite)
+{
+    <ul class="eintraege">
+        @for (var i = 0; i < Filled.Count; i++)
         {
-            <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Save"
-                       OnClick="SaveAsync" Disabled="_saves">
-                Speichern
-            </MudButton>
+            var f = Filled[i];
+            <li>
+                <div class="eintrag" data-i="@i" data-szene="@Picture(Filled.Count, i)">
+                    <span class="t">@f.Definition.Name</span>
+                    <span class="mehr">
+                        @if (f.Definition.FieldType == CustomFieldType.Multiline)
+                        {
+                            <MentionDisplay Text="@f.Value" />
+                        }
+                        else
+                        {
+                            @Shown(f)
+                        }
+                    </span>
+                </div>
+            </li>
         }
-    </MudStack>
-
-    @if (_load)
+    </ul>
+}
+else
+{
+    @for (var i = 0; i < _fields.Count; i++)
     {
-        <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
-    }
-    else if (_fields.Count == 0)
-    {
-        <MudText Typo="Typo.body2" Class="mud-text-secondary">
-            Für diesen Aktentyp sind keine Zusatzfelder definiert. Die Führung kann sie unter
-            <MudLink Href="/einstellungen?tab=custom-felder">Verwaltung → Custom-Felder</MudLink> anlegen.
-        </MudText>
-    }
-    else
-    {
-        @foreach (var f in _fields)
-        {
-            var id = f.Definition.Id;
-            var label = f.Definition.Mandatory ? $"{f.Definition.Name} *" : f.Definition.Name;
-
-            switch (f.Definition.FieldType)
+        var f = _fields[i];
+        var id = f.Definition.Id;
+        var label = f.Definition.Mandatory ? $"{f.Definition.Name} *" : f.Definition.Name;
+        var input = $"zf-{id}";
+        <div class="gruppe hoch" data-i="@i" data-szene="@Picture(_fields.Count, i)" @key="id">
+            @switch (f.Definition.FieldType)
             {
                 case CustomFieldType.Multiline:
                     <MentionInput Label="@label" Lines="3" HelperText="@MentionInput.Hint"
@@ -41,34 +57,39 @@
                                   DraftKey="@(_mayWrite ? DraftKeys.In(DraftScope, id) : null)" />
                     break;
                 case CustomFieldType.Number:
-                    <MudNumericField T="decimal?" Label="@label" Variant="Variant.Outlined" Culture="@CultureInfo.InvariantCulture"
-                                     Value="@AsNumber(_values[id])" ValueChanged="@(v => _values[id] = v?.ToString(CultureInfo.InvariantCulture))" />
+                    <label for="@input">@label</label>
+                    <NumberInput Id="@input" Decimals="6" Value="@AsNumber(_values[id])"
+                                 ValueChanged="@((decimal? v) => _values[id] = v?.ToString(CultureInfo.InvariantCulture))" />
                     break;
                 case CustomFieldType.Date:
                     <MudDatePicker Label="@label" Variant="Variant.Outlined" DateFormat="dd.MM.yyyy"
                                    Date="@AsDate(_values[id])" DateChanged="@(d => _values[id] = d?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture))" />
                     break;
                 case CustomFieldType.YesNo:
-                    <MudSwitch T="bool" Label="@label" Color="Color.Primary"
-                               Value="@(_values[id] == "true")" ValueChanged="@(v => _values[id] = v ? "true" : "false")" />
+                    <ChoiceChips Label="@label" Choices="@YesNo" Value="@_values[id]" ValueChanged="v => _values[id] = v" />
                     break;
                 case CustomFieldType.Selection:
-                    <MudSelect T="string" Label="@label" Variant="Variant.Outlined" Clearable="true"
-                               Value="@_values[id]" ValueChanged="@(v => _values[id] = v)">
+                    <label for="@input">@label</label>
+                    <select class="feld" id="@input" @onchange="e => _values[id] = e.Value as string">
+                        <option value="" selected="@string.IsNullOrEmpty(_values[id])">Keine Angabe</option>
                         @foreach (var opt in Options(f.Definition.Options))
                         {
-                            <MudSelectItem T="string" Value="@opt">@opt</MudSelectItem>
+                            <option value="@opt" selected="@(_values[id] == opt)">@opt</option>
                         }
-                    </MudSelect>
+                    </select>
                     break;
                 default:
-                    <MudTextField T="string" Label="@label" Variant="Variant.Outlined"
-                                  Value="@_values[id]" ValueChanged="@(v => _values[id] = v)" />
+                    <label for="@input">@label</label>
+                    <input class="feld" id="@input" autocomplete="off" value="@_values[id]"
+                           @onchange="e => _values[id] = e.Value as string" />
                     break;
             }
-        }
+        </div>
     }
-</MudStack>
+    <div class="taten">
+        <button class="knopf" type="button" disabled="@_saves" @onclick="SaveAsync">Speichern</button>
+    </div>
+}
 
 @code {
     [Parameter, EditorRequired] public string EntityType { get; set; } = default!;
@@ -121,6 +142,19 @@
             _saves = false;
         }
     }
+
+    private static readonly IReadOnlyList<(string Key, string Label)> YesNo = [("true", "Ja"), ("false", "Nein")];
+
+    private List<CustomFieldValueDisplay> Filled => _fields.Where(f => !string.IsNullOrWhiteSpace(f.Value)).ToList();
+
+    private static string Picture(int rows, int current) => Scenes.Lines(Math.Max(4, rows), current, true).ToAttribute();
+
+    private static string? Shown(CustomFieldValueDisplay field) => field.Definition.FieldType switch
+    {
+        CustomFieldType.YesNo => field.Value == "true" ? "Ja" : "Nein",
+        CustomFieldType.Date => AsDate(field.Value)?.ToString("dd.MM.yyyy", CultureInfo.InvariantCulture) ?? field.Value,
+        _ => field.Value,
+    };
 
     private static decimal? AsNumber(string? value)
         => decimal.TryParse(value, NumberStyles.Any, CultureInfo.InvariantCulture, out var d) ? d : null;

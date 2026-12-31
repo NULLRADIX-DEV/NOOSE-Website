@@ -1,0 +1,156 @@
+@inject IBewerbungTestService TestService
+@inject ISnackbar Snackbar
+
+<FormSheet Title="Fragen je Versuch" Verb="Auswahl speichern" Save="SaveAsync" Dirty="_dirty" Class="noose-dialog-lang"
+           Hint="Fragen, die ein Agent schon hatte, kommen deutlich seltener dran. Auswahl- und Ja-oder-Nein-Fragen ohne Lösung werden nie gezogen. Die Auswahl steht beim Öffnen des Tests fest.">
+    <ChoiceChips Label="Ziehung" Choices="Modes" Value="@_mode.ToString()" ValueChanged="SetMode" />
+    @if (_mode == DrawMode.Random)
+    {
+        <label class="zeig" for="z-zahl">Fragen je Versuch, von @Available(null) möglichen</label>
+        <NumberInput Id="z-zahl" Min="1" Max="@TestQuestionDraw.MaxPerRule" @bind-Value="_randomCount" @bind-Value:after="Touched" Immediate="true" />
+        @if (_randomCount is int wanted && wanted > Available(null))
+        {
+            <p class="muted" role="alert">Es gibt nur @Available(null) Fragen, die gezogen werden können.</p>
+        }
+    }
+    else if (_mode == DrawMode.PerCategory)
+    {
+        @if (Categories.Count == 0)
+        {
+            <p class="muted">Noch keine Kategorien. Gib den Fragen eine Kategorie, dann lässt sich hier je Kategorie ziehen.</p>
+        }
+        @foreach (var row in _rows)
+        {
+            var available = Available(Rule(row.Category));
+            <div class="reihe" @key="row">
+                <select class="feld" aria-label="Kategorie" @bind="row.Category" @bind:after="Touched">
+                    @foreach (var c in Categories)
+                    {
+                        <option value="@c">@c</option>
+                    }
+                    @if (row.Category != AnyKey && !Categories.Contains(row.Category))
+                    {
+                        <option value="@row.Category">@row.Category</option>
+                    }
+                    <option value="@AnyKey">Rest aus allen Fragen</option>
+                </select>
+                <NumberInput Class="menge" Label="Anzahl" Min="1" Max="@TestQuestionDraw.MaxPerRule" @bind-Value="row.Count" @bind-Value:after="Touched" Immediate="true" />
+                <span class="@(available < (row.Count ?? 0) ? "alarm" : "muted")">von @available</span>
+                <button type="button" class="leise" @onclick="() => Remove(row)">Regel entfernen</button>
+            </div>
+        }
+        <button type="button" class="leise" @onclick="AddRow">Kategorie hinzufügen</button>
+    }
+    <p class="lead">@Summary</p>
+</FormSheet>
+
+@code {
+    [Parameter, EditorRequired] public string TestId { get; set; } = string.Empty;
+    [Parameter, EditorRequired] public IReadOnlyList<BewerbungTestDrawRule> Rules { get; set; } = [];
+    [Parameter, EditorRequired] public IReadOnlyList<TestQuestionEdit> Questions { get; set; } = [];
+    [Parameter] public IReadOnlyList<string> Categories { get; set; } = [];
+    [Parameter, EditorRequired] public ClaimsPrincipal User { get; set; } = default!;
+
+    private enum DrawMode { All, Random, PerCategory }
+
+    private const string AnyKey = "__alle__";
+
+    private static readonly (string Key, string Label)[] Modes =
+    [
+        (nameof(DrawMode.All), "Alle Fragen"), (nameof(DrawMode.Random), "Zufällige Auswahl"),
+        (nameof(DrawMode.PerCategory), "Zufällig je Kategorie"),
+    ];
+
+    private static string Rule(string category) => category == AnyKey ? string.Empty : category;
+
+    private sealed class RuleRow
+    {
+        public string Category { get; set; } = string.Empty;
+        public int? Count { get; set; } = 5;
+    }
+
+    private DrawMode _mode;
+    private int? _randomCount = 20;
+    private List<RuleRow> _rows = [];
+    private IReadOnlyList<DrawCandidate> _candidates = [];
+    private bool _dirty;
+
+    protected override void OnInitialized()
+    {
+        _candidates = TestQuestionChecks.Candidates(Questions);
+        _rows = Rules.Select(r => new RuleRow
+        {
+            Category = string.IsNullOrWhiteSpace(r.Category) ? AnyKey : r.Category,
+            Count = r.DrawCount,
+        }).ToList();
+        if (Rules.Count == 0)
+        {
+            _mode = DrawMode.All;
+        }
+        else if (Rules is [{ } only] && string.IsNullOrWhiteSpace(only.Category))
+        {
+            _mode = DrawMode.Random;
+            _randomCount = only.DrawCount;
+            _rows = [];
+        }
+        else
+        {
+            _mode = DrawMode.PerCategory;
+        }
+    }
+
+    private int Available(string? category) => TestQuestionDraw.Available(_candidates, category);
+
+    private void Touched() => _dirty = true;
+
+    private void Remove(RuleRow row)
+    {
+        _rows.Remove(row);
+        _dirty = true;
+    }
+
+    private void SetMode(string key)
+    {
+        _mode = Enum.Parse<DrawMode>(key);
+        _dirty = true;
+        if (_mode == DrawMode.PerCategory && _rows.Count == 0)
+        {
+            AddRow();
+        }
+    }
+
+    private void AddRow()
+    {
+        var used = _rows.Select(r => TestQuestionDraw.Normalize(r.Category)).ToHashSet();
+        var next = Categories.FirstOrDefault(c => !used.Contains(TestQuestionDraw.Normalize(c)));
+        _rows.Add(new RuleRow { Category = next ?? AnyKey });
+        _dirty = true;
+    }
+
+    private IReadOnlyList<DrawRuleInput> Inputs() => _mode switch
+    {
+        DrawMode.Random => [new DrawRuleInput(string.Empty, _randomCount ?? 0)],
+        DrawMode.PerCategory => _rows.Select(r => new DrawRuleInput(Rule(r.Category), r.Count ?? 0)).ToList(),
+        _ => [],
+    };
+
+    private static string Random(int drawn) => drawn == 1 ? "Jeder Versuch bekommt 1 zufällige Frage." : $"Jeder Versuch bekommt {drawn} zufällige Fragen.";
+
+    private string Summary
+    {
+        get
+        {
+            var rules = Inputs();
+            return rules.Count == 0
+                ? Questions.Count == 1 ? "Jeder Versuch bekommt die eine Frage." : $"Jeder Versuch bekommt alle {Questions.Count} Fragen."
+                : Random(ApplicationProcess.Drawn(rules.Select(r => new DrawRuleSpec(r.Category, r.Count)).ToList(), Questions));
+        }
+    }
+
+    private async Task<bool> SaveAsync()
+    {
+        await TestService.SaveDrawRulesAsync(TestId, Inputs(), User);
+        Snackbar.Add("Auswahl gespeichert.", Severity.Success);
+        return true;
+    }
+}

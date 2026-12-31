@@ -97,7 +97,7 @@ public class LlmAnomalyEvaluatorTests
         string[] questions =
         [
             "Wer führt die Ballas an?", "Welche Fahrzeuge sind auf Max zugelassen?",
-            "Zeig mir den Verlauf der Operation Nachtfalke.", "Gibt es offene Wiedervorlagen?",
+            "Zeig mir den Verlauf der Operation Nachtfalke.", "Gibt es offene Reminder?",
             "Was steht im Kurzbrief zur Partei?", "Welche Taskforces laufen aktuell?",
             "Wie viele Doks hat die Fraktion?", "Wann war die letzte Observation?",
             "Welche Personen wohnen in Vinewood?", "Was hat sich diese Woche geändert?",

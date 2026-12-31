@@ -81,6 +81,45 @@ public class TestQuestionDrawTests
     }
 
     [Fact]
+    public void A_test_without_a_draw_brings_every_point()
+    {
+        List<(DrawCandidate, int)> pool = [(new("a", "Recht", true), 2), (new("b", null, false), 5)];
+
+        Assert.Equal(new DrawWorth(2, 7, 7), TestQuestionDraw.Worth(pool, []));
+    }
+
+    [Fact]
+    public void A_draw_from_the_whole_pool_is_worth_its_questions_only()
+    {
+        var pool = Pool("Recht", 500, "r").Select(q => (q, 1)).ToList();
+
+        Assert.Equal(new DrawWorth(75, 75, 75), TestQuestionDraw.Worth(pool, [new("", 75)]));
+    }
+
+    [Fact]
+    public void Every_possible_draw_lies_within_the_worth_of_its_rules()
+    {
+        List<(DrawCandidate Question, int Points)> pool =
+        [
+            .. Pool("Recht", 6, "r").Select((q, i) => (q, i + 1)),
+            .. Pool("Logik", 3, "l").Select((q, i) => (q, 2 * i)),
+            (new("frei", null, true), 9),
+            (new("nokey", "Recht", false), 50),
+        ];
+        DrawRuleSpec[] rules = [new("", 2), new("Recht", 2), new("Logik", 5)];
+
+        var worth = TestQuestionDraw.Worth(pool, rules);
+
+        Assert.Equal(new DrawWorth(7, 6 + 3 + 3 + 4, 6 + 11 + 9 + 4), worth);
+        for (var seed = 0; seed < 200; seed++)
+        {
+            var drawn = TestQuestionDraw.Draw(pool.Select(q => q.Question), rules, NoneSeen, new Random(seed));
+            Assert.Equal(worth.Count, drawn.Count);
+            Assert.InRange(pool.Where(q => drawn.Contains(q.Question.Id)).Sum(q => q.Points), worth.Least, worth.Most);
+        }
+    }
+
+    [Fact]
     public void A_seen_question_comes_up_far_less_often()
     {
         var pool = Pool("Recht", 10, "r");

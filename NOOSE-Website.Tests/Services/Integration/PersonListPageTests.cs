@@ -3,6 +3,7 @@ using NOOSE_Website.Data;
 using NOOSE_Website.Data.Entities.Common;
 using NOOSE_Website.Data.Entities.People;
 using NOOSE_Website.Infrastructure.Storage;
+using NOOSE_Website.Models.Common;
 using NOOSE_Website.Models.Enums;
 using NOOSE_Website.Models.Lists;
 using NOOSE_Website.Models.People;
@@ -106,6 +107,59 @@ public sealed class PersonListPageTests
 
         Assert.Equal(1, page.Total);
         Assert.Equal("p1", Assert.Single(page.Items).Id);
+    }
+
+    [Fact]
+    public async Task Search_finds_places_and_the_words_of_the_look()
+    {
+        using var ctx = new SqliteTestContext();
+        await Seed(ctx, P("a", "A", "1", p => p.Look = """{"bart":"voll"}"""),
+            P("b", "B", "2", p =>
+            {
+                p.Look = """{"maske":"haube"}""";
+                p.Locations.Add(new PersonLocation { Id = "l1", PersonId = "b", Text = "Elysian Island" });
+            }));
+        var svc = Build(ctx);
+
+        Assert.Equal("a", Assert.Single((await svc.GetPageAsync(Q(search: "Vollbart"), Leader())).Items).Id);
+        Assert.Equal("b", Assert.Single((await svc.GetPageAsync(Q(search: "Elysian"), Leader())).Items).Id);
+        Assert.Empty((await svc.GetPageAsync(Q(search: "maske"), Leader())).Items);
+    }
+
+    [Fact]
+    public async Task Global_search_finds_the_words_of_the_look()
+    {
+        using var ctx = new SqliteTestContext();
+        await Seed(ctx, P("a", "Alpha", "1", p => p.Look = """{"bart":"voll"}"""), P("b", "Bravo", "2"));
+
+        var results = await SearchTestHost.NewService(ctx).SearchAsync(new SearchCriteria { Text = "Vollbart" },
+            ClaimsPrincipalBuilder.Agent("lead").WithRank(Rank.Director).Build());
+
+        var people = Assert.Single(results.Groups, g => g.Category == nameof(Person));
+        Assert.Equal("a", Assert.Single(people.Hit).TargetId);
+    }
+
+    [Fact]
+    public async Task A_search_under_all_records_reaches_the_archive_and_other_presets_keep_narrowing()
+    {
+        using var ctx = new SqliteTestContext();
+        await Seed(ctx, P("a", "Otto Alt", "1", p => { p.IsArchived = true; p.KeeperId = "lead"; }),
+            P("b", "Otto Neu", "2", p => p.KeeperId = "lead"));
+        var svc = Build(ctx);
+        var mine = PersonListPresets.For(false).Single(p => p.Key == "meine").Filter;
+
+        async Task<string[]> Ids(PersonListFilter filter, string search)
+        {
+            var query = filter.Query(new ListRequest(0, 50, [], search), "lead");
+            var page = await svc.GetPageAsync(query, Leader());
+            var export = await svc.GetExportAsync(query, Leader());
+            Assert.Equal(page.Items.Select(r => r.Id).Order(), export.Select(r => r.Id).Order());
+            return page.Items.Select(r => r.Id).Order().ToArray();
+        }
+
+        Assert.Equal(new[] { "a", "b" }, await Ids(new PersonListFilter(), "Otto"));
+        Assert.Equal(new[] { "b" }, await Ids(mine, "Otto"));
+        Assert.Equal(new[] { "b" }, await Ids(new PersonListFilter(), ""));
     }
 
     [Fact]

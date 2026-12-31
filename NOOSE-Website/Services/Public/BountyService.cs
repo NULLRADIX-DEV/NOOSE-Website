@@ -522,7 +522,7 @@ public class BountyService(
         }
         if (amount > MaxAmount)
         {
-            throw new InvalidOperationException($"Ein Anteil ist auf {MaxAmount:N0} $ begrenzt.");
+            throw new InvalidOperationException($"Ein Anteil ist auf ${MaxAmount:N0} begrenzt.");
         }
     }
 

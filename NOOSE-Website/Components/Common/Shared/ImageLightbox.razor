@@ -1,36 +1,26 @@
 @* Shared full-screen image viewer with prev/next navigation. *@
 
-<MudDialog>
-    <TitleContent>
-        <MudStack Row="true" AlignItems="AlignItems.Center" Justify="@(Images.Count > 1 ? Justify.SpaceBetween : Justify.FlexEnd)" Style="width:100%;">
-            @if (Images.Count > 1)
-            {
-                <MudText Typo="Typo.body2" Class="mud-text-secondary">@(_index + 1) / @Images.Count</MudText>
-            }
-            <MudIconButton Icon="@Icons.Material.Filled.Close" Color="Color.Default" OnClick="Close" aria-label="Schließen" />
-        </MudStack>
-    </TitleContent>
+<MudDialog ContentClass="pa-0" AriaLabel="Foto">
     <DialogContent>
-        <div tabindex="0" @ref="_container" @onkeydown="OnKeyDown"
-             style="outline:none;display:flex;align-items:center;justify-content:center;gap:8px;">
-            @if (Images.Count > 1)
-            {
-                <MudIconButton Icon="@Icons.Material.Filled.ChevronLeft" Size="Size.Large"
-                               Disabled="@(_index == 0)" OnClick="Prev" aria-label="Vorheriges Bild" />
-            }
-            <MudStack AlignItems="AlignItems.Center" Spacing="2" Style="flex:1;min-width:0;">
-                <MudImage Src="@Current.Url" ObjectFit="ObjectFit.Contain"
-                          Style="max-height:80vh;max-width:100%;" Class="rounded" />
-                @if (!string.IsNullOrWhiteSpace(Current.Caption))
+        <div class="gross" tabindex="0" @ref="_container" @onkeydown="OnKeyDown">
+            <div class="gross-bild" @onclick="Close">
+                <img src="@Current.Url" alt="@(Current.Caption ?? "Foto")" />
+            </div>
+            <div class="gross-fuss">
+                <p>
+                    <b>@Current.Caption</b>
+                    @if (Images.Count > 1)
+                    {
+                        <span>@(_index + 1) von @Images.Count</span>
+                    }
+                </p>
+                @if (Images.Count > 1)
                 {
-                    <MudText Typo="Typo.caption" Class="mud-text-secondary">@Current.Caption</MudText>
+                    <button type="button" class="leise" disabled="@(_index == 0)" @onclick="Prev">Voriges</button>
+                    <button type="button" class="leise" disabled="@(_index >= Images.Count - 1)" @onclick="Next">Nächstes</button>
                 }
-            </MudStack>
-            @if (Images.Count > 1)
-            {
-                <MudIconButton Icon="@Icons.Material.Filled.ChevronRight" Size="Size.Large"
-                               Disabled="@(_index >= Images.Count - 1)" OnClick="Next" aria-label="Nächstes Bild" />
-            }
+                <button type="button" class="zu" @onclick="Close">Schließen</button>
+            </div>
         </div>
     </DialogContent>
 </MudDialog>
@@ -97,10 +87,9 @@
         };
         var options = new DialogOptions
         {
-            FullWidth = true,
-            MaxWidth = MaxWidth.Large,
+            FullScreen = true,
+            NoHeader = true,
             CloseOnEscapeKey = true,
-            CloseButton = false,
         };
         return dialog.ShowAsync<ImageLightbox>(null, parameters, options);
     }
