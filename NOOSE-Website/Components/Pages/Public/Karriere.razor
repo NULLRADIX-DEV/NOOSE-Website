@@ -3,6 +3,7 @@
 @attribute [AllowAnonymous]
 @attribute [ExcludeFromInteractiveRouting]
 @using NOOSE_Website.Models.Recruiting
+@using NOOSE_Website.Services.Recruiting
 @inject IJobPostingService Postings
 
 <PageTitle>Karriere · FIB</PageTitle>
@@ -34,6 +35,10 @@
         </ul>
     }
 </SectionPage>
+@if (CareerFilm.Plays(_postings))
+{
+    <CareerFilmDialog />
+}
 </PublicModuleGate>
 
 @code {

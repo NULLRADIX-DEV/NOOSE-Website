@@ -107,6 +107,7 @@ public sealed class VisitorStyleScanTests
     [InlineData("nr/amt-grund.css")]
     [InlineData("nr/amt.css")]
     [InlineData("nr/huelle.js")]
+    [InlineData("nr/film.js")]
     public void Nothing_a_visitor_loads_names_the_inside(string name)
         => Assert.DoesNotContain(InsideWords, word => Asset(name).Contains(word, StringComparison.OrdinalIgnoreCase));
 

@@ -149,6 +149,25 @@ html:has(.nr[data-amt]) #blazor-error-ui .dismiss { float: right; cursor: pointe
     html:has(.nr[data-amt]):has([data-werk="menue"][open]) { overflow: hidden; }
 }
 
+/* the career film, over everything until it ends */
+html:has(.nr[data-amt]):has(.film[open]) { overflow: hidden; }
+:where(.nr)[data-amt] .film { width: 100vw; max-width: none; height: 100dvh; max-height: none; margin: 0; padding: 0; border: 0; border-radius: 0; outline: none; background: var(--void); box-shadow: none; opacity: 0; transition: opacity var(--slow) var(--ease); }
+:where(.nr)[data-amt] .film[open] { animation: none; }
+:where(.nr)[data-amt] .film[data-da] { opacity: 1; }
+:where(.nr)[data-amt] .film::backdrop { background: none; }
+:where(.nr)[data-amt] .film video { display: block; width: 100%; height: 100%; object-fit: contain; }
+@media (min-aspect-ratio: 8/5) and (max-aspect-ratio: 2/1), (min-aspect-ratio: 9/16) and (max-aspect-ratio: 5/8) { :where(.nr)[data-amt] .film video { object-fit: cover; } }
+:where(.nr)[data-amt] .film .los { position: absolute; top: 50%; left: 50%; display: none; width: 8.5rem; height: 8.5rem; padding: 0; border: 0; border-radius: 50%; background: var(--near); box-shadow: 0 0 4rem 0.75rem rgb(250 250 250 / 0.35); cursor: pointer; translate: -50% -50%; transition: transform var(--fast) var(--ease); }
+:where(.nr)[data-amt] .film[data-wartet] .los { display: block; }
+:where(.nr)[data-amt] .film[data-wartet] video { opacity: 0.35; }
+:where(.nr)[data-amt] .film .los:is(:hover, :focus-visible) { transform: scale(1.08); }
+:where(.nr)[data-amt] .film .los::before { content: ""; position: absolute; inset: 0; background: var(--void); clip-path: polygon(39% 29%, 39% 71%, 72% 50%); }
+:where(.nr)[data-amt] .film .los b { position: absolute; top: calc(100% + 1.75rem); left: 50%; color: var(--near); font: 640 1.25rem/1.2 var(--display); white-space: nowrap; translate: -50% 0; }
+:where(.nr)[data-amt] .film :is(.ton, .ueberspringen) { position: absolute; bottom: max(0.75rem, env(safe-area-inset-bottom)); min-width: 2.75rem; min-height: 2.75rem; padding: 0.5rem; border: 0; background: none; color: var(--near); font: 500 0.9375rem/1.2 var(--body); opacity: 0.7; cursor: pointer; transition: opacity var(--fast) var(--ease); }
+:where(.nr)[data-amt] .film .ton { left: max(1rem, env(safe-area-inset-left)); }
+:where(.nr)[data-amt] .film .ueberspringen { right: max(1rem, env(safe-area-inset-right)); }
+:where(.nr)[data-amt] .film :is(.ton, .ueberspringen):is(:hover, :focus-visible) { opacity: 1; }
+
 /* no script, no picture: the text takes its room */
 @media (scripting: none) {
     html:has(.nr[data-amt]) { --bild: 0rem; }

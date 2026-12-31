@@ -1313,6 +1313,9 @@ public static class ChangelogContent
             Neu("4.0.41-intro", "Zur neuen Seite gibt es ein kurzes Intro mit Ton. Es begrüßt dich beim ersten Besuch, danach findest "
                 + "du es unten unter Hilfe.",
                 "Bedienung"),
+            Neu("4.0.42-karriere-film", "Wer die Karriereseite zum ersten Mal öffnet, sieht einen kurzen Film über das FIB. Er läuft nur, "
+                + "solange eine Stelle für Bewerber von außen offen ist.",
+                "Öffentlich"),
         ]),
     ];
 }
