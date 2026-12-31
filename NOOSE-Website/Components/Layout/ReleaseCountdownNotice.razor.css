@@ -1,0 +1,31 @@
+.release-countdown {
+    position: fixed;
+    left: 50%;
+    bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+    transform: translateX(-50%);
+    z-index: 1350;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    width: max-content;
+    max-width: calc(100vw - 160px);
+    padding: 12px 24px;
+    border: 1px solid #B5A488;
+    border-radius: 8px;
+    background: #202020;
+    color: #ECE8E1;
+    box-shadow: 0 8px 32px rgba(0, 0, 0, 0.6);
+    font-family: Roboto, sans-serif;
+    font-size: 0.875rem;
+    text-align: center;
+    pointer-events: none;
+}
+
+.release-countdown[hidden] {
+    display: none;
+}
+
+.release-countdown strong {
+    font-size: 1.125rem;
+    font-variant-numeric: tabular-nums;
+}
