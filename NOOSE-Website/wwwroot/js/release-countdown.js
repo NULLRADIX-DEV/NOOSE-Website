@@ -32,10 +32,11 @@
             write(hint, 'Die Seite ist gleich wieder da.');
             return;
         }
-        var left = Math.min(Math.ceil((release - now) / 1000), 3600);
-        var clock = left === 3600 ? '1:00:00' : pad(Math.floor(left / 60)) + ':' + pad(left % 60);
+        var left = Math.ceil((release - now) / 1000);
+        var hours = Math.floor(left / 3600);
+        var clock = (hours ? hours + ':' : '') + pad(Math.floor(left / 60) % 60) + ':' + pad(left % 60);
         write(title, 'Die neue Version kommt in ' + clock);
-        write(hint, 'Bitte speichert offene Texte vor 0 Uhr.');
+        write(hint, hours ? '' : 'Bitte speichert offene Texte vor 0 Uhr.');
     }
 
     var timer = setInterval(tick, 1000);

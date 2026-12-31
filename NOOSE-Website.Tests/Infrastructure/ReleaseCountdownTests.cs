@@ -2,15 +2,15 @@ using NOOSE_Website.Infrastructure;
 
 namespace NOOSE_Website.Tests.Infrastructure;
 
-/// <summary>The release notice runs from 23:00 to shortly after midnight, Berlin time.</summary>
+/// <summary>The release notice runs on New Year's Eve until shortly after midnight, Berlin time.</summary>
 public sealed class ReleaseCountdownTests
 {
     [Fact]
-    public void Starts_at_eleven_and_ends_at_midnight_in_Berlin()
+    public void Starts_at_noon_and_ends_at_midnight_in_Berlin()
     {
         var berlin = TimeZoneInfo.FindSystemTimeZoneById("Europe/Berlin");
 
-        Assert.Equal(new DateTime(2026, 12, 31, 23, 0, 0), TimeZoneInfo.ConvertTime(ReleaseCountdown.ShowFrom, berlin).DateTime);
+        Assert.Equal(new DateTime(2026, 12, 31, 12, 0, 0), TimeZoneInfo.ConvertTime(ReleaseCountdown.ShowFrom, berlin).DateTime);
         Assert.Equal(new DateTime(2027, 1, 1, 0, 0, 0), TimeZoneInfo.ConvertTime(ReleaseCountdown.ReleaseAt, berlin).DateTime);
     }
 
