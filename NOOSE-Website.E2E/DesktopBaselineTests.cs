@@ -92,7 +92,7 @@ public sealed class DesktopBaselineTests(E2EFixture fixture)
     /// Wanted changes that master cannot have yet, removed from the layout on both sides; a mask would paint a box master lacks.
     /// Empty this once master carries them.
     /// </summary>
-    private const string HiddenSinceMaster = "";
+    private const string HiddenSinceMaster = ".urkunde-logo { visibility: hidden; }";
 
     /// <summary>Redesigned pages, skipped until merged.</summary>
     private static readonly Dictionary<string, string> RedesignedSinceMaster = _targets.Keys
