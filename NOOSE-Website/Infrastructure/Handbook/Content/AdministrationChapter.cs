@@ -31,7 +31,8 @@ internal static class AdministrationChapter
             new Article("art-bewerbungen", "bewerbungen", "Bewerbungen bearbeiten",
                 "Vom Eingang bis zur Entscheidung.",
                 """
-                <p>Bewerbungen liegen unter „Leitung“, „Eingang“, „Bewerbungen“. Bearbeiten dürfen sie die Administration Division und das Board.</p>
+                <p>Bewerbungen liegen unter „Leitung“, „Eingang“, „Bewerbungen“. Bearbeiten dürfen sie die Administration Division und das Board.
+                Die Liste zeigt zuerst die offenen, links unter „Alle Bewerbungen“ stehen auch die entschiedenen.</p>
                 <p>Oben auf der Bewerbung steht der Verlauf und darunter immer der nächste Schritt mit seinem Knopf. Alles andere liegt unter
                 „Mehr“.</p>
                 <p><strong>Nachrichten:</strong> Wähl über dem Feld, ob der Bewerber sie liest oder nur wir. Dein Name wird geschwärzt.</p>
@@ -83,7 +84,7 @@ internal static class AdministrationChapter
             new Article("art-eignungstest", "eignungstest", "Der Eignungstest",
                 "Bewerber testen und ohne Namen korrigieren.",
                 """
-                <p>Den Test weist du in der Bewerbung zu, auch mehrere nacheinander. Die Zeit läuft, sobald der Bewerber ihn startet.</p>
+                <p>Den Test wählst du in der Bewerbung über „Test zuweisen“ aus einer Liste, auch mehrere nacheinander. Die Zeit läuft, sobald der Bewerber ihn startet.</p>
                 <ul>
                 <li>„Zeit verlängern“ gibt ihm mehr Minuten.</li>
                 <li>„Test neu freigeben“ löscht seine Antworten und beginnt von vorn.</li>

@@ -19,17 +19,22 @@ public enum ApplicationShow
 }
 
 /// <summary>Every filter of the application list besides search and order.</summary>
-public sealed record ApplicationListFilter(ApplicationShow Show = ApplicationShow.All,
+public sealed record ApplicationListFilter(ApplicationShow Show = ApplicationShow.Open,
     ApplicationListTab Stage = ApplicationListTab.Alle, ApplicationStreamFilter Stream = ApplicationStreamFilter.Alle)
 {
     /// <summary>Title of the job; null for every one.</summary>
     public string? Posting { get; init; }
+
+    /// <summary>The archive holds decided applications only, the open ones alone would leave it empty.</summary>
+    public ApplicationListFilter Settled()
+        => Stage == ApplicationListTab.Archiv && Show == ApplicationShow.Open ? this with { Show = ApplicationShow.All } : this;
 }
 
 /// <summary>Presets, orders and groups of the application list.</summary>
 public static class ApplicationListRules
 {
     public const string All = "alle";
+    public const string Open = "offen";
     public const string DefaultOrder = "neu";
 
     public const string Waiting = "Wartet auf dich";
@@ -43,8 +48,8 @@ public static class ApplicationListRules
 
     public static IReadOnlyList<FilterPreset<ApplicationListFilter>> Presets { get; } =
     [
-        new(All, "Alle Bewerbungen", new()),
-        new("offen", "Nur offene", new(ApplicationShow.Open)),
+        new(Open, "Nur offene", new(ApplicationShow.Open)),
+        new(All, "Alle Bewerbungen", new(ApplicationShow.All)),
         new("meine", "Nur meine", new(ApplicationShow.Mine)),
         new("muendlich", "Nur mündliche", new(ApplicationShow.Oral)),
         new("intern", "Nur interne", new(ApplicationShow.Internal)),

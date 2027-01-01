@@ -337,9 +337,9 @@ else
     private RenderFragment Button(ApplicationAction action, string? css) => __builder =>
     {
         var label = ApplicationSteps.Label(action);
-        if (action is ApplicationAction.Correct or ApplicationAction.AssignTest)
+        if (action is ApplicationAction.Correct)
         {
-            <a class="@css" href="@(action == ApplicationAction.Correct ? ApplicationProcess.CorrectionRoute : ApplicationSections.Address(Id, ApplicationSections.Test))">@label</a>
+            <a class="@css" href="@ApplicationProcess.CorrectionRoute">@label</a>
         }
         else
         {
@@ -416,6 +416,9 @@ else
                 break;
             case ApplicationAction.Promote:
                 await PromoteAsync();
+                break;
+            case ApplicationAction.AssignTest:
+                await AssignTestAsync();
                 break;
             case ApplicationAction.AssignSelf:
                 await RunAsync(() => BewerbungService.AssignSelfAsync(Id, _user));
@@ -501,6 +504,23 @@ else
             { x => x.Run, run },
         };
         await DialogService.ShowAsync<ApplicationDecisionSheet>(null, parameters, FormSheet.Options);
+    }
+
+    private async Task AssignTestAsync()
+    {
+        var parameters = new DialogParameters<ApplicationTestSheet>
+        {
+            { x => x.ApplicationId, Id },
+            { x => x.ApplicantName, _picture?.Name ?? string.Empty },
+            { x => x.User, _user },
+        };
+        var dialog = await DialogService.ShowAsync<ApplicationTestSheet>(null, parameters, FormSheet.Options);
+        if (await dialog.Result is not { Canceled: false })
+        {
+            return;
+        }
+        Snackbar.Add("Test zugewiesen.", Severity.Success);
+        await LoadAsync();
     }
 
     private async Task PromoteAsync()

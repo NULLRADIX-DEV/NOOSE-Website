@@ -80,7 +80,7 @@
 
     private static RenderFragment Pictures(InvestigationEvidenceView piece, int from) => __builder =>
     {
-        var photos = piece.PhotoList.Select(p => new EntryView(p.OriginalName, "Beweisbild",
+        var photos = piece.PhotoList.Select(p => new EntryView(p.OriginalName, $"Beweisbild, {InvestigationEntries.Moment(p.CreatedAt)}",
                 Scene: Scenes.Photo(p.Url, $"Nr. {piece.Number} {piece.Name}, {p.OriginalName}"), Large: true))
             .ToList();
         <EntryList Items="photos" From="from" />

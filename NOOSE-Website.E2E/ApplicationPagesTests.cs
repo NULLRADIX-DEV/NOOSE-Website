@@ -8,6 +8,7 @@ namespace NOOSE_Website.E2E;
 public sealed class ApplicationPagesTests(E2EFixture fixture)
 {
     private const string Route = "/bewerbungen";
+    private const string Everyone = Route + "?zeigen=alle";
     private const string Rows = "#inhalt .zeilen a.zeile";
     private const string Status = "#inhalt p[role='status']";
     private const string Loaded = "#inhalt [data-geladen='true']";
@@ -86,20 +87,22 @@ public sealed class ApplicationPagesTests(E2EFixture fixture)
         var page = await OpenAsync(Route);
         try
         {
-            var preset = Choice(page, "Nur offene");
+            await Assertions.Expect(Choice(page, "Nur offene")).ToHaveAttributeAsync("aria-pressed", "true",
+                new LocatorAssertionsToHaveAttributeOptions { Timeout = 15_000 });
+            var preset = Choice(page, "Alle Bewerbungen");
             await Assertions.Expect(preset.Locator("b")).ToHaveTextAsync(new Regex(@"^\d+$"),
                 new LocatorAssertionsToHaveTextOptions { Timeout = 15_000 });
             var count = await preset.Locator("b").InnerTextAsync();
 
             await preset.ClickAsync();
             await Assertions.Expect(page.Locator(Status)).ToHaveTextAsync($"{count} Treffer");
-            Assert.Contains("zeigen=offen", page.Url);
+            Assert.Contains("zeigen=alle", page.Url);
 
             await page.Locator(Rows).First.ClickAsync();
             await RecordLinks.AddressAsync(page, u => new Uri(u).AbsolutePath != Route);
             await page.GoBackAsync();
 
-            await Assertions.Expect(Choice(page, "Nur offene")).ToHaveAttributeAsync("aria-pressed", "true",
+            await Assertions.Expect(Choice(page, "Alle Bewerbungen")).ToHaveAttributeAsync("aria-pressed", "true",
                 new LocatorAssertionsToHaveAttributeOptions { Timeout = 15_000 });
         }
         finally
@@ -114,7 +117,7 @@ public sealed class ApplicationPagesTests(E2EFixture fixture)
     [InlineData("Rosa Winter", "abgelehnt")]
     public async Task One_screen_says_who_where_and_what_next(string applicant, string picture)
     {
-        var page = await OpenAsync(Route);
+        var page = await OpenAsync(Everyone);
         try
         {
             await OpenRecordAsync(page, await RecordOfAsync(page, applicant));
@@ -150,7 +153,7 @@ public sealed class ApplicationPagesTests(E2EFixture fixture)
     [E2EFact]
     public async Task The_letter_on_the_stage_opens_the_whole_letter()
     {
-        var page = await OpenAsync(Route);
+        var page = await OpenAsync(Everyone);
         try
         {
             await OpenRecordAsync(page, await RecordOfAsync(page));
@@ -174,7 +177,7 @@ public sealed class ApplicationPagesTests(E2EFixture fixture)
     [InlineData(true)]
     public async Task Every_section_has_its_own_address(bool phone)
     {
-        var page = await OpenAsync(Route, phone);
+        var page = await OpenAsync(Everyone, phone);
         try
         {
             var path = await RecordOfAsync(page, "Desmond Grant");
@@ -205,7 +208,7 @@ public sealed class ApplicationPagesTests(E2EFixture fixture)
     [E2EFact]
     public async Task List_and_record_fit_a_375px_phone()
     {
-        var page = await OpenAsync(Route, phone: true);
+        var page = await OpenAsync(Everyone, phone: true);
         try
         {
             await AssertFitsAsync(page, "handy-bewerbungen");

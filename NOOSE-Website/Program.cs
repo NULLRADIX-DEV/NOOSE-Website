@@ -779,6 +779,7 @@ if (!app.Environment.IsDevelopment())
     app.UseHsts();
 }
 app.UseStatusCodePagesWithReExecute("/not-found", createScopeForStatusCodePages: true);
+app.UseMiddleware<NOOSE_Website.Infrastructure.StatusPageMethodMiddleware>();
 app.UseHttpsRedirection();
 
 app.UseAuthentication();

@@ -1320,6 +1320,15 @@ public static class ChangelogContent
             Neu("4.0.44-karriere-film", "Wer die Karriereseite zum ersten Mal öffnet, sieht einen kurzen Film über das FIB. Danach lässt "
                 + "er sich dort jederzeit noch einmal ansehen, solange eine Stelle für Bewerber von außen offen ist.",
                 "Öffentlich"),
+            Besser("4.0.45-bilddatum", "Unter jedem Beweisbild von Routen und Ermittlungen steht jetzt, wann es hinzugefügt wurde.",
+                "Akten"),
+            Besser("4.0.46-offene-bewerbungen", "Die Bewerbungen zeigen zuerst nur die offenen. Alle anderen findest du links unter Alle "
+                + "Bewerbungen.",
+                "Bewerbungen"),
+            Besser("4.0.47-test-auswahl", "Einen Test weist du einer Bewerbung jetzt direkt über eine Auswahlliste zu, ohne die Seite zu "
+                + "wechseln.",
+                "Bewerbungen"),
+            Fix("4.0.48-logo-im-tab", "Auch der Tab im Browser zeigt jetzt das neue Logo.", "Bedienung"),
         ]),
     ];
 }

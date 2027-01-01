@@ -10,6 +10,7 @@ using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Hosting.Server;
 using Microsoft.AspNetCore.Hosting.Server.Features;
 using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
@@ -50,6 +51,16 @@ public sealed class UnmatchedRouteTests(UnmatchedRouteTests.Site site) : IClassF
         Assert.Equal("noindex, nofollow", Assert.Single(response.Headers.GetValues("X-Robots-Tag")));
         Assert.Contains("Seite nicht gefunden", body);
         Assert.Contains(LateTab, body);
+    }
+
+    [Fact]
+    public async Task A_form_without_a_token_gets_the_status_page()
+    {
+        using var form = new FormUrlEncodedContent([new("feld", "wert")]);
+        using var response = await site.Client.PostAsync("/formular", form);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Contains("Seite nicht gefunden", await response.Content.ReadAsStringAsync());
     }
 
     [Fact]
@@ -125,10 +136,12 @@ public sealed class UnmatchedRouteTests(UnmatchedRouteTests.Site site) : IClassF
             // the part of the Program.cs pipeline a 404 runs through
             _app.UseMiddleware<PublicIndexingMiddleware>();
             _app.UseStatusCodePagesWithReExecute("/not-found", createScopeForStatusCodePages: true);
+            _app.UseMiddleware<StatusPageMethodMiddleware>();
             _app.UseAuthentication();
             _app.UseAuthorization();
             _app.UseAntiforgery();
             _app.MapGet("/leere-404", () => Results.NotFound());
+            _app.MapPost("/formular", ([FromForm] string feld) => Results.Ok(feld));
             _app.MapRazorComponents<App>();
             await _app.StartAsync();
 
