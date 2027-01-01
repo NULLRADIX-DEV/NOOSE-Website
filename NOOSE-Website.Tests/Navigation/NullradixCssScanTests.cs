@@ -145,6 +145,10 @@ public sealed class NullradixCssScanTests
     }
 
     [Fact]
+    public void An_answer_field_outweighs_the_height_of_the_editor()
+        => Assert.Contains("html:has(.nr) :is(.antwortfeld, .aendern) .ql-container .ql-editor { min-height: 4.5rem; max-height: 9rem;", Sheet());
+
+    [Fact]
     public void Only_token_colours_appear()
     {
         var rules = Rules(Sheet()).Concat(Rules(Sheet("weitere.css"))).Concat(Rules(Sheet("amt.css"))).ToList();

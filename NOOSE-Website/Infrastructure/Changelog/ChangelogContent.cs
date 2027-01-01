@@ -1335,6 +1335,9 @@ public static class ChangelogContent
             Neu("4.0.50-aussehen-personal", "In der Personalakte lässt sich das Aussehen wählen. Danach zeichnet die Seite Agenten ohne "
                 + "Profilbild.",
                 "Personal"),
+            Fix("4.0.51-antwortfeld", "In Tickets und Hinweisen ist das Antwortfeld jetzt flach und wächst beim Schreiben. So bleibt "
+                + "mehr Platz für das Gespräch.",
+                "Tickets"),
         ]),
     ];
 }
