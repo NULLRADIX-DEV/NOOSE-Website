@@ -379,6 +379,7 @@ public static class NrPages
         "Components/Staff/Nr/StaffBoardPage.razor",
         "Components/Staff/Nr/StaffFinancingSection.razor",
         "Components/Staff/Nr/StaffFoodSection.razor",
+        "Components/Staff/Nr/StaffLookSection.razor",
         "Components/Staff/Nr/StaffNoteSection.razor",
         "Components/Staff/Nr/StaffNoteSheet.razor",
         "Components/Staff/Nr/StaffQuotaSection.razor",

@@ -20,13 +20,15 @@ internal static class PersonnelChapter
                 <p>Links stehen die Abschnitte:</p>
                 <ul>
                 <li>„Laufbahn“: Dienstgrade, Beförderungen, Module, Tests und Beurteilungen.</li>
-                <li>„Personal“: Vermerke, Ehrenzeichen, Abzeichen, Freigaben und Versetzungen.</li>
+                <li>„Personal“: Aussehen, Vermerke, Ehrenzeichen, Abzeichen, Freigaben und Versetzungen.</li>
                 <li>„Einsatz“: Schusswaffengebrauch und Entführungen.</li>
                 <li>„Versorgung“: Finanzierung, Verpflegung und KI-Kontingent.</li>
                 <li>„Führung“: Dienstaufsicht und Notizen.</li>
                 </ul>
                 <p>Deine eigene Akte zeigt dir fast alles. Bei Kollegen siehst du nur, was deine Rechte erlauben. Dienstaufsicht und Notizen
                 lesen nur die Führung, die Administration Division und die Aufsicht.</p>
+                <p>Unter „Aussehen“ wählst du, wie die Seite dich zeichnet, wenn du kein Profilbild hast. Bei anderen ändern das nur die
+                Führung und die Administration Division.</p>
                 <p>Belobigungen und Disziplinarmaßnahmen stehen unter „Vermerke“, dienstliche Beurteilungen mit einer Note von 1 bis 5 unter
                 „Beurteilungen“.</p>
                 """,

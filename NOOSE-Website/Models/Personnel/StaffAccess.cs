@@ -35,7 +35,7 @@ public sealed record StaffAccess(bool Internal, bool Own, bool Personnel, bool C
 
 /// <summary>What a viewer may do in one personnel file; each mirrors the guard of its service.</summary>
 public sealed record StaffRights(bool Personnel, bool HandOver, bool Dismiss, bool EndPartner, bool Reinstate, bool Evaluate,
-    bool Promote, bool CloseProbation, bool Award, bool Propose, bool ServiceId, bool RemovePicture)
+    bool Promote, bool CloseProbation, bool Award, bool Propose, bool ServiceId, bool RemovePicture, bool Look)
 {
     public static StaffRights Of(ClaimsPrincipal user, Agent agent)
     {
@@ -47,6 +47,12 @@ public sealed record StaffRights(bool Personnel, bool HandOver, bool Dismiss, bo
             dismiss && agent is { Status: AgentStatus.Active, PartnerAgency: not null }, personnel && agent.Status == AgentStatus.Terminated,
             EvaluationRules.MayWrite(user), personnel && selectable, user.MayWrite() && user.IsLeadership(), personnel && !self && selectable,
             selectable && DecorationProposalRules.MayPropose(user, agent.Id), ServiceIdRules.IsHolder(agent) && ServiceIdRules.MayPrint(user, agent.Id),
-            user.IsLeadership() && user.MayWrite() && AgentAvatar.Url(agent.AvatarFileName) is not null);
+            user.IsLeadership() && user.MayWrite() && AgentAvatar.Url(agent.AvatarFileName) is not null,
+            MaySetLook(user, agent.Id));
     }
+
+    /// <summary>Own look, or any for who keeps the personnel files.</summary>
+    public static bool MaySetLook(ClaimsPrincipal user, string agentId)
+        => user.MayPersonnelWrite()
+           || (user.MayWrite() && !user.IsPartner() && string.Equals(user.GetAgentId(), agentId, StringComparison.Ordinal));
 }

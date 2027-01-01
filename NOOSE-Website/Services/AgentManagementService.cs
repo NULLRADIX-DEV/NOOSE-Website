@@ -14,6 +14,8 @@ using NOOSE_Website.Infrastructure.Audit;
 using NOOSE_Website.Infrastructure.Discord;
 using NOOSE_Website.Infrastructure.Storage;
 using NOOSE_Website.Models.Enums;
+using NOOSE_Website.Models.People;
+using NOOSE_Website.Models.Personnel;
 using NOOSE_Website.Services.Administration;
 
 namespace NOOSE_Website.Services;
@@ -460,6 +462,20 @@ public class AgentManagementService(
 
         AvatarFileDelete(active);
         AvatarFileDelete(staged);
+    }
+
+    public async Task LookSetAsync(string agentId, PersonLook? look, ClaimsPrincipal actor, CancellationToken cancellationToken = default)
+    {
+        Permission.RequireWriteAccess(actor);
+        if (!StaffRights.MaySetLook(actor, agentId))
+        {
+            throw new UnauthorizedAccessException("Das Aussehen anderer Agenten ändern nur die Führung und die Administration Division.");
+        }
+
+        var agent = await GetOrThrow(agentId, cancellationToken);
+        agent.Look = PersonLook.Stored(look);
+        Audit(agent, AuditAction.Modified, actor, "Aussehen geändert");
+        await Save(agent, newStamp: false);
     }
 
     public async Task<List<Agent>> GetPendingAvatarsAsync(CancellationToken cancellationToken = default)

@@ -1329,6 +1329,12 @@ public static class ChangelogContent
                 + "wechseln.",
                 "Bewerbungen"),
             Fix("4.0.48-logo-im-tab", "Auch der Tab im Browser zeigt jetzt das neue Logo.", "Bedienung"),
+            Neu("4.0.49-fibi-ermittlungen", "FIBI kennt jetzt auch deine Ermittlungen und Infiltrationen. Sie liest nur, was du selbst "
+                + "öffnen darfst.",
+                "Ermittlung"),
+            Neu("4.0.50-aussehen-personal", "In der Personalakte lässt sich das Aussehen wählen. Danach zeichnet die Seite Agenten ohne "
+                + "Profilbild.",
+                "Personal"),
         ]),
     ];
 }

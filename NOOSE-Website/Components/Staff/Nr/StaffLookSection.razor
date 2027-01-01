@@ -1,0 +1,33 @@
+@using NOOSE_Website.Components.People.Nr
+
+<SectionPage Key="@Link.Slug" Name="@Link.Name" Heading="@Link.Question" Lead="@Lead"
+             Scene="@Scenes.Portrait(_draft is { Drawable: true } draft ? draft : StaffWords.Look(Agent))">
+    <LookBuilder RecordId="@Agent.Id" Look="_look" ReadOnly="@(!MayEdit && !User.IsDemo())" TryOnly="@User.IsDemo()"
+                 CancelHref="@StaffPages.File(Agent.Id)" DraftChanged="look => _draft = look" Save="Save" />
+</SectionPage>
+
+@code {
+    [Parameter, EditorRequired] public SectionLink Link { get; set; } = default!;
+    [Parameter, EditorRequired] public Agent Agent { get; set; } = default!;
+    [Parameter, EditorRequired] public ClaimsPrincipal User { get; set; } = default!;
+    [Parameter] public bool MayEdit { get; set; }
+    [Parameter] public EventCallback<PersonLook?> Save { get; set; }
+
+    private string? _stored;
+    private PersonLook? _look;
+    private PersonLook? _draft;
+
+    private string? Lead => !MayEdit && !User.IsDemo() ? null
+        : Agent.AvatarFileName is null ? "Solange keine Frisur oder Kopfbedeckung gewählt ist, zeigt die Seite einen zufälligen Kopf."
+        : "Ein Profilbild geht vor. Gezeichnet wird nur, wo keines da ist.";
+
+    protected override void OnParametersSet()
+    {
+        // keeps the draft
+        if (_look is null || _stored != Agent.Look)
+        {
+            _stored = Agent.Look;
+            _look = PersonLook.Parse(_stored);
+        }
+    }
+}

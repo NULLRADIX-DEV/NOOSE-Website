@@ -1355,6 +1355,11 @@ namespace NOOSE_Website.Data.Migrations
                     b.Property<DateTimeOffset?>("LockoutEnd")
                         .HasColumnType("datetime(6)");
 
+                    b.Property<string>("Look")
+                        .HasMaxLength(400)
+                        .HasColumnType("varchar(400)")
+                        .HasColumnName("Aussehen");
+
                     b.Property<DateTime?>("NameChangeRequestedAt")
                         .HasColumnType("datetime(6)")
                         .HasColumnName("NamensaenderungBeantragtAm");

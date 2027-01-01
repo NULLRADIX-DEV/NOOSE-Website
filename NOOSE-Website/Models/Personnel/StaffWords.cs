@@ -81,7 +81,11 @@ public static class StaffWords
         => AgentAvatar.MediumUrl(avatar) is { } url ? Scenes.Scenes.Photo(url, name, note) : Scenes.Scenes.Portrait(Look(agentId));
 
     public static Scene Picture(Agent agent, string? note = null)
-        => Picture(agent.Id, agent.AvatarFileName, Name(agent), note ?? Rank(agent));
+        => AgentAvatar.MediumUrl(agent.AvatarFileName) is null ? Scenes.Scenes.Portrait(Look(agent))
+            : Picture(agent.Id, agent.AvatarFileName, Name(agent), note ?? Rank(agent));
+
+    /// <summary>The chosen look where it can be drawn, else the head made of the id.</summary>
+    public static PersonLook Look(Agent agent) => PersonLook.Parse(agent.Look) is { Drawable: true } chosen ? chosen : Look(agent.Id);
 
     /// <summary>A head made of the id alone: hair, colour and nose, nothing that could be read as a description.</summary>
     public static PersonLook Look(string agentId)

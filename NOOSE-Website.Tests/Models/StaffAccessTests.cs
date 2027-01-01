@@ -17,7 +17,8 @@ public sealed class StaffAccessTests
 
     private static readonly string[] Common =
     [
-        StaffRecord.Ranks, StaffRecord.Promotions, StaffRecord.Modules, StaffRecord.Notes, StaffRecord.Awards, StaffRecord.Badges, StaffRecord.Abductions,
+        StaffRecord.Ranks, StaffRecord.Promotions, StaffRecord.Modules, StaffRecord.Look, StaffRecord.Notes, StaffRecord.Awards, StaffRecord.Badges,
+        StaffRecord.Abductions,
     ];
 
     private static readonly string[] Supply = [StaffRecord.Financing, StaffRecord.Food, StaffRecord.Quota];
@@ -51,6 +52,17 @@ public sealed class StaffAccessTests
             .ToArray();
 
     private static string[] Sorted(params IEnumerable<string>[] slugs) => slugs.SelectMany(s => s).Order(StringComparer.Ordinal).ToArray();
+
+    [Fact]
+    public void The_look_is_set_by_the_agent_and_the_personnel_office()
+    {
+        Assert.True(StaffRights.Of(Ordinary(Target), File()).Look);
+        Assert.True(StaffRights.Of(Administration, File()).Look);
+        Assert.True(StaffRights.Of(Leadership, File()).Look);
+        Assert.False(StaffRights.Of(Ordinary(), File()).Look);
+        Assert.False(StaffRights.Of(Supervision, File()).Look);
+        Assert.False(StaffRights.Of(Partner, File()).Look);
+    }
 
     [Fact]
     public void An_ordinary_agent_reads_the_open_part_of_another_file()
@@ -95,7 +107,7 @@ public sealed class StaffAccessTests
             ]), Offered(Supervision));
 
         var rights = StaffRights.Of(Supervision, File());
-        Assert.Equal(new StaffRights(false, false, false, false, false, false, false, false, false, false, false, false), rights);
+        Assert.Equal(new StaffRights(false, false, false, false, false, false, false, false, false, false, false, false, false), rights);
         Assert.Null(RealNameScope.For(Supervision).Of(File()));
     }
 
