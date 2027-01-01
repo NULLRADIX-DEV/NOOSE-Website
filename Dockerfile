@@ -25,7 +25,7 @@ RUN test -f /app/wwwroot/_framework/blazor.web.js || { echo "Publish-Output unvo
         test -f "/app/wwwroot/lib/quill/$f" || { echo "Publish-Output unvollstaendig: wwwroot/lib/quill/$f fehlt"; exit 1; }; \
     done
 
-FROM mcr.microsoft.com/dotnet/aspnet:10.0@sha256:a84a78a01d38f9fe54058562a507c0fc24f9193625a4d3df124755a985d14d72
+FROM mcr.microsoft.com/dotnet/aspnet:10.0@sha256:482bca7e7729e4a3231f67968b91a9ae167943e8d9f1c9b3e8f4ec0216c3afeb
 WORKDIR /app
 COPY --from=build /app .
 # www-data (33), damit die bestehenden Dateirechte von App_Data weiter passen
