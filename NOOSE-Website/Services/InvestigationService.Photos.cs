@@ -20,11 +20,11 @@ public partial class InvestigationService
             .Where(e => shows(e.Id)).ToList();
         var photos = (await db.InvestigationEvidencePhotos.AsNoTracking()
                 .Where(p => p.InvestigationId == id).OrderBy(p => p.CreatedAt)
-                .Select(p => new { p.Id, p.EvidenceId, p.OriginalName })
+                .Select(p => new { p.Id, p.EvidenceId, p.OriginalName, p.CreatedAt })
                 .ToListAsync(cancellationToken))
             .ToLookup(p => p.EvidenceId);
         return rows.Select(e => new InvestigationEvidenceView(e.Id, e.Number, e.Name, e.Description, e.Owner, e.Officer, e.Status, e.SecuredAt,
-                photos[e.Id].Select(p => new InvestigationPhotoView(p.Id, p.OriginalName)).ToList(), e.HasTime == true))
+                photos[e.Id].Select(p => new InvestigationPhotoView(p.Id, p.OriginalName, p.CreatedAt)).ToList(), e.HasTime == true))
             .ToList();
     }
 

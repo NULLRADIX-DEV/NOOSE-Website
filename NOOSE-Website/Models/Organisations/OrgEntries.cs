@@ -119,12 +119,16 @@ public static class OrgEntries
             .ToList();
 
     public static List<EntryView> Photos(IReadOnlyList<OrgPhoto> photos, string entityType)
-        => photos.Select(p => new EntryView(p.Name, p.IsTitle ? "Titelbild" : RecordEntries.Moment(p.CreatedAt),
+        => photos.Select(p => new EntryView(p.Name, Added(p),
                 Scene: PhotoScene(entityType, p), Large: true)
             {
                 Thumb = RecordAvatar.Url(entityType, p.Id) is { } url ? new ThumbView(url) : null,
             })
             .ToList();
+
+    /// <summary>When a photo was added, and that it is the title image.</summary>
+    private static string Added(OrgPhoto photo)
+        => photo.IsTitle ? $"{RecordEntries.Moment(photo.CreatedAt)}, Titelbild" : RecordEntries.Moment(photo.CreatedAt);
 
     public static Scene PhotoScene(string entityType, OrgPhoto photo)
         => RecordAvatar.Url(entityType, photo.Id) is { } url

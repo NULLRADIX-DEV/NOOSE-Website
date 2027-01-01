@@ -85,7 +85,7 @@ public sealed record InvestigationEvidenceView(string Id, int Number, string Nam
 }
 
 /// <summary>A picture of a piece of evidence; Url goes through the protected file endpoint.</summary>
-public sealed record InvestigationPhotoView(string Id, string OriginalName)
+public sealed record InvestigationPhotoView(string Id, string OriginalName, DateTime CreatedAt)
 {
     public string Url => $"/dateien/ermittlungen/foto/{Id}";
 }
