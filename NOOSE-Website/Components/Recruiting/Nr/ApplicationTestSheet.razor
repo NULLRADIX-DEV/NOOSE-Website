@@ -1,0 +1,57 @@
+@inject IBewerbungTestService TestService
+
+<FormSheet Title="Test zuweisen" Hint="@Hint" Verb="Zuweisen" Save="SaveAsync" Dirty="@(_testId.Length > 0)" Blocked="@(_testId.Length == 0)">
+    @if (_tests is null)
+    {
+        <BlankLines Count="1" />
+    }
+    else if (_tests.Count == 0)
+    {
+        <p class="muted" role="status">Kein Test ist frei. Lege unter „Bewerbungen“, „Tests“ einen an.</p>
+    }
+    else
+    {
+        <label class="zeig" for="z-test">Test</label>
+        <select class="feld" id="z-test" @bind="_testId">
+            <option value="">Bitte wählen</option>
+            @foreach (var test in _tests)
+            {
+                <option value="@test.Id">@ApplicationProcess.TestOption(test)</option>
+            }
+        </select>
+    }
+</FormSheet>
+
+@code {
+    [Parameter, EditorRequired] public string ApplicationId { get; set; } = default!;
+
+    [Parameter, EditorRequired] public string ApplicantName { get; set; } = string.Empty;
+
+    [Parameter, EditorRequired] public ClaimsPrincipal User { get; set; } = default!;
+
+    private List<BewerbungTest>? _tests;
+    private string _testId = string.Empty;
+
+    private string Hint => $"Der Test geht an {ApplicantName}. Die Zeit läuft erst ab dem Start.";
+
+    protected override async Task OnInitializedAsync()
+    {
+        var held = await TestService.GetAssignmentsAsync(ApplicationId, User);
+        _tests = ApplicationProcess.Assignable(await TestService.GetTestsAsync(User), held);
+        // nothing to choose
+        if (_tests.Count == 1)
+        {
+            _testId = _tests[0].Id;
+        }
+    }
+
+    private async Task<bool> SaveAsync()
+    {
+        if (_testId.Length == 0)
+        {
+            return false;
+        }
+        await TestService.AssignAsync(ApplicationId, _testId, User);
+        return true;
+    }
+}

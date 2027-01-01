@@ -25,6 +25,29 @@ public sealed class ApplicationProcessTests
     ];
 
     [Fact]
+    public void Only_active_applicant_tests_not_yet_held_can_be_assigned()
+    {
+        BewerbungTest[] tests =
+        [
+            new() { Id = "frei", Title = "Frei", IsActive = true },
+            new() { Id = "vergeben", Title = "Vergeben", IsActive = true },
+            new() { Id = "aus", Title = "Aus", IsActive = false },
+            new() { Id = "intern", Title = "Intern", IsActive = true, Usage = TestUsage.Intern },
+        ];
+
+        var free = ApplicationProcess.Assignable(tests, [new BewerbungTestAssignment { TestId = "vergeben" }]);
+
+        Assert.Equal("frei", Assert.Single(free).Id);
+    }
+
+    [Theory]
+    [InlineData(null, "Funk")]
+    [InlineData(1, "Funk, 1 Minute")]
+    [InlineData(45, "Funk, 45 Minuten")]
+    public void The_dropdown_names_the_time_limit(int? minutes, string expected)
+        => Assert.Equal(expected, ApplicationProcess.TestOption(new BewerbungTest { Title = "Funk", TimeLimitMinutes = minutes }));
+
+    [Fact]
     public void The_ring_of_a_test_shows_its_own_figures()
     {
         var test = new BewerbungTest { Title = "Funk", PassPercent = 80 };

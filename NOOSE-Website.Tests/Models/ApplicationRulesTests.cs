@@ -184,6 +184,24 @@ public sealed class ApplicationRulesTests
         Assert.Equal(expected.Split(','), list.Select(b => b.Id));
     }
 
+    [Fact]
+    public void The_list_starts_with_the_open_ones()
+    {
+        Assert.Equal(ApplicationListRules.Open, FilterPresets.KeyOf(ApplicationListRules.Presets, new ApplicationListFilter()));
+        Assert.Equal(ApplicationListRules.Open, ApplicationListRules.Presets[0].Key);
+    }
+
+    [Fact]
+    public void The_archive_still_shows_decided_ones()
+    {
+        var done = B("done", BewerbungStatus.Abgelehnt, "them");
+        var archive = new ApplicationListFilter(Stage: ApplicationListTab.Archiv);
+
+        Assert.False(ApplicationListRules.Matches(done, archive, "me", null, Now));
+        Assert.True(ApplicationListRules.Matches(done, archive.Settled(), "me", null, Now));
+        Assert.Equal(new ApplicationListFilter(), new ApplicationListFilter().Settled());
+    }
+
     [Theory]
     [InlineData("alle", "open,oral,done")]
     [InlineData("offen", "open,oral")]

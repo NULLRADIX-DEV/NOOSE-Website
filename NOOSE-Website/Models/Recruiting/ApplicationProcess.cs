@@ -13,6 +13,14 @@ public static class ApplicationProcess
 {
     public const string CorrectionRoute = "/bewerbungen/korrektur";
 
+    /// <summary>Active applicant tests an application does not hold yet; each goes out only once.</summary>
+    public static List<BewerbungTest> Assignable(IEnumerable<BewerbungTest> tests, IReadOnlyCollection<BewerbungTestAssignment> held)
+        => tests.Where(t => t.IsActive && TestUsageDisplay.ForApplicants(t.Usage) && held.All(a => a.TestId != t.Id)).ToList();
+
+    /// <summary>A test in the dropdown, with its time limit.</summary>
+    public static string TestOption(BewerbungTest test)
+        => test.TimeLimitMinutes is { } minutes ? $"{test.Title}, {minutes} {(minutes == 1 ? "Minute" : "Minuten")}" : test.Title;
+
     /// <summary>A figure in the colour the page gives it.</summary>
     public static Scene Tinted(Scene scene, string colour)
     {
