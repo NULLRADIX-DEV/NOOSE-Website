@@ -15,7 +15,7 @@ public sealed class StaffPageModelTests
 {
     private static readonly DateTime Now = new(2026, 12, 15, 12, 0, 0, DateTimeKind.Utc);
 
-    private static readonly StaffRights NoRights = new(false, false, false, false, false, false, false, false, false, false, false, false);
+    private static readonly StaffRights NoRights = new(false, false, false, false, false, false, false, false, false, false, false, false, false);
 
     private static Agent Row(string id, string codename, Rank? rank = Rank.SpecialAgent, Division? division = Division.Id,
         Department? department = Department.Giu, Action<Agent>? configure = null)
