@@ -28,6 +28,10 @@ public class Agent : IdentityUser
     [Column("ProfilbildTyp")]
     public string? AvatarContentType { get; set; }
 
+    /// <summary>Stored look as JSON; read through PersonLook.Parse.</summary>
+    [Column("Aussehen")]
+    public string? Look { get; set; }
+
     /// <summary>Uploaded but not yet released; leadership decides on the release inbox.</summary>
     [Column("AusstehendesProfilbild")]
     public string? PendingAvatarFileName { get; set; }

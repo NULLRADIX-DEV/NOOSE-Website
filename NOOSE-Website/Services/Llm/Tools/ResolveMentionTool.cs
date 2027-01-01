@@ -38,7 +38,7 @@ public sealed class ResolveMentionTool(IMentionService mentions) : INooseiTool
             return NooseiToolResult.Empty("Erwähnungen");
         }
 
-        // investigation titles never reach the model, not even for leadership
+        // meine_ermittlungen reads them
         var segments = await mentions.ResolveAsync(
             text, context.Scope, cancellationToken, investigations: false);
 

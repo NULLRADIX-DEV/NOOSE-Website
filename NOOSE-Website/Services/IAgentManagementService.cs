@@ -1,6 +1,7 @@
 using System.Security.Claims;
 using NOOSE_Website.Data.Entities;
 using NOOSE_Website.Models.Enums;
+using NOOSE_Website.Models.People;
 
 namespace NOOSE_Website.Services;
 
@@ -61,6 +62,9 @@ public interface IAgentManagementService
 
     /// <summary>Drop the profile picture including a staged one; own account, or any account for leadership (moderation).</summary>
     Task AvatarRemoveAsync(string agentId, ClaimsPrincipal actor, CancellationToken cancellationToken = default);
+
+    /// <summary>Store how an agent is drawn, null for the default head; own account, or any account for the personnel office.</summary>
+    Task LookSetAsync(string agentId, PersonLook? look, ClaimsPrincipal actor, CancellationToken cancellationToken = default);
 
     /// <summary>Staged profile pictures for the release inbox.</summary>
     Task<List<Agent>> GetPendingAvatarsAsync(CancellationToken cancellationToken = default);

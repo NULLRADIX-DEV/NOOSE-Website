@@ -71,7 +71,8 @@ internal static class ToolsChapter
             new Article("art-noosei", "noosei", "FIBI fragen",
                 "Die KI der Behörde: was sie kann und was nicht.",
                 """
-                <p>FIBI beantwortet Fragen zu unseren Akten in normaler Sprache, zum Beispiel „Was wissen wir über die Vagos?“. Du findest sie
+                <p>FIBI beantwortet Fragen zu unseren Akten in normaler Sprache, zum Beispiel „Was wissen wir über die Vagos?“ oder
+                „Was fehlt noch in meiner Ermittlung?“. Du findest sie
                 unten mit „FIBI fragen“ oder unter „Analyse“, „FIBI“.</p>
                 <ul>
                 <li><strong>FIBI liest nur, was du lesen darfst.</strong> Auf andere Akten weist sie nicht hin.</li>

@@ -67,6 +67,9 @@ else
                 case StaffRecord.Evaluations:
                     <EvaluationSection Link="link" Agent="agent" User="_user" />
                     break;
+                case StaffRecord.Look:
+                    <StaffLookSection Link="link" Agent="agent" User="_user" MayEdit="_rights.Look" Save="SaveLookAsync" />
+                    break;
                 case StaffRecord.Notes:
                     <StaffNoteSection Link="link" Agent="agent" User="_user" />
                     break;
@@ -470,6 +473,14 @@ else
             Snackbar.Add("Kündigung zurückgenommen.", Severity.Success);
             await ReloadAsync();
         });
+    }
+
+    // builder shows errors
+    private async Task SaveLookAsync(PersonLook? look)
+    {
+        await AgentService.LookSetAsync(AgentId, look, _user);
+        Snackbar.Add("Aussehen gespeichert.", Severity.Success);
+        await ReloadAsync();
     }
 
     private async Task RemovePictureAsync()

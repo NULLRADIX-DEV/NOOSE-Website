@@ -262,6 +262,7 @@ public sealed class StaffPagesTests(E2EFixture fixture)
     [InlineData("module", "Was kann Specht schon?", false)]
     [InlineData("tests", "Wie liefen die Tests?", true)]
     [InlineData("beurteilungen", "Wie macht sich Specht?", false)]
+    [InlineData("aussehen", "Wie sieht Specht aus?", false)]
     [InlineData("vermerke", "Was steht in der Akte?", false)]
     [InlineData("auszeichnungen", "Wofür gab es eine Ehrung?", true)]
     [InlineData("abzeichen", "Was ist geschafft?", true)]

@@ -62,6 +62,7 @@ public static class StaffRecord
     public const string Administration = "administration";
     public const string Modules = "module";
     public const string Tests = "tests";
+    public const string Look = "aussehen";
     public const string Notes = "vermerke";
     public const string Evaluations = "beurteilungen";
     public const string Awards = "auszeichnungen";
@@ -97,6 +98,7 @@ public static class StaffRecord
             (access.Staffing, Tests, "Interne Tests", Career, "Wie liefen die Tests?"),
             (access.Evaluations, Evaluations, "Beurteilungen", Career, $"Wie macht sich {name}?"),
 
+            (true, Look, "Aussehen", Record, $"Wie sieht {name} aus?"),
             (true, Notes, "Vermerke", Record, "Was steht in der Akte?"),
             (true, Awards, "Ehrenzeichen", Record, "Wofür gab es eine Ehrung?"),
             (true, Badges, "Abzeichen", Record, "Was ist geschafft?"),

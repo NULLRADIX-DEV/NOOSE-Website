@@ -63,12 +63,14 @@ internal sealed class StoredAnswerGate
     public static async Task<StoredAnswerGate> LoadAsync(AppDbContext db, ViewerScope scope,
         IReadOnlyCollection<NooseiSources> answers, CancellationToken cancellationToken = default)
     {
+        var records = answers.SelectMany(a => a.Records()).Distinct().ToList();
+        // participation, not clearance
+        var hidden = await InvestigationAccess.ClosedRefsAsync(db, records, scope, cancellationToken);
         if (scope.Clearance.SeesAll || answers.Count == 0)
         {
-            return new StoredAnswerGate([], null);
+            return new StoredAnswerGate(hidden, null);
         }
-        var hidden = await RecordVisibility.HiddenRefsAsync(db,
-            answers.SelectMany(a => a.Records()).Distinct().ToList(), scope, cancellationToken);
+        hidden.UnionWith(await RecordVisibility.HiddenRefsAsync(db, records, scope, cancellationToken));
         var names = answers.All(a => a.Covers) ? null : await HiddenNames.LoadAsync(db, scope, cancellationToken);
         return new StoredAnswerGate(hidden, names);
     }

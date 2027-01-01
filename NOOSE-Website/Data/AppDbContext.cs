@@ -390,6 +390,7 @@ public class AppDbContext : IdentityDbContext<Agent>
             b.Property(a => a.DiscordUsername).HasMaxLength(64);
             b.Property(a => a.AvatarUrl).HasMaxLength(512);
             b.Property(a => a.AvatarFileName).HasMaxLength(128);
+            b.Property(a => a.Look).HasMaxLength(400);
             b.Property(a => a.AvatarContentType).HasMaxLength(100);
             b.Property(a => a.PendingAvatarFileName).HasMaxLength(128);
             b.Property(a => a.PendingAvatarContentType).HasMaxLength(100);

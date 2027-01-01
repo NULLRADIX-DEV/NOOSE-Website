@@ -16,6 +16,7 @@ using NOOSE_Website.Infrastructure.Discord;
 using NOOSE_Website.Infrastructure.Storage;
 using NOOSE_Website.Services;
 using NOOSE_Website.Models.Enums;
+using NOOSE_Website.Models.People;
 using System.Threading.Channels;
 
 namespace NOOSE_Website.Tests.Services.Integration;
@@ -3022,6 +3023,34 @@ public class AgentManagementServiceTests
         await f.Svc.AvatarSetAsync("jr", Image(), "image/png", 32, Junior("jr"));
 
         await Assert.ThrowsAsync<UnauthorizedAccessException>(() => f.Svc.AvatarRejectAsync("jr", "nein", Junior("other")));
+    }
+
+    [Fact]
+    public async Task LookSetAsync_StoresAndClearsTheLook()
+    {
+        using var f = Make();
+        Persist(f.Ctx, NewAgent("jr", AgentStatus.Active, Rank.Trainee));
+        var look = new PersonLook { Hair = HairStyle.Long };
+
+        await f.Svc.LookSetAsync("jr", look, Junior("jr"));
+        Assert.Equal(PersonLook.Stored(look), Reload(f, "jr").Look);
+
+        await f.Svc.LookSetAsync("jr", null, Leader());
+        Assert.Null(Reload(f, "jr").Look);
+    }
+
+    [Fact]
+    public async Task LookSetAsync_ForeignAccount_NeedsThePersonnelOffice()
+    {
+        using var f = Make();
+        Persist(f.Ctx, NewAgent("jr", AgentStatus.Active, Rank.Trainee));
+        var look = new PersonLook { Hair = HairStyle.Long };
+
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() => f.Svc.LookSetAsync("jr", look, Junior("other")));
+        Assert.Null(Reload(f, "jr").Look);
+
+        await f.Svc.LookSetAsync("jr", look, HrbMember());
+        Assert.NotNull(Reload(f, "jr").Look);
     }
 
     [Fact]

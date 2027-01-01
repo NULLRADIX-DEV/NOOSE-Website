@@ -3,6 +3,7 @@ using NOOSE_Website.Data.Entities.Personnel;
 using NOOSE_Website.Models.Enums;
 using NOOSE_Website.Models.Gamification;
 using NOOSE_Website.Models.OrgChart;
+using NOOSE_Website.Models.People;
 using NOOSE_Website.Models.Personnel;
 using NOOSE_Website.Models.Scenes;
 using NOOSE_Website.Services;
@@ -14,7 +15,7 @@ public sealed class StaffPageModelTests
 {
     private static readonly DateTime Now = new(2026, 12, 15, 12, 0, 0, DateTimeKind.Utc);
 
-    private static readonly StaffRights NoRights = new(false, false, false, false, false, false, false, false, false, false, false, false);
+    private static readonly StaffRights NoRights = new(false, false, false, false, false, false, false, false, false, false, false, false, false);
 
     private static Agent Row(string id, string codename, Rank? rank = Rank.SpecialAgent, Division? division = Division.Id,
         Department? department = Department.Giu, Action<Agent>? configure = null)
@@ -75,6 +76,19 @@ public sealed class StaffPageModelTests
         Assert.Null(look.Beard);
         Assert.Null(look.Glasses);
         Assert.Empty(look.Marks);
+    }
+
+    [Fact]
+    public void A_chosen_look_replaces_the_drawn_head()
+    {
+        var agent = new Agent { Id = "agent-7", Look = PersonLook.Stored(new PersonLook { Hair = HairStyle.Braid }) };
+
+        Assert.Equal(HairStyle.Braid, StaffWords.Look(agent).Hair);
+        Assert.Contains("geflochten", StaffWords.Picture(agent).ToAttribute(), StringComparison.Ordinal);
+
+        // nothing drawable chosen
+        agent.Look = PersonLook.Stored(new PersonLook { Glasses = Eyewear.Glasses });
+        Assert.Equal(StaffWords.Look("agent-7").Hair, StaffWords.Look(agent).Hair);
     }
 
     // ---------- rows ----------
