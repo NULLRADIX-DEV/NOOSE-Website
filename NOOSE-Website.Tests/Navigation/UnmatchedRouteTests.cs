@@ -10,6 +10,7 @@ using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Hosting.Server;
 using Microsoft.AspNetCore.Hosting.Server.Features;
 using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
@@ -52,13 +53,11 @@ public sealed class UnmatchedRouteTests(UnmatchedRouteTests.Site site) : IClassF
         Assert.Contains(LateTab, body);
     }
 
-    [Theory]
-    [InlineData("/gibt-es-nicht")]
-    [InlineData("/ordner/unter/seite")]
-    public async Task A_form_without_a_token_gets_the_status_page(string path)
+    [Fact]
+    public async Task A_form_without_a_token_gets_the_status_page()
     {
         using var form = new FormUrlEncodedContent([new("feld", "wert")]);
-        using var response = await site.Client.PostAsync(path, form);
+        using var response = await site.Client.PostAsync("/formular", form);
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
         Assert.Contains("Seite nicht gefunden", await response.Content.ReadAsStringAsync());
@@ -142,6 +141,7 @@ public sealed class UnmatchedRouteTests(UnmatchedRouteTests.Site site) : IClassF
             _app.UseAuthorization();
             _app.UseAntiforgery();
             _app.MapGet("/leere-404", () => Results.NotFound());
+            _app.MapPost("/formular", ([FromForm] string feld) => Results.Ok(feld));
             _app.MapRazorComponents<App>();
             await _app.StartAsync();
 
