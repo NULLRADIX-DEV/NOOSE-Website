@@ -52,6 +52,18 @@ public sealed class UnmatchedRouteTests(UnmatchedRouteTests.Site site) : IClassF
         Assert.Contains(LateTab, body);
     }
 
+    [Theory]
+    [InlineData("/gibt-es-nicht")]
+    [InlineData("/ordner/unter/seite")]
+    public async Task A_form_without_a_token_gets_the_status_page(string path)
+    {
+        using var form = new FormUrlEncodedContent([new("feld", "wert")]);
+        using var response = await site.Client.PostAsync(path, form);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Contains("Seite nicht gefunden", await response.Content.ReadAsStringAsync());
+    }
+
     [Fact]
     public void Catch_all_stays_out_of_the_interactive_router()
         => Assert.True(typeof(UnmatchedRoute).IsDefined(typeof(ExcludeFromInteractiveRoutingAttribute), inherit: false),
@@ -125,6 +137,7 @@ public sealed class UnmatchedRouteTests(UnmatchedRouteTests.Site site) : IClassF
             // the part of the Program.cs pipeline a 404 runs through
             _app.UseMiddleware<PublicIndexingMiddleware>();
             _app.UseStatusCodePagesWithReExecute("/not-found", createScopeForStatusCodePages: true);
+            _app.UseMiddleware<StatusPageMethodMiddleware>();
             _app.UseAuthentication();
             _app.UseAuthorization();
             _app.UseAntiforgery();
