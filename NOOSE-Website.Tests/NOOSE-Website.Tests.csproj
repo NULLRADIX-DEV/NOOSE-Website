@@ -21,7 +21,7 @@
     <PackageReference Include="SQLitePCLRaw.bundle_e_sqlite3" Version="3.0.5" />
     <PackageReference Include="NSubstitute" Version="6.2.0" />
     <!-- clicks and re-renders of the shared blocks -->
-    <PackageReference Include="bunit" Version="2.15.2" />
+    <PackageReference Include="bunit" Version="2.16.3" />
   </ItemGroup>
 
   <ItemGroup>
