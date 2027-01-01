@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using NOOSE_Website.Data.Entities.Investigations;
 
 namespace NOOSE_Website.Services;
 
@@ -46,10 +47,10 @@ public sealed class NamedRecords : IDisposable
         }
     }
 
-    /// <summary>Adds a record; a type without a clearance level of its own or of its parent is left out.</summary>
+    /// <summary>Adds a record with a clearance level or an investigation; any other type is left out.</summary>
     public void Add(string? type, string? id)
     {
-        if (type is null || string.IsNullOrEmpty(id) || !LogVisibility.IsParent(type))
+        if (type is null || string.IsNullOrEmpty(id) || !(LogVisibility.IsParent(type) || type == nameof(Investigation)))
         {
             return;
         }

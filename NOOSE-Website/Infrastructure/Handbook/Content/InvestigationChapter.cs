@@ -127,7 +127,7 @@ internal static class InvestigationChapter
                 <p><strong>Nur Beteiligte sehen sie</strong>, dazu die Leitung der Taskforce, die Führung und die Aufsicht. Für jeden
                 Beteiligten legst du je Bereich fest: „Keine“, „Lesen“ oder „Bearbeiten“. Einen einzelnen Eintrag schränkst du mit
                 „Sichtbarkeit ändern“ weiter ein.</p>
-                <p>Sie taucht deshalb weder in der Suche noch bei FIBI auf. In Texten kannst du sie und ihre Einträge mit
+                <p>Sie taucht deshalb nicht in der Suche auf, und FIBI liest dir nur vor, was du selbst öffnen darfst. In Texten kannst du sie und ihre Einträge mit
                 <strong>@</strong> erwähnen, zu sehen ist das nur für Beteiligte.</p>
                 <p>Ohne Taskforce bleibt die Akte beim FIB, Partner lassen sich dann nicht beteiligen. Eine Excel-Akte der DoJ holst du
                 mit „Aus Excel übernehmen“ herein und prüfst sie vor dem Anlegen.</p>

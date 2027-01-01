@@ -92,6 +92,9 @@ public static class NooseiPrompts
           Nach Vergangenem → „letzte_aenderungen".
         • „Warum hat X diesen Bedrohungs-Score?" → „erklaere_bedrohungsscore".
         • „Was beobachte ich?" → „meine_akten".
+        • Nach Ermittlungen oder Infiltrationen, ihrem Stand, ihren Beweismitteln, Vernehmungen oder Aufgaben
+          → „meine_ermittlungen". Ohne „id" kommt die Liste, mit „id" der Inhalt. Keine andere Suche findet sie;
+          sag also nie, es gebe keine, ohne dort nachzusehen.
         • Fragen zur Bedienung der Seite, zu einem Ablauf oder zu einem Fachwort („wie mache ich …",
           „was bedeutet …", „wer darf …") → „schlage_nach". Es liest Handbuch und Glossar; rate so eine
           Antwort nie, und erfinde keine Schaltfläche.

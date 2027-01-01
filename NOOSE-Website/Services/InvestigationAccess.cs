@@ -41,6 +41,20 @@ public sealed record InvestigationAccessView(
 /// </summary>
 public static class InvestigationAccess
 {
+    /// <summary>References on investigations the viewer may not open any more.</summary>
+    public static async Task<HashSet<(string Type, string Id)>> ClosedRefsAsync(AppDbContext db,
+        IReadOnlyCollection<(string Type, string Id)> refs, ViewerScope scope, CancellationToken cancellationToken = default)
+    {
+        var ids = refs.Where(r => r.Type == nameof(Investigation)).Select(r => r.Id).Distinct().ToList();
+        if (ids.Count == 0)
+        {
+            return [];
+        }
+        var open = await db.Investigations.AsNoTracking().OnlyVisible(db, scope).Where(i => ids.Contains(i.Id)).Select(i => i.Id)
+            .ToListAsync(cancellationToken);
+        return ids.Except(open, StringComparer.Ordinal).Select(id => (nameof(Investigation), id)).ToHashSet();
+    }
+
     /// <summary>Investigations the viewer may open at all.</summary>
     public static IQueryable<Investigation> OnlyVisible(this IQueryable<Investigation> query, AppDbContext db, ViewerScope scope)
     {
