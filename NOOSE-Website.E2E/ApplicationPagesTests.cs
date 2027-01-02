@@ -20,13 +20,13 @@ public sealed class ApplicationPagesTests(E2EFixture fixture)
     /// <summary>The sections of a written application with their questions.</summary>
     private static readonly (string Slug, string Question)[] Sections =
     [
-        ("anschreiben", "Was schreibt"), ("angaben", "Wer ist"), ("pruefung", "Können wir"), ("test", "Was kam im Test heraus?"),
-        ("bewertung", "Wie wirkt"), ("nachrichten", "Was wurde besprochen?"), ("entscheidung", ""), ("quellen", "Worauf stützen wir uns?"),
+        ("anschreiben", "Was schreibt"), ("referenzen", "Wer kennt"), ("auskuenfte", "selbst an?"), ("angaben", "Wer ist"), ("pruefung", "Können wir"), ("test", "Was kam im Test heraus?"),
+        ("bewertung", "Wie wirkt"), ("nachrichten", "Was wurde besprochen?"), ("entscheidung", ""), ("sperre", "wieder bewerben?"), ("quellen", "Worauf stützen wir uns?"),
         ("verknuepfungen", "Womit hängt das zusammen?"),
     ];
 
     /// <summary>What stands below the head of a written application.</summary>
-    private static readonly string[] Parts = ["angaben", "anschreiben", "pruefung", "test", "entscheidung"];
+    private static readonly string[] Parts = ["anschreiben", "referenzen", "auskuenfte", "test", "entscheidung", "sperre"];
 
     private async Task<IPage> OpenAsync(string route, bool phone = false)
     {
@@ -128,8 +128,7 @@ public sealed class ApplicationPagesTests(E2EFixture fixture)
             await Assertions.Expect(page.Locator("#inhalt .werdegang [aria-current='step']")).ToHaveCountAsync(1);
             await Assertions.Expect(page.Locator("#kapitel-ueberblick .kern")).ToHaveTextAsync(new Regex("\\w+"));
             await Assertions.Expect(page.Locator("#inhalt .kapitel .knopf")).ToHaveCountAsync(0);
-            await Assertions.Expect(page.Locator("#labels")).ToContainTextAsync("Anschreiben öffnen",
-                new LocatorAssertionsToContainTextOptions { Timeout = 15_000 });
+            await Assertions.Expect(page.Locator("#buehne")).ToBeHiddenAsync();
             Assert.Equal(Parts, await page.EvaluateAsync<string[]>(
                 "() => [...document.querySelectorAll('#inhalt .teil .kapitel')].map(e => e.id.replace('kapitel-', ''))"));
             await KeepAsync(page, picture);
@@ -141,20 +140,25 @@ public sealed class ApplicationPagesTests(E2EFixture fixture)
     }
 
     [E2EFact]
-    public async Task The_letter_on_the_stage_opens_the_whole_letter()
+    public async Task The_chat_stands_beside_the_record_and_the_check_is_one_click_away()
     {
         var page = await OpenAsync(Everyone);
         try
         {
             await OpenRecordAsync(page, await RecordOfAsync(page));
 
-            var open = page.Locator("#labels a").Filter(new LocatorFilterOptions { HasText = "Anschreiben öffnen" });
-            await Assertions.Expect(open).ToHaveCountAsync(1, Counted);
-            await open.ClickAsync();
-            await RecordLinks.AddressAsync(page, u => u.Contains("tab=anschreiben", StringComparison.Ordinal));
-            await Assertions.Expect(page.Locator("#kapitel-anschreiben .mittel")).ToContainTextAsync("Was schreibt",
-                new LocatorAssertionsToContainTextOptions { Timeout = 15_000 });
             await Assertions.Expect(page.Locator("#kapitel-anschreiben")).ToContainTextAsync("schwere Kriminalität");
+            var chat = page.Locator(".gegenueber .redewechsel");
+            await Assertions.Expect(chat).ToBeVisibleAsync(Shown);
+            var record = await page.Locator("#kapitel-ueberblick").BoundingBoxAsync();
+            var talk = await chat.BoundingBoxAsync();
+            Assert.True(talk!.X >= record!.X + record.Width, "chat is not beside the record");
+            Assert.True(talk.Y + talk.Height <= 900, "chat leaves the window");
+
+            await page.Locator("#kapitel-ueberblick a").Filter(new LocatorFilterOptions { HasText = "Zur Sicherheitsüberprüfung" }).ClickAsync();
+            await RecordLinks.AddressAsync(page, u => u.Contains("tab=pruefung", StringComparison.Ordinal));
+            await Assertions.Expect(page.Locator("#kapitel-pruefung .mittel")).ToContainTextAsync("Können wir",
+                new LocatorAssertionsToContainTextOptions { Timeout = 15_000 });
         }
         finally
         {

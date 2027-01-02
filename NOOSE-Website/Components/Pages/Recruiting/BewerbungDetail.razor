@@ -19,6 +19,10 @@
 
 <ApplicationSide Id="@Id" Active="@Section" Viewer="_viewer" Kind="_b?.Kind" />
 <SectionScroll Shown="@Section" />
+@if (Whole)
+{
+    <WideClaim />
+}
 
 @if (_load)
 {
@@ -39,9 +43,17 @@ else if (Links.FirstOrDefault(l => l.Slug == Section) is { Page: null } link)
 }
 else
 {
-    <RecordOverview @key="application.Id" Name="@picture.Name" Facts="[]" Notices="Standing(application, picture)" Scene="picture.Letter" Loaded="true" Topics="[]" />
-    <SectionStack @key="@($"{application.Id}:teile")" Links="@Links.Where(l => l.Page is not null).ToList()" Active="@Links.FirstOrDefault(l => l.Slug == Section)"
-                  Below="true" Section="part => Open(part, application, picture)" />
+    <div class="nebeneinander" @key="application.Id">
+        <div>
+            <RecordOverview Name="@picture.Name" Facts="[]" Notices="Standing(application, picture)" Loaded="true" Topics="[]" />
+            <SectionStack Links="@Links.Where(l => l.Page is not null).ToList()" Active="@Links.FirstOrDefault(l => l.Slug == Section)"
+                          Below="true" Section="part => Open(part, application, picture)" />
+        </div>
+        <section class="gegenueber" aria-labelledby="chat">
+            <h2 class="klein" id="chat">Chat mit @picture.FirstName</h2>
+            @Chat(application, picture, beside: true)
+        </section>
+    </div>
 }
 
 @code {
@@ -63,7 +75,6 @@ else
     private ApplicationPicture? _picture;
     private ApplicationTopicData _topics = NoTopics;
     private bool _promoted;
-    private PersonLook? _draftLook;
     private string? _note;
     private BewerbungssperrePanel? _sperre;
 
@@ -71,6 +82,9 @@ else
         => ApplicationSections.For(_viewer, Id, _b?.Kind, _picture?.FirstName ?? "der Bewerber");
 
     private string Section => Links.Any(l => l.Slug == Tab) ? Tab! : string.Empty;
+
+    /// <summary>The applicant beside the chat, not one of the further pages.</summary>
+    private bool Whole => Links.FirstOrDefault(l => l.Slug == Section) is null or { Page: not null };
 
     private ApplicationStep Step => ApplicationStep.Of(_b!, _topics.Attempts,
         ApplicationListRules.IsMine(_b!.AssignedAgentId, _user.GetAgentId()), _promoted, DateTime.UtcNow);
@@ -95,7 +109,6 @@ else
         _b = null;
         _picture = null;
         _topics = NoTopics;
-        _draftLook = null;
         _note = null;
         await LoadAsync();
     }
@@ -194,7 +207,7 @@ else
                 {
                     @Button(action, null)
                 }
-                <a href="@ApplicationSections.Address(Id, ApplicationSections.Decision)">Bewerbungssperre ansehen</a>
+                <a href="@ApplicationSections.Address(Id, ApplicationSections.Ban)">Bewerbungssperre ansehen</a>
                 @if (next.More.Any(Ends))
                 {
                     <hr />
@@ -206,6 +219,7 @@ else
             </MoreMenu>
             <QueueNext Current="@application.Id" Open="OpenApplicationsAsync" />
         </div>
+        <p class="weiter"><a href="@ApplicationSections.Address(Id, ApplicationSections.Check)">Zur Sicherheitsüberprüfung</a></p>
     };
 
     private async Task<IReadOnlyList<QueueItem>> OpenApplicationsAsync()
@@ -229,7 +243,7 @@ else
         else
         {
             <SectionPage Key="@link.Slug" Name="@link.Name" Heading="@Heading(link, application, picture)" Notices="Whose(picture)"
-                         Scene="@Picture(link.Slug, application, picture)">
+                         Scene="@(link.Page is null ? Picture(link.Slug, application, picture) : null)">
                 @foreach (var hint in _topics.Hints.Where(h => h.Section == link.Slug))
                 {
                     <p class="lead"><span class="@(hint.Pressing ? "alarm" : null)">@hint.Title</span> @hint.Sub</p>
@@ -246,15 +260,15 @@ else
         {
             case ApplicationSections.Letter:
                 <LongText Text="@Letter(application)" Main="true">@Letter(application)</LongText>
-                @if (!string.IsNullOrWhiteSpace(application.PriorExperience))
-                {
-                    <h2 class="klein">Erfahrung</h2>
-                    <LongText Text="@application.PriorExperience">@application.PriorExperience</LongText>
-                }
+                break;
+            case ApplicationSections.References:
+                <EntryList Items="References(application)" Empty="Keine angegeben." />
+                break;
+            case ApplicationSections.Answers:
+                <ApplicationAnswers Application="application" />
                 break;
             case ApplicationSections.Details:
-                <ApplicationDetailsChapter Application="application" Viewer="_viewer" Look="picture.Look"
-                                           DraftChanged="@((PersonLook look) => _draftLook = look)" Save="SaveLookAsync" />
+                <ApplicationDetailsChapter Application="application" />
                 break;
             case ApplicationSections.Check:
                 <ApplicationCheckChapter Application="application" User="_user"
@@ -268,14 +282,30 @@ else
                 <ApplicationRatingPanel BewerbungId="@application.Id" User="_user" />
                 break;
             case ApplicationSections.Messages:
-                <BewerbungMessagePanel BewerbungId="@application.Id" User="_user" CanWrite="_viewer.Write" ShowTemplates="true"
-                                       ApplicantName="@picture.Name" />
+                @Chat(application, picture, beside: false)
                 break;
             case ApplicationSections.Decision:
                 @Decision(application, picture)
                 break;
+            case ApplicationSections.Ban:
+                <BewerbungssperrePanel @ref="_sperre" ApplicantUserId="@application.ApplicantUserId" BewerbungId="@application.Id"
+                                       ApplicantName="@application.Name" User="_user" />
+                break;
         }
     };
+
+    private RenderFragment Chat(Bewerbung application, ApplicationPicture picture, bool beside) => __builder =>
+    {
+        <BewerbungMessagePanel BewerbungId="@application.Id" User="_user" CanWrite="_viewer.Write" ShowTemplates="true"
+                               ApplicantName="@picture.Name" Beside="beside" />
+    };
+
+    private static IReadOnlyList<EntryView> References(Bewerbung application)
+        => ApplicationReferences.Parse(application.ReferencesJson)
+            .Select(r => new EntryView(r.Name,
+                string.IsNullOrWhiteSpace(r.Phone) ? "ohne Telefon" : r.Phone,
+                r.BirthDate is { } born ? $"Geboren am {born:dd.MM.yyyy}" : "ohne Geburtsdatum"))
+            .ToList();
 
     private static string Letter(Bewerbung application)
         => string.IsNullOrWhiteSpace(application.CoverLetter) ? "Kein Anschreiben." : application.CoverLetter;
@@ -308,8 +338,6 @@ else
                 @Button(action, "knopf zwei")
             }
         </div>
-        <BewerbungssperrePanel @ref="_sperre" ApplicantUserId="@application.ApplicantUserId" BewerbungId="@application.Id"
-                               ApplicantName="@application.Name" User="_user" />
         <h3 class="klein">Verlauf</h3>
         <EntryList Items="ApplicationTopics.Course(application, _topics)" />
     };
@@ -321,12 +349,9 @@ else
 
     private Scene Picture(string slug, Bewerbung application, ApplicationPicture picture) => slug switch
     {
-        ApplicationSections.Details => Scenes.Portrait(_draftLook ?? picture.Look),
         ApplicationSections.Check => Scenes.Figure(application.SecurityCheckPassed == true ? "haken" : "lupe"),
-        ApplicationSections.Test => TestScene(),
         ApplicationSections.Rating => RatingScene(),
         ApplicationSections.Messages => Scenes.Figure("umschlag"),
-        ApplicationSections.Decision => DecisionScene(application),
         _ => picture.Letter,
     };
 
@@ -353,21 +378,10 @@ else
             or ApplicationAction.OverrideReject or ApplicationAction.OverrideAccept or ApplicationAction.Reopen
             or ApplicationAction.Promote or ApplicationAction.Invite);
 
-    private Scene TestScene()
-        => _topics.Attempts.LastOrDefault(a => a.FinalMaxPoints is > 0) is { } graded
-            ? Ring((int)Math.Round(100.0 * (graded.FinalPoints ?? 0) / graded.FinalMaxPoints!.Value))
-            : Scenes.Figure("frage");
-
-    private static Scene Ring(int percent) => Scenes.Ring(percent, [percent], -1);
-
     private Scene RatingScene()
         => _topics.Rating is { Revealed: true, Summary: { } summary }
             ? Scenes.Ratings(summary.Categories.Where(c => !c.Archived).Select(c => (c.Name, (int)Math.Round(c.Average / 2))).ToList(), -1)
             : Scenes.Ratings(_topics.Rating?.Categories.Where(c => !c.Archived).Select(c => (c.Name, 0)).ToList() ?? [], -1);
-
-    private static Scene DecisionScene(Bewerbung application)
-        => Scenes.Figure(application.Status == BewerbungStatus.Angenommen ? "haken"
-            : BewerbungStatusDisplay.IsTerminal(application.Status) ? "schloss" : "unterschrift");
 
     private IReadOnlyList<FactView> DecisionFacts(Bewerbung application, ApplicationPicture picture) =>
     [
@@ -565,13 +579,5 @@ else
         }
         Snackbar.Add("Bewerber wurde zum Agent hochgestuft.", Severity.Success);
         await LoadAsync();
-    }
-
-    private async Task SaveLookAsync(PersonLook? look)
-    {
-        await BewerbungService.SetLookAsync(Id, look, _user);
-        _draftLook = null;
-        await LoadAsync();
-        Snackbar.Add("Aussehen gespeichert.", Severity.Success);
     }
 }

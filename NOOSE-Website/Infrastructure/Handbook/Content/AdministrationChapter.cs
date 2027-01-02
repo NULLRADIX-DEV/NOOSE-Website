@@ -33,10 +33,12 @@ internal static class AdministrationChapter
                 """
                 <p>Bewerbungen liegen unter „Leitung“, „Eingang“, „Bewerbungen“. Bearbeiten dürfen sie die Administration Division und das Board.
                 Die Liste zeigt zuerst die offenen, links unter „Alle Bewerbungen“ stehen auch die entschiedenen.</p>
-                <p>Oben auf der Bewerbung steht der Verlauf und darunter immer der nächste Schritt mit seinem Knopf. Angaben, Anschreiben,
-                Überprüfung, Test, Nachrichten und Entscheidung folgen auf derselben Seite. Alles andere liegt unter „Mehr“, und „Nächster offener Fall“
-                bringt dich weiter.</p>
-                <p><strong>Nachrichten:</strong> Wähl über dem Feld, ob der Bewerber sie liest oder nur wir. Dein Name wird geschwärzt.</p>
+                <p>Oben auf der Bewerbung steht der Verlauf und darunter immer der nächste Schritt mit seinem Knopf. Anschreiben, Referenzen,
+                eigene Auskünfte, Test, Entscheidung und Bewerbungssperre folgen auf derselben Seite. Alles andere liegt unter „Mehr“, und „Nächster
+                offener Fall“ bringt dich weiter.</p>
+                <p><strong>Sicherheitsüberprüfung:</strong> „Zur Sicherheitsüberprüfung“ führt auf ihre eigene Seite. Dort verknüpfst du die
+                Personenakte und trägst das Ergebnis ein. Geburtsdatum, Arbeitgeber und Anhang stehen links unter „Angaben“.</p>
+                <p><strong>Chat:</strong> Er steht am Rechner rechts neben der Bewerbung, am Handy darunter. Wähl über dem Feld, ob der Bewerber sie liest oder nur wir. Dein Name wird geschwärzt.</p>
                 <p><strong>Bewertung:</strong> Wer beim Gespräch dabei war, gibt je Kategorie 1 bis 10 Punkte. Was die anderen vergeben haben, siehst du
                 erst nach deiner eigenen Bewertung.</p>
                 <p><strong>Was der Bewerber sieht:</strong> Test und Gespräch heißen bei ihm beide „Auswahlverfahren“. So erfährt er nicht vorab, ob der
@@ -81,7 +83,7 @@ internal static class AdministrationChapter
                 <p>Nach einer Ablehnung, einer geschlossenen Bewerbung oder einer nicht bestandenen Sicherheitsüberprüfung ist das Discord-Konto <strong>14
                 Tage</strong> gesperrt. Das passiert von selbst und gilt für alle Stellen.</p>
                 <p>Alle Sperren stehen auf der Seite „Bewerbungen“ links unter „Sperren“. Dort änderst du das Datum oder hebst eine Sperre auf.</p>
-                <p>Wer nie wieder kommen soll, kommt auf die <strong>Blacklist</strong>. Das machst du in der Bewerbung unter „Entscheidung“ mit „Auf
+                <p>Wer nie wieder kommen soll, kommt auf die <strong>Blacklist</strong>. Das machst du in der Bewerbung unter „Bewerbungssperre“ mit „Auf
                 Blacklist setzen“.</p>
                 """),
 

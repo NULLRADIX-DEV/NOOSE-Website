@@ -1387,6 +1387,9 @@ public static class ChangelogContent
                 + "andere Ausrichtung oder ein Hintergrundbild.",
                 "Präsentationen"),
             Neu("4.0.73-punkt-fuer-punkt", "Beim Vorführen können die Punkte einer Folie nacheinander erscheinen.", "Präsentationen"),
+            Besser("4.0.74-bewerbung-mit-chat", "In einer Bewerbung steht der Chat jetzt neben Anschreiben, Referenzen, Test und "
+                + "Entscheidung. Die Sicherheitsüberprüfung hat ihre eigene Seite.",
+                "Bewerbungen"),
         ]),
     ];
 }
