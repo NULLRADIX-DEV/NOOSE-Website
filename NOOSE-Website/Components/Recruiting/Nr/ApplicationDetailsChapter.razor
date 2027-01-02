@@ -1,20 +1,18 @@
-@using NOOSE_Website.Components.People.Nr
 @inject IDialogService DialogService
 
 <FactGrid Facts="Facts" />
 
-@if (Application.Kind == BewerbungKind.Muendlich && !string.IsNullOrWhiteSpace(Application.PriorExperience))
+@if (!string.IsNullOrWhiteSpace(Application.PriorExperience))
 {
     <h3 class="klein">Erfahrung</h3>
     <LongText Text="@Application.PriorExperience">@Application.PriorExperience</LongText>
 }
 
-<h3 class="klein">Referenzen und Anhang</h3>
-<EntryList Items="_references" Empty="@(Application.AttachmentFileNameSaved is null ? "Keine angegeben." : null)" />
 @if (Application.AttachmentFileNameSaved is not null)
 {
     var file = $"/dateien/bewerbungen/anhang/{Application.Id}";
     var name = Application.AttachmentOriginalName ?? "Datei";
+    <h3 class="klein">Anhang</h3>
     @if (IsImage)
     {
         <button type="button" class="leise" @onclick="OpenAsync" aria-label="@($"{name} ganz ansehen")">
@@ -31,17 +29,7 @@
 @code {
     [Parameter, EditorRequired] public Bewerbung Application { get; set; } = default!;
 
-    [Parameter, EditorRequired] public ApplicationViewer Viewer { get; set; } = default!;
-
-    /// <summary>The stored look.</summary>
-    [Parameter] public PersonLook? Look { get; set; }
-
-    [Parameter] public EventCallback<PersonLook> DraftChanged { get; set; }
-
-    [Parameter] public EventCallback<PersonLook?> Save { get; set; }
-
     private IReadOnlyList<FactView> Facts { get; set; } = [];
-    private IReadOnlyList<EntryView> _references = [];
 
     private bool IsImage => Application.AttachmentContentType?.StartsWith("image/", StringComparison.OrdinalIgnoreCase) == true;
 
@@ -55,11 +43,6 @@
             new("Abschluss", Or(Application.AcademicDegree)),
             new("Darf gestreamt werden", Application.StreamConsent switch { true => "Ja", false => "Nein", null => "Keine Angabe" }),
         ];
-        _references = ApplicationReferences.Parse(Application.ReferencesJson)
-            .Select(r => new EntryView(r.Name,
-                string.IsNullOrWhiteSpace(r.Phone) ? "ohne Telefon" : r.Phone,
-                r.BirthDate is { } born ? $"Geboren am {born:dd.MM.yyyy}" : "ohne Geburtsdatum"))
-            .ToList();
     }
 
     private Task OpenAsync()

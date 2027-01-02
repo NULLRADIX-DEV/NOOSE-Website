@@ -1380,6 +1380,9 @@ public static class ChangelogContent
                 "Bedienung"),
             Besser("4.0.70-aussehen-zugeklappt", "Das Aussehen ist in Bewerbungen und im Steckbrief zugeklappt, bis du es ändern willst.",
                 "Bedienung"),
+            Besser("4.0.71-bewerbung-mit-chat", "In einer Bewerbung steht der Chat jetzt neben Anschreiben, Referenzen, Test und "
+                + "Entscheidung. Die Sicherheitsüberprüfung hat ihre eigene Seite.",
+                "Bewerbungen"),
         ]),
     ];
 }
