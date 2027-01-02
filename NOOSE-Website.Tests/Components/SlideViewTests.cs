@@ -6,6 +6,7 @@ using NOOSE_Website.Data.Entities.Presentations;
 using NOOSE_Website.Infrastructure;
 using NOOSE_Website.Infrastructure.Presentations;
 using NOOSE_Website.Models.Enums;
+using NOOSE_Website.Models.Presentations;
 
 namespace NOOSE_Website.Tests.Components;
 
@@ -98,6 +99,68 @@ public sealed class SlideViewTests
         var slide = context.Render<SlideView>(p => p.Add(s => s.Slide, Slide(SlideLayout.Section)).Add(s => s.Chapter, 3));
 
         Assert.Equal("3", slide.Find(".slide-ziffer").TextContent);
+    }
+
+    [Fact]
+    public async Task A_slide_follows_the_deck_until_it_chooses_for_itself()
+    {
+        await using var context = Context();
+        var deck = new DeckDesign(SlideTone.Blue, SlideTypeface.Narrow, SlideTransition.Curtain, SlideTempo.Fast);
+        var own = Slide(SlideLayout.TitleText);
+        (own.Tone, own.Transition, own.Alignment) = (SlideTone.Sand, SlideTransition.Impact, SlideAlignment.Center);
+
+        var follows = context.Render<SlideView>(p => p.Add(s => s.Slide, Slide(SlideLayout.TitleText)).AddCascadingValue(deck)).Find(".slide");
+        var chooses = context.Render<SlideView>(p => p.Add(s => s.Slide, own).AddCascadingValue(deck)).Find(".slide");
+
+        Assert.Contains("slide--ton-blau", follows.ClassList);
+        Assert.Contains("slide--schrift-schmal", follows.ClassList);
+        Assert.Equal(("vorhang", "schnell"), (follows.GetAttribute("data-uebergang"), follows.GetAttribute("data-tempo")));
+        Assert.Contains("slide--ton-sand", chooses.ClassList);
+        Assert.Contains("slide--an-mitte", chooses.ClassList);
+        Assert.Equal("einschlag", chooses.GetAttribute("data-uebergang"));
+    }
+
+    [Fact]
+    public async Task A_picture_stands_behind_words_only_when_chosen_and_never_on_paper()
+    {
+        await using var context = Context();
+        var slide = Slide(SlideLayout.Title, "b1");
+        Assert.Empty(context.Render<SlideView>(p => p.Add(s => s.Slide, slide)).FindAll(".slide-grundbild"));
+
+        slide.Backdrop = true;
+        Assert.Single(context.Render<SlideView>(p => p.Add(s => s.Slide, slide)).FindAll(".slide-grundbild img"));
+        Assert.Empty(context.Render<SlideView>(p => p.Add(s => s.Slide, slide).Add(s => s.Paper, true)).FindAll(".slide-grundbild"));
+
+        slide.Layout = SlideLayout.Image;
+        Assert.Empty(context.Render<SlideView>(p => p.Add(s => s.Slide, slide)).FindAll(".slide-grundbild"));
+    }
+
+    [Fact]
+    public async Task The_next_point_comes_without_drawing_the_slide_anew()
+    {
+        await using var context = Context(out var module);
+        var view = context.Render<SlideView>(p => p.Add(s => s.Slide, Slide(SlideLayout.TitleText)).Add(s => s.Living, true).Add(s => s.Step, 0));
+        view.WaitForAssertion(() => Assert.Single(module.Invocations, i => i.Identifier == "folie"));
+
+        view.Render(p => p.Add(s => s.Step, 1));
+
+        view.WaitForAssertion(() => Assert.Single(module.Invocations, i => i.Identifier == "schritt"));
+        Assert.Single(module.Invocations, i => i.Identifier == "folie");
+        Assert.Equal("1", view.Find(".slide").GetAttribute("data-schritt"));
+    }
+
+    [Fact]
+    public async Task Every_transition_is_known_to_the_script()
+    {
+        await using var context = Context();
+        var script = Read("wwwroot/nr/folien.js");
+        foreach (var way in Enum.GetValues<SlideTransition>().Except([SlideTransition.Dots, SlideTransition.Cut]))
+        {
+            var slide = Slide(SlideLayout.TitleText);
+            slide.Transition = way;
+            var word = context.Render<SlideView>(p => p.Add(s => s.Slide, slide)).Find(".slide").GetAttribute("data-uebergang");
+            Assert.Contains($"    {word}: (next, old, pace", script, StringComparison.Ordinal);
+        }
     }
 
     private static string Read(string relative, [CallerFilePath] string here = "")

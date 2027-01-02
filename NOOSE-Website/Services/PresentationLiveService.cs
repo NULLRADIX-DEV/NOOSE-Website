@@ -17,7 +17,9 @@ public interface IPresentationLiveService
     /// <summary>Starts presenting; <paramref name="inviteIds"/> are invited to this session at once.</summary>
     Task<LiveSessionSnapshot> StartAsync(string presentationId, ClaimsPrincipal actor,
         IReadOnlyCollection<string>? inviteIds = null, CancellationToken cancellationToken = default);
-    void GoTo(string presentationId, int slideIndex, ClaimsPrincipal actor);
+
+    /// <summary>Shows a slide, and of one that comes point by point the first <paramref name="step"/> points.</summary>
+    void GoTo(string presentationId, int slideIndex, ClaimsPrincipal actor, int step = 0);
     void SetMode(string presentationId, PresentationFollowMode mode, ClaimsPrincipal actor);
     void End(string presentationId, ClaimsPrincipal actor);
 
@@ -151,10 +153,10 @@ public sealed class PresentationLiveService(
         }
     }
 
-    public void GoTo(string presentationId, int slideIndex, ClaimsPrincipal actor)
+    public void GoTo(string presentationId, int slideIndex, ClaimsPrincipal actor, int step = 0)
     {
         Permission.RequirePresentationWrite(actor);
-        if (!registry.SetSlide(presentationId, actor.GetAgentId() ?? string.Empty, slideIndex))
+        if (!registry.SetSlide(presentationId, actor.GetAgentId() ?? string.Empty, slideIndex, step))
         {
             throw new UnauthorizedAccessException("Nur der Vortragende blättert.");
         }

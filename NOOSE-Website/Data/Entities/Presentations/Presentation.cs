@@ -31,6 +31,20 @@ public class Presentation : IAuditable, ISoftDelete
     [Column("MindestDienstgrad")]
     public Rank? MinRank { get; set; }
 
+    /// <summary>Colours of every slide that names none of its own.</summary>
+    [Column("Farbwelt")]
+    public SlideTone Tone { get; set; }
+
+    [Column("Schriftart")]
+    public SlideTypeface Typeface { get; set; }
+
+    /// <summary>How slides change that name no way of their own.</summary>
+    [Column("Uebergang")]
+    public SlideTransition Transition { get; set; }
+
+    [Column("Tempo")]
+    public SlideTempo Tempo { get; set; }
+
     /// <summary>Who owns it; may edit and delete next to leadership.</summary>
     [Column("BesitzerId")]
     public string OwnerId { get; set; } = string.Empty;

@@ -21,6 +21,7 @@ public enum PresentationLiveEvent
 
 /// <summary>An immutable picture of one live session, safe to hand to any circuit.</summary>
 /// <param name="InvitedIds">Agents the presenter invited to this very session; the invitation ends with it.</param>
+/// <param name="Step">Points of the slide shown so far, when it comes point by point.</param>
 public sealed record LiveSessionSnapshot(
     string PresentationId,
     string Title,
@@ -30,7 +31,8 @@ public sealed record LiveSessionSnapshot(
     int SlideIndex,
     PresentationFollowMode Mode,
     IReadOnlyList<string> ViewerCodenames,
-    IReadOnlyList<string> InvitedIds);
+    IReadOnlyList<string> InvitedIds,
+    int Step = 0);
 
 /// <summary>Process-wide in-memory broadcaster for live presentation sessions.</summary>
 public sealed class PresentationBroadcaster
@@ -62,6 +64,7 @@ public sealed class PresentationLiveRegistry
         public string PresenterCodename { get; } = presenterCodename;
         public DateTime StartedAt { get; } = startedAt;
         public int SlideIndex { get; set; }
+        public int Step { get; set; }
         public PresentationFollowMode Mode { get; set; } = PresentationFollowMode.Strict;
         public Dictionary<string, string> Viewers { get; } = new(StringComparer.Ordinal);
         public HashSet<string> PresenterConnections { get; } = new(StringComparer.Ordinal);
@@ -71,7 +74,7 @@ public sealed class PresentationLiveRegistry
         public LiveSessionSnapshot Snapshot()
             => new(PresentationId, Title, PresenterId, PresenterCodename, StartedAt, SlideIndex, Mode,
                 Viewers.Values.Distinct(StringComparer.Ordinal).Order(StringComparer.CurrentCulture).ToList(),
-                Invited.Order(StringComparer.Ordinal).ToList());
+                Invited.Order(StringComparer.Ordinal).ToList(), Step);
     }
 
     private readonly ConcurrentDictionary<string, State> _sessions = new(StringComparer.Ordinal);
@@ -101,9 +104,9 @@ public sealed class PresentationLiveRegistry
     public IReadOnlyList<LiveSessionSnapshot> All()
         => _sessions.Values.Select(s => { lock (s.Gate) { return s.Snapshot(); } }).ToList();
 
-    /// <summary>Moves the session to a slide; false when there is no session or the actor is not its presenter.</summary>
-    public bool SetSlide(string presentationId, string presenterId, int index)
-        => Mutate(presentationId, presenterId, s => s.SlideIndex = Math.Max(0, index));
+    /// <summary>Moves the session to a slide and a point of it; false when there is no session or the actor is not its presenter.</summary>
+    public bool SetSlide(string presentationId, string presenterId, int index, int step = 0)
+        => Mutate(presentationId, presenterId, s => (s.SlideIndex, s.Step) = (Math.Max(0, index), Math.Max(0, step)));
 
     public bool SetMode(string presentationId, string presenterId, PresentationFollowMode mode)
         => Mutate(presentationId, presenterId, s => s.Mode = mode);

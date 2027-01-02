@@ -127,6 +127,20 @@ public sealed class PresentationLiveServiceTests
     }
 
     [Fact]
+    public async Task A_point_belongs_to_its_slide()
+    {
+        using var ctx = Seeded();
+        var rig = Build(ctx);
+        await rig.Svc.StartAsync("pub", Viewers["own"]());
+
+        rig.Svc.GoTo("pub", 1, Viewers["own"](), 2);
+        Assert.Equal((1, 2), (rig.Registry.Get("pub")!.SlideIndex, rig.Registry.Get("pub")!.Step));
+
+        rig.Svc.GoTo("pub", 2, Viewers["own"]());
+        Assert.Equal(0, rig.Registry.Get("pub")!.Step);
+    }
+
+    [Fact]
     public async Task The_presenter_or_leadership_ends_it_nobody_else()
     {
         using var ctx = Seeded();

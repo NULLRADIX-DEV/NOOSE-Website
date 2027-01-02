@@ -37,12 +37,20 @@ public sealed class PresentationScript(IJSRuntime js) : IAsyncDisposable
     }
 
     /// <summary>Lets the dots of the large slide in <paramref name="frame"/> fly to what it shows now.</summary>
-    public async Task DrawDotsAsync(ElementReference frame)
+    public Task DrawDotsAsync(ElementReference frame) => StageAsync("folie", frame);
+
+    /// <summary>Lets in the points up to the one the slide in <paramref name="frame"/> names.</summary>
+    public Task ShowStepAsync(ElementReference frame) => StageAsync("schritt", frame);
+
+    /// <summary>Plays the way in of the slide in <paramref name="frame"/> once more.</summary>
+    public Task ReplayAsync(ElementReference frame) => StageAsync("abspielen", frame);
+
+    private async Task StageAsync(string action, ElementReference frame)
     {
         var task = _dots ??= js.InvokeAsync<IJSObjectReference>("import", ModuleImports.Folien).AsTask();
         try
         {
-            await (await task).InvokeVoidAsync("folie", frame);
+            await (await task).InvokeVoidAsync(action, frame);
         }
         catch when (!task.IsCompletedSuccessfully)
         {

@@ -52,18 +52,21 @@ else if (_role != LiveRole.None && _session is not null)
     var shown = presents || Following ? _session.SlideIndex : _localIndex;
     var current = SlideAt(shown);
     var next = shown + 1 < _view.Slides.Count ? _view.Slides[shown + 1] : null;
+    var points = SlideSteps.Count(current);
+    int? step = points > 0 && (presents || Following) ? Math.Min(_session.Step, points) : null;
     var free = _session.Mode == PresentationFollowMode.Free;
     <WideClaim />
+    <CascadingValue Value="DeckDesign.Of(_view.Presentation)">
     <div class="ganzseite vortrag live" tabindex="0" aria-label="Vorführung, mit den Pfeiltasten blättern" @ref="_keys" @onkeydown="OnKey"
          @onfocus="() => _here = true" @onblur="() => _here = false">
         <section class="dazu">
-            <p class="stand" role="status"><span class="alarm">Live</span> Folie @(shown + 1) von @_view.Slides.Count, @(presents ? PresentationRules.Watching(_session.ViewerCodenames.Count) : $"{_session.PresenterCodename} führt vor")</p>
+            <p class="stand" role="status"><span class="alarm">Live</span> Folie @(shown + 1) von @_view.Slides.Count@(presents && step is { } said ? $", Punkt {said} von {points}" : null), @(presents ? PresentationRules.Watching(_session.ViewerCodenames.Count) : $"{_session.PresenterCodename} führt vor")</p>
             <h1 class="mittel">@(presents && current is not null ? PresentationRules.Name(current) : _view.Presentation.Title)</h1>
             @if (presents)
             {
                 <div class="taten">
-                    <button class="knopf" type="button" title="Pfeil rechts, Bild ab oder Leertaste" disabled="@(next is null)" @onclick="() => GoAsync(shown + 1)">Weiter</button>
-                    <button class="leise" type="button" title="Pfeil links oder Bild auf" disabled="@(shown == 0)" @onclick="() => GoAsync(shown - 1)">Zurück</button>
+                    <button class="knopf" type="button" title="Pfeil rechts, Bild ab oder Leertaste" disabled="@(next is null && (step ?? points) >= points)" @onclick="() => TurnAsync(true)">Weiter</button>
+                    <button class="leise" type="button" title="Pfeil links oder Bild auf" disabled="@(shown == 0 && (step ?? 0) == 0)" @onclick="() => TurnAsync(false)">Zurück</button>
                 </div>
                 <h2 class="klein">Deine Notizen</h2>
                 <p class="brief @(string.IsNullOrWhiteSpace(current?.Notes) ? "muted" : null)">@(string.IsNullOrWhiteSpace(current?.Notes) ? "Keine Notizen." : current!.Notes)</p>
@@ -117,10 +120,11 @@ else if (_role != LiveRole.None && _session is not null)
         </section>
         <section class="vorn-folie" aria-label="Folie">
             <div class="praesentation-buehne" @ref="_stage">
-                <SlideView Slide="current" Number="@(shown + 1)" Total="_view.Slides.Count" Chapter="SlideLook.Chapter(_view.Slides, shown)" Living="true" />
+                <SlideView Slide="current" Number="@(shown + 1)" Total="_view.Slides.Count" Chapter="SlideLook.Chapter(_view.Slides, shown)" Step="step" Living="true" />
             </div>
         </section>
     </div>
+    </CascadingValue>
 }
 else
 {
@@ -335,7 +339,14 @@ else
         }
     }
 
-    private Task GoAsync(int index)
+    /// <summary>One point on or back, and past the last point one slide.</summary>
+    private Task TurnAsync(bool forward)
+        => _view is { Slides.Count: > 0 } view && _session is { } session
+            && SlideSteps.Next(view.Slides, Math.Min(session.SlideIndex, view.Slides.Count - 1), session.Step, forward) is { } to
+            ? GoAsync(to.Index, to.Step)
+            : Task.CompletedTask;
+
+    private Task GoAsync(int index, int step = 0)
     {
         if (_role != LiveRole.Presenter || _view is null)
         {
@@ -343,7 +354,7 @@ else
         }
         try
         {
-            Live.GoTo(Id, Math.Clamp(index, 0, _view.Slides.Count - 1), _user);
+            Live.GoTo(Id, Math.Clamp(index, 0, _view.Slides.Count - 1), _user, step);
             _session = Registry.Get(Id) ?? _session;
         }
         catch (UnauthorizedAccessException ex)
@@ -443,7 +454,7 @@ else
         }
         if (_role == LiveRole.Presenter)
         {
-            await GoAsync(_session.SlideIndex + (forward ? 1 : -1));
+            await TurnAsync(forward);
         }
         else if (_session.Mode == PresentationFollowMode.Free)
         {

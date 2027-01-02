@@ -60,6 +60,34 @@ public sealed class SlideLookTests
         Assert.Null(SlideLook.Chapter(deck, 9));
     }
 
+    [Fact]
+    public void A_wide_heading_gets_smaller_and_a_narrow_one_larger()
+    {
+        var slide = Slide(SlideLayout.Title, "Lagebild zum Waffenschmuggel");
+
+        Assert.True(SlideLook.Of(slide, SlideTypeface.Wide).Heading < SlideLook.Of(slide).Heading);
+        Assert.True(SlideLook.Of(slide, SlideTypeface.Narrow).Heading > SlideLook.Of(slide).Heading);
+    }
+
+    // numbers are stored
+    [Fact]
+    public void The_choices_of_a_design_keep_their_numbers_and_names()
+    {
+        static void Check<T>(int count, Func<T, string> name) where T : struct, Enum
+        {
+            Assert.Equal(Enumerable.Range(0, count), Enum.GetValues<T>().Select(v => Convert.ToInt32(v)));
+            Assert.All(Enum.GetValues<T>(), v => Assert.NotEqual("—", name(v)));
+        }
+
+        Check<SlideTone>(6, PresentationDisplay.Name);
+        Check<SlideTypeface>(4, PresentationDisplay.Name);
+        Check<SlideTransition>(9, PresentationDisplay.Name);
+        Check<SlideTempo>(3, PresentationDisplay.Name);
+        Check<SlideAlignment>(4, PresentationDisplay.Name);
+        Check<SlideBuild>(2, PresentationDisplay.Name);
+        Assert.Equal(new DeckDesign(), DeckDesign.Of(new Presentation()));
+    }
+
     // numbers are stored
     [Fact]
     public void The_layouts_keep_their_numbers_and_every_one_has_a_name()

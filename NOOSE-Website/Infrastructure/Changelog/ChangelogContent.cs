@@ -1380,7 +1380,14 @@ public static class ChangelogContent
                 "Bedienung"),
             Besser("4.0.70-aussehen-zugeklappt", "Das Aussehen ist in Bewerbungen und im Steckbrief zugeklappt, bis du es ändern willst.",
                 "Bedienung"),
-            Besser("4.0.71-bewerbung-mit-chat", "In einer Bewerbung steht der Chat jetzt neben Anschreiben, Referenzen, Test und "
+            Neu("4.0.71-folien-uebergaenge", "Präsentationen haben neun Übergänge zur Auswahl, vom Punkteflug über Einschlag und Bildstörung "
+                + "bis zum harten Schnitt, in drei Geschwindigkeiten.",
+                "Präsentationen"),
+            Neu("4.0.72-folien-gestalten", "Du wählst Farbwelt und Schrift für alle Folien. Einzelne Folien bekommen eigene Farben, eine "
+                + "andere Ausrichtung oder ein Hintergrundbild.",
+                "Präsentationen"),
+            Neu("4.0.73-punkt-fuer-punkt", "Beim Vorführen können die Punkte einer Folie nacheinander erscheinen.", "Präsentationen"),
+            Besser("4.0.74-bewerbung-mit-chat", "In einer Bewerbung steht der Chat jetzt neben Anschreiben, Referenzen, Test und "
                 + "Entscheidung. Die Sicherheitsüberprüfung hat ihre eigene Seite.",
                 "Bewerbungen"),
         ]),

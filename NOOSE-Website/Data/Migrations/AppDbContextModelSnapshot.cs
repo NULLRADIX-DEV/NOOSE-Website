@@ -12095,11 +12095,27 @@ namespace NOOSE_Website.Data.Migrations
                         .HasColumnType("varchar(64)")
                         .HasColumnName("ZielId");
 
+                    b.Property<int>("Tempo")
+                        .HasColumnType("int")
+                        .HasColumnName("Tempo");
+
                     b.Property<string>("Title")
                         .IsRequired()
                         .HasMaxLength(200)
                         .HasColumnType("varchar(200)")
                         .HasColumnName("Titel");
+
+                    b.Property<int>("Tone")
+                        .HasColumnType("int")
+                        .HasColumnName("Farbwelt");
+
+                    b.Property<int>("Transition")
+                        .HasColumnType("int")
+                        .HasColumnName("Uebergang");
+
+                    b.Property<int>("Typeface")
+                        .HasColumnType("int")
+                        .HasColumnName("Schriftart");
 
                     b.HasKey("Id");
 
@@ -12229,9 +12245,21 @@ namespace NOOSE_Website.Data.Migrations
                     b.Property<string>("Id")
                         .HasColumnType("varchar(255)");
 
+                    b.Property<int>("Alignment")
+                        .HasColumnType("int")
+                        .HasColumnName("Ausrichtung");
+
+                    b.Property<bool>("Backdrop")
+                        .HasColumnType("tinyint(1)")
+                        .HasColumnName("BildAlsHintergrund");
+
                     b.Property<string>("BodyHtml")
                         .HasColumnType("longtext")
                         .HasColumnName("InhaltHtml");
+
+                    b.Property<int>("Build")
+                        .HasColumnType("int")
+                        .HasColumnName("Aufbau");
 
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("datetime(6)")
@@ -12294,6 +12322,14 @@ namespace NOOSE_Website.Data.Migrations
                         .HasMaxLength(300)
                         .HasColumnType("varchar(300)")
                         .HasColumnName("Titel");
+
+                    b.Property<int?>("Tone")
+                        .HasColumnType("int")
+                        .HasColumnName("Farbwelt");
+
+                    b.Property<int?>("Transition")
+                        .HasColumnType("int")
+                        .HasColumnName("Uebergang");
 
                     b.HasKey("Id");
 

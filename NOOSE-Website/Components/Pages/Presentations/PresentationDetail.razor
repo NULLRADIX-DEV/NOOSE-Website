@@ -42,6 +42,7 @@ else
 {
     var slide = _view.Slides.Count == 0 ? null : _view.Slides[_index];
     <WideClaim />
+    <CascadingValue Value="DeckDesign.Of(_view.Presentation)">
     <div class="ganzseite vortrag" tabindex="0" aria-label="Folien, mit den Pfeiltasten blättern" @ref="_keys" @onkeydown="OnKey"
          @onfocus="() => _here = true" @onblur="() => _here = false">
         <section class="dazu">
@@ -107,6 +108,7 @@ else
             }
         </section>
     </div>
+    </CascadingValue>
 }
 
 @code {

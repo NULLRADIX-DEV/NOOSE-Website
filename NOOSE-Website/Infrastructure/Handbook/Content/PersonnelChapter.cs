@@ -180,11 +180,14 @@ internal static class PersonnelChapter
                 """
                 <p>Präsentationen liegen unter „Dienststelle“, „Termine &amp; Aushänge“. Beim Anlegen wählst du, wer sie sehen darf: alle
                 Agenten, eine Gruppe oder nur Eingeladene. Du selbst und die Führung sehen sie immer.</p>
+                <p><strong>Gestalten:</strong> Im Editor wählst du unter „Alle Folien“ Farbwelt, Schrift, Übergang und Tempo. Unter „Aussehen“
+                bekommt eine einzelne Folie eigene Farben, einen eigenen Übergang und eine andere Ausrichtung. Hinter Folien ohne
+                eigenes Bild passt ein Hintergrundbild.</p>
                 <p><strong>Zuschauen:</strong> Läuft gerade eine Vorführung, steht oben auf der Seite ein Hinweis. Ein Klick bringt dich
                 hinein.</p>
                 <p><strong>Vorführen:</strong> Du blätterst mit den Pfeiltasten und siehst deine Notizen und die nächste Folie. Bei „Alle folgen
                 mir“ sehen alle deine Folie, bei „Frei blättern“ blättert jeder selbst. Mit „Agenten einladen“ holst du jemanden nur für diese
-                Vorführung dazu.</p>
+                Vorführung dazu. Steht eine Folie auf „Punkt für Punkt“, holt jeder Druck auf „Weiter“ den nächsten Punkt.</p>
                 <p>Unter „Akten“ hängst du die Präsentation an einen Vorgang, eine Person oder eine Besprechung.</p>
                 """,
                 NavKey: "praesentationen",

@@ -7,8 +7,13 @@
     }
     else
     {
-        <div class="slide @($"slide--{Kind(slide.Layout)}") @(Dots ? "slide--lebt" : null) @(Paper ? "slide--papier" : null)" style="@Look.Style"
-             data-folie="@slide.Id" data-bild="@Kind(slide.Layout)" data-nummer="@Number" data-von="@Total">
+        <div class="slide @($"slide--{Kind(slide.Layout)}") @(Dots ? "slide--lebt" : null) @(Paper ? "slide--papier" : $"slide--ton-{Word(Tone)}") @($"slide--schrift-{Word(Design.Typeface)}") @Place" style="@Look.Style"
+             data-folie="@slide.Id" data-bild="@Kind(slide.Layout)" data-nummer="@Number" data-von="@Total"
+             data-uebergang="@Word(slide.Transition ?? Design.Transition)" data-tempo="@Word(Design.Tempo)" data-schritt="@Step">
+            @if (Behind is { } behind)
+            {
+                <div class="slide-grundbild" @key="@($"{slide.Id}:{behind}:grund")"><img src="@($"/dateien/textbilder/{behind}")" alt="" loading="@(Living ? "eager" : "lazy")" decoding="async" /></div>
+            }
             @if (Dots)
             {
                 <canvas class="slide-punkte" aria-hidden="true"></canvas>
@@ -104,15 +109,41 @@
     /// <summary>Dark words on white, and Google slides drawn at once instead of on scrolling into view.</summary>
     [Parameter] public bool Paper { get; set; }
 
+    /// <summary>Points shown so far of a slide that comes point by point; null for all of them.</summary>
+    [Parameter] public int? Step { get; set; }
+
+    /// <summary>Plays the way in once more whenever this number changes.</summary>
+    [Parameter] public int Replay { get; set; }
+
+    /// <summary>What the presentation sets for all of its slides.</summary>
+    [CascadingParameter] public DeckDesign? Deck { get; set; }
+
     private ElementReference _frame;
     private ElementReference _pdfHost;
     private string? _shown;
     private string? _drawn;
+    private int? _step;
+    private int _replayed;
     private bool _plain;
 
     private bool Dots => Living && !_plain;
 
-    private SlideLook Look => Slide is null ? new(4, 3, 1) : SlideLook.Of(Slide);
+    private SlideLook Look => Slide is null ? new(4, 3, 1) : SlideLook.Of(Slide, Design.Typeface);
+
+    private DeckDesign Design => Deck ?? new DeckDesign();
+
+    private SlideTone Tone => Slide?.Tone ?? Design.Tone;
+
+    private string? Place => Slide is not { } slide || !PresentationDisplay.HasAlignment(slide.Layout) ? null : slide.Alignment switch
+    {
+        SlideAlignment.Left => "slide--an-links",
+        SlideAlignment.Center => "slide--an-mitte",
+        SlideAlignment.Right => "slide--an-rechts",
+        _ => null,
+    };
+
+    /// <summary>The picture behind the words; paper does without.</summary>
+    private string? Behind => !Paper && Slide is { Backdrop: true, ImageId: { } image } slide && PresentationDisplay.HasBackdrop(slide.Layout) ? image : null;
 
     /// <summary>The imported PDF of a Google slide; the revision keeps a refreshed deck from showing old pages.</summary>
     private string? PdfUrl => Slide is { Layout: SlideLayout.PdfPage, PdfFileId: { } fileId, PageNumber: > 0 }
@@ -135,20 +166,28 @@
     private async Task ShowDotsAsync()
     {
         var state = Dots && Slide is { } slide
-            ? $"{slide.Id}|{slide.Layout}|{slide.Title}|{slide.BodyHtml}|{slide.ImageId}|{Number}|{Total}|{Chapter}"
+            ? $"{slide.Id}|{slide.Layout}|{slide.Title}|{slide.BodyHtml}|{slide.ImageId}|{Number}|{Total}|{Chapter}|{Design}|{slide.Tone}|{slide.Transition}|{slide.Alignment}|{slide.Backdrop}"
             : null;
-        if (state == _drawn)
-        {
-            return;
-        }
-        _drawn = state;
-        if (state is null)
+        var (drawn, stepped, replayed) = (state == _drawn, Step != _step, Replay != _replayed);
+        (_drawn, _step, _replayed) = (state, Step, Replay);
+        if (state is null || (drawn && !stepped && !replayed))
         {
             return;
         }
         try
         {
-            await Script.DrawDotsAsync(_frame);
+            if (!drawn)
+            {
+                await Script.DrawDotsAsync(_frame);
+            }
+            else if (stepped)
+            {
+                await Script.ShowStepAsync(_frame);
+            }
+            if (replayed)
+            {
+                await Script.ReplayAsync(_frame);
+            }
         }
         catch (JSException)
         {
@@ -205,6 +244,44 @@
         {
             <span class="slide-ohne">Noch kein Bild</span>
         }
+    };
+
+    private static string Word(SlideTone tone) => tone switch
+    {
+        SlideTone.Light => "hell",
+        SlideTone.Blue => "blau",
+        SlideTone.Red => "rot",
+        SlideTone.Green => "gruen",
+        SlideTone.Sand => "sand",
+        _ => "schwarz",
+    };
+
+    private static string Word(SlideTypeface typeface) => typeface switch
+    {
+        SlideTypeface.Wide => "breit",
+        SlideTypeface.Narrow => "schmal",
+        SlideTypeface.Technical => "technisch",
+        _ => "kraeftig",
+    };
+
+    private static string Word(SlideTransition transition) => transition switch
+    {
+        SlideTransition.Impact => "einschlag",
+        SlideTransition.Glitch => "stoerung",
+        SlideTransition.Curtain => "vorhang",
+        SlideTransition.Stripes => "streifen",
+        SlideTransition.Push => "schieben",
+        SlideTransition.Zoom => "durchflug",
+        SlideTransition.Fade => "blende",
+        SlideTransition.Cut => "schnitt",
+        _ => "punkte",
+    };
+
+    private static string Word(SlideTempo tempo) => tempo switch
+    {
+        SlideTempo.Calm => "ruhig",
+        SlideTempo.Fast => "schnell",
+        _ => "normal",
     };
 
     private static string Kind(SlideLayout layout) => layout switch

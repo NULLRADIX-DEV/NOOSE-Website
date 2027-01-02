@@ -28,6 +28,9 @@ public interface IPresentationService
 
     Task<Presentation> CreateAsync(PresentationInput input, ClaimsPrincipal actor, CancellationToken cancellationToken = default);
     Task UpdateAsync(string id, PresentationInput input, ClaimsPrincipal actor, CancellationToken cancellationToken = default);
+
+    /// <summary>Colours, letters and movement of all slides; a running deck follows at once.</summary>
+    Task UpdateDesignAsync(string id, DeckDesign design, ClaimsPrincipal actor, CancellationToken cancellationToken = default);
     Task DeleteAsync(string id, ClaimsPrincipal actor, CancellationToken cancellationToken = default);
 
     Task<PresentationSlide> AddSlideAsync(string presentationId, SlideLayout layout, ClaimsPrincipal actor, CancellationToken cancellationToken = default);
@@ -136,8 +139,10 @@ public sealed partial class PresentationService(
         {
             return null;
         }
-        var title = await db.Presentations.AsNoTracking().Where(p => p.Id == id).Select(p => p.Title).FirstOrDefaultAsync(cancellationToken);
-        if (title is null)
+        var deck = await db.Presentations.AsNoTracking().Where(p => p.Id == id)
+            .Select(p => new Presentation { Id = p.Id, Title = p.Title, Tone = p.Tone, Typeface = p.Typeface, Transition = p.Transition, Tempo = p.Tempo })
+            .FirstOrDefaultAsync(cancellationToken);
+        if (deck is null)
         {
             return null;
         }
@@ -148,7 +153,7 @@ public sealed partial class PresentationService(
             // the speaker notes stay with the presenter
             slide.Notes = null;
         }
-        return new PresentationView(new Presentation { Id = id, Title = title }, slides, [], string.Empty, string.Empty, false, [],
+        return new PresentationView(deck, slides, [], string.Empty, string.Empty, false, [],
             LiveInviteOnly: true);
     }
 
@@ -180,6 +185,20 @@ public sealed partial class PresentationService(
             live.SetTitle(id, presentation.Title);
             broadcaster.Report(id, PresentationLiveEvent.Started);
         }
+    }
+
+    public async Task UpdateDesignAsync(string id, DeckDesign design, ClaimsPrincipal actor, CancellationToken cancellationToken = default)
+    {
+        Permission.RequirePresentationWrite(actor);
+        if (!design.IsKnown)
+        {
+            throw new InvalidOperationException("Diese Gestaltung gibt es nicht.");
+        }
+        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        var presentation = await LoadManagedAsync(db, id, actor, cancellationToken);
+        design.ApplyTo(presentation);
+        await db.SaveChangesAsync(cancellationToken);
+        ReportSlides(id);
     }
 
     public async Task DeleteAsync(string id, ClaimsPrincipal actor, CancellationToken cancellationToken = default)
@@ -223,11 +242,17 @@ public sealed partial class PresentationService(
     public async Task UpdateSlideAsync(string slideId, SlideInput input, ClaimsPrincipal actor, CancellationToken cancellationToken = default)
     {
         Permission.RequirePresentationWrite(actor);
+        if (!input.IsKnown)
+        {
+            throw new InvalidOperationException("Diese Gestaltung gibt es nicht.");
+        }
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         var slide = await LoadManagedSlideAsync(db, slideId, actor, cancellationToken);
+        slide.Tone = input.Tone;
+        slide.Transition = input.Transition;
         if (slide.Layout == SlideLayout.PdfPage || input.Layout == SlideLayout.PdfPage)
         {
-            // a Google page carries no text of its own; only the notes are the author's
+            // Google owns content
             slide.Notes = TestEngine.Trim(input.Notes);
         }
         else
@@ -236,6 +261,9 @@ public sealed partial class PresentationService(
             slide.Title = TestEngine.Trim(input.Title);
             slide.BodyHtml = PresentationDisplay.HasText(input.Layout) ? HtmlCleanup.Clean(input.BodyHtml) : null;
             slide.Notes = TestEngine.Trim(input.Notes);
+            slide.Alignment = input.Alignment;
+            slide.Build = input.Build;
+            slide.Backdrop = input.Backdrop;
         }
         await db.SaveChangesAsync(cancellationToken);
         ReportSlides(slide.PresentationId);
@@ -290,6 +318,11 @@ public sealed partial class PresentationService(
             Notes = source.Notes,
             PdfFileId = source.PdfFileId,
             PageNumber = source.PageNumber,
+            Tone = source.Tone,
+            Transition = source.Transition,
+            Alignment = source.Alignment,
+            Build = source.Build,
+            Backdrop = source.Backdrop,
         };
         // pictures are copied, not shared: each is filed under one slide, and replacing, removing or deleting it there
         // must not break the other - the slide picture as well as those pasted into the text
@@ -339,6 +372,7 @@ public sealed partial class PresentationService(
         var slide = await LoadManagedSlideAsync(db, slideId, actor, cancellationToken);
         var previous = slide.ImageId;
         slide.ImageId = await StoreImageAsync(db, slide.Id, content, contentType, cancellationToken);
+        slide.Backdrop = PresentationDisplay.HasBackdrop(slide.Layout);
         await db.SaveChangesAsync(cancellationToken);
         ReportSlides(slide.PresentationId);
         await DeleteImageAsync(previous, cancellationToken);
