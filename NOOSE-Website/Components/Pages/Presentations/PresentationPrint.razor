@@ -32,6 +32,7 @@ else
                 </tbody>
             </table>
         </section>
+        <CascadingValue Value="DeckDesign.Of(_view.Presentation)">
         @for (var i = 0; i < _view.Slides.Count; i++)
         {
             var slide = _view.Slides[i];
@@ -43,6 +44,7 @@ else
                 }
             </section>
         }
+        </CascadingValue>
     </PrintFrame>
 }
 

@@ -30,6 +30,24 @@ public class PresentationSlide : IAuditable, ISoftDelete
     [Column("BildId")]
     public string? ImageId { get; set; }
 
+    /// <summary>The picture fills the slide behind its words; only on a layout without a picture of its own.</summary>
+    [Column("BildAlsHintergrund")]
+    public bool Backdrop { get; set; }
+
+    /// <summary>Colours of this slide; null for those of the presentation.</summary>
+    [Column("Farbwelt")]
+    public SlideTone? Tone { get; set; }
+
+    /// <summary>How this slide comes in; null for the way of the presentation.</summary>
+    [Column("Uebergang")]
+    public SlideTransition? Transition { get; set; }
+
+    [Column("Ausrichtung")]
+    public SlideAlignment Alignment { get; set; }
+
+    [Column("Aufbau")]
+    public SlideBuild Build { get; set; }
+
     /// <summary>Imported deck a Google slide comes from; with <see cref="PageNumber"/> the page it shows.</summary>
     [Column("PdfDateiId")]
     public string? PdfFileId { get; set; }

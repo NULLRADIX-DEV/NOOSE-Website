@@ -19,6 +19,23 @@ public sealed class PresentationInput
     public List<string> InviteIds { get; set; } = [];
 }
 
+/// <summary>What all slides of a presentation look and move like, unless one says otherwise.</summary>
+public sealed record DeckDesign(
+    SlideTone Tone = SlideTone.Black,
+    SlideTypeface Typeface = SlideTypeface.Strong,
+    SlideTransition Transition = SlideTransition.Dots,
+    SlideTempo Tempo = SlideTempo.Normal)
+{
+    public static DeckDesign Of(Presentation presentation)
+        => new(presentation.Tone, presentation.Typeface, presentation.Transition, presentation.Tempo);
+
+    /// <summary>Every value is one the site knows.</summary>
+    public bool IsKnown => Enum.IsDefined(Tone) && Enum.IsDefined(Typeface) && Enum.IsDefined(Transition) && Enum.IsDefined(Tempo);
+
+    public void ApplyTo(Presentation presentation)
+        => (presentation.Tone, presentation.Typeface, presentation.Transition, presentation.Tempo) = (Tone, Typeface, Transition, Tempo);
+}
+
 /// <summary>The editable part of one slide.</summary>
 public sealed class SlideInput
 {
@@ -26,6 +43,15 @@ public sealed class SlideInput
     public string? Title { get; set; }
     public string? BodyHtml { get; set; }
     public string? Notes { get; set; }
+    public SlideTone? Tone { get; set; }
+    public SlideTransition? Transition { get; set; }
+    public SlideAlignment Alignment { get; set; }
+    public SlideBuild Build { get; set; }
+    public bool Backdrop { get; set; }
+
+    /// <summary>Every chosen value is one the site knows.</summary>
+    public bool IsKnown => (Tone is not { } tone || Enum.IsDefined(tone)) && (Transition is not { } way || Enum.IsDefined(way))
+        && Enum.IsDefined(Alignment) && Enum.IsDefined(Build);
 }
 
 /// <summary>One presentation in a list.</summary>

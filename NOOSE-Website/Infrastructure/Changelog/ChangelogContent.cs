@@ -1375,6 +1375,13 @@ public static class ChangelogContent
                 + "genehmigst du mit einem Klick.",
                 "Bedienung"),
             Fix("4.0.68-neuerungen-nummer", "Die Neuerungen zeigen jetzt die genaue Nummer des aktuellen Stands.", "Neuerungen"),
+            Neu("4.0.69-folien-uebergaenge", "Präsentationen haben neun Übergänge zur Auswahl, vom Punkteflug über Einschlag und Bildstörung "
+                + "bis zum harten Schnitt, in drei Geschwindigkeiten.",
+                "Präsentationen"),
+            Neu("4.0.70-folien-gestalten", "Du wählst Farbwelt und Schrift für alle Folien. Einzelne Folien bekommen eigene Farben, eine "
+                + "andere Ausrichtung oder ein Hintergrundbild.",
+                "Präsentationen"),
+            Neu("4.0.71-punkt-fuer-punkt", "Beim Vorführen können die Punkte einer Folie nacheinander erscheinen.", "Präsentationen"),
         ]),
     ];
 }

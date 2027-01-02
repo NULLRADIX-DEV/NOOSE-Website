@@ -14,7 +14,83 @@ const ease = u => u < 0.5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2;
 const reduced = matchMedia('(prefers-reduced-motion: reduce)');
 const isCalm = () => reduced.matches || !!document.querySelector('.nr.calm');
 
+/* ---------- ways from slide to slide ---------- */
+const COME = 'cubic-bezier(0.2, 1, 0.3, 1)';
+const CROSS = 'cubic-bezier(0.65, 0, 0.35, 1)';
+const PACE = { ruhig: 1.6, schnell: 0.6 };
+const STRIPES = 12;
+
+const RED = 'drop-shadow(7px 0 0 rgba(255, 60, 60, 0.55))';
+const CYAN = 'drop-shadow(-7px 0 0 rgba(60, 220, 255, 0.55))';
+const clear = 'drop-shadow(0 0 0 transparent) drop-shadow(0 0 0 transparent)';
+const torn = (element, duration, delay = 0) => element.animate([{ filter: `${RED} ${CYAN}` }, { filter: clear }], { duration, delay, easing: 'ease-out' });
+
+/* bars fall one after the other */
+function stripes(at, forward) {
+    const edge = [];
+    for (let i = 0; i < STRIPES; i++) {
+        const turn = (forward ? i : STRIPES - 1 - i) / (STRIPES - 1);
+        const deep = (ease(clamp((at - turn * 0.5) / 0.5, 0, 1)) * 100).toFixed(2);
+        const [l, r] = [i / STRIPES * 100, (i + 1) / STRIPES * 100 + 0.05];
+        edge.push(`${l.toFixed(2)}% ${deep}%`, `${r.toFixed(2)}% ${deep}%`);
+    }
+    return `polygon(0% 0%, ${edge.join(', ')}, 100% 0%)`;
+}
+
+const WAYS = {
+    schieben: (next, old, pace, forward) => {
+        const by = forward ? 100 : -100;
+        const timing = { duration: 760 * pace, easing: CROSS, fill: 'both' };
+        next.animate([{ transform: `translateX(${by}%)` }, { transform: 'none' }], timing);
+        return old.animate([{ transform: 'none' }, { transform: `translateX(${-by}%)` }], timing);
+    },
+    vorhang: (next, old, pace, forward) => {
+        const timing = { duration: 950 * pace, easing: CROSS, fill: 'both' };
+        old.classList.add('slide-geist--hinten');
+        next.animate([{ clipPath: forward ? 'inset(0 0 0 100%)' : 'inset(0 100% 0 0)' }, { clipPath: 'inset(0)' }], timing);
+        return old.animate([{ transform: 'none', opacity: 1 }, { transform: `translateX(${forward ? -22 : 22}%)`, opacity: 0.35 }], timing);
+    },
+    streifen: (next, old, pace, forward) => {
+        old.classList.add('slide-geist--hinten');
+        const frames = Array.from({ length: 25 }, (_, i) => ({ clipPath: stripes(i / 24, forward) }));
+        next.animate(frames, { duration: 1000 * pace, fill: 'both' });
+        return old.animate([{ opacity: 1 }, { opacity: 0.4 }], { duration: 1000 * pace, fill: 'both' });
+    },
+    durchflug: (next, old, pace, forward) => {
+        const timing = { duration: 850 * pace, easing: CROSS, fill: 'both' };
+        next.animate([{ transform: `scale(${forward ? 0.6 : 1.7})`, opacity: 0 }, { transform: 'none', opacity: 1 }], timing);
+        return old.animate([{ transform: 'none', opacity: 1 }, { opacity: 0, offset: 0.75 }, { transform: `scale(${forward ? 2.6 : 0.6})`, opacity: 0 }], timing);
+    },
+    blende: (next, old, pace) => old.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 650 * pace, easing: 'ease-in-out', fill: 'both' }),
+    stoerung: (next, old, pace) => {
+        const duration = 700 * pace;
+        const cuts = Array.from({ length: 9 }, (_, i) => {
+            const top = noise(i * 7 + 3) * 80;
+            const high = 12 + noise(i * 13 + 5) * 45 * (1 - i / 10);
+            return { clipPath: `inset(${top.toFixed(1)}% 0 ${Math.max(0, 100 - top - high).toFixed(1)}% 0)`, transform: `translateX(${((noise(i * 17) - 0.5) * 14).toFixed(2)}%)`, easing: 'steps(1)' };
+        });
+        next.animate([...cuts.map((_, i) => ({ transform: `translateX(${((noise(i * 29 + 1) - 0.5) * 5 * (1 - i / 9)).toFixed(2)}%)`, easing: 'steps(1)' })), { transform: 'none' }], { duration });
+        for (const layer of next.querySelectorAll('.slide-punkte, .slide-inhalt')) torn(layer, duration * 1.25);
+        return old.animate([{ clipPath: 'inset(0)', transform: 'none', easing: 'steps(1)' }, ...cuts, { clipPath: 'inset(50% 0)' }], { duration, fill: 'both' });
+    },
+    einschlag: (next, old, pace) => {
+        const hit = 210 * pace;
+        for (const layer of next.querySelectorAll('.slide-inhalt, .slide-grundbild')) {
+            layer.animate([{ transform: 'scale(1.55)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: hit, easing: 'cubic-bezier(0.7, 0, 1, 0.6)', fill: 'backwards' });
+            torn(layer, 420 * pace, hit);
+        }
+        const jolt = [1, -0.8, 0.55, -0.35, 0.2, -0.1, 0].map((by, i) => ({ transform: `translate(${(by * 0.9).toFixed(2)}%, ${(by * (i % 2 ? -1.3 : 1.5)).toFixed(2)}%)` }));
+        next.animate(jolt, { duration: 380 * pace, delay: hit });
+        return old.animate([{ transform: 'none', opacity: 1 }, { transform: 'scale(1.1)', opacity: 0 }], { duration: hit, easing: 'ease-in', fill: 'both' });
+    },
+};
+
+/* same blocks as SlideSteps */
+const blocksOf = body => !body ? [] : [...body.children].flatMap(c => /^(UL|OL)$/.test(c.tagName) ? [...c.children] : [c])
+    .filter(c => c.textContent.trim() || c.querySelector('img'));
+
 /* ---------- slide dots ---------- */
+const STRETCH = { '62.5%': 'extra-condensed', '150%': 'extra-expanded' };
 function letters(element, box, budget) {
     const k = RASTER / box.width;
     const area = element.getBoundingClientRect();
@@ -24,7 +100,7 @@ function letters(element, box, budget) {
     const pad = size * 0.3;
     const sheet = Object.assign(document.createElement('canvas'), { width: Math.ceil(area.width * k + pad * 2), height: Math.ceil(area.height * k + pad * 2) });
     const g = sheet.getContext('2d', { willReadFrequently: true });
-    g.font = `${style.fontWeight} ${size}px ${style.fontFamily}`;
+    g.font = `${style.fontWeight} ${STRETCH[style.fontStretch] ?? ''} ${size}px ${style.fontFamily}`;
     const { fontBoundingBoxAscent: up } = g.measureText('H');
     const range = document.createRange();
     const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
@@ -102,6 +178,9 @@ function stage(frame) {
     let [began, length, request, reveal, last, slow, stride, tired] = [0, FLIGHT, 0, 0, 0, 0, 1, false];
     let [shown, settled] = [null, false];
     let sprites = [];
+    let [ink, nummer, pace] = ['', 0, 1];
+    // kept for leaving
+    let [inside, behind, shell, sign, ghost, ground, hidden] = [null, null, null, null, null, '', false];
 
     const alive = () => canvas?.isConnected;
 
@@ -119,7 +198,7 @@ function stage(frame) {
         return sprites[level] ??= (() => {
             const dot = Object.assign(document.createElement('canvas'), { width: 24, height: 24 });
             const d = dot.getContext('2d');
-            d.fillStyle = `rgba(250, 250, 251, ${(level + 1) / LEVELS})`;
+            d.fillStyle = `rgb(${ink} / ${(level + 1) / LEVELS})`;
             d.beginPath();
             d.arc(12, 12, 11, 0, TAU);
             d.fill();
@@ -172,8 +251,8 @@ function stage(frame) {
             const [bx, by, bw, bh] = [(r.left - box.left) / box.width, (r.top - box.top) / box.width, r.width / box.width, r.height / box.width];
             for (let row = 0; row < 3; row++) out.push(...line(bx, by + bh * row / 2, bx + bw, by + bh * row / 2, 34, 1 - row * 0.28, 0.0026));
         }
-        const points = [...inside.querySelectorAll('.slide-body ul > li')];
-        slide.classList.toggle('slide--gepunktet', points.length > 0);
+        const points = [...inside.querySelectorAll('.slide-body ul > li')].filter(p => !p.classList.contains('spaeter'));
+        slide.classList.toggle('slide--gepunktet', !!inside.querySelector('.slide-body ul > li'));
         for (const point of points.slice(0, 40)) {
             const r = point.getClientRects()[0];
             const high = parseFloat(getComputedStyle(point).lineHeight) || r.height;
@@ -195,7 +274,8 @@ function stage(frame) {
 
     function place(now) {
         const box = slide.getBoundingClientRect();
-        if (!box.width) return;
+        hidden = !box.width;
+        if (hidden) return;
         fit();
         const { out, later } = targets(box);
         const fixed = [...out.map(p => [...p, p[2]]), ...later.map(p => [...p, 0])].slice(0, N);
@@ -281,65 +361,205 @@ function stage(frame) {
     }
     const wake = () => { request ||= requestAnimationFrame(frameOf); };
 
+    /* ---------- old slide leaves ---------- */
+    function keep() {
+        inside = slide.querySelector('.slide-inhalt');
+        behind = slide.querySelector('.slide-grundbild');
+        sign = slide.querySelector('.slide-nummer')?.cloneNode(true);
+        shell = slide.cloneNode(false);
+        ground = getComputedStyle(slide).getPropertyValue('--grund').trim();
+    }
+
+    function copyOf(source) {
+        const copy = source.cloneNode(false);
+        [copy.width, copy.height] = [source.width, source.height];
+        if (source.width && source.height) copy.getContext('2d').drawImage(source, 0, 0);
+        return copy;
+    }
+
+    function drop() {
+        ghost?.remove();
+        ghost = null;
+        slide?.getAnimations().filter(a => a.id !== 'grund').forEach(a => a.cancel());
+    }
+
+    function hold(again) {
+        drop();
+        if (!shell || !canvas || !frame.getBoundingClientRect().width) return;
+        ghost = shell.cloneNode(false);
+        ghost.classList.add('slide-geist');
+        ghost.setAttribute('aria-hidden', 'true');
+        ghost.setAttribute('inert', '');
+        const old = part => part && (part.isConnected || again ? part.cloneNode(true) : part);
+        ghost.append(...[old(behind), copyOf(canvas), old(inside), sign?.cloneNode(true)].filter(Boolean));
+        frame.append(ghost);
+    }
+
+    const leaves = new MutationObserver(() => {
+        const now = frame.querySelector('.slide:not(.slide-geist)');
+        if (ghost || !now || !inside || inside.isConnected || now.dataset.folie === shown) return;
+        if (isCalm()) return;
+        if (now.dataset.uebergang === 'punkte')
+            now.animate([{ backgroundColor: ground }, { backgroundColor: getComputedStyle(now).getPropertyValue('--grund').trim() }], { id: 'grund', duration: 700, easing: CROSS });
+        else if (now.dataset.uebergang !== 'schnitt') hold(false);
+    });
+    leaves.observe(frame, { childList: true, subtree: true });
+
+    function mark() {
+        const upTo = slide.dataset.schritt;
+        const fresh = [];
+        blocksOf(slide.querySelector('.slide-body')).forEach((block, i) => {
+            const later = upTo !== undefined && upTo !== '' && i >= +upTo;
+            if (!later && block.classList.contains('spaeter')) fresh.push(block);
+            block.classList.toggle('spaeter', later);
+        });
+        return fresh;
+    }
+
+    const rise = (block, delay) => block.animate([{ opacity: 0, transform: 'translateY(0.9em)' }, { opacity: 1, transform: 'none' }],
+        { duration: 620 * pace, delay, easing: COME, fill: 'backwards' });
+
     function letIn(element, calm, wait) {
         if (element.classList.contains('da')) return;
         element.classList.add('da');
         if (!calm) element.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 400, delay: wait, fill: 'backwards', easing: 'ease-out' });
     }
-    function uncover(calm) {
+    function words(wait) {
+        const content = slide.querySelector('.slide-inhalt');
+        if (content.classList.contains('da')) return;
+        content.classList.add('da');
+        const blocks = [...content.querySelectorAll('.slide-kopf, .slide-titel:not(.punktet), .slide-wer, .slide-unterschrift, .slide-pdf'),
+            ...blocksOf(content.querySelector('.slide-body')).filter(b => !b.classList.contains('spaeter'))];
+        blocks.forEach((block, i) => rise(block, wait + Math.min(i, 12) * 75 * pace));
+    }
+    function uncover(calm, wait) {
         clearTimeout(reveal);
-        letIn(slide.querySelector('.slide-inhalt'), calm, 380);
+        if (calm) letIn(slide.querySelector('.slide-inhalt'), true, 0);
+        else words(wait);
         const images = [...slide.querySelectorAll('[data-punkte="bild"] img')].filter(i => i.complete);
         const show = () => images.forEach(i => letIn(i, calm, 0));
         if (calm) show();
         else reveal = setTimeout(show, length * 820);
     }
 
-    const resized = new ResizeObserver(() => { if (alive()) { size(); wake(); } });
+    const resized = new ResizeObserver(() => {
+        if (!alive()) return;
+        // was hidden before
+        if (hidden && frame.getBoundingClientRect().width) return show();
+        size();
+        wake();
+    });
     resized.observe(frame);
     function end() {
         resized.disconnect();
+        leaves.disconnect();
+        drop();
         cancelAnimationFrame(request);
         clearTimeout(reveal);
         stages.delete(frame);
     }
 
+    /* every dot where it belongs */
+    function jump() {
+        move(FLIGHT * 9);
+        settle();
+    }
+
+    function scatter(middle) {
+        for (let i = 0; i < N; i++) {
+            const [angle, far] = [i * 2.399963, middle ? 0.02 * noise(i) : 0.2 + 0.5 * noise(i + 60)];
+            [x[i], y[i], b[i], s[i]] = [0.5 + Math.cos(angle) * far, HIGH / 2 + Math.sin(angle) * far, middle ? 0.9 : 0, 0.0024];
+        }
+    }
+
+    function show(again = false) {
+        slide = frame.querySelector('.slide:not(.slide-geist)');
+        const found = slide?.querySelector('.slide-punkte');
+        if (!found) return;
+        if (found !== canvas) [canvas, g, still, sprites] = [found, found.getContext('2d'), null, []];
+        const key = slide.dataset.folie;
+        const number = +slide.dataset.nummer || 0;
+        const turned = again || (shown !== null && shown !== key);
+        const forward = again || number >= nummer;
+        const way = turned ? slide.dataset.uebergang : 'punkte';
+        pace = PACE[slide.dataset.tempo] ?? 1;
+        length = (turned || shown === null ? FLIGHT : FLIGHT * 0.55) * pace;
+        [shown, nummer] = [key, number];
+        const tint = getComputedStyle(slide).getPropertyValue('--punkt').trim();
+        if (tint !== ink) [ink, sprites, still] = [tint, [], null];
+        [kind, phase] = [slide.dataset.bild ?? '', (+slide.dataset.nummer || 1) * 0.8];
+        const calm = isCalm();
+        lives = !calm && (kind === 'titel' || kind === 'schluss');
+        size();
+        if (!born) {
+            born = true;
+            for (let i = 0; i < N; i++) [x[i], y[i], b[i], s[i]] = [noise(i), noise(i + 4000) * HIGH, 0, 0.0022];
+        }
+        const moves = turned && !calm && WAYS[way];
+        if (moves && !ghost) hold(again);
+        if (turned && !moves) drop();
+        if (again) slide.querySelector('.slide-inhalt').classList.remove('da');
+        if (turned && !calm && way === 'einschlag') scatter(true);
+        else if (again && way === 'punkte') scatter(false);
+        mark();
+        if (!calm) drift();
+        place(performance.now());
+        if (turned && way === 'einschlag') for (let i = 0; i < N; i++) wait[i] = 0.18 * noise(i + 77);
+        slide.classList.add('slide--an');
+        const cut = turned && way !== 'punkte' && way !== 'einschlag';
+        if (calm || cut) jump();
+        uncover(calm || way === 'schnitt' || (turned && (way === 'einschlag' || way === 'stoerung')), cut ? 220 * pace : 380 * pace);
+        if (moves && ghost) {
+            const leaving = ghost;
+            moves(slide, leaving, pace, forward).finished.then(() => { if (ghost === leaving) drop(); }, () => { });
+        }
+        keep();
+        wake();
+    }
+
+    function drift() {
+        const image = slide.querySelector('.slide-grundbild img');
+        if (image && !image.getAnimations().length)
+            image.animate([{ transform: 'scale(1.02)' }, { transform: 'scale(1.14) translate(-1.2%, -1%)' }], { duration: 24000, direction: 'alternate', iterations: Infinity, easing: 'ease-in-out' });
+    }
+
     return {
-        show() {
-            slide = frame.querySelector('.slide');
-            const found = slide?.querySelector('.slide-punkte');
-            if (!found) return;
-            if (found !== canvas) [canvas, g, still, sprites] = [found, found.getContext('2d'), null, []];
-            const key = slide.dataset.folie;
-            length = shown === key ? FLIGHT * 0.55 : FLIGHT;
-            shown = key;
-            [kind, phase] = [slide.dataset.bild ?? '', (+slide.dataset.nummer || 1) * 0.8];
-            const calm = isCalm();
-            lives = !calm && (kind === 'titel' || kind === 'schluss');
-            size();
-            if (!born) {
-                born = true;
-                for (let i = 0; i < N; i++) [x[i], y[i], b[i], s[i]] = [noise(i), noise(i + 4000) * HIGH, 0, 0.0022];
-            }
+        show,
+        step() {
+            if (!slide?.isConnected) return;
+            const fresh = mark();
             place(performance.now());
-            slide.classList.add('slide--an');
-            uncover(calm);
-            if (calm) {
-                move(FLIGHT * 9);
-                settle();
-            }
+            if (hidden) return;
+            jump();
+            still = null;
+            if (!isCalm()) fresh.forEach((block, i) => rise(block, i * 60));
             wake();
         },
     };
 }
 
 const stages = new WeakMap();
-const fonts = () => Promise.race([document.fonts.load('800 80px "Roboto Flex"', 'A1'), new Promise(done => setTimeout(done, 1200))]).catch(() => { });
+const faces = () => Promise.all([document.fonts.load('800 80px "Roboto Flex"', 'A1'), document.fonts.load('600 80px "Space Grotesk"', 'A1')]);
+const fonts = () => Promise.race([faces(), new Promise(done => setTimeout(done, 1200))]).catch(() => { });
+
+async function stageOf(frame) {
+    await fonts();
+    if (!frame?.isConnected) return null;
+    if (!stages.has(frame)) stages.set(frame, stage(frame));
+    return stages.get(frame);
+}
 
 /** Shows what the slide in this frame holds now; called after every change of it. */
 export async function folie(frame) {
-    await fonts();
-    if (!frame?.isConnected) return;
-    if (!stages.has(frame)) stages.set(frame, stage(frame));
-    stages.get(frame).show();
+    (await stageOf(frame))?.show();
+}
+
+/** Lets in the points up to the one the slide names. */
+export async function schritt(frame) {
+    (await stageOf(frame))?.step();
+}
+
+/** Plays the way into this slide once more. */
+export async function abspielen(frame) {
+    (await stageOf(frame))?.show(true);
 }

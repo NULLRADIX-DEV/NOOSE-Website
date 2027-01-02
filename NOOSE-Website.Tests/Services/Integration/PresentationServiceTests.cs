@@ -469,6 +469,66 @@ public sealed class PresentationServiceTests
     }
 
     [Fact]
+    public async Task The_design_of_a_deck_is_stored_and_told_to_a_running_one()
+    {
+        using var ctx = new SqliteTestContext();
+        SeedAgents(ctx);
+        SeedDecks(ctx);
+        var broadcaster = new PresentationBroadcaster();
+        var events = new List<PresentationLiveEvent>();
+        broadcaster.Changed += (_, kind) => events.Add(kind);
+        var (svc, _, registry) = Build(ctx, broadcaster);
+        var design = new DeckDesign(SlideTone.Red, SlideTypeface.Wide, SlideTransition.Glitch, SlideTempo.Calm);
+        registry.Start("pub", "pub", "own", "Codename-own", Ts);
+
+        await svc.UpdateDesignAsync("pub", design, Viewers["own"]());
+
+        Assert.Equal(design, DeckDesign.Of((await svc.GetAsync("pub", Viewers["jr"]()))!.Presentation));
+        Assert.Equal([PresentationLiveEvent.SlidesChanged], events);
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() => svc.UpdateDesignAsync("pub", new DeckDesign(), Viewers["tru"]()));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => svc.UpdateDesignAsync("pub", design with { Tone = (SlideTone)99 }, Viewers["own"]()));
+    }
+
+    [Fact]
+    public async Task An_invited_viewer_sees_the_design_too()
+    {
+        using var ctx = new SqliteTestContext();
+        SeedAgents(ctx);
+        SeedDecks(ctx);
+        var (svc, _, registry) = Build(ctx);
+        var design = new DeckDesign(SlideTone.Green, Transition: SlideTransition.Push);
+        await svc.UpdateDesignAsync("hrb", design, Viewers["own"]());
+        registry.Start("hrb", "hrb", "own", "Codename-own", Ts);
+        registry.Invite("hrb", "own", ["jr"]);
+
+        var view = await svc.GetForLiveAsync("hrb", Viewers["jr"]());
+
+        Assert.True(view!.LiveInviteOnly);
+        Assert.Equal(("hrb", design), (view.Presentation.Title, DeckDesign.Of(view.Presentation)));
+    }
+
+    [Fact]
+    public async Task The_look_of_a_slide_is_stored_and_goes_along_with_a_copy()
+    {
+        using var ctx = new SqliteTestContext();
+        SeedAgents(ctx);
+        SeedDecks(ctx);
+        var (svc, _, _) = Build(ctx);
+        var own = Viewers["own"]();
+
+        await svc.UpdateSlideAsync("pub-s1", new SlideInput
+        {
+            Layout = SlideLayout.TitleText, Title = "A", BodyHtml = "<p>B</p>", Tone = SlideTone.Light, Transition = SlideTransition.Zoom,
+            Alignment = SlideAlignment.Right, Build = SlideBuild.Steps, Backdrop = true,
+        }, own);
+        var copy = await svc.DuplicateSlideAsync("pub-s1", own);
+
+        Assert.Equal((SlideTone.Light, SlideTransition.Zoom, SlideAlignment.Right, SlideBuild.Steps, true),
+            (copy.Tone!.Value, copy.Transition!.Value, copy.Alignment, copy.Build, copy.Backdrop));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => svc.UpdateSlideAsync("pub-s1", new SlideInput { Build = (SlideBuild)9 }, own));
+    }
+
+    [Fact]
     public async Task A_running_deck_follows_renames_and_slide_edits()
     {
         using var ctx = new SqliteTestContext();

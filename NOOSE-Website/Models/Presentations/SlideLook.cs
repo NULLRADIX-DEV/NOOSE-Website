@@ -40,32 +40,42 @@ public sealed partial record SlideLook(double Heading, double Body, int Columns)
     [GeneratedRegex(@"<img\b", RegexOptions.IgnoreCase)]
     private static partial Regex Picture();
 
-    public static SlideLook Of(PresentationSlide slide)
+    /// <summary>How wide a heading letter runs beside the usual one.</summary>
+    private static double Stretch(SlideTypeface typeface) => typeface switch
     {
+        SlideTypeface.Wide => 1.34,
+        SlideTypeface.Narrow => 0.8,
+        SlideTypeface.Technical => 1.06,
+        _ => 1,
+    };
+
+    public static SlideLook Of(PresentationSlide slide, SlideTypeface typeface = SlideTypeface.Strong)
+    {
+        var stretch = Stretch(typeface);
         var (lengths, pictures) = Measure(slide.BodyHtml);
         var title = slide.Title?.Trim() ?? string.Empty;
         switch (slide.Layout)
         {
             case SlideLayout.Title or SlideLayout.End:
-                return new(Word(Titles, title, Width, 26), Text(Lines, lengths, pictures, 76, 12), 1);
+                return new(Word(Titles, title, Width, 26, stretch), Text(Lines, lengths, pictures, 76, 12), 1);
             case SlideLayout.Section:
-                return new(Word(Titles, title, 54, 26), Text(Lines, lengths, pictures, 54, 14), 1);
+                return new(Word(Titles, title, 54, 26, stretch), Text(Lines, lengths, pictures, 54, 14), 1);
             case SlideLayout.Number:
-                return new(Word(Figures, title, Width, 25), Text(Lines, lengths, pictures, 76, 14), 1);
+                return new(Word(Figures, title, Width, 25, stretch), Text(Lines, lengths, pictures, 76, 14), 1);
             case SlideLayout.Quote:
-                return new(Word([3, 2.6, 2.2, 1.9], title, 65, 4), Text(Quotes, lengths, pictures, 65, 32), 1);
+                return new(Word([3, 2.6, 2.2, 1.9], title, 65, 4, stretch), Text(Quotes, lengths, pictures, 65, 32), 1);
             case SlideLayout.TextImageLeft or SlideLayout.TextImageRight:
-                var narrow = Word(Headings, title, Half, 13);
-                return new(narrow, Text(Texts, lengths, pictures, Half, Height - HeadHeight(narrow, title, Half)), 1);
+                var narrow = Word(Headings, title, Half, 13, stretch);
+                return new(narrow, Text(Texts, lengths, pictures, Half, Height - HeadHeight(narrow, title, Half, stretch)), 1);
             default:
-                var wide = Plain(title, lengths, pictures, Word(Headings, title, Width, 12));
-                return wide.Body >= Crowded ? wide : Plain(title, lengths, pictures, Word(SmallHeadings, title, Width, 7));
+                var wide = Plain(title, lengths, pictures, Word(Headings, title, Width, 12, stretch), stretch);
+                return wide.Body >= Crowded ? wide : Plain(title, lengths, pictures, Word(SmallHeadings, title, Width, 7, stretch), stretch);
         }
     }
 
-    private static SlideLook Plain(string title, IReadOnlyList<int> lengths, int pictures, double head)
+    private static SlideLook Plain(string title, IReadOnlyList<int> lengths, int pictures, double head, double stretch)
     {
-        var room = Height - HeadHeight(head, title, Width);
+        var room = Height - HeadHeight(head, title, Width, stretch);
         var one = Text(Texts, lengths, pictures, Width, room);
         if (one >= Comfortable || lengths.Count < 2)
         {
@@ -94,16 +104,16 @@ public sealed partial record SlideLook(double Heading, double Body, int Columns)
         return (BlockEnd().Split(rows).Select(b => HtmlCleanup.PlainText(b).Length).Where(n => n > 0).ToList(), Picture().Count(html));
     }
 
-    private static double HeadHeight(double size, string title, double width)
-        => title.Length == 0 ? 0 : Math.Ceiling(title.Length * 0.52 * size / width) * size * 1.12 + 3;
+    private static double HeadHeight(double size, string title, double width, double stretch)
+        => title.Length == 0 ? 0 : Math.Ceiling(title.Length * 0.52 * stretch * size / width) * size * 1.12 + 3;
 
-    private static double Word(double[] sizes, string text, double width, double height)
+    private static double Word(double[] sizes, string text, double width, double height, double stretch)
     {
         var longest = text.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries).Select(w => w.Length).DefaultIfEmpty(0).Max();
         foreach (var size in sizes)
         {
-            var lines = Math.Ceiling(text.Length * 0.56 * size / width);
-            if (longest * 0.6 * size <= width && lines * size * 1.05 <= height)
+            var lines = Math.Ceiling(text.Length * 0.56 * stretch * size / width);
+            if (longest * 0.6 * stretch * size <= width && lines * size * 1.05 <= height)
             {
                 return size;
             }

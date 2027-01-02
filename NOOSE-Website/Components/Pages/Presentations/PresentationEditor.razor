@@ -101,11 +101,12 @@ else
         else
         {
             var index = _slides.FindIndex(s => s.Id == _selected.Id);
+            <CascadingValue Value="_design">
             <div class="werkbank">
                 <SlideStrip Slides="_slides" Current="index" OnPick="i => SelectAsync(_slides[i])" OnMove="m => MoveAsync(_slides[m.From].Id, m.To)" />
 
                 <section class="vorn-folie" aria-label="Folie" data-einfuegen-zone="1">
-                    <div class="praesentation-buehne"><SlideView Slide="Preview" Number="@(index + 1)" Total="_slides.Count" Chapter="@PreviewChapter(index)" Living="true" /></div>
+                    <div class="praesentation-buehne"><SlideView Slide="Preview" Number="@(index + 1)" Total="_slides.Count" Chapter="@PreviewChapter(index)" Living="true" Replay="_replay" /></div>
                     <div class="blaettern">
                         <span role="status">Folie @(index + 1) von @_slides.Count</span>
                         <button class="leise" type="button" title="Alt und Pfeil hoch" disabled="@(_busy || index <= 0)" @onclick="() => MoveAsync(_selected.Id, index - 1)">Nach vorne</button>
@@ -113,12 +114,12 @@ else
                         <button class="leise" type="button" disabled="@_busy" @onclick="DuplicateAsync">Duplizieren</button>
                         <button class="leise" type="button" disabled="@_busy" @onclick="DeleteSlideAsync">Löschen</button>
                     </div>
-                    @if (_selected.Layout != SlideLayout.PdfPage && PresentationDisplay.HasImage(_slideInput.Layout))
+                    @if (_selected.Layout != SlideLayout.PdfPage && (PresentationDisplay.HasImage(_slideInput.Layout) || PresentationDisplay.HasBackdrop(_slideInput.Layout)))
                     {
                         <div class="taten">
                             <MudFileUpload T="IBrowserFile" Accept=".png,.jpg,.jpeg,.webp,.gif" FilesChanged="UploadImageAsync">
                                 <CustomContent>
-                                    <button type="button" class="knopf zwei" disabled="@_busy" @onclick="context.OpenFilePickerAsync">@(_selected.ImageId is null ? "Bild wählen" : "Bild ersetzen")</button>
+                                    <button type="button" class="knopf zwei" disabled="@_busy" @onclick="context.OpenFilePickerAsync">@(_selected.ImageId is not null ? "Bild ersetzen" : PresentationDisplay.HasBackdrop(_slideInput.Layout) ? "Hintergrundbild wählen" : "Bild wählen")</button>
                                 </CustomContent>
                                 <SelectedTemplate />
                             </MudFileUpload>
@@ -133,7 +134,10 @@ else
                     }
                 </section>
 
-                <section class="felder" aria-label="Inhalt der Folie">
+                <section class="felder" aria-label="Folie bearbeiten">
+                    <ChoiceChips Label="Was änderst du?" Choices="Panels" Value="@_panel" ValueChanged="v => _panel = v" />
+                    @* keeps typed text *@
+                    <div hidden="@(_panel != ContentPanel)">
                     @if (_selected.Layout == SlideLayout.PdfPage)
                     {
                         <p class="muted">Diese Folie kommt aus Google Slides. Ihren Inhalt änderst du dort, hier nur die Notizen.</p>
@@ -161,11 +165,56 @@ else
                         <label class="zeig" for="f-notiz">Notizen, nur für dich</label>
                         <textarea class="feld" id="f-notiz" rows="3" @bind="_slideInput.Notes" @bind:event="oninput"></textarea>
                     </TextDraft>
+                    </div>
+                    @if (_panel == LookPanel)
+                    {
+                        <ChoiceChips List="true" Label="Farbwelt" Choices="SlideTones" Value="@(_slideInput.Tone?.ToString() ?? string.Empty)"
+                                     ValueChanged="v => _slideInput.Tone = Chosen<SlideTone>(v)" />
+                        <ChoiceChips List="true" Label="Übergang zu dieser Folie" Choices="SlideTransitions" Value="@(_slideInput.Transition?.ToString() ?? string.Empty)"
+                                     ValueChanged="SetSlideTransition" />
+                        @if (PresentationDisplay.HasAlignment(_slideInput.Layout))
+                        {
+                            <ChoiceChips List="true" Label="Ausrichtung" Choices="Alignments" Value="@_slideInput.Alignment.ToString()"
+                                         ValueChanged="v => _slideInput.Alignment = Enum.Parse<SlideAlignment>(v)" />
+                        }
+                        @if (PresentationDisplay.HasSteps(_slideInput.Layout))
+                        {
+                            <ChoiceChips Label="Text beim Vorführen" Choices="Builds" Value="@_slideInput.Build.ToString()"
+                                         ValueChanged="v => _slideInput.Build = Enum.Parse<SlideBuild>(v)" />
+                        }
+                        @if (PresentationDisplay.HasBackdrop(_slideInput.Layout) && _selected.ImageId is not null)
+                        {
+                            <ChoiceChips Label="Hintergrund" Multiple="true" Choices="Backdrops" Values="BackdropOn" Toggled="c => _slideInput.Backdrop = c.On" />
+                        }
+                    }
+                    else if (_panel == DeckPanel)
+                    {
+                        <ChoiceChips List="true" Label="Farbwelt" Choices="Tones" Value="@_design.Tone.ToString()"
+                                     ValueChanged="v => SetDesignAsync(_design with { Tone = Enum.Parse<SlideTone>(v) })" />
+                        <ChoiceChips List="true" Label="Schrift der Titel" Choices="Typefaces" Value="@_design.Typeface.ToString()"
+                                     ValueChanged="v => SetDesignAsync(_design with { Typeface = Enum.Parse<SlideTypeface>(v) })" />
+                        <ChoiceChips List="true" Label="Übergang" Choices="Transitions" Value="@_design.Transition.ToString()"
+                                     ValueChanged="v => SetDesignAsync(_design with { Transition = Enum.Parse<SlideTransition>(v) }, play: true)" />
+                        <ChoiceChips Label="Tempo" Choices="Tempos" Value="@_design.Tempo.ToString()"
+                                     ValueChanged="v => SetDesignAsync(_design with { Tempo = Enum.Parse<SlideTempo>(v) }, play: true)" />
+                        @if (_slideInput.Tone is not null || _slideInput.Transition is not null)
+                        {
+                            <p class="muted">Diese Folie hat eine eigene Farbwelt oder einen eigenen Übergang.</p>
+                        }
+                    }
                     <div class="taten">
-                        <button class="knopf zwei" type="button" disabled="@_busy" @onclick="() => SaveSlideAsync(false)">Folie speichern</button>
+                        @if (_panel != DeckPanel)
+                        {
+                            <button class="knopf zwei" type="button" disabled="@_busy" @onclick="() => SaveSlideAsync(false)">Folie speichern</button>
+                        }
+                        @if (_panel != ContentPanel)
+                        {
+                            <button class="leise" type="button" @onclick="() => _replay++">Übergang ansehen</button>
+                        }
                     </div>
                 </section>
             </div>
+            </CascadingValue>
         }
     </div>
 }
@@ -190,6 +239,35 @@ else
     private int _editorRevision;
     private TextDraft? _notesDraft;
     private string? _problem;
+
+    private DeckDesign _design = new();
+    private string _panel = ContentPanel;
+    private int _replay;
+
+    private const string ContentPanel = "inhalt";
+    private const string LookPanel = "aussehen";
+    private const string DeckPanel = "alle";
+    private const string BackdropKey = "bild";
+
+    private static readonly IReadOnlyList<(string Key, string Label)> Panels =
+        [(ContentPanel, "Inhalt"), (LookPanel, "Aussehen"), (DeckPanel, "Alle Folien")];
+
+    private static readonly IReadOnlyList<(string Key, string Label)> Tones = All<SlideTone>(PresentationDisplay.Name);
+    private static readonly IReadOnlyList<(string Key, string Label)> Typefaces = All<SlideTypeface>(PresentationDisplay.Name);
+    private static readonly IReadOnlyList<(string Key, string Label)> Transitions = All<SlideTransition>(PresentationDisplay.Name);
+    private static readonly IReadOnlyList<(string Key, string Label)> Tempos = All<SlideTempo>(PresentationDisplay.Name);
+    private static readonly IReadOnlyList<(string Key, string Label)> Alignments = All<SlideAlignment>(PresentationDisplay.Name);
+    private static readonly IReadOnlyList<(string Key, string Label)> Builds = All<SlideBuild>(PresentationDisplay.Name);
+    private static readonly IReadOnlyList<(string Key, string Label)> SlideTones = [(string.Empty, "Wie alle Folien"), .. Tones];
+    private static readonly IReadOnlyList<(string Key, string Label)> SlideTransitions = [(string.Empty, "Wie alle Folien"), .. Transitions];
+    private static readonly IReadOnlyList<(string Key, string Label)> Backdrops = [(BackdropKey, "Bild hinter dem Text")];
+
+    private static IReadOnlyList<(string Key, string Label)> All<T>(Func<T, string> name) where T : struct, Enum
+        => Enum.GetValues<T>().Select(v => (v.ToString(), name(v))).ToList();
+
+    private static T? Chosen<T>(string key) where T : struct, Enum => Enum.TryParse<T>(key, out var value) ? value : null;
+
+    private IReadOnlyCollection<string> BackdropOn => _slideInput.Backdrop ? [BackdropKey] : [];
 
     private bool IsNew => string.IsNullOrEmpty(Id);
 
@@ -224,6 +302,10 @@ else
             PdfFileId = _selected.PdfFileId,
             PdfFile = _selected.PdfFile,
             PageNumber = _selected.PageNumber,
+            Tone = _slideInput.Tone,
+            Transition = _slideInput.Transition,
+            Alignment = _slideInput.Alignment,
+            Backdrop = _slideInput.Backdrop,
         };
 
     private int? PreviewChapter(int index) => _slideInput.Layout != SlideLayout.Section
@@ -279,6 +361,7 @@ else
                 InviteIds = _view.InviteIds.ToList(),
             };
         }
+        _design = DeckDesign.Of(_view.Presentation);
         _slides = _view.Slides.ToList();
         Select(_slides.FirstOrDefault(s => s.Id == selectId) ?? _slides.FirstOrDefault());
         // the editor reads its value once; a fresh one shows the stored text, so a pasted picture is not sent again
@@ -291,7 +374,18 @@ else
         _selected = slide;
         _slideInput = slide is null
             ? new SlideInput()
-            : new SlideInput { Layout = slide.Layout, Title = slide.Title, BodyHtml = slide.BodyHtml, Notes = slide.Notes };
+            : new SlideInput
+            {
+                Layout = slide.Layout,
+                Title = slide.Title,
+                BodyHtml = slide.BodyHtml,
+                Notes = slide.Notes,
+                Tone = slide.Tone,
+                Transition = slide.Transition,
+                Alignment = slide.Alignment,
+                Build = slide.Build,
+                Backdrop = slide.Backdrop,
+            };
         _bodySeed = slide?.BodyHtml;
     }
 
@@ -345,6 +439,11 @@ else
                 Title = _slideInput.Title,
                 BodyHtml = _bodySeed,
                 Notes = _slideInput.Notes,
+                Tone = _slideInput.Tone,
+                Transition = _slideInput.Transition,
+                Alignment = _slideInput.Alignment,
+                Build = _slideInput.Build,
+                Backdrop = _slideInput.Backdrop,
             }, _user);
             if (_editor is not null)
             {
@@ -369,6 +468,32 @@ else
         finally
         {
             _busy = false;
+        }
+    }
+
+    private void SetSlideTransition(string key)
+    {
+        _slideInput.Transition = Chosen<SlideTransition>(key);
+        _replay++;
+    }
+
+    /// <summary>Stores the design of all slides at once; the old one comes back when that fails.</summary>
+    private async Task SetDesignAsync(DeckDesign design, bool play = false)
+    {
+        var before = _design;
+        _design = design;
+        if (play)
+        {
+            _replay++;
+        }
+        try
+        {
+            await Presentations.UpdateDesignAsync(Id!, design, _user);
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or UnauthorizedAccessException)
+        {
+            _design = before;
+            Snackbar.Add(ex.Message, Severity.Error);
         }
     }
 
