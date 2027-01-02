@@ -95,10 +95,16 @@ public sealed class ApplicationOverviewPageTests
     {
         var links = ApplicationSections.For(Writer, "b1", BewerbungKind.Schriftlich);
 
-        Assert.Equal(new[] { "angaben", "anschreiben", "pruefung", "test", "entscheidung" },
-            SectionPages.Together(links, links.Single(l => l.Slug == ApplicationSections.Check)).Select(l => l.Slug));
-        Assert.Equal(new[] { "nachrichten", "bewertung", "quellen", "verknuepfungen" }, links.Where(l => l.Page is null).Select(l => l.Slug));
+        Assert.Equal(new[] { "anschreiben", "referenzen", "auskuenfte", "test", "entscheidung", "sperre" },
+            SectionPages.Together(links, links.Single(l => l.Slug == ApplicationSections.Decision)).Select(l => l.Slug));
+        Assert.Equal(new[] { "pruefung", "angaben", "nachrichten", "bewertung", "quellen", "verknuepfungen" },
+            links.Where(l => l.Page is null).Select(l => l.Slug));
     }
+
+    [Fact]
+    public void An_oral_application_has_neither_letter_nor_test()
+        => Assert.Equal(new[] { "referenzen", "auskuenfte", "entscheidung", "sperre" },
+            ApplicationSections.For(Writer, "b1", BewerbungKind.Muendlich).Where(l => l.Page is not null).Select(l => l.Slug));
 
     [Fact]
     public void The_course_of_events_stands_newest_first()

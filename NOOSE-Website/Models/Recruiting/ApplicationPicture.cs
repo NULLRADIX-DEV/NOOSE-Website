@@ -2,7 +2,6 @@ using System.Globalization;
 using NOOSE_Website.Data.Entities.Recruiting;
 using NOOSE_Website.Models.Enums;
 using NOOSE_Website.Models.Nr;
-using NOOSE_Website.Models.People;
 using NOOSE_Website.Models.Scenes;
 
 namespace NOOSE_Website.Models.Recruiting;
@@ -14,17 +13,11 @@ public sealed class ApplicationPicture
 
     private readonly Bewerbung _b;
 
-    private ApplicationPicture(Bewerbung application)
-    {
-        _b = application;
-        Look = PersonLook.Parse(application.Look);
-    }
+    private ApplicationPicture(Bewerbung application) => _b = application;
 
     /// <summary>Null for someone who may not read applications.</summary>
     public static ApplicationPicture? For(Bewerbung? application, ApplicationViewer viewer)
         => application is null || !viewer.Staff ? null : new ApplicationPicture(application);
-
-    public PersonLook? Look { get; }
 
     public string Name => _b.Name;
 

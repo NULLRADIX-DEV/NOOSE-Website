@@ -89,8 +89,8 @@
     /// <summary>The topics in page order; the first one is open.</summary>
     [Parameter, EditorRequired] public IReadOnlyList<OverviewTopic> Topics { get; set; } = [];
 
-    /// <summary>The picture of a record without topics.</summary>
-    [Parameter, EditorRequired] public Scene Scene { get; set; } = default!;
+    /// <summary>The picture of a record without topics; null on a page without a stage.</summary>
+    [Parameter] public Scene? Scene { get; set; }
 
     /// <summary>Own content in place of a fact's value, by its label.</summary>
     [Parameter] public IReadOnlyDictionary<string, RenderFragment>? Contents { get; set; }

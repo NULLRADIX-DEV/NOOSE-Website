@@ -6,7 +6,7 @@
 @inject ISnackbar Snackbar
 @inject IDialogService DialogService
 
-<Talk Lines="@(_load ? null : _messages.Select(Line).ToList())" Kind="TalkKind.Outside" Label="Nachrichten zur Bewerbung" Among="IsApplicantView"
+<Talk Lines="@(_load ? null : _messages.Select(Line).ToList())" Kind="TalkKind.Outside" Label="Nachrichten zur Bewerbung" Among="@(IsApplicantView || Beside)"
       Editing="@_editingId" OnHistory="HistoryAsync">
     <Body Context="line">
         @if (_messages.FirstOrDefault(x => x.Id == line.Id) is { } m)
@@ -95,6 +95,8 @@
     [Parameter] public bool IsApplicantView { get; set; }
     [Parameter] public bool CanWrite { get; set; } = true;
     [Parameter] public bool ShowTemplates { get; set; }
+    /// <summary>Stands next to other content instead of filling the page.</summary>
+    [Parameter] public bool Beside { get; set; }
     [Parameter] public string? ApplicantName { get; set; }
 
     private const string Placeholder = "Nachricht verfassen … (Verlinken per @, Strg+Enter sendet)";

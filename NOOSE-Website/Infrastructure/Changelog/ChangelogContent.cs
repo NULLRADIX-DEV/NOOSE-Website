@@ -1375,6 +1375,9 @@ public static class ChangelogContent
                 + "genehmigst du mit einem Klick.",
                 "Bedienung"),
             Fix("4.0.68-neuerungen-nummer", "Die Neuerungen zeigen jetzt die genaue Nummer des aktuellen Stands.", "Neuerungen"),
+            Besser("4.0.69-bewerbung-mit-chat", "In einer Bewerbung steht der Chat jetzt neben Anschreiben, Referenzen, Test und "
+                + "Entscheidung. Die Sicherheitsüberprüfung hat ihre eigene Seite.",
+                "Bewerbungen"),
         ]),
     ];
 }
