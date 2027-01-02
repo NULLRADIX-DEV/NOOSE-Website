@@ -1378,7 +1378,7 @@ public static class ChangelogContent
             Fix("4.0.69-bild-folgt", "Auf Seiten mit mehreren Abschnitten folgt das Bild daneben wieder dem Eintrag unter der Maus. "
                 + "So leuchten auch die Orte auf der Karte.",
                 "Bedienung"),
-            Besser("4.0.70-aussehen-zugeklappt", "Das Aussehen ist in Bewerbungen und im Steckbrief zugeklappt, bis du es ändern willst.",
+            Besser("4.0.70-aussehen-zugeklappt", "Das Aussehen ist im Steckbrief zugeklappt, bis du es ändern willst.",
                 "Bedienung"),
             Neu("4.0.71-folien-uebergaenge", "Präsentationen haben neun Übergänge zur Auswahl, vom Punkteflug über Einschlag und Bildstörung "
                 + "bis zum harten Schnitt, in drei Geschwindigkeiten.",

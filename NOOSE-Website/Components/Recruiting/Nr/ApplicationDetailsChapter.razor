@@ -22,10 +22,6 @@
     <p class="weiter"><a href="@file" target="_blank">@name herunterladen</a></p>
 }
 
-<h3 class="klein">Aussehen</h3>
-<LookBuilder RecordId="@Application.Id" Look="Look" ReadOnly="@(!Viewer.Write && !Viewer.Demo)" TryOnly="Viewer.Demo" Folded="true"
-             CancelHref="@($"/bewerbungen/{Application.Id}")" DraftChanged="DraftChanged" Save="Save" />
-
 @code {
     [Parameter, EditorRequired] public Bewerbung Application { get; set; } = default!;
 
