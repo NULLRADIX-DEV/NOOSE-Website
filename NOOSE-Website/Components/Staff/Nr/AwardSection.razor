@@ -62,10 +62,10 @@
     private RenderFragment<int> Words => index => __builder =>
     {
         var award = _awards![index];
-        <p class="lead brief">@award.Citation</p>
+        <LongText Text="@award.Citation">@award.Citation</LongText>
         @if (award.IsRevoked)
         {
-            <p class="lead brief"><span class="alarm">Aberkannt</span> am @StaffRows.Date(MonthWords.Local(award.RevokedAt!.Value))@(string.IsNullOrWhiteSpace(award.RevokedByName) ? null : $" durch {award.RevokedByName}")@(string.IsNullOrWhiteSpace(award.RevocationReason) ? "." : $": {award.RevocationReason}")</p>
+            <p class="muted"><span class="alarm">Aberkannt</span> am @StaffRows.Date(MonthWords.Local(award.RevokedAt!.Value))@(string.IsNullOrWhiteSpace(award.RevokedByName) ? null : $" durch {award.RevokedByName}")@(string.IsNullOrWhiteSpace(award.RevocationReason) ? "." : $": {award.RevocationReason}")</p>
         }
     };
 

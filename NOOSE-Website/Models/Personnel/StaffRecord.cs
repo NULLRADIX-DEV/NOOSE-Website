@@ -90,38 +90,38 @@ public static class StaffRecord
         var name = StaffWords.Name(agent);
         var record = StaffPages.File(agent.Id);
         var supply = access.Supply && !agent.IsTeamLead;
-        (bool Open, string Slug, string Name, string Group, string Question)[] all =
+        (bool Open, string Slug, string Name, string Group, string Question, string? Page)[] all =
         [
-            (true, Ranks, "Dienstgrade", Career, "Wie ging es bisher?"),
-            (true, Promotions, "Beförderungen", Career, "Wie geht es weiter?"),
-            (true, Modules, "Module", Career, $"Was kann {name} schon?"),
-            (access.Staffing, Tests, "Interne Tests", Career, "Wie liefen die Tests?"),
-            (access.Evaluations, Evaluations, "Beurteilungen", Career, $"Wie macht sich {name}?"),
+            (true, Ranks, "Dienstgrade", Career, "Wie ging es bisher?", null),
+            (true, Promotions, "Beförderungen", Career, "Wie geht es weiter?", null),
+            (true, Modules, "Module", Career, $"Was kann {name} schon?", null),
+            (access.Staffing, Tests, "Interne Tests", Career, "Wie liefen die Tests?", null),
+            (access.Evaluations, Evaluations, "Beurteilungen", Career, $"Wie macht sich {name}?", null),
 
-            (true, Look, "Aussehen", Record, $"Wie sieht {name} aus?"),
-            (true, Notes, "Vermerke", Record, "Was steht in der Akte?"),
-            (true, Awards, "Ehrenzeichen", Record, "Wofür gab es eine Ehrung?"),
-            (true, Badges, "Abzeichen", Record, "Was ist geschafft?"),
-            (access.Clearances, Clearances, "Freigaben", Record, $"Was darf {name} lesen?"),
+            (true, Look, "Aussehen", Record, $"Wie sieht {name} aus?", null),
+            (true, Notes, "Vermerke", Record, "Was steht in der Akte?", null),
+            (true, Awards, "Ehrenzeichen", Record, "Wofür gab es eine Ehrung?", "Auszeichnungen"),
+            (true, Badges, "Abzeichen", Record, "Was ist geschafft?", "Auszeichnungen"),
+            (access.Clearances, Clearances, "Freigaben", Record, $"Was darf {name} lesen?", null),
             (access.Transfers, Administration, access.Administration ? "Administration" : "Versetzungen", Record,
-                access.Administration ? "Was hat die Administration dazu?" : "Wohin soll es gehen?"),
+                access.Administration ? "Was hat die Administration dazu?" : "Wohin soll es gehen?", null),
 
-            (access.FirearmUse, FirearmUse, "Schusswaffengebrauch", Duty, "Wann fiel ein Schuss?"),
-            (true, Abductions, "Entführungen", Duty, $"Wer hat {name} mitgenommen?"),
+            (access.FirearmUse, FirearmUse, "Schusswaffengebrauch", Duty, "Wann fiel ein Schuss?", "Vorkommnisse"),
+            (true, Abductions, "Entführungen", Duty, $"Wer hat {name} mitgenommen?", "Vorkommnisse"),
 
-            (supply, Financing, "Finanzierung", Supply, "Was ist noch im Budget?"),
-            (supply, Food, "Verpflegung", Supply, "Was steht diese Woche noch zu?"),
-            (supply, Quota, "KI-Kontingent", Supply, "Wie viel FIBI ist noch übrig?"),
+            (supply, Financing, "Finanzierung", Supply, "Was ist noch im Budget?", Supply),
+            (supply, Food, "Verpflegung", Supply, "Was steht diese Woche noch zu?", Supply),
+            (supply, Quota, "KI-Kontingent", Supply, "Wie viel FIBI ist noch übrig?", Supply),
 
-            (access.Personnel, Supervision, "Dienstaufsicht", Lead, "Wie steht es um den Dienst?"),
-            (access.Personnel, Comments, "Notizen", Lead, "Was sollten Kollegen wissen?"),
+            (access.Personnel, Supervision, "Dienstaufsicht", Lead, "Wie steht es um den Dienst?", null),
+            (access.Personnel, Comments, "Notizen", Lead, "Was sollten Kollegen wissen?", null),
         ];
         return
         [
             agent.PartnerAgency is null ? new(OrgSections.List, "Alle Agenten", string.Empty, string.Empty, StaffPages.Address)
                 : new(OrgSections.List, "Alle Partner", string.Empty, string.Empty, StaffPages.Of(StaffPages.Partners)),
             new(OrgSections.Overview, "Überblick", string.Empty, name, record),
-            .. all.Where(s => s.Open).Select(s => new SectionLink(s.Slug, s.Name, s.Group, s.Question, $"{record}?tab={s.Slug}")),
+            .. all.Where(s => s.Open).Select(s => new SectionLink(s.Slug, s.Name, s.Group, s.Question, $"{record}?tab={s.Slug}") { Page = s.Page }),
         ];
     }
 

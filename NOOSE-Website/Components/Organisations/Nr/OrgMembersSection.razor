@@ -67,6 +67,9 @@
 
     [Parameter] public EventCallback<OrgMember> Remove { get; set; }
 
+    /// <summary>Turns a suspected membership into a confirmed one.</summary>
+    [Parameter] public EventCallback<OrgMember> Confirm { get; set; }
+
     /// <summary>"Rang", or "Rolle" for groups and parties.</summary>
     [Parameter] public string RankLabel { get; set; } = "Rang";
 
@@ -143,10 +146,13 @@
 
     private RenderFragment Tools(OrgMember member) => __builder =>
     {
-        <MoreMenu Down="true" Label="@($"Mehr zu {member.Name}")">
-            <button type="button" @onclick="() => Edit.InvokeAsync(member)">Bearbeiten</button>
-            <hr />
-            <button type="button" @onclick="() => Remove.InvokeAsync(member)">Entfernen</button>
-        </MoreMenu>
+        <div class="tun">
+            @if (member.Suspected && Confirm.HasDelegate)
+            {
+                <button type="button" class="leise" aria-label="@($"Mitgliedschaft von {member.Name} bestätigen")" @onclick="() => Confirm.InvokeAsync(member)">Bestätigen</button>
+            }
+            <button type="button" class="leise" aria-label="@($"Mitgliedschaft von {member.Name} bearbeiten")" @onclick="() => Edit.InvokeAsync(member)">Bearbeiten</button>
+            <button type="button" class="leise" aria-label="@($"{member.Name} entfernen")" @onclick="() => Remove.InvokeAsync(member)">Entfernen</button>
+        </div>
     };
 }

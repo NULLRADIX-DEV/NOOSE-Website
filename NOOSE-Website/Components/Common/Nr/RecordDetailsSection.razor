@@ -17,7 +17,7 @@
                 <h2 class="klein">@FieldLabel(block.Field)</h2>
                 @if (!string.IsNullOrWhiteSpace(block.Value))
                 {
-                    <p class="lead"><MentionDisplay Text="@block.Value" User="User" /></p>
+                    <FoldedText Text="@block.Value" User="User" />
                 }
                 @if (MayInline)
                 {
@@ -51,7 +51,6 @@
     @AfterLeaders
     @if (MayInline)
     {
-        <p class="lead muted">Ein Klick auf eine Angabe ändert sie.</p>
     }
     @if (User.MayWrite())
     {

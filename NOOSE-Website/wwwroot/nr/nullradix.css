@@ -1104,10 +1104,6 @@ html:has(.nr) :is(.mud-snackbar-location-bottom-left, .mud-snackbar-location-bot
 /* requests: what for, over the whole width; what the cash or the shelf holds now and afterwards */
 :where(.nr) .wofuer { margin-top: 1rem; }
 :where(.nr) .wofuer + .wofuer { margin-top: 0.5rem; }
-:where(.nr) .wofuer p { max-width: none; color: var(--near); font-size: 1.0625rem; line-height: 1.5; overflow-wrap: anywhere; }
-:where(.nr) .wofuer + .wofuer p { font-size: 1rem; }
-:where(.nr) .wofuer .gefaltet { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 4; }
-:where(.nr) .wofuer .leise { min-height: 2.25rem; }
 :where(.nr) form .wofuer { margin: 0.75rem 0 1rem; }
 :where(.nr) .vorrat { color: var(--near); font: 500 1rem/1.4 var(--display); font-variant-numeric: tabular-nums; text-wrap: balance; }
 :where(.nr) .taten .vorrat { order: -1; flex: 0 0 100%; min-width: 0; }
@@ -2538,4 +2534,78 @@ html:has(.nr) .mud-input-control > .mud-input-control-input-container > .mud-inp
     :where(.nr) :where(.eintraege:not(.knapp, .funde, .aufsicht, .rechte, .meldungen)) .eintrag:where(:not(summary, :has(> .bildchen))) > .m:not(.alarm) { max-width: 50%; white-space: normal; }
     :where(.nr) :where(.eintraege:not(.knapp, .funde, .aufsicht, .rechte, .meldungen)) .eintrag:where(:not(summary, :has(> .bildchen))) > :is(.s, .mehr) { flex: 0 0 100%; }
     :where(.nr) .lab.wert.gross.zuzweit b { font-size: 2rem; }
+}
+
+/* a written text: two small lines below the name, a click opens it large */
+:where(.nr) .langtext { display: block; margin: 0.25rem 0 0.75rem; }
+:where(.nr) .eintrag .langtext, :where(.nr) .unter > .langtext { margin: 0.25rem 0 0; }
+:where(.nr) .langtext .inhalt, :where(.nr) .eintrag .mehr:not(.langtext) { color: color-mix(in oklab, var(--near) 66%, var(--void)); font-size: 0.875rem; line-height: 1.5; overflow-wrap: anywhere; }
+:where(.nr) .langtext .inhalt { display: block; white-space: pre-line; transition: color var(--fast) var(--ease); }
+:where(.nr) .langtext .gekuerzt, :where(.nr) :is(a, button).eintrag .mehr { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+:where(.nr) .langtext .gekuerzt { cursor: pointer; }
+:where(.nr) .langtext .gekuerzt:hover { color: var(--near); }
+:where(.nr) .langtext.haupt .inhalt { color: color-mix(in oklab, var(--near) 86%, var(--void)); font-size: 1rem; line-height: 1.6; }
+:where(.nr) .langtext.haupt .gekuerzt { -webkit-line-clamp: 8; }
+:where(.nr) .langtext.auf { margin-block: 0.5rem 0.75rem; }
+:where(.nr) .langtext.auf .inhalt { color: var(--near); font-size: 1.0625rem; line-height: 1.6; }
+:where(.nr) .langtext .zu { color: var(--mid); }
+:where(.nr) .langtext > .leise { min-height: 2.25rem; font-size: 0.9375rem; }
+:where(.nr) .erst-bei-fokus:not(:focus-visible) { position: absolute; width: 1px; height: 1px; min-height: 0; overflow: hidden; clip-path: inset(50%); }
+:where(.nr) .sicht { color: var(--muted); font-size: 0.875rem; }
+:where(.nr) .sicht::before { content: ""; display: inline-block; width: 0.45rem; height: 0.45rem; margin-right: 0.5rem; border: 1px solid var(--mid); border-radius: 50%; }
+:where(.nr) .unter > .tun { gap: 0 1.25rem; }
+:where(.nr) .unter .menu summary { min-height: 2.75rem; }
+
+/* people of an investigation: the name leads, the role heads its group */
+:where(.nr) .kapitel h2.rolle { margin: 2rem 0 0; font: 600 0.75rem/1.4 var(--label); letter-spacing: 0.2em; text-transform: uppercase; color: var(--mid); }
+:where(.nr) .eintrag .t.gross { font-size: 1.5rem; line-height: 1.2; letter-spacing: -0.02em; }
+:where(.nr) .eintrag .t.gross a { text-decoration: none; }
+:where(.nr) .eintrag .t.gross a:hover { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 0.2em; }
+:where(.nr) li.mit-mehr:has(> .standwahl) { align-items: start; }
+:where(.nr) li.mit-mehr > .standwahl { margin-top: 0.7rem; }
+
+/* a state that is set where it is read */
+:where(.nr) .standwahl { display: inline-flex; }
+:where(.nr) .standwahl .menu summary { min-height: 2.125rem; padding: 0 0.85rem; border: 1px solid var(--far); border-radius: 40px; color: var(--near); font-size: 0.9375rem; text-decoration: none; transition: border-color var(--fast) var(--ease); }
+:where(.nr) .standwahl.dringend .menu summary { border-color: var(--near); background: var(--near); color: var(--void); font-weight: 600; }
+:where(.nr) .standwahl .menu summary:hover { border-color: var(--near); }
+:where(.nr) .standwahl .menu summary::after { content: ""; width: 0.4rem; height: 0.4rem; margin: -0.2rem 0 0 0.6rem; border: solid currentColor; border-width: 0 1.5px 1.5px 0; rotate: 45deg; }
+
+/* a text among the lines of an overview wraps instead of being cut */
+:where(.nr) #sicht .knapp .t.prosa { display: -webkit-box; overflow: hidden; padding: 0.55rem 0; -webkit-box-orient: vertical; -webkit-line-clamp: 2; font: 400 0.9375rem/1.5 var(--body); white-space: normal; }
+
+/* ---------- several sections on one page ---------- */
+:where(.nr) .teil > .kapitel.seite { padding-bottom: 1rem; }
+:where(.nr) .teil ~ .teil > .kapitel.seite { padding-top: 2.5rem; }
+:where(.nr) .teil:last-child > .kapitel.seite { padding-bottom: 4.5rem; }
+:where(.nr) .teil .mittel { margin-bottom: 1rem; font-size: clamp(1.6rem, 1.1rem + 1.4vw, 2.4rem); line-height: 1.05; }
+:where(.nr) .teil .mittel.still-leer { margin-bottom: 0.5rem; color: var(--mid); font-size: 1.3125rem; }
+
+/* ---------- room for the words ---------- */
+@media (min-width: 75rem) { :where(.nr) { --text: min(46vw, 52rem); --stage: calc(var(--edge) + var(--rail) + 3rem + var(--text) + 2.5rem); } }
+:where(.nr) main .lead { max-width: 68ch; }
+
+/* ---------- a field that stands open on the page ---------- */
+:where(.nr) .offenfeld { margin-bottom: 2rem; }
+:where(.nr) .offenfeld .taten { margin-top: 0.75rem; }
+:where(.nr) .antwortfeld .arten { margin-bottom: 0.6rem; }
+
+/* ---------- a talk gets the room ---------- */
+@media screen and (min-width: 56.0625rem) {
+    :where(.nr):not([data-amt], [data-breit], [data-gross]):has(.redewechsel:not(.dazwischen)) { --text: min(56vw, 68rem); --stage: calc(var(--edge) + var(--rail) + 3rem + var(--text) + 2.5rem); }
+    :where(.nr) .ticket .gespraechskopf { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 1rem; }
+    :where(.nr) .ticket .gespraechskopf h1.mittel { font-size: 1.625rem; }
+    :where(.nr) .ticket .gespraechskopf .stand { margin: 0; }
+    :where(.nr) .ticket .sichten { margin-top: 0.5rem; }
+    :where(.nr) .ticket .langtext.haupt { margin: 0.5rem 0 0; }
+    :where(.nr) .ticket .langtext.haupt .gekuerzt { -webkit-line-clamp: 4; }
+    :where(.nr) .ticket .langtext.auf .inhalt { max-height: 40vh; overflow-y: auto; }
+    :where(.nr):has(.ticket) #buehne, :where(.nr):has(.ticket) .vorn { bottom: 26rem; }
+    :where(.nr) .ticket .ticket-lage { max-height: 25rem; overflow-y: auto; scrollbar-width: thin; }
+    :where(.nr) .ticket-lage .taten { gap: 0.5rem 0.6rem; }
+    :where(.nr) .ticket-lage .knopf { min-height: 2.5rem; padding: 0 1rem; font-size: 0.9375rem; }
+    :where(.nr) main .kapitel:has(.redewechsel:not(.dazwischen)) h1.anker { font-size: 1.625rem; }
+    /* one line until someone writes */
+    html:has(.nr) .antwortfeld:has(.ql-editor.ql-blank:not(:focus)):not(:has(.ql-toolbar :focus-visible)) .ql-toolbar.ql-snow { display: none; }
+    html:has(.nr) .antwortfeld .ql-container .ql-editor.ql-blank:not(:focus) { min-height: 2.75rem; }
 }

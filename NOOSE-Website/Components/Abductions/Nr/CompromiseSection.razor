@@ -66,7 +66,7 @@ else
         => AbductionSearch.FindAsync(SearchService, _agents, value, User, token);
 
     private RenderFragment? Note(int index)
-        => _rows[index].Note is { } note && !string.IsNullOrWhiteSpace(note) ? @<p class="muted umbruch">@note</p> : null;
+        => _rows[index].Note is { } note && !string.IsNullOrWhiteSpace(note) ? @<LongText Text="@note">@note</LongText> : null;
 
     private RenderFragment<int> Tools => index => __builder =>
     {

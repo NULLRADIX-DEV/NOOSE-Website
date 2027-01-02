@@ -33,14 +33,15 @@ else if (_b is not { } application || _picture is not { } picture)
         <p class="lead" role="alert">Bewerbung nicht gefunden.</p>
     </section>
 }
-else if (Links.FirstOrDefault(l => l.Slug == Section) is { } link)
+else if (Links.FirstOrDefault(l => l.Slug == Section) is { Page: null } link)
 {
     <div @key="@($"{application.Id}:{link.Slug}")">@Open(link, application, picture)</div>
 }
 else
 {
-    <RecordOverview @key="application.Id" Name="@picture.Name" Facts="[]" Notices="Standing(application, picture)" Scene="picture.Letter" Loaded="true"
-                    Topics="ApplicationTopics.For(application, _topics, Links, picture.Letter, DateTime.UtcNow)" />
+    <RecordOverview @key="application.Id" Name="@picture.Name" Facts="[]" Notices="Standing(application, picture)" Scene="picture.Letter" Loaded="true" Topics="[]" />
+    <SectionStack @key="@($"{application.Id}:teile")" Links="@Links.Where(l => l.Page is not null).ToList()" Active="@Links.FirstOrDefault(l => l.Slug == Section)"
+                  Below="true" Section="part => Open(part, application, picture)" />
 }
 
 @code {
@@ -50,7 +51,7 @@ else
     [CascadingParameter]
     private Task<AuthenticationState> AuthStateTask { get; set; } = default!;
 
-    private static readonly ApplicationTopicData NoTopics = new([], null, [], [], null, []);
+    private static readonly ApplicationTopicData NoTopics = new([], null, [], null, []);
 
     private ClaimsPrincipal _user = new();
     private ApplicationViewer _viewer = new(false, false, false, false);
@@ -112,9 +113,8 @@ else
             promoted = extras?.Promoted == true;
             var rating = await TryAsync(() => RatingService.GetAsync(id, _user));
             var sources = await TryAsync(() => SourceService.GetForRecordAsync(nameof(Bewerbung), id, ViewerScope.From(_user)));
-            var messages = await TryAsync(() => MessagesAsync(id));
             var note = await TryAsync(() => MentionWords.ReadAsync(Mentions, [application.DecisionNote], ViewerScope.From(_user)));
-            topics = new ApplicationTopicData(attempts, rating, sources, messages, note?[0], extras?.Hints ?? []);
+            topics = new ApplicationTopicData(attempts, rating, sources, note?[0], extras?.Hints ?? []);
         }
         if (id != Id)
         {
@@ -140,16 +140,6 @@ else
         }
     }
 
-    private async Task<IReadOnlyList<ApplicationMessageLine>> MessagesAsync(string id)
-    {
-        var all = (await BewerbungService.GetMessagesAsync(id, BewerbungMessageAudience.Bewerber, _user))
-            .Concat(await BewerbungService.GetMessagesAsync(id, BewerbungMessageAudience.Intern, _user))
-            .OrderByDescending(m => m.CreatedAt).Take(OverviewTopics.RowLimit).ToList();
-        var texts = await MentionWords.ReadAsync(Mentions, all.Select(m => (string?)m.Text).ToList(), ViewerScope.From(_user));
-        return all.Select((m, i) => new ApplicationMessageLine(m.CreatedAt, texts[i], m.Audience == BewerbungMessageAudience.Intern,
-            m.AuthorIsApplicant, m.CreatedById, m.AuthorName)).ToList();
-    }
-
     private void OnModified(string id)
     {
         if (id != Id || _disposed)
@@ -159,7 +149,7 @@ else
         _ = InvokeAsync(async () =>
         {
             await LoadAsync();
-            if (_sperre is not null && Section == ApplicationSections.Decision)
+            if (_sperre is not null)
             {
                 await _sperre.RefreshAsync();
             }
@@ -214,8 +204,14 @@ else
                     @Button(action, null)
                 }
             </MoreMenu>
+            <QueueNext Current="@application.Id" Open="OpenApplicationsAsync" />
         </div>
     };
+
+    private async Task<IReadOnlyList<QueueItem>> OpenApplicationsAsync()
+        => ApplicationListRules.Arrange((await BewerbungService.ListAsync(_user)).Where(b => !BewerbungStatusDisplay.IsTerminal(b.Status)),
+                ApplicationListRules.DefaultOrder, _user.GetAgentId())
+            .Select(b => new QueueItem(b.Id, b.Name, ApplicationSections.Address(b.Id))).ToList();
 
     private static bool Ends(ApplicationAction action)
         => action is ApplicationAction.SecurityFailed or ApplicationAction.Close or ApplicationAction.OverrideReject;
@@ -234,6 +230,10 @@ else
         {
             <SectionPage Key="@link.Slug" Name="@link.Name" Heading="@Heading(link, application, picture)" Notices="Whose(picture)"
                          Scene="@Picture(link.Slug, application, picture)">
+                @foreach (var hint in _topics.Hints.Where(h => h.Section == link.Slug))
+                {
+                    <p class="lead"><span class="@(hint.Pressing ? "alarm" : null)">@hint.Title</span> @hint.Sub</p>
+                }
                 @Content(link.Slug, application, picture)
             </SectionPage>
         }
@@ -245,11 +245,11 @@ else
         switch (slug)
         {
             case ApplicationSections.Letter:
-                <p class="lead" style="white-space:pre-wrap;">@(string.IsNullOrWhiteSpace(application.CoverLetter) ? "Kein Anschreiben." : application.CoverLetter)</p>
+                <LongText Text="@Letter(application)" Main="true">@Letter(application)</LongText>
                 @if (!string.IsNullOrWhiteSpace(application.PriorExperience))
                 {
                     <h2 class="klein">Erfahrung</h2>
-                    <p class="lead" style="white-space:pre-wrap;">@application.PriorExperience</p>
+                    <LongText Text="@application.PriorExperience">@application.PriorExperience</LongText>
                 }
                 break;
             case ApplicationSections.Details:
@@ -277,26 +277,25 @@ else
         }
     };
 
+    private static string Letter(Bewerbung application)
+        => string.IsNullOrWhiteSpace(application.CoverLetter) ? "Kein Anschreiben." : application.CoverLetter;
+
     private RenderFragment Decision(Bewerbung application, ApplicationPicture picture) => __builder =>
     {
         var next = Next;
         var open = !BewerbungStatusDisplay.IsTerminal(application.Status);
         <FactGrid Facts="DecisionFacts(application, picture)" />
-        @if (open)
-        {
-            <p class="lead">@ApplicationSteps.Sentence(Step, _viewer)</p>
-        }
-        else
+        @if (!open)
         {
             <p class="lead">@Decided(application)</p>
             @if (!string.IsNullOrWhiteSpace(application.DecisionNote))
             {
-                <p class="lead zitat"><MentionDisplay Text="@application.DecisionNote" /></p>
+                <FoldedText Text="@application.DecisionNote" Label="Notiz" />
             }
         }
         @if (_viewer.Write && application.Status != BewerbungStatus.Geschlossen)
         {
-            <MentionInput @bind-Text="_note" Label="@(open ? "Notiz (für Annahme, Ablehnung oder Schließen)" : "Notiz (für die Entscheidungsänderung)")"
+            <MentionInput @bind-Text="_note" Label="@(open ? "Notiz zur Entscheidung (optional)" : "Notiz zur Änderung (optional)")"
                           Lines="2" HelperText="@MentionInput.Hint" />
         }
         <div class="taten">
@@ -311,6 +310,8 @@ else
         </div>
         <BewerbungssperrePanel @ref="_sperre" ApplicantUserId="@application.ApplicantUserId" BewerbungId="@application.Id"
                                ApplicantName="@application.Name" User="_user" />
+        <h3 class="klein">Verlauf</h3>
+        <EntryList Items="ApplicationTopics.Course(application, _topics)" />
     };
 
     private static string Heading(SectionLink link, Bewerbung application, ApplicationPicture picture)
@@ -420,6 +421,9 @@ else
             case ApplicationAction.AssignTest:
                 await AssignTestAsync();
                 break;
+            case ApplicationAction.Move:
+                await MoveAsync();
+                break;
             case ApplicationAction.AssignSelf:
                 await RunAsync(() => BewerbungService.AssignSelfAsync(Id, _user));
                 break;
@@ -433,7 +437,7 @@ else
         {
             await write();
             await LoadAsync();
-            if (_sperre is not null && Section == ApplicationSections.Decision)
+            if (_sperre is not null)
             {
                 await _sperre.RefreshAsync();
             }
@@ -521,6 +525,23 @@ else
         }
         Snackbar.Add("Test zugewiesen.", Severity.Success);
         await LoadAsync();
+    }
+
+    private async Task MoveAsync()
+    {
+        if (_b is not { } application)
+        {
+            return;
+        }
+        Func<string, string?, Task<bool>> run = (posting, note)
+            => RunAsync(() => BewerbungService.MoveToPostingAsync(Id, posting, note, _user), "Bewerbung verschoben.");
+        var parameters = new DialogParameters<ApplicationMoveSheet>
+        {
+            { x => x.Application, application },
+            { x => x.User, _user },
+            { x => x.Run, run },
+        };
+        await DialogService.ShowAsync<ApplicationMoveSheet>(null, parameters, FormSheet.Options);
     }
 
     private async Task PromoteAsync()

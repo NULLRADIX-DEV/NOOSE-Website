@@ -136,17 +136,19 @@
 
     private RenderFragment Text(string? text) => __builder =>
     {
-        <p class="muted"><MentionDisplay Text="@text" User="User" /></p>
+        <FoldedText Text="@text" User="User" />
     };
 
     private RenderFragment Menu(Source source) => __builder =>
     {
-        <MoreMenu Down="true">
-            <PartnerChildShareButton Show="@(_canShareChildren && !source.IsInternalOnly)" ChildType="@nameof(Source)" ChildId="@source.Id" />
-            <button type="button" @onclick="() => PinToggleAsync(source)">@(source.Pinned ? "Quelle lösen" : "Quelle anpinnen")</button>
-            <hr />
-            <button type="button" @onclick="() => RemoveAsync(source)">Quelle löschen</button>
-        </MoreMenu>
+        <div class="tun">
+            <button type="button" class="leise" @onclick="() => PinToggleAsync(source)">@(source.Pinned ? "Lösen" : "Anpinnen")</button>
+            <MoreMenu Down="true">
+                <PartnerChildShareButton Show="@(_canShareChildren && !source.IsInternalOnly)" ChildType="@nameof(Source)" ChildId="@source.Id" />
+                <hr />
+                <button type="button" @onclick="() => RemoveAsync(source)">Quelle löschen</button>
+            </MoreMenu>
+        </div>
     };
 
 

@@ -44,6 +44,20 @@ public class BewerbungService(
         return WithoutInternal(own);
     }
 
+    public async Task<ApplicationObstacle> GetObstacleAsync(ClaimsPrincipal applicant, CancellationToken cancellationToken = default)
+    {
+        if (!applicant.MayApply() || applicant.GetAgentId() is not { Length: > 0 } userId)
+        {
+            return ApplicationObstacle.None;
+        }
+        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        if (await HasOtherActiveAsync(db, userId, applicant.AppliesInternally(), null, cancellationToken))
+        {
+            return ApplicationObstacle.Running;
+        }
+        return await sperren.GetActiveAsync(userId, cancellationToken) is null ? ApplicationObstacle.None : ApplicationObstacle.Banned;
+    }
+
     public async Task<Bewerbung> SubmitAsync(BewerbungSubmitModel model, Stream? attachment, string? originalName,
         string? contentType, ClaimsPrincipal applicant, long attachmentSize = 0,
         CancellationToken cancellationToken = default)
@@ -91,12 +105,7 @@ public class BewerbungService(
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         var posting = await RequirePostingAsync(db, model.PostingSlug, intern, cancellationToken);
 
-        // block only while an open or accepted application exists; rejected/closed may re-apply once unbanned
-        // most agents came in through an accepted one, so it does not count for them
-        bool hasActive = await db.Bewerbungen.AnyAsync(b => b.ApplicantUserId == userId
-            && b.Status != BewerbungStatus.Abgelehnt && b.Status != BewerbungStatus.Geschlossen
-            && (!intern || b.Status != BewerbungStatus.Angenommen), cancellationToken);
-        if (hasActive)
+        if (await HasOtherActiveAsync(db, userId, intern, null, cancellationToken))
         {
             throw new InvalidOperationException("Es liegt bereits eine Bewerbung für dieses Konto vor.");
         }
@@ -198,6 +207,12 @@ public class BewerbungService(
 
         return bewerbung;
     }
+
+    /// <summary>One application per account; an agent's accepted ones do not count.</summary>
+    private static Task<bool> HasOtherActiveAsync(AppDbContext db, string userId, bool intern, string? exceptId, CancellationToken cancellationToken)
+        => db.Bewerbungen.AnyAsync(b => b.ApplicantUserId == userId && (exceptId == null || b.Id != exceptId)
+            && b.Status != BewerbungStatus.Abgelehnt && b.Status != BewerbungStatus.Geschlossen
+            && (!intern || b.Status != BewerbungStatus.Angenommen), cancellationToken);
 
     // the form always names one; without it only the open application from outside is left
     private static async Task<JobPosting?> RequirePostingAsync(AppDbContext db, string? slug, bool intern, CancellationToken cancellationToken)
@@ -310,6 +325,11 @@ public class BewerbungService(
         }
 
         var previous = bewerbung.Status;
+        if (previous == BewerbungStatus.Abgelehnt && target == BewerbungStatus.Angenommen
+            && await HasOtherActiveAsync(db, bewerbung.ApplicantUserId, bewerbung.IsInternal, id, cancellationToken))
+        {
+            throw new InvalidOperationException("Für dieses Konto läuft bereits eine andere Bewerbung.");
+        }
         bewerbung.Status = target;
         if (bewerbung.Kind == BewerbungKind.Muendlich && target == BewerbungStatus.InSicherheitspruefung)
         {
@@ -387,11 +407,7 @@ public class BewerbungService(
             throw new InvalidOperationException("Nur angenommene oder abgelehnte Bewerbungen lassen sich wieder öffnen.");
         }
 
-        // same rule as on submit: one running application per account
-        bool otherActive = await db.Bewerbungen.AnyAsync(b => b.Id != id && b.ApplicantUserId == bewerbung.ApplicantUserId
-            && b.Status != BewerbungStatus.Abgelehnt && b.Status != BewerbungStatus.Geschlossen
-            && (!bewerbung.IsInternal || b.Status != BewerbungStatus.Angenommen), cancellationToken);
-        if (otherActive)
+        if (await HasOtherActiveAsync(db, bewerbung.ApplicantUserId, bewerbung.IsInternal, id, cancellationToken))
         {
             throw new InvalidOperationException("Für dieses Konto läuft bereits eine andere Bewerbung.");
         }
@@ -468,6 +484,53 @@ public class BewerbungService(
 
         await MentionNotify.DeltaAsync(notifications, null, trimmedNote,
             "einer Bewerbungs-Entscheidung", nameof(Bewerbung), id, actor, cancellationToken);
+    }
+
+    public async Task MoveToPostingAsync(string id, string postingId, string? note, ClaimsPrincipal actor, CancellationToken cancellationToken = default)
+    {
+        Permission.RequireStaffingWrite(actor);
+        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        var bewerbung = await GetForStaffAsync(db, id, actor, cancellationToken);
+        if (BewerbungStatusDisplay.IsTerminal(bewerbung.Status))
+        {
+            throw new InvalidOperationException("Nur laufende Bewerbungen lassen sich verschieben.");
+        }
+        if (await sperren.GetActiveAsync(bewerbung.ApplicantUserId, cancellationToken) is not null)
+        {
+            throw new InvalidOperationException("Dieses Konto ist gesperrt. Die Sperre gilt für alle Stellen.");
+        }
+        var posting = await db.JobPostings.AsNoTracking().FirstOrDefaultAsync(p => p.Id == postingId, cancellationToken)
+            ?? throw new InvalidOperationException("Diese Stelle gibt es nicht mehr.");
+        if (JobPostingRules.MoveProblem(posting, bewerbung.PostingId, bewerbung.IsInternal) is { } problem)
+        {
+            throw new InvalidOperationException(problem);
+        }
+
+        var before = bewerbung.PostingTitle is { } old ? $"„{old}“" : "ohne Stelle";
+        bewerbung.PostingId = posting.Id;
+        bewerbung.PostingTitle = posting.Title;
+        var trimmedNote = Trim(note);
+        db.BewerbungMessages.Add(new BewerbungMessage
+        {
+            BewerbungId = id,
+            Audience = BewerbungMessageAudience.Intern,
+            Text = $"Auf eine andere Stelle verschoben ({before} → „{posting.Title}“)."
+                + (trimmedNote is null ? string.Empty : $" Begründung: {trimmedNote}"),
+            AuthorName = actor.GetCodename(),
+            IsAutomatic = true,
+        });
+        await db.SaveChangesAsync(cancellationToken);
+        broadcaster.Report(id);
+
+        try
+        {
+            await notifications.NotifyAsync(bewerbung.ApplicantUserId, NotificationType.Recruiting,
+                $"Ihre Bewerbung läuft jetzt auf die Stelle „{posting.Title}“.", "/portal/status", cancellationToken);
+            await applicantMessages.NotifyAsync(bewerbung.ApplicantUserId, ApplicantDmEvent.StatusChanged, cancellationToken);
+        }
+        catch { /* best effort */ }
+
+        await MentionNotify.DeltaAsync(notifications, null, trimmedNote, "einer Bewerbung", nameof(Bewerbung), id, actor, cancellationToken);
     }
 
     public async Task SetSecurityResultAsync(string id, bool passed, ClaimsPrincipal actor, CancellationToken cancellationToken = default)

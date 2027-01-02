@@ -26,6 +26,9 @@ public static class PersonSections
         "der", "die", "das", "herr", "frau", "dr.", "mr.", "mrs.", "unbekannt", "unbekannte", "unbekannter",
     };
 
+    private const string About = "Person";
+    private const string Work = "Akte";
+
     /// <summary>Every section; the slugs are the values of <c>?tab=</c>.</summary>
     public static IReadOnlyList<SectionDefinition<PersonSectionContext>> All { get; } =
     [
@@ -33,38 +36,38 @@ public static class PersonSections
         new(Overview, "Überblick", "", _ => true, c => c.Name),
         new(Search, "In dieser Akte suchen", "", HasContent, c => $"Alles zu {Short(c)}"),
 
-        new("steckbrief", "Angaben", "Steckbrief", c => Released(c, "steckbrief"), c => $"Was wissen wir über {Short(c)}?"),
-        new("aussehen", "Aussehen", "Steckbrief", c => Released(c, "steckbrief"), c => $"Wie sieht {Short(c)} aus?"),
-        new("fotos", "Fotos", "Steckbrief", c => Released(c, "fotos"), c => $"Welche Bilder gibt es von {Short(c)}?"),
-        new("zusatzfelder", "Zusatzfelder", "Steckbrief", c => Released(c, "zusatzfelder"), c => $"Was gibt es noch zu {Short(c)}?"),
-        new(Edit, "Bearbeiten", "Steckbrief", c => c.MayWrite, c => $"Was stimmt bei {Short(c)} nicht mehr?"),
+        new("steckbrief", "Angaben", About, c => Released(c, "steckbrief"), c => $"Was wissen wir über {Short(c)}?") { Page = "Steckbrief" },
+        new("aussehen", "Aussehen", About, c => Released(c, "steckbrief"), c => $"Wie sieht {Short(c)} aus?") { Page = "Steckbrief" },
+        new("fotos", "Fotos", About, c => Released(c, "fotos"), c => $"Welche Bilder gibt es von {Short(c)}?") { Page = "Steckbrief" },
+        new("zusatzfelder", "Zusatzfelder", About, c => Released(c, "zusatzfelder"), c => $"Was gibt es noch zu {Short(c)}?") { Page = "Steckbrief" },
+        new(Edit, "Bearbeiten", About, c => c.MayWrite, c => $"Was stimmt bei {Short(c)} nicht mehr?"),
 
-        new("gefaehrdung", "Gefährdung", "Gefahr", c => Released(c, "gefaehrdung"), c => $"Wie gefährlich ist {Short(c)}?"),
-        new("einstufung", "Einstufung", "Gefahr", c => Released(c, "einstufung"), c => $"Wie ist {Short(c)} eingestuft?"),
-        new("oeffentlich", "Fahndung", "Gefahr", Internal,
-            c => c.IsWanted ? $"Die Fahndung nach {Short(c)} läuft" : $"Soll {Short(c)} gesucht werden?"),
-        new("sachfahndung", "Sachfahndung", "Gefahr", Internal, _ => "Welche Dinge suchen wir?"),
+        new("gefaehrdung", "Gefährdung", About, c => Released(c, "gefaehrdung"), c => $"Wie gefährlich ist {Short(c)}?") { Page = "Gefahr" },
+        new("einstufung", "Einstufung", About, c => Released(c, "einstufung"), c => $"Wie ist {Short(c)} eingestuft?") { Page = "Gefahr" },
+        new("oeffentlich", "Fahndung", About, Internal,
+            c => c.IsWanted ? $"Die Fahndung nach {Short(c)} läuft" : $"Soll {Short(c)} gesucht werden?") { Page = "Fahndung" },
+        new("sachfahndung", "Sachfahndung", About, Internal, _ => "Welche Dinge suchen wir?") { Page = "Fahndung" },
 
-        new("verknuepfungen", "Verknüpfungen", "Umfeld", c => Released(c, "verknuepfungen"), c => $"Womit ist {Short(c)} verbunden?"),
-        new("zugehoerigkeit", "Zugehörigkeit", "Umfeld", c => Released(c, "zugehoerigkeit"), c => $"Zu wem gehört {Short(c)}?"),
-        new("entfuehrungen", "Entführungen", "Umfeld", Internal, c => $"Wen hat {Short(c)} entführt?"),
-        new("hinweisgeber", "Hinweise", "Umfeld", Internal, _ => "Was melden Bürger?"),
+        new("verknuepfungen", "Verknüpfungen", About, c => Released(c, "verknuepfungen"), c => $"Womit ist {Short(c)} verbunden?") { Page = "Umfeld" },
+        new("zugehoerigkeit", "Zugehörigkeit", About, c => Released(c, "zugehoerigkeit"), c => $"Zu wem gehört {Short(c)}?") { Page = "Umfeld" },
+        new("entfuehrungen", "Entführungen", About, Internal, c => $"Wen hat {Short(c)} entführt?") { Page = "Umfeld" },
+        new("hinweisgeber", "Hinweise", About, Internal, _ => "Was melden Bürger?") { Page = "Umfeld" },
 
-        new("orte", "Bekannte Orte", "Orte", c => Released(c, "steckbrief"), c => $"Wo trifft man {Short(c)} an?"),
-        new("ueberwachung", "Überwachung", "Orte", c => Released(c, "ueberwachung"), _ => "Was haben wir beobachtet?"),
-        new("drogenrouten", "Routen", "Orte", c => c.HasDrugRoutes && Released(c, "zugehoerigkeit"),
-            c => $"Auf welchen Routen taucht {Short(c)} auf?"),
+        new("orte", "Bekannte Orte", About, c => Released(c, "steckbrief"), c => $"Wo trifft man {Short(c)} an?") { Page = "Orte" },
+        new("ueberwachung", "Überwachung", About, c => Released(c, "ueberwachung"), _ => "Was haben wir beobachtet?") { Page = "Orte" },
+        new("drogenrouten", "Routen", About, c => c.HasDrugRoutes && Released(c, "zugehoerigkeit"),
+            c => $"Auf welchen Routen taucht {Short(c)} auf?") { Page = "Orte" },
 
-        new("historie", "Zeitstrahl", "Verlauf", c => Released(c, "historie"), _ => "Was ist der Reihe nach passiert?"),
-        new("doks", "Doks", "Verlauf", c => Released(c, "doks"), c => $"Was hat {Short(c)} ausgesagt?"),
-        new("ermittlungen", "Ermittlungen", "Verlauf", Internal, c => $"Worin wird gegen {Short(c)} ermittelt?"),
-        new("kommentare", "Notizen", "Verlauf", c => Released(c, "kommentare"), _ => "Was sollten Kollegen wissen?"),
-        new("wiedervorlagen", "Reminder", "Verlauf", c => Released(c, "wiedervorlagen"), _ => "Was steht noch an?"),
+        new("historie", "Zeitstrahl", Work, c => Released(c, "historie"), _ => "Was ist der Reihe nach passiert?"),
+        new("doks", "Doks", Work, c => Released(c, "doks"), c => $"Was hat {Short(c)} ausgesagt?"),
+        new("ermittlungen", "Ermittlungen", Work, Internal, c => $"Worin wird gegen {Short(c)} ermittelt?"),
+        new("kommentare", "Notizen", Work, c => Released(c, "kommentare"), _ => "Was sollten Kollegen wissen?") { Page = SectionPages.Notes },
+        new("wiedervorlagen", "Reminder", Work, c => Released(c, "wiedervorlagen"), _ => "Was steht noch an?") { Page = SectionPages.Notes },
 
-        new("asservate", "Asservate", "Unterlagen", Internal, _ => "Was liegt in der Kammer?"),
-        new("quellen", "Quellen", "Unterlagen", c => Released(c, "quellen"), _ => "Worauf stützt sich das?"),
-        new("anordnungen", "Anordnungen", "Unterlagen", Internal, _ => "Was ist genehmigt?"),
-        new("ki-kurzbrief", "Kurzbrief", "Unterlagen", Internal, _ => "Die Akte in einer Minute"),
+        new("asservate", "Asservate", Work, Internal, _ => "Was liegt in der Kammer?") { Page = "Unterlagen" },
+        new("quellen", "Quellen", Work, c => Released(c, "quellen"), _ => "Worauf stützt sich das?") { Page = "Unterlagen" },
+        new("anordnungen", "Anordnungen", Work, Internal, _ => "Was ist genehmigt?") { Page = "Unterlagen" },
+        new("ki-kurzbrief", "Kurzbrief", Work, Internal, _ => "Die Akte in einer Minute"),
     ];
 
     /// <summary>The sections this viewer gets, with question and address.</summary>
@@ -106,6 +109,6 @@ public static class PersonSections
             Edit => $"{record}/bearbeiten",
             _ => $"{record}?tab={section.Slug}",
         };
-        return new SectionLink(section.Slug, section.Name, section.Group, section.Question(context), href);
+        return new SectionLink(section.Slug, section.Name, section.Group, section.Question(context), href) { Page = section.Page };
     }
 }

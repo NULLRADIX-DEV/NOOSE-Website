@@ -11,7 +11,7 @@
                 <span class="m">Aktiv</span>
                 @if (!string.IsNullOrWhiteSpace(WantedReason))
                 {
-                    <span class="mehr"><MentionDisplay Text="@WantedReason" User="User" /></span>
+                    <FoldedText Text="@WantedReason" User="User" Label="Grund" />
                 }
             </div>
         </li>
@@ -25,7 +25,6 @@
 }
 else if (_mayWrite)
 {
-    <p class="muted">Schreibt die Person unabhängig von Einstufung und Lebensstatus zur Fahndung aus (erscheint auf dem Fahndungs-Board).</p>
     <MentionInput @bind-Text="_reason" Label="Fahndungsgrund (optional)" Lines="2" HelperText="@MentionInput.Hint" />
     <div class="taten">
         <button class="knopf" type="button" @onclick="() => SetAsync(true)">Zur Fahndung ausschreiben</button>

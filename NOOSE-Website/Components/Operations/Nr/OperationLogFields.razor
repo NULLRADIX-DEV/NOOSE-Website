@@ -1,0 +1,79 @@
+@inject IOperationLogService LogService
+@inject ISnackbar Snackbar
+
+<ChoiceChips Label="Art" Choices="Kinds" Value="@_kind.ToString()" ValueChanged="v => _kind = Enum.Parse<OperationLogKind>(v)" />
+<MentionInput @ref="_input" @bind-Text="_text" @bind-Text:after="() => Typed.InvokeAsync()" Label="Meldung" Lines="2" AutoGrow="true" MaxLines="14"
+              AutoFocus="@Focused" MaxLength="@OperationLogRules.MaxText" HelperText="@MentionInput.Hint" OnSubmit="Submit"
+              DraftKey="@($"einsatztagebuch:{OperationId}")" />
+@if (_empty && string.IsNullOrWhiteSpace(_text))
+{
+    <p class="muted" role="alert">Schreib zuerst etwas.</p>
+}
+<input class="feld" aria-label="Ort (freiwillig)" placeholder="Ort (freiwillig)" autocomplete="off" maxlength="@OperationLogRules.MaxLocation" @bind="_location" @bind:event="oninput" />
+
+@code {
+    [CascadingParameter] private Task<AuthenticationState> AuthStateTask { get; set; } = default!;
+
+    [Parameter, EditorRequired] public string OperationId { get; set; } = string.Empty;
+
+    /// <summary>Kind and place the fields start with.</summary>
+    [Parameter] public OperationLogSheet.Sent? Last { get; set; }
+
+    /// <summary>The text takes the focus.</summary>
+    [Parameter] public bool Focused { get; set; }
+
+    /// <summary>Told once a report is stored.</summary>
+    [Parameter] public EventCallback<OperationLogSheet.Sent> Delivered { get; set; }
+
+    /// <summary>Runs while the text changes.</summary>
+    [Parameter] public EventCallback Typed { get; set; }
+
+    /// <summary>Ctrl+Enter in the text.</summary>
+    [Parameter, EditorRequired] public EventCallback Submit { get; set; }
+
+    private static readonly IReadOnlyList<(string Key, string Label)> Kinds =
+        OperationLogKindDisplay.All.Select(k => (k.ToString(), OperationLogKindDisplay.Name(k))).ToList();
+
+    private OperationLogKind _kind = OperationLogKind.Situation;
+    private string? _location;
+    private string _text = string.Empty;
+    private MentionInput? _input;
+    private bool _sends;
+    private bool _empty;
+
+    public bool Dirty => _text.Length > 0;
+
+    protected override void OnInitialized()
+    {
+        _kind = Last?.Kind ?? OperationLogKind.Situation;
+        _location = Last?.Location;
+    }
+
+    /// <summary>Stores the report; kind and place stay for the next one.</summary>
+    public async Task<bool> SaveAsync()
+    {
+        _empty = string.IsNullOrWhiteSpace(_text);
+        if (_empty || _sends)
+        {
+            StateHasChanged();
+            return false;
+        }
+        _sends = true;
+        try
+        {
+            await LogService.AddAsync(OperationId, _kind, _text, _location, (await AuthStateTask).User);
+            if (_input is not null)
+            {
+                await _input.MarkSavedAsync();
+            }
+            _text = string.Empty;
+            await Delivered.InvokeAsync(new OperationLogSheet.Sent(_kind, _location));
+            Snackbar.Add("Meldung steht im Tagebuch.", Severity.Success);
+            return true;
+        }
+        finally
+        {
+            _sends = false;
+        }
+    }
+}

@@ -98,7 +98,7 @@
             <Below>
                 @if (parts.Rest.Count > 0)
                 {
-                    <p class="muted"><MentionText Segments="parts.Rest" /></p>
+                    <LongText Text="@string.Concat(parts.Rest.Select(s => s.Text))"><MentionText Segments="parts.Rest" /></LongText>
                 }
             </Below>
         </Entry>
@@ -106,23 +106,28 @@
 
     private RenderFragment Menu(FollowupItem w) => __builder =>
     {
-        <MoreMenu Down="true">
-            <PartnerChildShareButton Show="_canShareChildren" ChildType="@nameof(Followup)" ChildId="@w.Id" />
-            @if (w.MayEdit)
+        <div class="tun">
+            @if (w.MayEdit && w.Done)
             {
-                @if (w.Done)
-                {
-                    <button type="button" @onclick="() => ReopenAsync(w)">Wieder öffnen</button>
-                }
-                else
-                {
-                    <button type="button" @onclick="() => CompleteAsync(w)">Als erledigt markieren</button>
-                    <button type="button" @onclick="() => EditAsync(w)">Bearbeiten</button>
-                }
-                <hr />
-                <button type="button" @onclick="() => DeleteAsync(w)">Löschen</button>
+                <button type="button" class="leise" @onclick="() => ReopenAsync(w)">Wieder öffnen</button>
             }
-        </MoreMenu>
+            else if (w.MayEdit)
+            {
+                <button type="button" class="leise" @onclick="() => CompleteAsync(w)">Erledigt</button>
+            }
+            <MoreMenu Down="true">
+                <PartnerChildShareButton Show="_canShareChildren" ChildType="@nameof(Followup)" ChildId="@w.Id" />
+                @if (w.MayEdit)
+                {
+                    @if (!w.Done)
+                    {
+                        <button type="button" @onclick="() => EditAsync(w)">Bearbeiten</button>
+                    }
+                    <hr />
+                    <button type="button" @onclick="() => DeleteAsync(w)">Löschen</button>
+                }
+            </MoreMenu>
+        </div>
     };
 
     private IReadOnlyList<MentionSegment> Segments(FollowupItem w)

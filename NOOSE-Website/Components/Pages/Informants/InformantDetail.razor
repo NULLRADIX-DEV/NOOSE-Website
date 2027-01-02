@@ -64,11 +64,11 @@ else
                             <Body>
                                 <span class="t">@CaseNumberText.Of(entry.Title)</span>
                                 <span class="m">@entry.Meta</span>
+                                <span class="s">@entry.More</span>
                                 @if (!string.IsNullOrWhiteSpace(meeting.Content))
                                 {
-                                    <span class="mehr text"><MentionDisplay Text="@meeting.Content" /></span>
+                                    <LongText Text="@meeting.Content" Label="Inhalt"><MentionDisplay Text="@meeting.Content" /></LongText>
                                 }
-                                <span class="s">@entry.More</span>
                             </Body>
                         </Entry>
                     }
@@ -89,12 +89,12 @@ else
             @if (!string.IsNullOrWhiteSpace(detail.Description))
             {
                 <h2 class="klein">Beschreibung</h2>
-                <p class="lead"><MentionDisplay Text="@detail.Description" /></p>
+                <FoldedText Text="@detail.Description" />
             }
             @if (!string.IsNullOrWhiteSpace(detail.Notes))
             {
                 <h2 class="klein">Notizen</h2>
-                <p class="lead"><MentionDisplay Text="@detail.Notes" /></p>
+                <FoldedText Text="@detail.Notes" />
             }
         </SectionPage>
     }
@@ -149,9 +149,7 @@ else
             {
                 <a class="knopf" href="@($"{InformantRules.Address(d.Id)}/bearbeiten")">Bearbeiten</a>
                 <button class="knopf zwei" type="button" @onclick="AddMeetingAsync">Treffen eintragen</button>
-                <MoreMenu>
-                    <button type="button" @onclick="DeleteAsync">Löschen</button>
-                </MoreMenu>
+                <button type="button" class="leise" @onclick="DeleteAsync">Löschen</button>
             }
         </div>
     };

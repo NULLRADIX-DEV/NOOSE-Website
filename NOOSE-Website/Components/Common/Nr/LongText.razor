@@ -1,0 +1,40 @@
+@* button for keyboards *@
+<span class="mehr langtext @(_open ? "auf" : null) @(Main ? "haupt" : null)">
+    <span class="inhalt @(Folded ? "gekuerzt" : null)" @onclick="() => _open = true">
+        @if (Label is not null)
+        {
+            <span class="zu">@Label: </span>
+        }
+        @ChildContent
+    </span>
+    @if (Long)
+    {
+        <button class="leise @(_open ? null : "erst-bei-fokus")" type="button" aria-expanded="@(_open ? "true" : "false")" @onclick="() => _open = !_open">@(_open ? "Weniger zeigen" : "Ganz lesen")</button>
+    }
+</span>
+
+@code {
+    /// <summary>Lines that show while folded.</summary>
+    public const int Lines = 2;
+
+    /// <summary>Lines of a text its page is about.</summary>
+    public const int MainLines = 8;
+
+    /// <summary>The raw text; only its length counts here.</summary>
+    [Parameter, EditorRequired] public string? Text { get; set; }
+
+    /// <summary>What the text is, in front of it.</summary>
+    [Parameter] public string? Label { get; set; }
+
+    /// <summary>The page is about this text, so more of it stands there at once.</summary>
+    [Parameter] public bool Main { get; set; }
+
+    [Parameter, EditorRequired] public RenderFragment ChildContent { get; set; } = default!;
+
+    private bool _open;
+
+    // static pages cannot unfold
+    private bool Long => AssignedRenderMode is not null && ReasonWords.Long(Text, Main ? MainLines : Lines);
+
+    private bool Folded => Long && !_open;
+}

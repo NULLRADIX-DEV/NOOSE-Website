@@ -6,7 +6,7 @@ using NOOSE_Website.Models.Scenes;
 
 namespace NOOSE_Website.Tests.Models;
 
-/// <summary>The one screen of an application: the course of steps, its topics and the short letter on the stage.</summary>
+/// <summary>The one screen of an application: the course of steps, its sections and the short letter on the stage.</summary>
 public sealed class ApplicationOverviewPageTests
 {
     private static readonly DateTime Now = new(2026, 12, 27, 12, 0, 0, DateTimeKind.Utc);
@@ -36,10 +36,7 @@ public sealed class ApplicationOverviewPageTests
         FinalPassPercent = 70,
     };
 
-    private static ApplicationTopicData Data(params BewerbungTestAssignment[] attempts) => new(attempts, null, [], [], null, []);
-
-    private static IReadOnlyList<OverviewTopic> Topics(Bewerbung b, ApplicationTopicData data)
-        => ApplicationTopics.For(b, data, ApplicationSections.For(Writer, b.Id, b.Kind), Letter(b), Now);
+    private static ApplicationTopicData Data(params BewerbungTestAssignment[] attempts) => new(attempts, null, [], null, []);
 
     private static Scene Letter(Bewerbung b) => ApplicationPicture.For(b, Writer)!.Letter;
 
@@ -91,44 +88,26 @@ public sealed class ApplicationOverviewPageTests
         Assert.Equal("Angenommen", steps[^1].Name);
     }
 
-    // ---- topics ----
+    // ---- one page ----
 
     [Fact]
-    public void Topics_stay_few_and_lead_to_their_section()
+    public void Everything_needed_to_decide_shares_one_page()
     {
-        var topics = Topics(B(BewerbungStatus.ImTest), Data());
+        var links = ApplicationSections.For(Writer, "b1", BewerbungKind.Schriftlich);
 
-        Assert.Equal(new[] { "Angaben", "Sicherheit", "Test", "Gespräche", "Verlauf" }, topics.Select(t => t.Name));
-        Assert.All(topics, t => Assert.StartsWith("/bewerbungen/b1?tab=", t.Way!.Href, StringComparison.Ordinal));
-        Assert.DoesNotContain(Topics(B(BewerbungStatus.Eingereicht, BewerbungKind.Muendlich), Data()), t => t.Name == "Test");
-    }
-
-    [Fact]
-    public void A_hint_marks_the_topic_that_deals_with_it()
-    {
-        var data = Data() with { Hints = [new("Nachricht vom Bewerber ist offen", "", ApplicationSections.Messages, false)] };
-
-        Assert.Equal(new[] { "Gespräche" }, Topics(B(BewerbungStatus.ImTest), data).Where(t => t.Pressing > 0).Select(t => t.Name));
+        Assert.Equal(new[] { "angaben", "anschreiben", "pruefung", "test", "entscheidung" },
+            SectionPages.Together(links, links.Single(l => l.Slug == ApplicationSections.Check)).Select(l => l.Slug));
+        Assert.Equal(new[] { "nachrichten", "bewertung", "quellen", "verknuepfungen" }, links.Where(l => l.Page is null).Select(l => l.Slug));
     }
 
     [Fact]
     public void The_course_of_events_stands_newest_first()
     {
-        var topic = Topics(B(BewerbungStatus.Abgelehnt, passed: true), Data(Graded(10)) with { DecisionNote = "Zu wenig Punkte" }).Single(t => t.Name == "Verlauf");
+        var course = ApplicationTopics.Course(B(BewerbungStatus.Abgelehnt, passed: true), Data(Graded(10)) with { DecisionNote = "Zu wenig Punkte" });
 
         Assert.Equal(new[] { "Bewerbung abgelehnt", "Test korrigiert", "Test abgegeben", "Test zugewiesen", "Bewerbung eingegangen" },
-            topic.Entries!.Select(e => e.Title));
-        Assert.Equal("Zu wenig Punkte", topic.Entries![0].More);
-    }
-
-    [Fact]
-    public void Ratings_stay_covered_until_the_own_one()
-    {
-        var hidden = new ApplicationRatingView([], 2, false, true, null, null, null);
-
-        var talk = Topics(B(BewerbungStatus.ImVorstellungsgespraech), Data() with { Rating = hidden }).Single(t => t.Name == "Gespräche");
-
-        Assert.Equal("Erst nach deiner eigenen", Assert.Single(talk.Entries!).Title);
+            course.Select(e => e.Title));
+        Assert.Equal("Zu wenig Punkte", course[0].More);
     }
 
     // ---- letter ----

@@ -1,4 +1,4 @@
-<RecordOverview Name="@Operation.Title" Summary="@Picture.Summary" Facts="_split.Head" Scene="Picture.Figure"
+<RecordOverview Name="@Operation.Title" Summary="@Picture.Summary" Facts="_split.Head" Contents="Contents" Scene="Picture.Figure"
                 Topics="@(NothingReleased ? [] : Topics)" Loaded="Loaded" NothingReleased="NothingReleased" Notices="Notices" Actions="Actions" />
 
 @code {
@@ -26,6 +26,9 @@
     [Parameter] public IReadOnlyList<Tag> Tags { get; set; } = [];
 
     [Parameter, EditorRequired] public IReadOnlyList<FactView> Facts { get; set; } = [];
+
+    /// <summary>Own content in place of a fact's value, by its label.</summary>
+    [Parameter] public IReadOnlyDictionary<string, RenderFragment>? Contents { get; set; }
 
     /// <summary>Sentences above the facts.</summary>
     [Parameter] public RenderFragment? Notices { get; set; }

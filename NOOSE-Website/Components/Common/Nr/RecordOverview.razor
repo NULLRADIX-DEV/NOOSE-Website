@@ -52,7 +52,7 @@
                         @for (var i = 0; i < rows.Count; i++)
                         {
                             var (entry, row) = rows[i];
-                            <Entry Item="@(entry with { Scene = entry.Scene ?? topic.Scene })" Index="i" Preview="row.Preview"
+                            <Entry Item="@(entry with { Scene = entry.Scene ?? topic.Scene })" Index="i" Preview="row.Preview" Still="@Unfolds(entry, row)"
                                    Body="@Line(entry, row, topic.Key)" />
                         }
                     </ul>
@@ -133,6 +133,9 @@
         }
     }
 
+    // leads nowhere
+    private static bool Unfolds(EntryView entry, OverviewRow row) => row.Prose && entry is { Href: null, Self: null, Large: false };
+
     private RenderFragment Line(EntryView entry, OverviewRow row, string topic) => __builder =>
     {
         var named = entry is { Href: null, Self: null, Large: false } ? entry.Agents : [];
@@ -141,9 +144,13 @@
         {
             <span class="t">@content</span>
         }
+        else if (Unfolds(entry, row))
+        {
+            <LongText Text="@row.Title"><AgentText Text="@row.Title" Agents="named" /></LongText>
+        }
         else
         {
-            <span class="t"><AgentText Text="@row.Title" Agents="named" /></span>
+            <span class="t @(row.Prose ? "prosa" : null)"><AgentText Text="@row.Title" Agents="named" /></span>
         }
         @if (!string.IsNullOrWhiteSpace(row.End))
         {

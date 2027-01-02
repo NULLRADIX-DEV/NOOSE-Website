@@ -78,14 +78,13 @@ else
                         }
                         else
                         {
-                            <p class="lead brief"><MentionDisplay Text="@job.Description" /></p>
+                            <FoldedText Text="@job.Description" Main="true" />
                         }
                         <FieldRow Index="0">
                             <ChoiceChips Label="Status" Choices="States" Value="@job.Status.ToString()" Disabled="@(!_mayStatus)"
                                          ValueChanged="v => StatusChangeAsync(Enum.Parse<JobStatus>(v))" />
                             @if (!_mayStatus)
                             {
-                                <p class="muted">Nur der Ersteller, zugeteilte Agenten oder die Führung können den Status ändern.</p>
                             }
                         </FieldRow>
                         <FactGrid Facts="MasterFacts(job)" />

@@ -6,7 +6,7 @@
 @inject ISnackbar Snackbar
 
 <OrgMembersSection Link="Link" Members="_members" MayWrite="_mayWrite" Notices="Notices" Add="AddAsync" Bulk="BulkAsync"
-                   Edit="EditAsync" Remove="RemoveAsync" />
+                   Edit="EditAsync" Remove="RemoveAsync" Confirm="ConfirmAsync" />
 
 @code {
     [Parameter, EditorRequired] public SectionLink Link { get; set; } = default!;
@@ -92,13 +92,19 @@
     {
         var input = await MemberDialog.ShowToEditAsync(DialogService, Ranks, member.Name, member.Rank, member.IsLead,
             member.Suspected ? FactionMemberStatus.Suspected : FactionMemberStatus.Confirmed);
-        if (input is null)
+        if (input is not null)
         {
-            return;
+            await ChangeAsync(member, input.Rank, input.IsLead, input.Status);
         }
+    }
+
+    private Task ConfirmAsync(OrgMember member) => ChangeAsync(member, member.Rank, member.IsLead, FactionMemberStatus.Confirmed);
+
+    private async Task ChangeAsync(OrgMember member, string? rank, bool isLead, FactionMemberStatus status)
+    {
         try
         {
-            await FactionService.MemberChangeAsync(member.Id, input.Rank, input.IsLead, User, input.Status);
+            await FactionService.MemberChangeAsync(member.Id, rank, isLead, User, status);
             Snackbar.Add("Mitgliedschaft aktualisiert.", Severity.Success);
             await RefreshAsync();
         }

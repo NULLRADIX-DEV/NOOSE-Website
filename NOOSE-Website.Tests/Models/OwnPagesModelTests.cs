@@ -80,7 +80,7 @@ public sealed class OwnPagesModelTests
 
     // ---------- updates ----------
 
-    private static ChangelogUpdateView Update(string key, int day, params ChangelogKind[] kinds) => new(key, new DateTime(2026, 11, day), "3.4.2, 3.4.1", 0,
+    private static ChangelogUpdateView Update(string key, int day, params ChangelogKind[] kinds) => new(key, new DateTime(2026, 11, day), "3.4.2", 0,
         kinds.Select((k, i) => new ChangelogEntryView($"{key}-{i}", k, "Etwas", i == 0 ? "Akten" : null, new DateTime(2026, 11, day))).ToList());
 
     [Fact]
@@ -93,7 +93,6 @@ public sealed class OwnPagesModelTests
         Assert.Equal(1, UpdatePages.Filtered(updates, new(ChangelogKind.Neu), new DateTime(2026, 11, 5)).Sum(u => u.Unread));
         Assert.Equal([ChangelogKind.Neu, ChangelogKind.Behoben], UpdatePages.Kinds(updates[0]).Select(k => k.Kind));
         Assert.Equal("Akten", Assert.Single(UpdatePages.Areas(updates)));
-        Assert.Equal("3.4.2", UpdatePages.Newest(updates[0]));
     }
 
     [Fact]

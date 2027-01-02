@@ -108,6 +108,27 @@
             RouteFacts.For(record, picture, Freshness(record, data), partner, DateTime.UtcNow));
     }
 
+    public RenderFragment? Beside(DrugRoute record, IReadOnlyList<SectionLink> links, ClaimsPrincipal user, Func<Task> changed)
+        => !user.MayWrite() || links.All(l => l.Slug != RouteSections.Activity) ? null
+            : @<button class="knopf zwei" type="button" @onclick="() => SightAsync(record.Id, user, changed)">Sichtung eintragen</button>;
+
+    private async Task SightAsync(string id, ClaimsPrincipal user, Func<Task> changed)
+    {
+        try
+        {
+            var stations = await RouteService.GetStationsAsync(id, ViewerScope.From(user));
+            if (await RouteSightingSheet.ShowAsync(DialogService, stations, input => RouteService.SightingAddAsync(id, input, user)))
+            {
+                Snackbar.Add("Sichtung eingetragen.", Severity.Success);
+                await changed();
+            }
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Error);
+        }
+    }
+
     public IReadOnlyList<FileChapter> Chapters(DrugRoute record, IReadOnlyList<SectionLink> links, RouteRecordData data,
         IReadOnlyList<Tag> tags)
     {

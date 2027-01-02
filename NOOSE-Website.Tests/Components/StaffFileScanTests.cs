@@ -67,7 +67,7 @@ public sealed class StaffFileScanTests
 
         Assert.Contains("var link = Active;", page, StringComparison.Ordinal);
         Assert.Contains("StaffRecord.Find(links, Tab)", page, StringComparison.Ordinal);
-        Assert.Contains("@switch (link.Slug)", page, StringComparison.Ordinal);
+        Assert.Contains("switch (link.Slug)", page, StringComparison.Ordinal);
         Assert.DoesNotContain("RecordSectionRail", page, StringComparison.Ordinal);
         Assert.DoesNotContain("RecordHead", page, StringComparison.Ordinal);
     }

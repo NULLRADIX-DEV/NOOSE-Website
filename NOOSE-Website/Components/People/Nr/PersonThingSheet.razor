@@ -1,7 +1,7 @@
 @inject IProfileSuggestionService Suggestions
 
 <FormSheet Title="@($"{Noun} {(Existing is null ? "hinzufügen" : "ändern")}")" Verb="@(Existing is null ? "Festhalten" : "Speichern")"
-           Save="SaveAsync" Dirty="Dirty">
+           Save="SaveAsync" Dirty="Dirty" Again="@(Existing is null ? EventCallback.Factory.Create(this, Empty) : default)">
     @if (Existing is null && Fixed is null)
     {
         <ChoiceChips Label="Art" Choices="PersonThings.Kinds" Value="@_kind.ToString()" ValueChanged="ChooseAsync" />
@@ -54,6 +54,8 @@
     private string? _expected;
     private string? _error;
     private bool _busy;
+    // newer than the page
+    private readonly Dictionary<ThingKind, string?> _written = [];
     private IReadOnlyList<string> _suggestions = [];
 
     private bool Dirty => (_value ?? string.Empty) != (Existing?.Value ?? string.Empty) || (_note ?? string.Empty) != (Existing?.Note ?? string.Empty);
@@ -79,7 +81,7 @@
 
     private async Task LoadKindAsync()
     {
-        _expected = Current(PersonThings.Field(_kind));
+        _expected = _written.TryGetValue(_kind, out var written) ? written : Current(PersonThings.Field(_kind));
         _suggestions = _kind switch
         {
             ThingKind.Vehicle => await Suggestions.GetAsync(SuggestionType.Vehicle),
@@ -93,6 +95,8 @@
         => Task.FromResult(string.IsNullOrWhiteSpace(value)
             ? _suggestions.AsEnumerable()
             : _suggestions.Where(v => v.Contains(value.Trim(), StringComparison.OrdinalIgnoreCase)));
+
+    private void Empty() => (_value, _note, _error) = (string.Empty, null, null);
 
     private async Task<bool> SaveAsync()
     {
@@ -137,9 +141,11 @@
 
     private async Task<bool> StoreAsync(ThingRow? next)
     {
-        var outcome = await Save(PersonThings.Field(_kind), _expected, PersonThings.Change(_expected, Existing, next));
+        var changed = PersonThings.Change(_expected, Existing, next);
+        var outcome = await Save(PersonThings.Field(_kind), _expected, changed);
         if (outcome.Saved)
         {
+            _written[_kind] = _expected = changed;
             return true;
         }
         if (!outcome.Cancelled)

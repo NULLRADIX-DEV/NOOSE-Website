@@ -40,16 +40,16 @@ public static class OperationSections
         new(Overview, "Überblick", "", _ => true, c => c.Title),
         new(Search, "In dieser Akte suchen", "", HasContent, c => $"Alles zu Operation {c.Title}"),
 
-        new(Master, "Stammdaten", "Einsatz", c => Released(c, Master), c => $"Worum geht es bei {c.Title}?"),
-        new("einstufung", "Einstufung", "Einsatz", c => Released(c, "einstufung"), c => $"Wie ist Operation {c.Title} eingestuft?"),
-        new("zusatzfelder", "Zusatzfelder", "Einsatz", c => Released(c, "zusatzfelder"), c => $"Was gibt es noch zu Operation {c.Title}?"),
+        new(Master, "Stammdaten", "Einsatz", c => Released(c, Master), c => $"Worum geht es bei {c.Title}?") { Page = SectionPages.Master },
+        new("einstufung", "Einstufung", "Einsatz", c => Released(c, "einstufung"), c => $"Wie ist Operation {c.Title} eingestuft?") { Page = SectionPages.Master },
+        new("zusatzfelder", "Zusatzfelder", "Einsatz", c => Released(c, "zusatzfelder"), c => $"Was gibt es noch zu Operation {c.Title}?") { Page = SectionPages.Master },
         new(Edit, "Bearbeiten", "Einsatz", c => c.MayWrite, _ => "Was hat sich geändert?"),
 
         // internal working log
         new(Log, "Einsatztagebuch", "Ablauf", Internal, _ => "Was wurde wann gemeldet?"),
         new(Timeline, "Zeitstrahl", "Ablauf", c => Released(c, Timeline), _ => "Was ist der Reihe nach passiert?"),
-        new("kommentare", "Notizen", "Ablauf", c => Released(c, "kommentare"), _ => "Was sollten Kollegen wissen?"),
-        new("wiedervorlagen", "Reminder", "Ablauf", c => Released(c, "wiedervorlagen"), _ => "Was steht noch an?"),
+        new("kommentare", "Notizen", "Ablauf", c => Released(c, "kommentare"), _ => "Was sollten Kollegen wissen?") { Page = SectionPages.Notes },
+        new("wiedervorlagen", "Reminder", "Ablauf", c => Released(c, "wiedervorlagen"), _ => "Was steht noch an?") { Page = SectionPages.Notes },
 
         new(Agents, "Agenten", "Beteiligte", Internal, _ => "Wer ist im Einsatz?"),
         new(Involved, "Beziehungen", "Beteiligte", c => Released(c, Involved), _ => "Um wen geht es?"),
@@ -90,6 +90,6 @@ public static class OperationSections
             Edit => $"{record}/bearbeiten",
             _ => $"{record}?tab={section.Slug}",
         };
-        return new SectionLink(section.Slug, section.Name, section.Group, section.Question(context), href);
+        return new SectionLink(section.Slug, section.Name, section.Group, section.Question(context), href) { Page = section.Page };
     }
 }

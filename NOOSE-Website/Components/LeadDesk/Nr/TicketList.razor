@@ -3,9 +3,11 @@
 @inject TicketBroadcaster Broadcaster
 @inject IDialogService DialogService
 @inject NavigationManager Nav
+@inject ISnackbar Snackbar
 
 <RecordListPage TRow="TicketLine" TFilter="TicketFilter" TExtras="TicketLine" Kind="_kind" Title="@TicketRows.Question(Tab)"
-                Placeholder="@(Attached ? "Betreff oder Aktenzeichen" : "Betreff, Name oder Aktenzeichen")" FirstText="@Nothing" Pages="Pages" Version="@_round.ToString()">
+                Placeholder="@(Attached ? "Betreff oder Aktenzeichen" : "Betreff, Name oder Aktenzeichen")" FirstText="@Nothing" Pages="Pages" Version="@_round.ToString()"
+                Beside="@(!Attached && TicketRights.Of(User).Handle ? Take : null)">
     <Lead>@(_rows is null ? "\u00a0" : TicketRows.Sentence(Tab, _rows, DateTime.UtcNow))</Lead>
     <Actions Context="list">
         @if (User.MayWrite())
@@ -27,6 +29,7 @@
     private LiveReload? _live;
     private int _round;
     private bool _gone;
+    private bool _busy;
 
     private bool Attached => Tab == TicketTabs.Attached;
 
@@ -96,6 +99,32 @@
         _rows = found;
         StateHasChanged();
         return TicketRows.Ordered(found, order);
+    }
+
+    private RenderFragment<TicketLine> Take => line => __builder =>
+    {
+        @if (line.Desk is { HandlerCodename: null } && line.Status != TicketStatus.Geschlossen)
+        {
+            <div class="handgriffe"><button type="button" class="leise" disabled="@_busy" aria-label="@($"{line.Subject} übernehmen")" @onclick="() => TakeAsync(line)">Übernehmen</button></div>
+        }
+    };
+
+    private async Task TakeAsync(TicketLine line)
+    {
+        _busy = true;
+        try
+        {
+            await Tickets.AssignSelfAsync(line.Id, User);
+            Snackbar.Add("Du kümmerst dich jetzt darum.", Severity.Success);
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Error);
+        }
+        finally
+        {
+            _busy = false;
+        }
     }
 
     private async Task OpenAsync()

@@ -6,7 +6,7 @@
 @inject ISnackbar Snackbar
 @inject IDialogService DialogService
 
-<Talk Lines="@(_load ? null : _messages.Select(Line).ToList())" Kind="TalkKind.Outside" Label="Nachrichten zur Bewerbung" Among="true"
+<Talk Lines="@(_load ? null : _messages.Select(Line).ToList())" Kind="TalkKind.Outside" Label="Nachrichten zur Bewerbung" Among="IsApplicantView"
       Editing="@_editingId" OnHistory="HistoryAsync">
     <Body Context="line">
         @if (_messages.FirstOrDefault(x => x.Id == line.Id) is { } m)
@@ -46,25 +46,13 @@
 
 @if (CanWrite)
 {
+    <div class="@(IsApplicantView ? null : _richMode ? "antwortfeld" : "antwortfeld im-haus")">
     @if (!IsApplicantView)
     {
         <ChoiceChips Label="Wer soll das lesen?" Choices="Readers" Value="@_target.ToString()" ValueChanged="PickReader" />
-        <p class="muted" role="status">
-            @(_richMode ? "Der Bewerber liest diese Nachricht in seinem Portal." : "Intern: nur Administration Division und Führung lesen das, der Bewerber nie.")
-        </p>
     }
     @* keeps typed text *@
     <div hidden="@(!_richMode)">
-        @if (ShowTemplates && _templates.Count > 0)
-        {
-            <MoreMenu Title="Vorlage einfügen" Down="true">
-                @foreach (var t in _templates)
-                {
-                    <button type="button" @onclick="() => InsertTemplate(t)">@t.Name</button>
-                }
-            </MoreMenu>
-            <p class="muted">Dein Name wird dabei geschwärzt.</p>
-        }
         @if (_needsDate || _needsTime)
         {
             <p class="zeig">Termin der Vorlage</p>
@@ -88,6 +76,16 @@
         <button type="button" class="knopf" @onclick="SendAsync" disabled="@(_sends || ComposeEmpty)">
             @(IsApplicantView ? "Senden" : _richMode ? "An den Bewerber senden" : "Intern festhalten")
         </button>
+        @if (_richMode && ShowTemplates && _templates.Count > 0)
+        {
+            <MoreMenu Title="Vorlage">
+                @foreach (var t in _templates)
+                {
+                    <button type="button" @onclick="() => InsertTemplate(t)">@t.Name</button>
+                }
+            </MoreMenu>
+        }
+    </div>
     </div>
 }
 

@@ -125,9 +125,12 @@ public sealed class SheetFeedbackTests
         page.WaitForAssertion(() => Assert.True(page.Find("button[type=submit]").HasAttribute("disabled")));
     }
 
-    private static void Writing(BunitContext context)
+    private static void Writing(BunitContext context, bool mentions = true)
     {
-        Add<IMentionService>(context);
+        if (mentions)
+        {
+            Add<IMentionService>(context);
+        }
         Add<ITextImageService>(context);
         Add<ITextSnippetService>(context);
         Add<IPlaceholderService>(context);
@@ -291,8 +294,7 @@ public sealed class SheetFeedbackTests
         var dialogs = Add<IDialogService>(context);
         dialogs.ShowAsync<ConfirmDialog>(Arg.Any<string>(), Arg.Any<DialogParameters>(), Arg.Any<DialogOptions>())
             .Returns(Task.FromResult(confirmed));
-        dialogs.ShowAsync<NoteSheet>(Arg.Any<string>(), Arg.Any<DialogParameters>(), Arg.Any<DialogOptions>())
-            .Returns(Task.FromResult(confirmed));
+        Writing(context, mentions: false);
         var reports = 0;
 
         var panel = context.Render<CommentPanel>(p => p
@@ -302,7 +304,8 @@ public sealed class SheetFeedbackTests
             .Add(x => x.User, Agent())
             .Add(x => x.Changed, () => reports++));
 
-        await panel.FindAll("button").First(b => b.TextContent.Trim() == "Notiz schreiben").ClickAsync(new());
+        panel.Find("textarea").Input("Am Hafen gesehen");
+        await panel.FindAll("button").First(b => b.TextContent.Trim() == "Notiz festhalten").ClickAsync(new());
         panel.WaitForAssertion(() => Assert.Equal(1, reports));
 
         await panel.FindAll("button").First(b => b.TextContent.Trim() == "Löschen").ClickAsync(new());

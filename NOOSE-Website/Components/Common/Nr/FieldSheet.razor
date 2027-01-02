@@ -7,7 +7,7 @@
     }
     else if (Choices is not null)
     {
-        <ChoiceChips Label="@Label" Choices="Choices" Value="@_value" ValueChanged="v => _value = v" />
+        <ChoiceChips Label="@Label" Choices="Choices" Value="@_value" ValueChanged="PickAsync" />
     }
     else if (Moment)
     {
@@ -27,6 +27,8 @@
 </FormSheet>
 
 @code {
+    [CascadingParameter] private IMudDialogInstance Dialog { get; set; } = default!;
+
     [Parameter, EditorRequired] public string Title { get; set; } = string.Empty;
 
     [Parameter, EditorRequired] public string Label { get; set; } = string.Empty;
@@ -70,6 +72,16 @@
     }
 
     private string Shown(string? stored) => Moment ? MomentText.ToField(stored) : stored ?? string.Empty;
+
+    // a choice is the answer
+    private async Task PickAsync(string value)
+    {
+        _value = value;
+        if (await SaveAsync())
+        {
+            Dialog.Close(DialogResult.Ok(true));
+        }
+    }
 
     private async Task<bool> SaveAsync()
     {

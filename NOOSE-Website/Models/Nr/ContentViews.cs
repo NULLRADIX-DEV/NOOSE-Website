@@ -10,6 +10,9 @@ public sealed record EntryView(string Title, string? Meta = null, string? Sub = 
     /// <summary>Agents named in the words of the entry; their names lead to the personnel files.</summary>
     public IReadOnlyList<NamedAgent> Agents { get; init; } = [];
 
+    /// <summary>What the long text is, in front of it.</summary>
+    public string? MoreLabel { get; init; }
+
     /// <summary>A small picture before the words.</summary>
     public ThumbView? Thumb { get; init; }
 

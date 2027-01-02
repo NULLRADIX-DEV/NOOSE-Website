@@ -5,7 +5,7 @@
                                  MayInline="MayInline" Patch="Patch" Notices="Notices" />
         break;
     case "einstufung":
-        <SectionPage Key="@Link.Slug" Name="@Link.Name" Heading="@Link.Question" Notices="Notices" Lead="@ClassificationLead"
+        <SectionPage Key="@Link.Slug" Name="@Link.Name" Heading="@Link.Question" Notices="Notices"
                      Scene="@Picture.Figure">
             <ClassificationPanel Current="Operation.Classification" History="ClassificationHistory" User="User"
                                  OnSet="ClassificationSet" EntityType="@nameof(Operation)" EntityId="@Operation.Id"
@@ -14,7 +14,7 @@
         break;
     case "zusatzfelder":
         <SectionPage Key="@Link.Slug" Name="@Link.Name" Heading="@Link.Question" Notices="Notices" Scene="@Scenes.Lines(4, -1, true)"
-                     Lead="Felder, die das FIB selbst festgelegt hat.">
+                    >
             <CustomFieldsPanel EntityType="@nameof(Operation)" EntityId="@Operation.Id" User="User" />
         </SectionPage>
         break;
@@ -84,9 +84,6 @@
 
     /// <summary>Sentences above the section.</summary>
     [Parameter] public RenderFragment? Notices { get; set; }
-
-    private string? ClassificationLead
-        => User.MayWrite() ? "Wähle eine Stufe und begründe sie. Jede Änderung bleibt im Verlauf sichtbar." : null;
 
     /// <summary>Raised with the key of a written list.</summary>
     [Parameter] public Func<string, Task>? ListChanged { get; set; }

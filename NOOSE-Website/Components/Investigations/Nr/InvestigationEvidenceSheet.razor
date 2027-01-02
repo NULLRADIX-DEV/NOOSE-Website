@@ -3,7 +3,7 @@
 @inject ISnackbar Snackbar
 
 <FormSheet Title="@(Initial is null ? "Beweismittel eintragen" : "Beweismittel bearbeiten")" Verb="@(Initial is null ? "Eintragen" : "Speichern")"
-           Save="SaveAsync" Dirty="@_dirty">
+           Save="SaveAsync" Dirty="@_dirty" Again="@(Initial is null ? EventCallback.Factory.Create(this, Empty) : default)">
     <label class="zeig" for="m-name">Bezeichnung</label>
     <input class="feld" id="m-name" autocomplete="off" maxlength="200" @bind:get="_name" @bind:set="v => Set(ref _name, v)" @bind:event="oninput" />
     <label class="zeig" for="m-besitzer">Besitzer</label>
@@ -158,6 +158,13 @@
         {
             Snackbar.Add(ex.Message, Severity.Error);
         }
+    }
+
+    // owner and officer stay
+    private void Empty()
+    {
+        (_id, _name, _description, _dirty) = (null, string.Empty, string.Empty, false);
+        _pending.Clear();
     }
 
     private async Task<bool> SaveAsync()

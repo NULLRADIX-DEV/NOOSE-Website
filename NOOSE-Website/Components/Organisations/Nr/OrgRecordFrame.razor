@@ -63,9 +63,13 @@ else if (view.Active.Slug == OrgSections.Search)
 }
 else
 {
-    <OrgSectionView @key="@($"{_record.Id}:{view.Active.Slug}")" TRecord="TRecord" Kind="Kind" Args="@ArgsOf(view)"
-                    ClassificationHistory="_classificationHistory" ClassificationSet="ClassificationSetAsync"
-                    Since="_since" HistoryKey="_historyKey" PhotosChanged="PhotosModifiedAsync" />
+    <SectionStack @key="@($"{_record.Id}:{SectionPages.Key(view.Active)}")" Links="view.Links" Active="view.Active" Counts="view.Counts">
+        <Section Context="link">
+            <OrgSectionView TRecord="TRecord" Kind="Kind" Args="@ArgsOf(view, link)"
+                            ClassificationHistory="_classificationHistory" ClassificationSet="ClassificationSetAsync"
+                            Since="_since" HistoryKey="_historyKey" PhotosChanged="PhotosModifiedAsync" />
+        </Section>
+    </SectionStack>
 }
 
 @code {
@@ -140,8 +144,8 @@ else
             Kind.Facts(record, picture, _data, _isPartner ? [] : _investigationLead, _isPartner), counts, picture, head);
     }
 
-    private OrgSectionArgs<TRecord> ArgsOf(PageView view)
-        => new(view.Active!, _record!, view.Picture!, view.Links, _data, _user, _isPartner, _mayInline, Notices(view.Head!))
+    private OrgSectionArgs<TRecord> ArgsOf(PageView view, SectionLink link)
+        => new(link, _record!, view.Picture!, view.Links, _data, _user, _isPartner, _mayInline, Notices(view.Head!))
         {
             Changed = NewLoadAsync,
             MembersChanged = MembersModifiedAsync,
@@ -206,7 +210,7 @@ else
         <RecordActions EntityType="@Kind.EntityType" RecordId="@head.Id" CaseNumber="@head.CaseNumber" Record="_record"
                        ListAddress="@Kind.ListAddress" User="_user" IsPartner="_isPartner" Followed="_headFollowed" Header="_header"
                        HasChannels="_hasChannels" MayInline="_mayInline" Compromisable="Kind.Compromisable" Archived="head.Archived"
-                       AgingDisabled="head.AgingDisabled" HeaderChanged="ReloadHeaderAsync" EditClearance="EditClearanceAsync"
+                       AgingDisabled="head.AgingDisabled" HeaderChanged="ReloadHeaderAsync" Written="@(() => ListChangedAsync("notes"))" EditClearance="EditClearanceAsync"
                        EditTags="EditTagsAsync" ToggleAging="ToggleAgingAsync" Archive="ArchiveAsync" Delete="DeleteAsync" />
     };
 

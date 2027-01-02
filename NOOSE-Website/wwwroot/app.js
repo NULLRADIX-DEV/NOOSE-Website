@@ -62,6 +62,18 @@ export function scrollToElement(element) {
     element?.scrollIntoView({ behavior: calm ? 'instant' : 'smooth', block: 'start' });
 }
 
+// late neighbours push it away
+export function holdInView(element) {
+    if (!element) { return; }
+    const jump = () => element.scrollIntoView({ behavior: 'instant', block: 'start' });
+    const watch = new ResizeObserver(jump);
+    const stop = () => watch.disconnect();
+    for (const box of element.parentElement.children) { watch.observe(box); }
+    for (const act of ['wheel', 'touchstart', 'pointerdown', 'keydown']) { addEventListener(act, stop, { once: true, passive: true }); }
+    setTimeout(stop, 2500);
+    jump();
+}
+
 // C# decides meaning
 let shortcutHandler = null;
 let chordTimer = null;

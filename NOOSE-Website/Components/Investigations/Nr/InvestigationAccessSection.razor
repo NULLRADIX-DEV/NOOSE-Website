@@ -2,8 +2,8 @@
 @inject IDialogService DialogService
 @inject ISnackbar Snackbar
 
-<SectionPage Key="@Link.Slug" Name="@Link.Name" Heading="@Link.Question" Notices="Notices" Scene="@Scenes.Figure("gruppe")"
-             Lead="Rechte gelten je Bereich: Keine, Lesen oder Bearbeiten. Ohne eigene Einstellung gilt die Vorgabe: bei Partnern die der Einheit (einstellbar unter Einstellungen, Partnerbehörden), bei FIB-Agents die der Rolle. Mehrere Wege addieren sich, der höchste gewinnt. Ermittlungsleitung, Taskforce-Leitung und FIB-Führung haben immer vollen Zugriff. Die Leitung einer Einheit mit entsprechender Einstellung bearbeitet alles, löscht aber nicht und vergibt keine Ermittlungsleitung.">
+<SectionPage Key="@Link.Slug" Name="@Link.Name" Heading="@Link.Question" Notices="Notices" Scene="@Scenes.Figure("gruppe")">
+    <LongText Text="@Rules">@Rules</LongText>
     <ul class="eintraege">
         @for (var i = 0; i < Detail.Participants.Count; i++)
         {
@@ -20,6 +20,9 @@
 </SectionPage>
 
 @code {
+    private const string Rules =
+        "Rechte gelten je Bereich: Keine, Lesen oder Bearbeiten. Ohne eigene Einstellung gilt die Vorgabe: bei Partnern die der Einheit (einstellbar unter Einstellungen, Partnerbehörden), bei FIB-Agents die der Rolle. Mehrere Wege addieren sich, der höchste gewinnt. Ermittlungsleitung, Taskforce-Leitung und FIB-Führung haben immer vollen Zugriff. Die Leitung einer Einheit mit entsprechender Einstellung bearbeitet alles, löscht aber nicht und vergibt keine Ermittlungsleitung.";
+
     [Parameter, EditorRequired] public SectionLink Link { get; set; } = default!;
 
     [Parameter, EditorRequired] public InvestigationDetail Detail { get; set; } = default!;

@@ -15,7 +15,7 @@
     {
         @if (_stations.Count == 0 && _loose.Count == 0)
         {
-            <p class="lead muted">Noch keine Station erfasst. Lege die Route Schritt für Schritt an, z. B. Sammeln, Verarbeiten, Verkauf, und hänge die Beweisbilder an die Station.</p>
+            <p class="lead muted">Noch keine Station erfasst.</p>
         }
         @foreach (var s in _stations)
         {
@@ -141,7 +141,7 @@
         return from;
     }
 
-    private static RenderFragment? Words(string? text) => string.IsNullOrWhiteSpace(text) ? null : @<p class="muted umbruch">@text</p>;
+    private static RenderFragment? Words(string? text) => string.IsNullOrWhiteSpace(text) ? null : @<LongText Text="@text">@text</LongText>;
 
     private RenderFragment StationTools(DrugRouteStation station, int at) => __builder =>
     {

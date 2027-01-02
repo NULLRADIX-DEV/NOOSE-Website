@@ -126,7 +126,7 @@ else
                     @* ItemId beats name *@
                     @if (string.IsNullOrWhiteSpace(line.ItemId) && IsNewItem(line))
                     {
-                        <p class="muted">Neu im Katalog. Kategorie und Bild sind freiwillig.</p>
+                        <p class="muted">Neu im Katalog.</p>
                         <MudAutocomplete T="string" Value="@line.NewItemCategory"
                                          ValueChanged="@(v => line.NewItemCategory = v)"
                                          SearchFunc="@CategorySearch" Variant="Variant.Outlined" Dense="true"
@@ -199,12 +199,9 @@ else
             {
                 <button class="knopf" type="button" @onclick="() => _step++">Weiter</button>
             }
-            else
-            {
-                <button class="knopf" type="button" @onclick="SaveAsync" disabled="@(_saving || _readingImages.Count > 0)">
-                    @(IsEdit ? "Änderungen speichern" : "Eintrag anlegen")
-                </button>
-            }
+            <button class="@(_step < 3 && !IsEdit ? "leise" : "knopf")" type="button" @onclick="SaveAsync" disabled="@(_saving || _readingImages.Count > 0)">
+                @(IsEdit ? "Änderungen speichern" : "Eintrag anlegen")
+            </button>
             <a class="leise" href="@ReturnHref">Abbrechen</a>
         </div>
     </SectionPage>

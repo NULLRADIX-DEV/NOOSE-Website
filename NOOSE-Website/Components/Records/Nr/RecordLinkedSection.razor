@@ -84,14 +84,13 @@
     private RenderFragment<int> Tools => index => __builder =>
     {
         var link = _links[index];
-        <MoreMenu Down="true" Label="@($"Mehr zu {link.Shown}")">
+        <div class="tun">
             @if (Content)
             {
-                <button type="button" @onclick="() => RenameAsync(link)">Bezeichnung bearbeiten</button>
+                <button type="button" class="leise" aria-label="@($"Bezeichnung von {link.Shown} ändern")" @onclick="() => RenameAsync(link)">Bezeichnung</button>
             }
-            <hr />
-            <button type="button" @onclick="() => RemoveAsync(link)">@(Content ? "Aus dem Vorgang entfernen" : "Verknüpfung entfernen")</button>
-        </MoreMenu>
+            <button type="button" class="leise" aria-label="@($"{link.Shown} entfernen")" @onclick="() => RemoveAsync(link)">Entfernen</button>
+        </div>
     };
 
     private async Task AddAsync()

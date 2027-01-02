@@ -12,7 +12,6 @@ else if (_fields.Count == 0 || (!_mayWrite && Filled.Count == 0))
     <p class="lead muted">Noch kein Zusatzfeld ausgefüllt.</p>
     if (_fields.Count == 0 && _mayWrite)
     {
-        <p class="muted">Welche Felder es gibt, legt die Führung fest.</p>
         <p class="weiter"><a href="/einstellungen?tab=custom-felder">Zusatzfelder verwalten</a></p>
     }
 }
@@ -25,16 +24,14 @@ else if (!_mayWrite)
             <li>
                 <div class="eintrag" data-i="@i" data-szene="@Picture(Filled.Count, i)">
                     <span class="t">@f.Definition.Name</span>
-                    <span class="mehr">
-                        @if (f.Definition.FieldType == CustomFieldType.Multiline)
-                        {
-                            <MentionDisplay Text="@f.Value" />
-                        }
-                        else
-                        {
-                            @Shown(f)
-                        }
-                    </span>
+                    @if (f.Definition.FieldType == CustomFieldType.Multiline)
+                    {
+                        <FoldedText Text="@f.Value" />
+                    }
+                    else
+                    {
+                        <span class="mehr">@Shown(f)</span>
+                    }
                 </div>
             </li>
         }

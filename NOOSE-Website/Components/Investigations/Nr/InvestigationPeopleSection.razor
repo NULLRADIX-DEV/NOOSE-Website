@@ -11,39 +11,50 @@
     }
     else
     {
-        <ul class="eintraege">
-            @for (var i = 0; i < Detail.People.Count; i++)
-            {
-                var person = Detail.People[i];
-                var view = _entries[i];
-                var href = InvestigationEntries.PersonHref(person, User.IsPartner());
-                <Entry @key="person.Id" Item="view" Index="i" Still="true" Anchor="@InvestigationTexts.Anchor(person.Id)"
-                       Current="person.Id == Highlight" Tools="@(MayEdit || Detail.Access.MayManage ? Tools(person) : null)">
-                    <Body>
-                        <span class="t">
-                            @if (href is not null)
+        @foreach (var (role, places) in InvestigationEntries.PeopleByRole(Detail.People))
+        {
+            <h2 class="rolle">@role</h2>
+            <ul class="eintraege">
+                @foreach (var i in places)
+                {
+                    var person = Detail.People[i];
+                    var view = _entries[i];
+                    var href = InvestigationEntries.PersonHref(person, User.IsPartner());
+                    <Entry @key="person.Id" Item="view" Index="i" Still="true" Anchor="@InvestigationTexts.Anchor(person.Id)"
+                           Current="person.Id == Highlight" Tools="@(MayEdit ? Stand(person) : null)"
+                           Below="@(MayEdit || Detail.Access.MayManage ? Tools(person) : null)">
+                        <Body>
+                            <span class="t gross">
+                                @if (href is not null)
+                                {
+                                    <a href="@href">@person.Name</a>
+                                }
+                                else
+                                {
+                                    @person.Name
+                                }
+                            </span>
+                            @if (!MayEdit)
                             {
-                                <a href="@href">@person.Name</a>
+                                <span class="m">@view.Meta</span>
                             }
-                            else
+                            @if (!string.IsNullOrWhiteSpace(person.Phone))
                             {
-                                @person.Name
+                                <span class="s">@person.Phone</span>
                             }
-                        </span>
-                        <span class="m">@view.Meta</span>
-                        <span class="s">@view.Sub</span>
-                        @if (!string.IsNullOrWhiteSpace(person.Note))
-                        {
-                            <span class="mehr"><InvestigationText Text="@person.Note" Resolved="_resolved" /></span>
-                        }
-                        @if (InvestigationEntries.LimitNote(Detail, person.Id) is { } limit)
-                        {
-                            <span class="mehr">@limit</span>
-                        }
-                    </Body>
-                </Entry>
-            }
-        </ul>
+                            @if (!string.IsNullOrWhiteSpace(person.Note))
+                            {
+                                <LongText Text="@person.Note" Label="Notiz"><InvestigationText Text="@person.Note" Resolved="_resolved" /></LongText>
+                            }
+                            @if (InvestigationEntries.LimitNote(Detail, person.Id) is { } limit)
+                            {
+                                <span class="s sicht">@limit</span>
+                            }
+                        </Body>
+                    </Entry>
+                }
+            </ul>
+        }
     }
     @if (MayEdit)
     {
@@ -88,16 +99,17 @@
     {
         <InvestigationEntryMenu Detail="Detail" ItemType="@nameof(InvestigationPerson)" ItemId="@person.Id" Name="@person.Name"
                                 User="User" Changed="Changed" MayEdit="MayEdit" DeleteWord="Austragen"
-                                OnEdit="() => EditAsync(person)" OnDelete="() => DeleteAsync(person.Id)">
-            @if (MayEdit)
-            {
-                @foreach (var status in InvestigationDisplay.PersonStatuses.Where(s => s != person.Status))
-                {
-                    <button type="button" @onclick="() => SetStatusAsync(person, status)">Status: @InvestigationDisplay.Name(status)</button>
-                }
-            }
-        </InvestigationEntryMenu>
+                                OnEdit="() => EditAsync(person)" OnDelete="() => DeleteAsync(person.Id)" />
     };
+
+    private RenderFragment Stand(InvestigationPersonView person) => __builder =>
+    {
+        <StandMenu Label="@($"Status von {person.Name}")" Current="@InvestigationDisplay.Name(person.Status)" Choices="Statuses"
+                   Pick="@((string key) => SetStatusAsync(person, Enum.Parse<InvestigationPersonStatus>(key)))" />
+    };
+
+    private static readonly IReadOnlyList<(string Key, string Label)> Statuses
+        = InvestigationDisplay.PersonStatuses.Select(s => (s.ToString(), InvestigationDisplay.Name(s))).ToList();
 
     private async Task EditAsync(InvestigationPersonView? person)
     {

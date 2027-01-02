@@ -18,10 +18,10 @@ internal static class RecordsChapter
                 zusammen.</p>
                 <p>Die Akte öffnet mit dem „Überblick“: ein Satz, die wichtigsten Angaben und darunter die Themen „Zuletzt
                 passiert“, „Zu tun“, „Umfeld“, „Unterlagen“ und „Steckbrief“.</p>
-                <p>Links stehen alle Abschnitte. „In dieser Akte suchen“ findet ein Wort in allen auf einmal. Du siehst nur
+                <p>Links stehen alle Seiten der Akte, manche mit mehreren Abschnitten untereinander. „In dieser Akte suchen“ findet ein Wort in allen auf einmal. Du siehst nur
                 Abschnitte, für die deine Rechte reichen.</p>
-                <p>„Eintrag schreiben“ hält eine Notiz fest. Alles Weitere liegt unter „Mehr“, zum Beispiel „Bearbeiten“,
-                „Drucken“, „Akte folgen“ oder „Freigabestufe ändern“.</p>
+                <p>„Eintrag schreiben“ hält eine Notiz fest, „Bearbeiten“ steht daneben. Die Lage änderst du mit einem Klick
+                darauf. Alles Weitere liegt unter „Mehr“, zum Beispiel „Drucken“, „Akte folgen“ oder „Freigabestufe ändern“.</p>
                 """,
                 DiagramKey: "personenakte",
                 NavKey: "personen",
@@ -37,27 +37,26 @@ internal static class RecordsChapter
             new Article("art-steckbrief", "steckbrief", "Steckbrief und Aussehen",
                 "Die Merkmale, nach denen andere suchen.",
                 """
-                <p>Unter „Angaben“ stehen Decknamen, Telefonnummern, Fahrzeuge mit Kennzeichen und Waffen. „Bekannte Orte“ hat einen
-                eigenen Abschnitt. Nach genau diesen Dingen wird gesucht, wenn jemand nur ein Kennzeichen oder einen Spitznamen
+                <p>Im „Steckbrief“ stehen Decknamen, Telefonnummern, Fahrzeuge mit Kennzeichen und Waffen. Bekannte Orte stehen unter
+                „Orte“. Nach genau diesen Dingen wird gesucht, wenn jemand nur ein Kennzeichen oder einen Spitznamen
                 hat.</p>
-                <p>Unter „Aussehen“ wählst du Frisur, Bart, Brille und Merkmale. Die Seite zeichnet daraus ein Gesicht. Wähle nur,
+                <p>Weiter unten wählst du Frisur, Bart, Brille und Merkmale. Die Seite zeichnet daraus ein Gesicht. Wähle nur,
                 was jemand wirklich gesehen hat.</p>
                 <p>Eine neue Angabe legst du mit „Angabe hinzufügen“ an, einen Ort mit „Ort hinzufügen“. Trag ein, was du belegen
                 kannst. Eine Vermutung gehört in eine Notiz.</p>
-                <p><strong>Direkt ändern:</strong> Steht über den Angaben „Ein Klick auf eine Angabe ändert sie.“, klickst du die
-                Angabe an. Hat jemand sie inzwischen geändert, sagt es dir die Seite, und du speicherst noch einmal. Das geht auch
+                <p><strong>Direkt ändern:</strong> Darfst du die Akte bearbeiten, klickst du die Angabe an. Hat jemand sie inzwischen geändert, sagt es dir die Seite, und du speicherst noch einmal. Das geht auch
                 in den „Stammdaten“ anderer Akten. Sonst nimmst du „Bearbeiten“.</p>
                 """),
 
             new Article("art-fotos", "fotos", "Fotos hochladen und markieren",
                 "Bilder in die Akte bringen und zeigen, worauf es ankommt.",
                 """
-                <p>Im Abschnitt „Fotos“ lädst du Bilder mit „Fotos hochladen“ hoch. Schneller geht ein Screenshot: „Bild einfügen“
+                <p>Im „Steckbrief“ lädst du Bilder mit „Fotos hochladen“ hoch. Schneller geht ein Screenshot: „Bild einfügen“
                 oder <strong>Strg+V</strong>, solange du nicht in einem Textfeld stehst.</p>
                 <p>Im „Mehr“ eines Fotos steht „Ausschnitt festlegen“. Damit bestimmst du, was das kleine Bild zeigt.</p>
                 <p>Fotos einer Personenakte kannst du <strong>markieren</strong>. Das Foto selbst bleibt unverändert, und
                 „Markierungen ausblenden“ zeigt es wieder ohne.</p>
-                <p>Unter „Quellen“ gehst du genauso vor, dort heißt der Knopf „Bilder hochladen“.</p>
+                <p>Bei den Quellen gehst du genauso vor, dort heißt der Knopf „Bilder hochladen“.</p>
                 """,
                 Steps:
                 [
@@ -102,7 +101,7 @@ internal static class RecordsChapter
                 <li><strong>Verdachtsfall</strong>: Der Verdacht ist belegt genug, um zu ermitteln.</li>
                 <li><strong>Gesichert staatsgefährdend</strong>: Die Bewertung ist abgeschlossen.</li>
                 </ul>
-                <p>Du setzt sie im Abschnitt „Einstufung“ mit einer Begründung. Jede Änderung bleibt dort im Verlauf stehen.</p>
+                <p>Bei Personen setzt du sie unter „Gefahr“, sonst unter „Stammdaten“, immer mit einer Begründung. Jede Änderung bleibt dort im Verlauf stehen.</p>
                 <p>Die höchste Stufe vergibt erst ein <strong>Senior Special Agent</strong>. Darunter wählst du sie aus und klickst
                 auf „Hochstufung beantragen“. Was daraus wurde, steht in deinem Profil unter „Hochstufungen“.</p>
                 <p>Die Einstufung hebt den Bedrohungs-Score auf einen Mindestwert. Stuf deshalb nichts leichtfertig ein.</p>
@@ -210,7 +209,7 @@ internal static class RecordsChapter
             new Article("art-verknuepfungen", "verknuepfungen", "Akten verknüpfen",
                 "Einmal angelegt, auf beiden Seiten sichtbar.",
                 """
-                <p>Im Abschnitt „Verknüpfungen“ verbindest du eine Akte mit jeder anderen. Die Verbindung steht sofort auf beiden
+                <p>Bei Personen unter „Umfeld“, sonst unter „Verknüpfungen“ verbindest du eine Akte mit jeder anderen. Die Verbindung steht sofort auf beiden
                 Akten.</p>
                 <p>Zwischen zwei Personen gibt es zusätzlich „Beziehung hinzufügen“, etwa für Verwandte oder Feinde. Organisationen
                 halten Bündnisse und Konflikte unter „Beziehungen“ fest, Vorgänge ihre Akten unter „Inhalt“.</p>
@@ -227,7 +226,7 @@ internal static class RecordsChapter
             new Article("art-quellen", "quellen", "Quellen anhängen",
                 "Der Beleg zur Behauptung.",
                 """
-                <p>Unter „Quellen“ hängst du Belege an: eine Datei, einen Web-Link, ein Dokument aus der Bibliothek, einen Verweis auf
+                <p>Unter „Quellen“, bei Personen unter „Unterlagen“, hängst du Belege an: eine Datei, einen Web-Link, ein Dokument aus der Bibliothek, einen Verweis auf
                 eine andere Akte oder ein Zitat als Freitext. „Quelle hinzufügen“ nimmt alles, „Bilder hochladen“ geht bei Bildern
                 schneller.</p>
                 <p>Was in der Akte steht, soll belegbar sein. Eine Beobachtung ohne Quelle hält vor Gericht nicht.</p>
@@ -238,7 +237,7 @@ internal static class RecordsChapter
             new Article("art-kommentare", "kommentare", "Notizen und Erwähnungen",
                 "Einschätzungen festhalten und jemanden dazuholen.",
                 """
-                <p>„Notizen“ sind der Ort für Vermutungen, offene Fragen und Absprachen. „Notiz schreiben“ öffnet das Feld. Ändern
+                <p>Notizen sind der Ort für Vermutungen, offene Fragen und Absprachen. Das Feld steht oben auf der Seite. Ändern
                 kannst du nur deine eigenen.</p>
                 <ul>
                 <li><strong>@</strong> und ein Name holt einen Kollegen dazu. Er bekommt eine Meldung mit Link.</li>
@@ -255,7 +254,7 @@ internal static class RecordsChapter
                 Stadtteil. Du setzt sie unter „Mehr“ mit „Tags ändern“. Nimm ein vorhandenes, bevor du ein neues anlegst: Zwei
                 Wörter für dieselbe Sache trennen, was zusammengehört.</p>
                 <p><strong>Zusatzfelder</strong> sind eigene Felder, die an jeder Akte einer Art stehen. Welche es gibt, legt die
-                Führung in den „Einstellungen“ fest. Du füllst sie im Abschnitt „Zusatzfelder“ aus.</p>
+                Führung in den „Einstellungen“ fest. Du füllst sie bei Personen im „Steckbrief“ und sonst unter „Stammdaten“ aus.</p>
                 """),
 
             new Article("art-aktenfuehrer", "aktenfuehrer", "Wer eine Akte führt",

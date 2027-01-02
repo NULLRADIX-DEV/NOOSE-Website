@@ -50,7 +50,7 @@ public sealed class PersonSectionPagesScanTests
     [InlineData("PersonDocsSection", "_mayWrite", ">Löschen<")]
     [InlineData("PersonWantedFlag", "_mayWrite", "Zur Fahndung ausschreiben")]
     [InlineData("PersonPublicNotice", "_mayWrite", "Ausschreibung anlegen")]
-    [InlineData("PersonItemWantedSection", "_mayWrite", "Ausschreibung anlegen")]
+    [InlineData("PersonItemWantedSection", "_mayWrite", "OfferTools")]
     [InlineData("PersonLinksSection", "_mayWrite", "Beziehung hinzufügen")]
     [InlineData("PersonAffiliationsSection", "_mayWrite", "Gruppe hinzufügen")]
     [InlineData("PersonPlacesSection", "MayInline", "Ort hinzufügen")]
@@ -75,7 +75,7 @@ public sealed class PersonSectionPagesScanTests
     }
 
     [Theory]
-    [InlineData("Common/Shared/CommentPanel", "_mayWrite", "Notiz schreiben")]
+    [InlineData("Common/Shared/CommentPanel", "_mayWrite", "<NoteField ")]
     [InlineData("Common/Shared/SourcesPanel", "_mayWrite", "Quelle hinzufügen")]
     [InlineData("Common/Shared/FollowupPanel", "MayPlan", "Reminder setzen")]
     [InlineData("Common/Shared/TimelinePanel", "User.MayWrite()", "Eintrag schreiben")]

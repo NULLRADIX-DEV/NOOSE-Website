@@ -52,9 +52,8 @@ else if (active.Slug == InvestigationSections.Search)
 }
 else
 {
-    <div @key="@($"{_detail.Id}:{active.Slug}")">
-        @Section(active, _detail)
-    </div>
+    <SectionStack @key="@($"{_detail.Id}:{SectionPages.Key(active)}")" Links="links" Active="active" Counts="@InvestigationRecord.Counts(_detail, links)"
+                  Section="link => Section(link, _detail)" Still="@(ScrollFor(active.Slug) is not null)" />
     <InvestigationEntryScroll Target="@ScrollFor(active.Slug)" Done="@(() => _scrollPending = false)" />
 }
 

@@ -1,8 +1,7 @@
 @inject ITicketService Tickets
-@inject IDialogService DialogService
 @inject ISnackbar Snackbar
 
-<FormSheet Title="Wer liest mit?" Hint="Die Beteiligten, der Bearbeiter, die Führungsebene und die Administration lesen die Notizen im Haus. Der Bürger sieht davon nichts."
+<FormSheet Title="Wer liest mit?" Hint="Beteiligte lesen die Notizen im Haus."
            Verb="@(CanManage ? "Beteiligen" : "Fertig")" Save="SaveAsync" Dirty="@(_picked.Count > 0)">
     @if (_people is null)
     {
@@ -70,11 +69,6 @@
 
     private async Task RemoveAsync(TicketParticipantRow person)
     {
-        if (!await ConfirmDialog.ShowAsync(DialogService, "Beteiligung aufheben?",
-                $"„{person.Codename}“ liest die internen Notizen dieses Tickets danach nicht mehr.", "Entfernen"))
-        {
-            return;
-        }
         try
         {
             await Tickets.RemoveParticipantAsync(person.Id, User);

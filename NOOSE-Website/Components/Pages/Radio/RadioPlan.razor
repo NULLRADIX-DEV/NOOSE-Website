@@ -83,11 +83,10 @@ else
         {
             return;
         }
-        <MoreMenu Down="true" Label="@($"Mehr zu {channel.Label}")">
-            <button type="button" @onclick="() => EditAsync(channel)">Bearbeiten</button>
-            <hr />
-            <button type="button" @onclick="() => DeleteAsync(channel)">Löschen</button>
-        </MoreMenu>
+        <div class="tun">
+            <button type="button" class="leise" aria-label="@($"{channel.Label} bearbeiten")" @onclick="() => EditAsync(channel)">Bearbeiten</button>
+            <button type="button" class="leise" aria-label="@($"{channel.Label} löschen")" @onclick="() => DeleteAsync(channel)">Löschen</button>
+        </div>
     };
 
     private Task NewAsync() => ShowAsync(null, input => RadioService.CreateAsync(input, _user), "Kanal angelegt.");

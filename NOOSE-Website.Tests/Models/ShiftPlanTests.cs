@@ -79,6 +79,7 @@ public sealed class ShiftPlanTests
 
         Assert.Equal(FollowupPlanRules.Route, plan.Things[0].Href);
         Assert.Equal(["Eins", "Zwei"], plan.Things.Select(t => t.Note));
+        Assert.All(plan.Things, t => Assert.True(t.MayFinish));
     }
 
     [Fact]

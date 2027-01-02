@@ -24,6 +24,7 @@ public enum ApplicationAction
     OverrideAccept,
     AssignSelf,
     AssignTest,
+    Move,
 }
 
 /// <summary>What the next action depends on.</summary>
@@ -104,6 +105,7 @@ public static class ApplicationSteps
         ApplicationAction.OverrideReject => "Doch ablehnen",
         ApplicationAction.OverrideAccept => "Doch annehmen",
         ApplicationAction.AssignTest => "Test zuweisen",
+        ApplicationAction.Move => "Auf andere Stelle verschieben",
         _ => "Mir zuweisen",
     };
 
@@ -147,6 +149,7 @@ public static class ApplicationSteps
                     more.Add(ApplicationAction.Invite);
                 }
                 beside.Add(ApplicationAction.Reject);
+                more.Add(ApplicationAction.Move);
                 more.Add(ApplicationAction.Close);
                 break;
         }

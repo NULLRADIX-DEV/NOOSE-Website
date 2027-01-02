@@ -71,6 +71,21 @@ public static class JobPostingRules
     public static bool Admits(JobAudience audience, bool agent)
         => agent ? audience.HasFlag(JobAudience.Agents) : (audience & (JobAudience.External | JobAudience.Former)) != 0;
 
+    /// <summary>Why an application cannot move to this posting, or null; a past deadline is no obstacle.</summary>
+    public static string? MoveProblem(JobPosting posting, string? currentId, bool agent)
+    {
+        if (posting.Id == currentId)
+        {
+            return "Die Bewerbung läuft schon auf diese Stelle.";
+        }
+        if (posting.Status != JobPostingStatus.Published)
+        {
+            return "Diese Stelle ist nicht ausgeschrieben.";
+        }
+        return Admits(posting.Audience, agent) ? null
+            : agent ? "Diese Stelle ist für Bewerber von außen." : "Diese Stelle ist nur für Agenten im Dienst.";
+    }
+
     public static string DeadlineWord(DateTime? deadline, DateTime today)
     {
         if (deadline is not { } last)

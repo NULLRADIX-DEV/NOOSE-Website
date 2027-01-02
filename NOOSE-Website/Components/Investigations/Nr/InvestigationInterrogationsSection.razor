@@ -88,7 +88,7 @@
         @if (!string.IsNullOrWhiteSpace(v.Summary))
         {
             <h2 class="klein">Zusammenfassung</h2>
-            <p class="lead"><InvestigationText Text="@v.Summary" Resolved="_resolved" /></p>
+            <LongText Text="@v.Summary"><InvestigationText Text="@v.Summary" Resolved="_resolved" /></LongText>
         }
         @if (v.Entries.Count > 0)
         {

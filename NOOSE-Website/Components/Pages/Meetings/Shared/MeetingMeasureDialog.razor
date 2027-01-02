@@ -3,9 +3,6 @@
 
 <FormSheet Title="Was ist beschlossen?" Verb="Festhalten" Save="SaveAsync" Dirty="@(_note.Length > 0 || _title != _start || _agent is not null || _due is not null || _when != _tomorrow)" Class="noose-dialog-lang">
     <ChoiceChips Label="Daraus wird" Choices="Kinds" Value="@_kind.ToString()" ValueChanged="PickKindAsync" />
-    <p class="muted">
-        @(_kind == MeetingMeasureKind.Aufgabe ? "Sie steht danach auf dem Aufgaben-Board." : "Er hängt an der Besprechung und meldet sich zur gewählten Zeit.")
-    </p>
     @if (_kind == MeetingMeasureKind.Aufgabe)
     {
         <label class="zeig" for="m-titel">Titel der Aufgabe</label>

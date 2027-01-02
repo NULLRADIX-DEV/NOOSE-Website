@@ -62,9 +62,7 @@ else
         {
             return;
         }
-        <MoreMenu Down="true" Label="@($"Mehr zur Meldung von {rows[index].Codename}")">
-            <button type="button" @onclick="() => DeleteAsync(rows[index])">Löschen</button>
-        </MoreMenu>
+        <button type="button" class="leise" aria-label="@($"Meldung von {rows[index].Codename} löschen")" @onclick="() => DeleteAsync(rows[index])">Löschen</button>
     };
 
     private async Task DeleteAsync(FirearmUseRow row)

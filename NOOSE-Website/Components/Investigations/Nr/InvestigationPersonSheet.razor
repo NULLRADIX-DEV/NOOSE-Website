@@ -1,5 +1,5 @@
 <FormSheet Title="@(Initial is null ? "Person eintragen" : "Person bearbeiten")" Verb="@(Initial is null ? "Eintragen" : "Speichern")"
-           Save="SaveAsync" Dirty="@_dirty">
+           Save="SaveAsync" Dirty="@_dirty" Again="@(Initial is null ? EventCallback.Factory.Create(this, Empty) : default)">
     @if (!Partner)
     {
         <QuickRecordPicker Allowed="PersonOnly" Value="_person" ValueChanged="PickPerson" Label="Personenakte (optional)"
@@ -91,6 +91,9 @@
         _note = value;
         _dirty = true;
     }
+
+    // role stays
+    private void Empty() => (_person, _name, _phone, _note, _dirty) = (null, string.Empty, string.Empty, string.Empty, false);
 
     private async Task<bool> SaveAsync()
     {

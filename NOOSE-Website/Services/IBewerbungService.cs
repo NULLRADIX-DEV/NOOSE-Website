@@ -13,6 +13,9 @@ public interface IBewerbungService
     /// <summary>The signed-in applicant's own application (most recent, non-deleted), or null.</summary>
     Task<Bewerbung?> GetOwnAsync(ClaimsPrincipal applicant, CancellationToken cancellationToken = default);
 
+    /// <summary>What keeps this account from applying for any posting right now.</summary>
+    Task<ApplicationObstacle> GetObstacleAsync(ClaimsPrincipal applicant, CancellationToken cancellationToken = default);
+
     /// <summary>Submit a new application. Applicant only; one open application at a time, blocked while banned or blacklisted, and while Discord says the applicant is not on the FIB server (an unanswered check lets it through).</summary>
     /// <param name="attachmentSize">Length in bytes; 0 means "not supplied" and skips the size check.</param>
     Task<Bewerbung> SubmitAsync(BewerbungSubmitModel model, Stream? attachment, string? originalName, string? contentType,
@@ -38,6 +41,9 @@ public interface IBewerbungService
 
     /// <summary>Put an accepted or rejected application back into an open stage. HRB/leadership with write access only.</summary>
     Task ReopenAsync(string id, BewerbungStatus target, string? note, ClaimsPrincipal actor, CancellationToken cancellationToken = default);
+
+    /// <summary>Move a running application to another posting; its progress stays. Staffing with write access only.</summary>
+    Task MoveToPostingAsync(string id, string postingId, string? note, ClaimsPrincipal actor, CancellationToken cancellationToken = default);
 
     /// <summary>Record the security-check result: passed moves on, failed rejects. HRB/leadership only.</summary>
     Task SetSecurityResultAsync(string id, bool passed, ClaimsPrincipal actor, CancellationToken cancellationToken = default);

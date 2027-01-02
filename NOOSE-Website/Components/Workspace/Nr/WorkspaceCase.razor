@@ -18,7 +18,7 @@
     @foreach (var (heading, text) in Texts.Where(t => !string.IsNullOrWhiteSpace(t.Text)))
     {
         <h2 class="klein">@heading</h2>
-        <p class="lead brief">@text</p>
+        <LongText Text="@text" Main="true">@text</LongText>
     }
     @if (ChildContent is not null)
     {

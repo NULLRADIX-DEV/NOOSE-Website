@@ -39,11 +39,13 @@ else
     else
     {
         <section class="kapitel start seite ticket" id="kapitel-ticket" data-k="0" data-szene="@TicketScene(ticket).ToAttribute()">
-            <h1 class="mittel @(ticket.Subject.Length > 44 ? "lang" : null)">@ticket.Subject</h1>
-            <p class="stand">@CaseNumberText.Of($"{ticket.CaseNumber}, {(TicketWords.Internal(ticket) ? "aus dem Haus" : $"von {ticket.CitizenName}")}")</p>
+            <header class="gespraechskopf">
+                <h1 class="mittel @(ticket.Subject.Length > 44 ? "lang" : null)">@ticket.Subject</h1>
+                <p class="stand">@CaseNumberText.Of($"{ticket.CaseNumber}, {(TicketWords.Internal(ticket) ? "aus dem Haus" : $"von {ticket.CitizenName}")}")</p>
+            </header>
             <div class="ticket-lage">
                 <p class="kern" role="status">@TicketWords.Standing(ticket, _waitingSince, DateTime.UtcNow)</p>
-                <FactGrid Facts="TicketWords.Facts(ticket, _people)" />
+                <FactGrid Facts="TicketWords.Facts(ticket, _people)" Contents="@(_rights.Handle ? Settable(ticket) : null)" />
                 @if (TicketWords.Closure(ticket) is { } closure)
                 {
                     <p class="lead">@closure</p>
@@ -55,7 +57,7 @@ else
                             <button class="knopf zwei" type="button" disabled="@_busy" @onclick="AssignAsync">Übernehmen</button>
                             break;
                         case TicketStep.Close:
-                            <button class="knopf zwei" type="button" disabled="@_busy" @onclick="() => SetStatusAsync(TicketStatus.Geschlossen)">Abschließen</button>
+                            <button class="knopf zwei" type="button" disabled="@_busy" @onclick="CloseAsync">Abschließen</button>
                             break;
                         case TicketStep.Reopen:
                             <button class="knopf zwei" type="button" disabled="@_busy" @onclick="() => SetStatusAsync(TicketStatus.InBearbeitung)">Wieder öffnen</button>
@@ -65,7 +67,11 @@ else
                         @if (_rights.Handle)
                         {
                             <button type="button" @onclick="AssignToAsync">Jemandem zuweisen</button>
-                            <button type="button" @onclick="SortAsync">Kategorie und Priorität</button>
+                            <button type="button" @onclick="SortAsync">Priorität festlegen</button>
+                            @if (TicketWords.NextStep(ticket, _rights) == TicketStep.Close)
+                            {
+                                <button type="button" @onclick="() => SetStatusAsync(TicketStatus.Geschlossen)">Mit anderem Grund abschließen</button>
+                            }
                             @foreach (var target in TicketWords.OtherMoves(ticket, _rights))
                             {
                                 <button type="button" @onclick="() => SetStatusAsync(target)">@TicketWords.Move(target)</button>
@@ -79,6 +85,10 @@ else
                             <button type="button" @onclick="DeleteAsync">Löschen</button>
                         }
                     </MoreMenu>
+                    @if (_rights.Handle)
+                    {
+                        <QueueNext Current="@ticket.Id" Open="OpenTicketsAsync" />
+                    }
                 </div>
             </div>
             @if (!TicketWords.Internal(ticket))
@@ -193,6 +203,16 @@ else
         }
     }
 
+    private async Task<IReadOnlyList<QueueItem>> OpenTicketsAsync()
+    {
+        var lines = new List<TicketLine>();
+        foreach (var scope in TicketRows.Scopes(TicketTabs.Waiting))
+        {
+            lines.AddRange((await Tickets.GetInboxAsync(scope, null, onlyMine: false, _user)).Select(TicketLine.Of));
+        }
+        return TicketRows.Ordered(lines, TicketRows.ByWaiting).Select(t => new QueueItem(t.Id, t.Subject, $"/tickets/{t.Id}")).ToList();
+    }
+
     private void OnAnswers(IReadOnlyList<TicketMessageRow> lines) => (_answers, _waitingSince) = (lines.Count, TicketWords.WaitingSince(lines));
 
     private void OnNotes(IReadOnlyList<TicketMessageRow> lines) => _notes = lines.Count;
@@ -262,6 +282,23 @@ else
             await RunAsync(() => Tickets.AssignAsync(Id, choice.AgentId, _user), "Bearbeiter gesetzt.");
         }
     }
+
+    // set where read
+    private IReadOnlyDictionary<string, RenderFragment> Settable(TicketDetail ticket)
+        => new Dictionary<string, RenderFragment> { ["Kategorie"] = CategoryMenu(ticket) };
+
+    private RenderFragment CategoryMenu(TicketDetail ticket) => __builder =>
+    {
+        <StandMenu Label="Kategorie" Current="@TicketKategorieDisplay.Name(ticket.Category)" Choices="Categories" Busy="_busy"
+                   Pick="@((string key) => RunAsync(() => Tickets.SetCategoryAsync(Id, Enum.Parse<TicketKategorie>(key), _user)))" />
+    };
+
+    private static readonly IReadOnlyList<(string Key, string Label)> Categories
+        = TicketKategorieDisplay.All.Select(c => (c.ToString(), TicketKategorieDisplay.Name(c))).ToList();
+
+    // usual reason
+    private Task CloseAsync()
+        => RunAsync(() => Tickets.SetStatusAsync(Id, TicketStatus.Geschlossen, _user, TicketAbschlussgrund.Erledigt, null), "Ticket abgeschlossen.");
 
     private async Task SortAsync()
     {

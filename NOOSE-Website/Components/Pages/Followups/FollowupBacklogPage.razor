@@ -28,7 +28,6 @@ else
                     Pages="BacklogRows.Pages(null, _backlog.Items.Count, backlog: true)" Version="@($"{_version}")" Beside="@(_mayWrite ? Tools : null)">
         <Lead>
             @BacklogRows.Sentence(_backlog)
-            <span class="muted">@($" Nach {FollowupPlanRules.EscalateAfterDays} Tagen erfährt es die Führung.")</span>
             @if (_backlog.Capped)
             {
                 <span class="muted">@($" Gezeigt werden die {FollowupPlanRules.MaxRows}, die am längsten warten.")</span>

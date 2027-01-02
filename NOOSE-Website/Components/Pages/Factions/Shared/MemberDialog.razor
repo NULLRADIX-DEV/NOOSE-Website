@@ -13,7 +13,6 @@
         {
             <label class="zeig" for="m-name">Name der neuen Person</label>
             <input class="feld" id="m-name" autocomplete="off" maxlength="200" @bind="_newName" @bind:event="oninput" />
-            <p class="muted">Es wird automatisch eine neue Akte angelegt, das Aktenzeichen wird vergeben.</p>
         }
         else
         {
@@ -43,12 +42,10 @@
     {
         <label class="zeig" for="m-rang">Rang (optional)</label>
         <input class="feld" id="m-rang" autocomplete="off" maxlength="100" @bind="_rank" @bind:event="oninput" />
-        <p class="muted">Ränge kannst du in den Stammdaten der Fraktion pflegen.</p>
     }
 
     <ChoiceChips Label="Status" Choices="StatusChoices" Value="@_status.ToString()"
                  ValueChanged="v => _status = Enum.Parse<FactionMemberStatus>(v)" />
-    <p class="muted">Verdacht, solange die Mitgliedschaft nicht belegt ist.</p>
 
     <ChoiceChips Label="Leaderschaft" Multiple="true" Choices="LeadChoices" Values="@(_isLead ? LeadValues : [])"
                  Toggled="t => _isLead = t.On" />

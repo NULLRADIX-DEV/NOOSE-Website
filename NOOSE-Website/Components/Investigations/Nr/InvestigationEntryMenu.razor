@@ -2,22 +2,27 @@
 @inject IDialogService DialogService
 @inject ISnackbar Snackbar
 
-<MoreMenu Down="true" Label="@($"Mehr zu {Name}")">
-    @ChildContent
+<div class="tun">
     @if (MayEdit && OnEdit.HasDelegate)
     {
-        <button type="button" @onclick="OnEdit">Bearbeiten</button>
+        <button type="button" class="leise" aria-label="@($"{Name} bearbeiten")" @onclick="OnEdit">Bearbeiten</button>
     }
     @if (Detail.Access.MayManage)
     {
-        <button type="button" @onclick="LimitAsync">Sichtbarkeit ändern</button>
+        <MoreMenu Down="true" Label="@($"Mehr zu {Name}")">
+            <button type="button" @onclick="LimitAsync">Sichtbarkeit ändern</button>
+            @if (MayEdit && OnDelete.HasDelegate)
+            {
+                <hr />
+                <button type="button" @onclick="OnDelete">@DeleteWord</button>
+            }
+        </MoreMenu>
     }
-    @if (MayEdit && OnDelete.HasDelegate)
+    else if (MayEdit && OnDelete.HasDelegate)
     {
-        <hr />
-        <button type="button" @onclick="OnDelete">@DeleteWord</button>
+        <button type="button" class="leise" aria-label="@($"{Name}: {DeleteWord}")" @onclick="OnDelete">@DeleteWord</button>
     }
-</MoreMenu>
+</div>
 
 @code {
     [Parameter, EditorRequired] public InvestigationDetail Detail { get; set; } = default!;
@@ -39,9 +44,6 @@
     [Parameter] public EventCallback OnDelete { get; set; }
 
     [Parameter] public string DeleteWord { get; set; } = "Löschen";
-
-    /// <summary>Actions only this kind of entry has.</summary>
-    [Parameter] public RenderFragment? ChildContent { get; set; }
 
     private async Task LimitAsync()
     {

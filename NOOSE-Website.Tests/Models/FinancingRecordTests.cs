@@ -173,10 +173,10 @@ public sealed class FinancingRecordTests
     [InlineData("eins\nzwei\ndrei\nvier", false)]
     [InlineData("eins\nzwei\ndrei\nvier\nfünf", true)]
     [InlineData(null, false)]
-    public void Only_a_reason_over_four_lines_unfolds(string? text, bool folds) => Assert.Equal(folds, ReasonWords.Long(text));
+    public void Only_a_reason_over_four_lines_unfolds(string? text, bool folds) => Assert.Equal(folds, ReasonWords.Long(text, 4));
 
     [Fact]
-    public void A_long_reason_in_one_piece_unfolds() => Assert.True(ReasonWords.Long(new string('a', 300)));
+    public void A_long_reason_in_one_piece_unfolds() => Assert.True(ReasonWords.Long(new string('a', 300), 4));
 
     [Theory]
     [InlineData(4_800, null)]

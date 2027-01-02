@@ -1,0 +1,40 @@
+@inject ILogger<QueueNext> Logger
+
+@if (_next is { } next)
+{
+    <a class="leise ganz" href="@next.Href">Nächster offener Fall: @next.Name</a>
+}
+
+@code {
+    /// <summary>Id of the case on show.</summary>
+    [Parameter, EditorRequired] public string Current { get; set; } = string.Empty;
+
+    /// <summary>The open cases in the order of their list.</summary>
+    [Parameter, EditorRequired] public Func<Task<IReadOnlyList<QueueItem>>> Open { get; set; } = default!;
+
+    private QueueItem? _next;
+    private string? _for;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        // circuit only
+        if (!RendererInfo.IsInteractive || _for == Current)
+        {
+            return;
+        }
+        var id = _for = Current;
+        _next = null;
+        try
+        {
+            var next = QueueOrder.After(await Open(), id);
+            if (id == Current)
+            {
+                _next = next;
+            }
+        }
+        catch (Exception ex)
+        {
+            Logger.LogWarning(ex, "Der nächste offene Fall ließ sich nicht laden.");
+        }
+    }
+}

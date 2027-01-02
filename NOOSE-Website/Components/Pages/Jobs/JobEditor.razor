@@ -66,7 +66,6 @@ else
         {
             <div hidden="@(_step != 2)">
                 <FieldRow Index="4">
-                    <p class="muted">Zugeteilte Agenten bekommen eine Benachrichtigung.</p>
                     <div class="auswahl">
                         <ChoiceChips Label="Zuteilen (optional)" Multiple="true" Choices="AgentChoices" Values="_agentIds" Toggled="Toggle" />
                     </div>
@@ -110,7 +109,6 @@ else
         </div>
         @if (IsEdit)
         {
-            <p class="muted">Wer zugeteilt ist, änderst du in der Aufgabe unter „Agenten“.</p>
         }
     </SectionPage>
 }

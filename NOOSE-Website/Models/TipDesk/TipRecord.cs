@@ -28,16 +28,12 @@ public static class TipRecord
     public static string Handover(TipDetail tip)
         => tip.Handover is { } state ? TipHandoverDisplay.Name(state) : TipKindDisplay.Name(TipKind.Ergreifung);
 
-    /// <summary>Where the tip stands and what comes next.</summary>
-    public static string Progress(TipDetail tip)
-    {
-        var steps = TipSteps.For(tip.Status, tip.HandlerId is not null);
-        var at = steps.Select((s, i) => (s, i)).Where(x => x.s.State is ProcedureStepState.Current or ProcedureStepState.Stopped)
-            .Select(x => x.i).DefaultIfEmpty(steps.Count - 1).First();
-        return TipSteps.NextStep(tip.Status, tip.HandlerId is not null) is { } next
-            ? $"Schritt {at + 1} von {steps.Count}: {next}"
-            : $"Entschieden: {TipStatusDisplay.Name(tip.Status)}.";
-    }
+    /// <summary>Where the tip stands.</summary>
+    public static string Standing(TipDetail tip)
+        => TipRules.IsClosed(tip.Status) ? $"Entschieden: {TipStatusDisplay.Name(tip.Status)}."
+            : tip.HandlerId is null ? "Noch niemand kümmert sich darum."
+            : tip.Status == TipStatus.Rueckfrage ? "Wir warten auf eine Antwort des Melders."
+            : $"{tip.HandlerCodename ?? "Jemand"} kümmert sich darum.";
 
     public static string TargetLabel(TipStatus target) => target switch
     {

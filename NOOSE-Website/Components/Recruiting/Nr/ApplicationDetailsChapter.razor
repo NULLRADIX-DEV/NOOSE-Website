@@ -6,7 +6,7 @@
 @if (Application.Kind == BewerbungKind.Muendlich && !string.IsNullOrWhiteSpace(Application.PriorExperience))
 {
     <h3 class="klein">Erfahrung</h3>
-    <p class="lead" style="white-space:pre-wrap;">@Application.PriorExperience</p>
+    <LongText Text="@Application.PriorExperience">@Application.PriorExperience</LongText>
 }
 
 <h3 class="klein">Referenzen und Anhang</h3>
@@ -25,7 +25,6 @@
 }
 
 <h3 class="klein">Aussehen</h3>
-<p class="lead muted">Nur intern. Der Bewerber sieht das nie.</p>
 <LookBuilder RecordId="@Application.Id" Look="Look" ReadOnly="@(!Viewer.Write && !Viewer.Demo)" TryOnly="Viewer.Demo"
              CancelHref="@($"/bewerbungen/{Application.Id}")" DraftChanged="DraftChanged" Save="Save" />
 

@@ -98,11 +98,11 @@
     {
         @if (!string.IsNullOrWhiteSpace(request.Justification))
         {
-            <div class="lesen"><RichHtml Html="@request.Justification" /></div>
+            <LongText Text="@RecordEntries.Plain(request.Justification, int.MaxValue)" Main="true"><RichHtml Html="@request.Justification" /></LongText>
         }
         @if (request.Status != PromotionStatus.Requested && !string.IsNullOrWhiteSpace(request.DecisionNote))
         {
-            <p class="lead brief">@($"{PromotionReason.Label(request.Status)}: {request.DecisionNote}")</p>
+            <LongText Text="@request.DecisionNote" Label="@PromotionReason.Label(request.Status)">@request.DecisionNote</LongText>
         }
         @if (request.Status == PromotionStatus.Requested && _desk.MayDecide(Agent, request.TargetRank))
         {

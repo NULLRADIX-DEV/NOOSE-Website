@@ -376,7 +376,7 @@ public sealed class DutyPageAccessTests
     [Fact]
     public async Task Only_who_writes_edits_a_channel_and_nobody_a_faction_line()
     {
-        foreach (var (user, menus) in new[] { (Agent, 1), (Supervision, 0), (Partner, 0) })
+        foreach (var (user, rows) in new[] { (Agent, 1), (Supervision, 0), (Partner, 0) })
         {
             await using var stage = new Stage();
             stage.Radio.GetPlanAsync(Arg.Any<ClaimsPrincipal>(), Arg.Any<CancellationToken>()).Returns(Plan());
@@ -384,9 +384,9 @@ public sealed class DutyPageAccessTests
             var page = stage.Open<RadioPlanPage>(user, "/funk");
 
             Rows(page, 2);
-            Assert.Equal(menus, page.FindAll(".zeilen .menu").Count);
-            Assert.Equal(menus, page.FindAll(".knopf").Count(b => b.TextContent.Contains("Neuer Kanal", StringComparison.Ordinal)));
-            await stage.Taskforces.Received(menus).GetListAsync(Arg.Any<bool>(), Arg.Any<string?>(), Arg.Any<ArchiveFilter>(), Arg.Any<CancellationToken>());
+            Assert.Equal(rows, page.FindAll(".zeilen .tun").Count);
+            Assert.Equal(rows, page.FindAll(".knopf").Count(b => b.TextContent.Contains("Neuer Kanal", StringComparison.Ordinal)));
+            await stage.Taskforces.Received(rows).GetListAsync(Arg.Any<bool>(), Arg.Any<string?>(), Arg.Any<ArchiveFilter>(), Arg.Any<CancellationToken>());
         }
     }
 

@@ -33,13 +33,16 @@ internal static class AdministrationChapter
                 """
                 <p>Bewerbungen liegen unter „Leitung“, „Eingang“, „Bewerbungen“. Bearbeiten dürfen sie die Administration Division und das Board.
                 Die Liste zeigt zuerst die offenen, links unter „Alle Bewerbungen“ stehen auch die entschiedenen.</p>
-                <p>Oben auf der Bewerbung steht der Verlauf und darunter immer der nächste Schritt mit seinem Knopf. Alles andere liegt unter
-                „Mehr“.</p>
+                <p>Oben auf der Bewerbung steht der Verlauf und darunter immer der nächste Schritt mit seinem Knopf. Angaben, Anschreiben,
+                Überprüfung, Test, Nachrichten und Entscheidung folgen auf derselben Seite. Alles andere liegt unter „Mehr“, und „Nächster offener Fall“
+                bringt dich weiter.</p>
                 <p><strong>Nachrichten:</strong> Wähl über dem Feld, ob der Bewerber sie liest oder nur wir. Dein Name wird geschwärzt.</p>
                 <p><strong>Bewertung:</strong> Wer beim Gespräch dabei war, gibt je Kategorie 1 bis 10 Punkte. Was die anderen vergeben haben, siehst du
                 erst nach deiner eigenen Bewertung.</p>
                 <p><strong>Was der Bewerber sieht:</strong> Test und Gespräch heißen bei ihm beide „Auswahlverfahren“. So erfährt er nicht vorab, ob der
                 Test gut war.</p>
+                <p><strong>Andere Stelle:</strong> Passt jemand besser woanders hin, wähle unter „Mehr“ „Auf andere Stelle verschieben“. Der Stand
+                bleibt erhalten, und der Bewerber erfährt die neue Stelle. Das geht nur, solange die Bewerbung läuft.</p>
                 <p>„Wieder öffnen“ holt eine entschiedene Bewerbung zurück. Steht „Nicht streamen“ daran, darf niemand die Bearbeitung im Stream
                 zeigen.</p>
                 """,
@@ -59,6 +62,7 @@ internal static class AdministrationChapter
                 """
                 <p>Auf der Seite „Bewerbungen“ stehen links unter „Stellen“ alle Ausschreibungen. Eine neue Stelle ist ein Entwurf, bis du auf „Ausschreiben“
                 klickst. „Schließen“ nimmt sie von der Karriereseite. Hat sie eine Frist, passiert das am Tag danach von selbst.</p>
+                <p>Jeder kann sich nur auf <strong>eine Stelle</strong> gleichzeitig bewerben.</p>
                 <p>Unter „Für wen?“ legst du fest, ob sich auch <strong>Agenten im Dienst</strong> bewerben können. Sie behalten dabei ihr Konto. Eine
                 Ablehnung sperrt sie nicht.</p>
                 <p><strong>Mündlich bewerben</strong> geht ohne Anschreiben und ohne Test. Ob die Karriereseite das anbietet, stellst du links unter
@@ -75,7 +79,7 @@ internal static class AdministrationChapter
                 "Wer sich gerade nicht bewerben kann.",
                 """
                 <p>Nach einer Ablehnung, einer geschlossenen Bewerbung oder einer nicht bestandenen Sicherheitsüberprüfung ist das Discord-Konto <strong>14
-                Tage</strong> gesperrt. Das passiert von selbst.</p>
+                Tage</strong> gesperrt. Das passiert von selbst und gilt für alle Stellen.</p>
                 <p>Alle Sperren stehen auf der Seite „Bewerbungen“ links unter „Sperren“. Dort änderst du das Datum oder hebst eine Sperre auf.</p>
                 <p>Wer nie wieder kommen soll, kommt auf die <strong>Blacklist</strong>. Das machst du in der Bewerbung unter „Entscheidung“ mit „Auf
                 Blacklist setzen“.</p>

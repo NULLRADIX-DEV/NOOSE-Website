@@ -56,10 +56,12 @@ public sealed class FieldworkRecordsTests(E2EFixture fixture)
             await FitsAsync(page, "#inhalt .fakten");
             await KeepAsync(page, "hinweis");
 
-            await SectionAsync(page, path, "nachrichten", "Was schreiben wir dem Melder?", "hinweis-nachrichten");
+            await Assertions.Expect(page.Locator("#gespraech-nachrichten .redewechsel")).ToBeVisibleAsync(Seen);
             Assert.True(await page.EvaluateAsync<bool>("() => document.documentElement.scrollHeight <= innerHeight + 1"), "Die Seite rollt.");
             Assert.DoesNotContain(await page.Locator("#inhalt .rede.eigen .wer b").AllInnerTextsAsync(), name => name != "FIB");
-            await SectionAsync(page, path, "notizen", "Was sollten Kollegen wissen?", "hinweis-notizen");
+            await page.GetByRole(AriaRole.Tab, new PageGetByRoleOptions { Name = "Nur im Haus" }).ClickAsync();
+            await Assertions.Expect(page.Locator("#gespraech-notizen .redewechsel")).ToBeVisibleAsync(Seen);
+            await KeepAsync(page, "hinweis-notizen");
             await SectionAsync(page, path, "melder", "Wer hat es gemeldet?", "hinweis-melder");
             await SectionAsync(page, path, "verknuepfungen", "Womit hängt es zusammen?", "hinweis-verknuepfungen");
         }

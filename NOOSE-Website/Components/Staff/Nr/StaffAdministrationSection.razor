@@ -139,10 +139,10 @@
 
     private RenderFragment Words(TransferRow row) => __builder =>
     {
-        <p class="lead brief">@row.Reason</p>
+        <LongText Text="@row.Reason" Label="Grund">@row.Reason</LongText>
         @if (!string.IsNullOrWhiteSpace(row.HearingNote))
         {
-            <p class="lead brief">@StaffEntries.Hearing(row)</p>
+            <LongText Text="@StaffEntries.Hearing(row)">@StaffEntries.Hearing(row)</LongText>
         }
         @if (row.DecidedAt is not null)
         {

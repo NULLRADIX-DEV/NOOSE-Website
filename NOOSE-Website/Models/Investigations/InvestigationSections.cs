@@ -21,6 +21,7 @@ public static class InvestigationSections
     public static IReadOnlyList<string> NeverSearched { get; } =
         [InvestigationTabs.Warrants, InvestigationService.LinksSlug, InvestigationTabs.History];
 
+    private const string Cover = "Tat und Vorwurf";
     private const string File = "Akte";
     private const string Structure = "Struktur";
     private const string Work = "Ermittlung";
@@ -45,17 +46,17 @@ public static class InvestigationSections
             new(Search, "In dieser Akte suchen", "", $"Alles zu {detail.Title}", Address(id, Search)),
         };
 
-        void Tab(string slug, string name, string group, string question)
+        void Tab(string slug, string name, string group, string question, string? page = null)
         {
             if (access.CanRead(slug))
             {
-                links.Add(new SectionLink(slug, name, group, question, Address(id, slug)));
+                links.Add(new SectionLink(slug, name, group, question, Address(id, slug)) { Page = page });
             }
         }
 
-        Tab(InvestigationTabs.Overview, "Deckblatt", File, "Worum geht es?");
-        Tab(InvestigationTabs.Charges, InvestigationTabs.Label(InvestigationTabs.Charges), File, "Was wird vorgeworfen?");
-        Tab(InvestigationTabs.Narrative, InvestigationTabs.Label(InvestigationTabs.Narrative), File, "Was ist passiert?");
+        Tab(InvestigationTabs.Overview, "Deckblatt", File, "Worum geht es?", Cover);
+        Tab(InvestigationTabs.Charges, InvestigationTabs.Label(InvestigationTabs.Charges), File, "Was wird vorgeworfen?", Cover);
+        Tab(InvestigationTabs.Narrative, InvestigationTabs.Label(InvestigationTabs.Narrative), File, "Was ist passiert?", Cover);
         Tab(InvestigationTabs.Warrants, InvestigationTabs.Label(InvestigationTabs.Warrants), File, "Was wurde angeordnet?");
         if (access.CanEdit(InvestigationTabs.Overview))
         {

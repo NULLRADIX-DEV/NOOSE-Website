@@ -129,11 +129,10 @@
     private RenderFragment<int> Tools(HandbookChapterView chapter) => index => __builder =>
     {
         var article = chapter.Articles[index];
-        <MoreMenu Down="true" Label="@($"Mehr zu {article.Title}")">
-            <button type="button" @onclick="@(() => EditArticleAsync(article.Id))">Bearbeiten</button>
-            <hr />
-            <button type="button" @onclick="@(() => DeleteArticleAsync(article))">Löschen</button>
-        </MoreMenu>
+        <div class="tun">
+            <button type="button" class="leise" aria-label="@($"{article.Title} bearbeiten")" @onclick="@(() => EditArticleAsync(article.Id))">Bearbeiten</button>
+            <button type="button" class="leise" aria-label="@($"{article.Title} löschen")" @onclick="@(() => DeleteArticleAsync(article))">Löschen</button>
+        </div>
     };
 
     private ClaimsPrincipal _user = new();

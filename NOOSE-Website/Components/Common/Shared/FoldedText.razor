@@ -1,0 +1,15 @@
+<LongText Text="@Text" Label="@Label" Main="Main"><MentionDisplay Text="@Text" User="User" /></LongText>
+
+@code {
+    /// <summary>A written text with its mentions; for lists resolve in one go and use <see cref="LongText"/>.</summary>
+    [Parameter, EditorRequired] public string? Text { get; set; }
+
+    /// <summary>What the text is, in front of it.</summary>
+    [Parameter] public string? Label { get; set; }
+
+    /// <summary>The page is about this text.</summary>
+    [Parameter] public bool Main { get; set; }
+
+    /// <summary>Viewer; falls back to the cascading authentication state.</summary>
+    [Parameter] public ClaimsPrincipal? User { get; set; }
+}

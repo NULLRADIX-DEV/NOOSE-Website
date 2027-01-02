@@ -1,9 +1,8 @@
 <FormSheet Title="@(Initial is null ? "Station hinzufügen" : "Station bearbeiten")" Verb="@(Initial is null ? "Hinzufügen" : "Speichern")"
-           Save="SaveAsync" Dirty="@_dirty">
+           Save="SaveAsync" Dirty="@_dirty" Again="@(Initial is null ? EventCallback.Factory.Create(this, Empty) : default)">
     <ChoiceChips Label="Art" Choices="Kinds" Value="@_kind.ToString()" ValueChanged="PickKind" />
     <label class="zeig" for="s-ort">Ort</label>
-    <input class="feld" id="s-ort" autocomplete="off" maxlength="200" @bind:get="_location" @bind:set="LocationTyped" @bind:event="oninput" />
-    <p class="muted">Wo die Station liegt, z. B. Straße, Gebäude oder Gebiet.</p>
+    <input class="feld" id="s-ort" autocomplete="off" placeholder="Straße, Gebäude oder Gebiet" maxlength="200" @bind:get="_location" @bind:set="LocationTyped" @bind:event="oninput" />
     <label class="zeig" for="s-text">Beschreibung (optional)</label>
     <textarea class="feld kurz" id="s-text" rows="2" maxlength="4000" @bind:get="_description" @bind:set="DescriptionTyped" @bind:event="oninput"></textarea>
     @if (_error is not null)
@@ -56,6 +55,8 @@
         _description = value ?? string.Empty;
         _dirty = true;
     }
+
+    private void Empty() => (_location, _description, _error, _dirty) = (string.Empty, string.Empty, null, false);
 
     private async Task<bool> SaveAsync()
     {

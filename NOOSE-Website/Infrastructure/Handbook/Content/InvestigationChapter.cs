@@ -54,8 +54,8 @@ internal static class InvestigationChapter
                     new Step("AddCircle", "Anlegen", "Unter „Ermittlung & Einsatz“, „Operationen“ auf „Neue Operation“ klicken. Titel, Ort und Beginn reichen."),
                     new Step("Group", "Agenten zuteilen", "Im Abschnitt „Agenten“. Nur wer dort steht, erscheint im Bericht."),
                     new Step("Hub", "Beteiligte eintragen", "Unter „Beziehungen“ mit „Beteiligten hinzufügen“ die Fraktion und die Personen mit ihrer Rolle."),
-                    new Step("PlayArrow", "Starten", "Unter „Mehr“ mit „Status ändern“ auf „Laufend“ setzen."),
-                    new Step("ListAlt", "Mitschreiben", "Mit „Meldung schreiben“ Lage, Anforderungen und Ergebnisse eintragen."),
+                    new Step("PlayArrow", "Starten", "Im „Überblick“ auf den Status klicken und „Laufend“ wählen."),
+                    new Step("ListAlt", "Mitschreiben", "Im „Einsatztagebuch“ oder mit „Meldung schreiben“ Lage, Anforderungen und Ergebnisse eintragen."),
                     new Step("Description", "Abschließen", "Ergebnis eintragen und den Status auf „Abgeschlossen“ setzen."),
                 ]),
 
@@ -122,7 +122,7 @@ internal static class InvestigationChapter
             new Article("art-ermittlungen", "ermittlungen", "Ermittlungen",
                 "Die gemeinsame Akte mit der DoJ für ein Strafverfahren.",
                 """
-                <p>Eine Ermittlung führen FIB und DoJ zusammen. Links stehen ihre Bereiche, von „Tatvorwurf“ und „Zeugen &amp;
+                <p>Eine Ermittlung führen FIB und DoJ zusammen. Links stehen ihre Bereiche, von „Tat und Vorwurf“ und „Zeugen &amp;
                 Beschuldigte“ über „Beweismittel“ und „Vernehmungen“ bis „Anordnungen“ und „Beteiligte &amp; Zugriff“.</p>
                 <p><strong>Nur Beteiligte sehen sie</strong>, dazu die Leitung der Taskforce, die Führung und die Aufsicht. Für jeden
                 Beteiligten legst du je Bereich fest: „Keine“, „Lesen“ oder „Bearbeiten“. Einen einzelnen Eintrag schränkst du mit
@@ -161,7 +161,7 @@ internal static class InvestigationChapter
                 NavKey: "anordnungen",
                 Steps:
                 [
-                    new Step("Approval", "Beantragen", "In der Personenakte, am Vorgang oder in der Ermittlung unter „Anordnungen“ auf „Anordnung beantragen“ klicken."),
+                    new Step("Approval", "Beantragen", "In der Personenakte unter „Unterlagen“, am Vorgang oder in der Ermittlung unter „Anordnungen“ auf „Anordnung beantragen“ klicken."),
                     new Step("Edit", "Ausfüllen", "Art, Gegenstand, mindestens einen Paragrafen, Begründung und Gültigkeit angeben."),
                     new Step("HowToReg", "Unterzeichnen lassen", "Eine andere Führungskraft klickt auf „Unterzeichnen“. Du bekommst Bescheid."),
                     new Step("Print", "Drucken", "Auf der Anordnung unter „Mehr“ die „Druckansicht“ öffnen."),
@@ -170,7 +170,7 @@ internal static class InvestigationChapter
             new Article("art-observationen", "observationen", "Observationen",
                 "Eine Beobachtung festhalten: wer, wann, wo, was.",
                 """
-                <p>Du trägst sie in der Personenakte unter „Überwachung“ mit „Überwachung eintragen“ ein. Alle Beobachtungen stehen unter
+                <p>Du trägst sie in der Personenakte unter „Orte“ mit „Überwachung eintragen“ ein. Alle Beobachtungen stehen unter
                 „Fahndung &amp; Überwachung“, „Observationen“.</p>
                 <p>Schreib auf, was du gesehen hast. „Traf sich um 21:40 vor dem Lager mit zwei Unbekannten“ ist eine Beobachtung.
                 „Übergabe von Ware“ ist ein Schluss daraus und gehört in das Feld „Ergebnis / Folgerung“.</p>
@@ -262,7 +262,7 @@ internal static class InvestigationChapter
                 <p>Die Seite berechnet für jede Person und jede Fraktion einen Wert aus dem, was in der Akte steht: Einsätze, Doks,
                 Observationen, Größe, Konflikte und Bündnisse. Frisches zählt mehr als Altes. Die Einstufung setzt einen
                 Mindestwert.</p>
-                <p>Du findest ihn in der Akte unter „Gefährdung“, mit allen Gründen und dem Verlauf. „Wie sicher ist der Wert?“ sagt, wie
+                <p>Du findest ihn bei Personen unter „Gefahr“ und bei Fraktionen unter „Stammdaten“, mit allen Gründen und dem Verlauf. „Wie sicher ist der Wert?“ sagt, wie
                 vollständig die Akte ist.</p>
                 <p>Ein niedriger Wert heißt nicht ungefährlich. Er heißt oft nur, dass wir wenig aufgeschrieben haben.</p>
                 <p>Die gefährlichsten Fraktionen stehen auch auf einer Liste in Discord. Ab welchem Wert, stellt die Führung in den

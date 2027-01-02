@@ -72,6 +72,7 @@ public class RecruitingTestVisibilityTests
         Path.Combine("Common", "Nr", "SectionPage.razor"),
         Path.Combine("Common", "Nr", "FactGrid.razor"),
         Path.Combine("Common", "Nr", "Entry.razor"),
+        Path.Combine("Common", "Nr", "LongText.razor"),
         Path.Combine("Common", "Nr", "DotBar.razor"),
         Path.Combine("Common", "Nr", "DotSign.razor"),
         Path.Combine("Pages", "Public", "Shared", "Fold.razor"),

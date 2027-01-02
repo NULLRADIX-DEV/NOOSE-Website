@@ -15,7 +15,6 @@
 {
     <p class="muted">@($"${_summary.Pending:N0} beantragt")</p>
 }
-<p class="muted">Nach außen geht nur die Gesamtsumme. Ein beantragter Anteil zählt erst nach der Entscheidung.</p>
 @if (MayWrite)
 {
     <SwitchRow Label="Als Obergrenze zeigen" Value="_summary.IsCap" ValueChanged="SetCapAsync" Disabled="_busy" />

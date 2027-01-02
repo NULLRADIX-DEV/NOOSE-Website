@@ -49,7 +49,7 @@ internal static class WantedChapter
                 "Wenn keine Person gesucht wird, sondern eine Sache.",
                 """
                 <p>Nach einem Fahrzeug oder einer Waffe suchst du mit der <strong>Sachfahndung</strong>. Du legst sie in der
-                Personenakte unter „Sachfahndung“ an. Danach läuft sie wie jede Ausschreibung.</p>
+                Personenakte unter „Fahndung“ an. Danach läuft sie wie jede Ausschreibung.</p>
                 <p>Ein Foto hat sie nicht. Schreib Kennzeichen, Farbe und Merkmale deshalb so auf, dass man die Sache auf der Straße
                 erkennt.</p>
                 """),
@@ -78,7 +78,7 @@ internal static class WantedChapter
                 Steps:
                 [
                     new Step("AssignmentInd", "Übernehmen", "Im Eingang auf „Übernehmen“ klicken. Dann schreibt dem Bürger niemand doppelt."),
-                    new Step("QuestionAnswer", "Nachfragen", "Mit „Rückfrage stellen“ um eine Antwort bitten und unter „Schriftwechsel“ schreiben."),
+                    new Step("QuestionAnswer", "Nachfragen", "Unter „Mit dem Melder“ schreiben. Der Hinweis wartet dann von selbst auf eine Antwort."),
                     new Step("Link", "In eine Akte", "Unter „In eine Akte“ wird daraus eine Person, ein Vorgang oder eine Observation."),
                     new Step("Gavel", "Abschließen", "Bestätigen oder verwerfen."),
                 ]),
@@ -122,8 +122,8 @@ internal static class WantedChapter
                 <p><strong>Antworten</strong> an den Bürger schreibt die Führung unter „Mit dem Bürger“. „Vorlage“ und „FIBI entwirft“ füllen
                 das Feld, gesendet wird erst mit „Antwort senden“. Was nur Kollegen lesen sollen, gehört unter „Nur im Haus“.</p>
                 <p>Bilder hängst du an, in den Text passen sie nicht. Der Bürger sieht sie ohne Dateinamen und ohne Aufnahmeort.</p>
-                <p>Unter „Mehr“ macht „Vorgang anlegen“ aus dem Ticket einen Vorgang. Nach „Ticket abschließen“ kann der Bürger nicht mehr
-                antworten.</p>
+                <p>Unter „Mehr“ macht „Vorgang anlegen“ aus dem Ticket einen Vorgang. „Abschließen“ schließt es als erledigt, einen anderen
+                Grund wählst du unter „Mehr“. Danach kann der Bürger nicht mehr antworten.</p>
                 """,
                 NavKey: "tickets"),
 

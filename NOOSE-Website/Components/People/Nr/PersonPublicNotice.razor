@@ -42,10 +42,7 @@ else
     [Parameter, EditorRequired] public ClaimsPrincipal User { get; set; } = default!;
     [Parameter] public EventCallback Changed { get; set; }
 
-    /// <summary>Wording of the snapshot rule; unchanged from the paragraph it replaced.</summary>
-    private const string SnapshotHint =
-        "Was hier steht, ist ein eigener Publikations-Snapshot: spätere Änderungen an der Akte wirken sich erst "
-        + "beim nächsten Veröffentlichen aus. Ausschreiben lässt sich nur eine Akte mit der Freigabestufe „Offen“.";
+    private const string SnapshotHint = "Änderungen an der Akte gehen erst mit dem nächsten Veröffentlichen hinaus. Das geht nur mit der Freigabestufe „Offen“.";
 
     private PublicWantedEdit? _row;
     private bool _load = true;

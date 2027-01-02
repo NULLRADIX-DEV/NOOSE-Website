@@ -1,0 +1,52 @@
+@inject ICommentService CommentService
+@inject ISnackbar Snackbar
+
+<div class="offenfeld">
+<MentionInput @ref="_input" @bind-Text="_text" Label="Neue Notiz" Lines="2" AutoGrow="true" MaxLines="14" HelperText="@MentionInput.Hint"
+              OnSubmit="SaveAsync" ImageOwnerType="@EntityType" ImageOwnerId="@EntityId" DraftKey="@($"vermerk:neu:{EntityType}:{EntityId}")" />
+<div class="taten">
+    <button class="knopf" type="button" disabled="@(_saves || string.IsNullOrWhiteSpace(_text))" @onclick="SaveAsync">Notiz festhalten</button>
+</div>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public ClaimsPrincipal User { get; set; } = default!;
+
+    [Parameter, EditorRequired] public string EntityType { get; set; } = string.Empty;
+
+    [Parameter, EditorRequired] public string EntityId { get; set; } = string.Empty;
+
+    /// <summary>Runs after a note was stored.</summary>
+    [Parameter] public EventCallback Saved { get; set; }
+
+    private string _text = string.Empty;
+    private MentionInput? _input;
+    private bool _saves;
+
+    private async Task SaveAsync()
+    {
+        if (_saves || string.IsNullOrWhiteSpace(_text))
+        {
+            return;
+        }
+        _saves = true;
+        try
+        {
+            await CommentService.CreateAsync(EntityType, EntityId, _text, User);
+            if (_input is not null)
+            {
+                await _input.MarkSavedAsync();
+            }
+            _text = string.Empty;
+            await Saved.InvokeAsync();
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Error);
+        }
+        finally
+        {
+            _saves = false;
+        }
+    }
+}

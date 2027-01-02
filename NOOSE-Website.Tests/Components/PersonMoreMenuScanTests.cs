@@ -26,7 +26,6 @@ public sealed class PersonMoreMenuScanTests
 
     [Theory]
     [InlineData("WriteAccess", "freigabe", "<PartnerShareButton ")]
-    [InlineData("WriteAccess", "bearbeiten", "/bearbeiten")]
     [InlineData("WriteAccess", "ablegen", "ArchiveAsync")]
     [InlineData("Leadership", "loeschen", "DeleteAsync")]
     [InlineData("Leadership", "alterung", "ToggleAgingAsync")]
@@ -47,5 +46,5 @@ public sealed class PersonMoreMenuScanTests
 
     [Fact]
     public void In_place_editing_stays_behind_its_switch()
-        => Assert.Matches(@"@if \(_mayInline\)\s*\{[^}]*EditNameAsync[^}]*EditLifeStatusAsync[^}]*EditClearanceAsync", Menu());
+        => Assert.Matches(@"@if \(_mayInline\)\s*\{[^}]*EditNameAsync[^}]*EditClearanceAsync", Menu());
 }

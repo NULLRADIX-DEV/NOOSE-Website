@@ -45,7 +45,7 @@
         </div>
         @if (_list.Count == 0 && !HasFilter)
         {
-            <p class="lead muted">Hier landet, was dich persönlich betrifft: Erwähnungen, Aufgaben, fällige Reminder und Änderungen an Akten, die du beobachtest.</p>
+            <p class="lead muted">Keine Meldungen.</p>
         }
         <div class="meldungen">
             @foreach (var group in NoticeGroups.Of(_list, DateTime.UtcNow))

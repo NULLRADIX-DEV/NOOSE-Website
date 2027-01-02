@@ -81,7 +81,7 @@ public sealed record OrgPagesWalk(string Route, string Record, string ListQuesti
             {
                 await GoToAsync(page, $"{path}?tab={slug}");
                 await Assertions.Expect(page.Locator(Question)).ToContainTextAsync(question, Holds);
-                await Assertions.Expect(page.Locator("#inhalt .kapitel")).ToContainTextAsync(content, Holds);
+                await Assertions.Expect(page.Locator("#inhalt .kapitel:has(h1.mittel)")).ToContainTextAsync(content, Holds);
                 await KeepAsync(page, slug);
                 await Assertions.Expect(page.Locator("#inhalt .kapitel .knopf")).ToHaveCountAsync(0);
             }

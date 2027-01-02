@@ -54,7 +54,7 @@ else if (view.Active.Slug == OperationSections.Overview)
 {
     <OperationOverview @key="_operation.Id" Operation="_operation" Picture="view.Picture" Links="view.Links" Data="_data"
                        BodyLoaded="_bodyLoaded" IsPartner="_isPartner" NothingReleased="@(_isPartner && _visibleTabs is { Count: 0 })"
-                       Tags="@(_isPartner ? [] : _header?.Tags ?? [])" Facts="view.Head.Facts" Notices="@Notices(view.Head)"
+                       Tags="@(_isPartner ? [] : _header?.Tags ?? [])" Facts="view.Head.Facts" Contents="Settable" Notices="@Notices(view.Head)"
                        Actions="Actions" />
 }
 else if (view.Active.Slug == OperationSections.Search)
@@ -64,10 +64,14 @@ else if (view.Active.Slug == OperationSections.Search)
 }
 else
 {
-    <OperationSectionView @key="@($"{_operation.Id}:{view.Active.Slug}")" Link="view.Active" Operation="_operation" Picture="view.Picture"
-                          User="_user" BodyLoaded="_bodyLoaded" MayInline="_mayInline" Patch="PatchAsync" Changed="NewLoadAsync"
-                          ListChanged="ListChangedAsync" ClassificationHistory="_classificationHistory" ClassificationSet="ClassificationSetAsync" Since="_since"
-                          HistoryKey="_historyKey" Notices="@Notices(view.Head)" />
+    <SectionStack @key="@($"{_operation.Id}:{SectionPages.Key(view.Active)}")" Links="view.Links" Active="view.Active" Counts="view.Counts">
+        <Section Context="link">
+            <OperationSectionView Link="link" Operation="_operation" Picture="view.Picture"
+                                  User="_user" BodyLoaded="_bodyLoaded" MayInline="_mayInline" Patch="PatchAsync" Changed="NewLoadAsync"
+                                  ListChanged="ListChangedAsync" ClassificationHistory="_classificationHistory" ClassificationSet="ClassificationSetAsync" Since="_since"
+                                  HistoryKey="_historyKey" Notices="@Notices(view.Head)" />
+        </Section>
+    </SectionStack>
 }
 
 @code {
@@ -208,6 +212,9 @@ else
             {
                 <button class="knopf" type="button" @onclick="WriteReportAsync">Meldung schreiben</button>
             }
+            <AuthorizeView Policy="@Policies.WriteAccess" Context="bearbeiten">
+                <a class="knopf zwei" href="@($"/operationen/{_operation.Id}/bearbeiten")">Bearbeiten</a>
+            </AuthorizeView>
             <MoreMenu>
                 <span>Aktenzeichen @_operation.CaseNumber</span>
                 <MenuGroup Title="Ansehen">
@@ -229,12 +236,8 @@ else
                     }
                 </MenuGroup>
                 <MenuGroup Title="Ändern" Long="true">
-                    <AuthorizeView Policy="@Policies.WriteAccess" Context="bearbeiten">
-                        <a href="@($"/operationen/{_operation.Id}/bearbeiten")">Bearbeiten</a>
-                    </AuthorizeView>
                     @if (_mayInline)
                     {
-                        <button type="button" @onclick="EditStatusAsync">Status ändern</button>
                         <button type="button" @onclick="EditClearanceAsync">Freigabestufe ändern</button>
                     }
                     @if (!_isPartner && _user.MayWrite() && _header is not null)
@@ -633,25 +636,24 @@ else
         return InlineRecord.Outcome(result);
     }
 
-    private async Task EditStatusAsync()
+    // set where read
+    private IReadOnlyDictionary<string, RenderFragment>? Settable
+        => _mayInline && _operation is not null ? new Dictionary<string, RenderFragment> { ["Status"] = StatusMenu } : null;
+
+    private RenderFragment StatusMenu => __builder =>
     {
-        if (_operation is not { } operation)
+        if (_operation is { } operation)
         {
-            return;
+            <StandMenu Label="Status" Current="@OperationStatusDisplay.Name(operation.Status)" Choices="StatusChoices"
+                       Pick="@((string key) => SetStatusAsync(operation.Status, key))" />
         }
-        Func<string?, string?, Task<InlineSaveOutcome>> save = (expected, value) => PatchAsync(OperationField.Status, expected, value);
-        IReadOnlyList<(string Key, string Label)> choices =
-            OperationStatusDisplay.All.Select(s => (s.ToString(), OperationStatusDisplay.Name(s))).ToList();
-        var parameters = new DialogParameters<FieldSheet>
-        {
-            { x => x.Title, "Status ändern" },
-            { x => x.Label, OperationFieldDisplay.Label(OperationField.Status) },
-            { x => x.Current, operation.Status.ToString() },
-            { x => x.Choices, choices },
-            { x => x.Save, save },
-        };
-        await DialogService.ShowAsync<FieldSheet>(null, parameters, FormSheet.Options);
-    }
+    };
+
+    private static readonly IReadOnlyList<(string Key, string Label)> StatusChoices
+        = OperationStatusDisplay.All.Select(s => (s.ToString(), OperationStatusDisplay.Name(s))).ToList();
+
+    private Task SetStatusAsync(OperationStatus before, string key)
+        => InlineRecord.PickAsync(Snackbar, () => PatchAsync(OperationField.Status, before.ToString(), key));
 
     private async Task EditClearanceAsync()
     {
@@ -665,6 +667,8 @@ else
         await NewLoadAsync();
     }
 
+    private OperationLogSheet.Sent? _lastReport;
+
     private async Task WriteReportAsync()
     {
         if (_operation is not { } operation)
@@ -672,8 +676,9 @@ else
             return;
         }
         var addendum = OperationLogRules.IsAddendum(operation.Status);
-        if (await OperationLogSheet.ShowAsync(DialogService, operation.Id, addendum, null) is not null)
+        if (await OperationLogSheet.ShowAsync(DialogService, operation.Id, addendum, _lastReport) is { } sent)
         {
+            _lastReport = sent;
             await ReloadRecordAsync();
         }
     }

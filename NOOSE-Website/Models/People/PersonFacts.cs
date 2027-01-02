@@ -44,6 +44,9 @@ public sealed record PersonHeadFacts(IReadOnlyList<NoticeView> Notices, IReadOnl
 /// <summary>Which states of a person stand above the name's facts, and in which order.</summary>
 public static class PersonFacts
 {
+    /// <summary>Label of the fact that says alive, dead or wanted.</summary>
+    public const string Standing = "Lage";
+
     public static PersonHeadFacts Choose(PersonFactInput input, DateTime nowUtc)
         => new(Notices(input), FactSelection.Take(Candidates(input, nowUtc)));
 
@@ -112,12 +115,12 @@ public static class PersonFacts
         if (input.Wanted)
         {
             var also = life == LifeStatus.Alive ? string.Empty : $", {LifeStatusDisplay.Name(life).ToLowerInvariant()}";
-            return new FactView("Lage", "Zur Fahndung" + also, Urgent: true);
+            return new FactView(Standing, "Zur Fahndung" + also, Urgent: true);
         }
         if (LifeStatusLogic.IsDeadWindow(input.Life, input.DeadUntil, nowUtc))
         {
-            return new FactView("Lage", $"Tot bis {input.DeadUntil!.Value.ToLocalTime():HH:mm} Uhr");
+            return new FactView(Standing, $"Tot bis {input.DeadUntil!.Value.ToLocalTime():HH:mm} Uhr");
         }
-        return new FactView("Lage", life == LifeStatus.Alive ? "Auf freiem Fuß" : LifeStatusDisplay.Name(life));
+        return new FactView(Standing, life == LifeStatus.Alive ? "Auf freiem Fuß" : LifeStatusDisplay.Name(life));
     }
 }

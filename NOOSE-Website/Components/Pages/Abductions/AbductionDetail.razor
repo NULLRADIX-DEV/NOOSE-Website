@@ -65,7 +65,7 @@ else
                         @if (!string.IsNullOrWhiteSpace(a.Notes))
                         {
                             <h2 class="klein">Bemerkungen</h2>
-                            <p class="lead brief"><MentionDisplay Text="@a.Notes" /></p>
+                            <FoldedText Text="@a.Notes" />
                         }
                     </SectionPage>
                     break;

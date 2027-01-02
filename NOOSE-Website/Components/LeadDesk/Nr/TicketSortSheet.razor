@@ -2,7 +2,7 @@
     <ChoiceChips Label="Kategorie" Choices="Categories" Value="@_category.ToString()" ValueChanged="Pick" />
     <label class="zeig" for="te-rang">Priorität von Hand</label>
     <input class="feld" id="te-rang" inputmode="numeric" autocomplete="off" placeholder="automatisch" @bind="_typed" @bind:event="oninput" />
-    <p class="muted">@($"Eine Zahl von {TicketPriority.Min} bis {TicketPriority.Max}. Bleibt das Feld leer, ordnen Kategorie, Wartezeit und Vertrauen des Kontos.")</p>
+    <p class="muted">@($"{TicketPriority.Min} bis {TicketPriority.Max}, leer heißt automatisch.")</p>
     @if (_problem is not null)
     {
         <p class="lead" role="alert">@_problem</p>

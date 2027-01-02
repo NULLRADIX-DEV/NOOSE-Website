@@ -52,7 +52,7 @@ else
             <SectionPage Key="@active.Slug" Name="@active.Name" Heading="@active.Question" Scene="EvidenceRecords.Picture(shown)">
                 @if (!string.IsNullOrWhiteSpace(shown.Entry.Notes))
                 {
-                    <p class="lead"><MentionDisplay Text="@shown.Entry.Notes" /></p>
+                    <FoldedText Text="@shown.Entry.Notes" />
                 }
                 <EntryList Items="EvidenceRecords.Lines(shown)" Empty="Keine Gegenstände." />
             </SectionPage>
@@ -208,7 +208,7 @@ else
         {
             if (note.Length <= NoteShown)
             {
-                <p class="lead muted"><MentionDisplay Text="@note" /></p>
+                <FoldedText Text="@note" />
             }
             else
             {

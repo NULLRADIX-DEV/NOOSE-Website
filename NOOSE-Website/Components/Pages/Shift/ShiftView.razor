@@ -64,7 +64,7 @@
                             var line = lines[i];
                             var row = OverviewTopics.Row(line.Entry);
                             <Entry @key="line.Key" Item="line.Entry" Index="i" Preview="row.Preview" Body="@Words(row, line.Entry.Urgent)"
-                                   OnPick="() => PickAsync(line)" Tools="@(line.Thing is { Acknowledgment: true } thing && MayWrite ? ConfirmButton(thing) : null)" />
+                                   OnPick="() => PickAsync(line)" Tools="@(MayWrite && line.Thing is { } thing && (thing.Acknowledgment || thing.MayFinish) ? RowButton(thing) : null)" />
                         }
                     </ul>
                 }
@@ -125,7 +125,7 @@
     /// <summary>A board entry is acknowledged.</summary>
     [Parameter] public EventCallback<ShiftThing> OnConfirm { get; set; }
 
-    /// <summary>A task is done.</summary>
+    /// <summary>A task or reminder is done.</summary>
     [Parameter] public EventCallback<ShiftThing> OnFinish { get; set; }
 
     private readonly Dictionary<string, ElementReference> _tabs = new(StringComparer.Ordinal);
@@ -173,6 +173,10 @@
                 break;
             case ShiftThingKind.Followup:
                 <a class="knopf" href="@thing.Href">Akte öffnen</a>
+                if (thing.MayFinish && MayWrite)
+                {
+                    <button type="button" class="knopf zwei" @onclick="() => OnFinish.InvokeAsync(thing)">Erledigt</button>
+                }
                 break;
             case ShiftThingKind.Test:
                 <a class="knopf" href="@thing.Href">@(thing.Pressure == ShiftPressure.Running ? "Test fortsetzen" : "Test öffnen")</a>
@@ -187,9 +191,13 @@
         }
     };
 
-    private RenderFragment ConfirmButton(ShiftThing thing) => __builder =>
+    private RenderFragment RowButton(ShiftThing thing) => __builder =>
     {
-        if (thing.Kind == ShiftThingKind.Notice)
+        if (thing.MayFinish)
+        {
+            <button type="button" class="leise" aria-label="@($"{thing.Word} erledigt: {thing.Title}")" @onclick="() => OnFinish.InvokeAsync(thing)">Erledigt</button>
+        }
+        else if (thing.Kind == ShiftThingKind.Notice)
         {
             <button type="button" class="leise" aria-label="@($"Kenntnis nehmen: {thing.Title}")" @onclick="() => OnConfirm.InvokeAsync(thing)">Kenntnis nehmen</button>
         }

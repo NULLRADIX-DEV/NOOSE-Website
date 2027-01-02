@@ -86,7 +86,7 @@ else
                     }
                     @if (!string.IsNullOrWhiteSpace(change.Justification))
                     {
-                        <span class="mehr"><MentionDisplay Text="@change.Justification" /></span>
+                        <FoldedText Text="@change.Justification" Label="Begründung" />
                     }
                 </div>
             </li>
@@ -130,7 +130,7 @@ else
         => _isRequest
             ? _requestRunning ? "Es läuft bereits ein Antrag für diese Akte."
                 : string.IsNullOrWhiteSpace(_justification) ? "Für den Antrag ist eine Begründung erforderlich." : null
-            : _new == Current ? "Wähle oben eine andere Einstufung, um sie zu speichern."
+            : _new == Current ? null
                 : _missingDowngradeReason ? "Eine Herabstufung braucht eine Begründung. Sie steht danach im Zeitstrahl und im Änderungsprotokoll." : null;
 
     protected override async Task OnInitializedAsync()

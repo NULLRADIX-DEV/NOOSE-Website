@@ -1,4 +1,4 @@
-<RecordOverview Name="@Person.Name" Summary="@Summary" Facts="_split.Head" Scene="Picture.Portrait" Topics="@(NothingReleased ? [] : Topics)"
+<RecordOverview Name="@Person.Name" Summary="@Summary" Facts="_split.Head" Contents="Contents" Scene="Picture.Portrait" Topics="@(NothingReleased ? [] : Topics)"
                 Loaded="Loaded" NothingReleased="NothingReleased" Notices="Notices" Actions="Actions" />
 
 @code {
@@ -22,6 +22,9 @@
     [Parameter] public bool ProfileLoaded { get; set; }
 
     [Parameter, EditorRequired] public IReadOnlyList<FactView> Facts { get; set; } = [];
+
+    /// <summary>Own content in place of a fact's value, by its label.</summary>
+    [Parameter] public IReadOnlyDictionary<string, RenderFragment>? Contents { get; set; }
 
     /// <summary>Sentences above the facts.</summary>
     [Parameter] public RenderFragment? Notices { get; set; }
