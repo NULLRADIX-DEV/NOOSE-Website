@@ -74,7 +74,7 @@
     }
 
     private static string Name(ChangelogReleaseView release)
-        => string.IsNullOrWhiteSpace(release.Title) ? $"Fassung {release.Version}" : $"Fassung {release.Version}, {release.Title}";
+        => string.IsNullOrWhiteSpace(release.Title) ? $"Fassung {ChangelogNumbers.Of(release)}" : $"Fassung {ChangelogNumbers.Of(release)}, {release.Title}";
 
     private static string Line(ChangelogEntryView entry)
         => string.IsNullOrWhiteSpace(entry.Area)

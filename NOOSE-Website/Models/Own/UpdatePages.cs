@@ -74,7 +74,4 @@ public static class UpdatePages
         1 => "Seit deinem letzten Besuch ist eine Änderung dazugekommen.",
         _ => $"Seit deinem letzten Besuch sind {NumberWords.Of(unread)} Änderungen dazugekommen.",
     };
-
-    /// <summary>"3.2.14" of "3.2.14, 3.2.13".</summary>
-    public static string Newest(ChangelogUpdateView update) => update.Versions.Split(',')[0].Trim();
 }

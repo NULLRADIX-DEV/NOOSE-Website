@@ -61,7 +61,7 @@
         else
         {
             var update = _updates[_at];
-            <p class="muted">@($"{(_at == 0 ? "Neuestes Update" : "Update")} vom {UpdatePages.Day(update)}, Fassung {update.Versions}")</p>
+            <p class="muted">@($"{(_at == 0 ? "Neuestes Update" : "Update")} vom {UpdatePages.Day(update)}, Fassung {update.Version}")</p>
             @foreach (var (kind, lines) in UpdatePages.Kinds(update))
             {
                 <h2 class="klein" @key="kind">@ChangelogKindDisplay.Name(kind)</h2>
@@ -114,7 +114,7 @@
     ];
 
     private Scene Picture => _updates.Count == 0 ? Scenes.Figure("schrift")
-        : OwnScenes.Word(UpdatePages.Newest(_updates[_filter.Any ? 0 : _at]), "Fassung");
+        : OwnScenes.Word(_updates[_filter.Any ? 0 : _at].Version, "Fassung");
 
     protected override async Task OnInitializedAsync()
     {
@@ -127,7 +127,7 @@
         _updates = ChangelogUpdates.From(releases, _lastSeen);
         _unread = _updates.Sum(u => u.Unread);
         _areas = UpdatePages.Areas(_updates);
-        _build = Running(releases.FirstOrDefault());
+        _build = Running(_updates.FirstOrDefault()?.Version);
         Apply();
         _load = false;
     }
@@ -176,9 +176,9 @@
         }
     }
 
-    private static string Running(ChangelogReleaseView? newest)
+    private static string Running(string? version)
     {
-        var words = new[] { newest is null ? null : $"Fassung {newest.Version}", RunningBuild() is { } build ? $"Build {build}" : null }.Where(w => w is not null).ToList();
+        var words = new[] { version is null ? null : $"Fassung {version}", RunningBuild() is { } build ? $"Build {build}" : null }.Where(w => w is not null).ToList();
         return words.Count == 0 ? string.Empty : $"Du arbeitest mit {string.Join(", ", words)}.";
     }
 

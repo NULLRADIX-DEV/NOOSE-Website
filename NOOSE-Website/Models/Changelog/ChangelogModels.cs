@@ -12,14 +12,16 @@ public sealed record ChangelogReleaseView(
     IReadOnlyList<ChangelogEntryView> Entries);
 
 /// <summary>One line of a release.</summary>
+/// <param name="Number">Its own number; null for a line written by hand.</param>
 public sealed record ChangelogEntryView(
-    string Id, ChangelogKind Kind, string Title, string? Area, DateTime ArrivedAt = default);
+    string Id, ChangelogKind Kind, string Title, string? Area, DateTime ArrivedAt = default, string? Number = null);
 
 /// <summary>The lines of one update, across the releases they belong to.</summary>
+/// <param name="Version">The number the site stood at with this update.</param>
 public sealed record ChangelogUpdateView(
     string Key,
     DateTime Date,
-    string Versions,
+    string Version,
     int Unread,
     IReadOnlyList<ChangelogEntryView> Entries);
 
@@ -42,7 +44,7 @@ public sealed record ChangelogEntryInput(
 
 /// <summary>What arrived since the agent last looked, as the update prompt shows it.</summary>
 /// <param name="Count">Visible lines that arrived after the agent last looked.</param>
-/// <param name="NewestVersion">Newest release carrying one of them, for the heading of the prompt.</param>
+/// <param name="NewestVersion">Highest number among them in their newest release, for the heading of the prompt.</param>
 /// <param name="Releases">Those lines under their releases, newest release first; within one, latest update first.</param>
 public sealed record ChangelogNewsFlash(int Count, string? NewestVersion, IReadOnlyList<ChangelogReleaseView> Releases)
 {

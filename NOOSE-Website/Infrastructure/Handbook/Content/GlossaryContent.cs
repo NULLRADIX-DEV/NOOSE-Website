@@ -549,7 +549,7 @@ internal static class GlossaryContent
             "Die Liste der Änderungen an dieser Seite, nach Updates gegliedert.",
             Synonyms: "Changelog", ArticleKey: "art-neuerungen"),
         new("beg-fassung", "Fassung",
-            "Ein Stand: bei dieser Seite mehrere Änderungen unter einer Nummer, bei einem Absatz der Dienstverordnung sein Wortlaut ab einer Änderung.",
+            "Ein Stand: bei dieser Seite die Nummer der neuesten Änderung, bei einem Absatz der Dienstverordnung sein Wortlaut ab einer Änderung.",
             Synonyms: "Version", ArticleKey: "art-neuerungen"),
         new("beg-buildnummer", "Build-Nummer",
             "Die laufende Nummer des tatsächlich installierten Stands, etwa 1.0.412.",

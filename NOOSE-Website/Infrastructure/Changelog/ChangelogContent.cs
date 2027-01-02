@@ -1374,6 +1374,7 @@ public static class ChangelogContent
             Besser("4.0.67-schneller-entscheiden", "Tickets und Hinweise übernimmst du direkt aus der Liste. Anträge im Rahmen "
                 + "genehmigst du mit einem Klick.",
                 "Bedienung"),
+            Fix("4.0.68-neuerungen-nummer", "Die Neuerungen zeigen jetzt die genaue Nummer des aktuellen Stands.", "Neuerungen"),
         ]),
     ];
 }

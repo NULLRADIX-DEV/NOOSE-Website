@@ -39,7 +39,7 @@ public sealed class ChangelogUpdatesTests
     {
         var updates = ChangelogUpdates.From(History, null);
 
-        Assert.Equal(["1.1.00", "1.0.00"], updates.Skip(2).Select(u => u.Versions));
+        Assert.Equal(["1.1.00", "1.0.00"], updates.Skip(2).Select(u => u.Version));
         Assert.Equal(new DateTime(2026, 8, 1), updates[2].Date);
     }
 
@@ -49,9 +49,36 @@ public sealed class ChangelogUpdatesTests
         var updates = ChangelogUpdates.From(
             [Release("3.3.00", Latest, Line("n", Latest)), .. History], null);
 
-        Assert.Equal("3.3.00, 3.2.00", updates[0].Versions);
+        Assert.Equal("3.3.00", updates[0].Version);
         Assert.Equal(["n", "c", "b"], updates[0].Entries.Select(e => e.Id));
     }
+
+    [Fact]
+    public void An_update_names_the_number_of_its_newest_line()
+    {
+        var updates = ChangelogUpdates.From(
+        [
+            Release("4.0.00", new DateTime(2026, 12, 31),
+                Line("late", Latest.AddDays(2)) with { Number = "4.0.07" }, Line("ten", Latest) with { Number = "4.0.10" },
+                Line("nine", Latest) with { Number = "4.0.09" }, Line("one", Earlier) with { Number = "4.0.01" }),
+            Release("1.0.00", new DateTime(2026, 7, 1), Line("y", Import)),
+        ], null);
+
+        // the site stays at 4.0.10
+        Assert.Equal(["4.0.10", "4.0.10", "4.0.01", "1.0.00"], updates.Select(u => u.Version));
+    }
+
+    [Theory]
+    [InlineData("4.0.12-antwortfeld", "4.0.12")]
+    [InlineData("4.0.08-pin-pad", "4.0.08")]
+    [InlineData("1.1-alt", null)]
+    [InlineData("frei", null)]
+    [InlineData(null, null)]
+    public void A_line_carries_the_number_of_its_key(string? key, string? number) => Assert.Equal(number, ChangelogNumbers.Of(key));
+
+    [Fact]
+    public void Every_shipped_line_has_a_number()
+        => Assert.All(NOOSE_Website.Infrastructure.Changelog.ChangelogContent.Releases.SelectMany(r => r.Entries), e => Assert.NotNull(ChangelogNumbers.Of(e.Key)));
 
     [Fact]
     public void Only_lines_after_the_last_visit_are_unread()

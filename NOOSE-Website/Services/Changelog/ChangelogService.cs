@@ -44,7 +44,7 @@ public sealed class ChangelogService(IDbContextFactory<AppDbContext> dbFactory) 
                 continue;
             }
             result.Add(new ChangelogReleaseView(r.Id, r.Version, r.Date, r.Title, r.BuildNumber,
-                lines.Select(e => new ChangelogEntryView(e.Id, e.Kind, e.Title, e.Area, e.CreatedAt)).ToList()));
+                lines.Select(e => new ChangelogEntryView(e.Id, e.Kind, e.Title, e.Area, e.CreatedAt, ChangelogNumbers.Of(e.SeedKey))).ToList()));
         }
         return result;
     }
@@ -83,7 +83,7 @@ public sealed class ChangelogService(IDbContextFactory<AppDbContext> dbFactory) 
         var byRelease = lines.GroupBy(e => e.ReleaseId).ToDictionary(g => g.Key, g => g.ToList());
         var views = releases
             .Select(r => new ChangelogReleaseView(r.Id, r.Version, r.Date, r.Title, r.BuildNumber,
-                byRelease[r.Id].Select(e => new ChangelogEntryView(e.Id, e.Kind, e.Title, e.Area, e.CreatedAt)).ToList()))
+                byRelease[r.Id].Select(e => new ChangelogEntryView(e.Id, e.Kind, e.Title, e.Area, e.CreatedAt, ChangelogNumbers.Of(e.SeedKey))).ToList()))
             .ToList();
         if (views.Count == 0)
         {
@@ -92,7 +92,7 @@ public sealed class ChangelogService(IDbContextFactory<AppDbContext> dbFactory) 
 
         // the newest release that actually carries a new line, not simply the newest: naming one whose lines
         // are all withdrawn sent the reader looking for a version that is not on /neuerungen at all
-        return new ChangelogNewsFlash(views.Sum(v => v.Entries.Count), views[0].Version, views);
+        return new ChangelogNewsFlash(views.Sum(v => v.Entries.Count), ChangelogNumbers.Of(views[0]), views);
     }
 
     public async Task<List<ChangelogRelease>> GetReleasesAsync(CancellationToken cancellationToken = default)
