@@ -228,6 +228,46 @@ public sealed class BewerbungServiceTests
         Assert.Empty(db.Bewerbungen.ToList());
     }
 
+    [Theory]
+    [InlineData(65, 3, 0, "akademische Grad")]
+    [InlineData(0, 201, 0, "Name")]
+    [InlineData(0, 3, 201, "Arbeitgeber")]
+    public async Task SubmitAsync_WithATooLongField_NamesTheField(int degree, int name, int employer, string field)
+    {
+        using var ctx = new SqliteTestContext();
+        var (svc, _, _, _, _, _) = Build(ctx);
+
+        var ex = await Assert.ThrowsAsync<InvalidOperationException>(() => svc.SubmitAsync(
+            FieldsOfLength(degree, name, employer), null, null, null, Applicant("u1")));
+
+        Assert.Contains(field, ex.Message);
+        Assert.Contains("höchstens", ex.Message);
+        using var db = ctx.NewContext();
+        Assert.Empty(db.Bewerbungen.ToList());
+    }
+
+    [Fact]
+    public async Task SubmitAsync_WithFieldsAtTheLimit_Stores()
+    {
+        using var ctx = new SqliteTestContext();
+        var (svc, _, _, _, _, _) = Build(ctx);
+
+        await svc.SubmitAsync(FieldsOfLength(64, 200, 200), null, null, null, Applicant("u1"));
+
+        using var db = ctx.NewContext();
+        Assert.Equal(64, Assert.Single(db.Bewerbungen.ToList()).AcademicDegree!.Length);
+    }
+
+    private static BewerbungSubmitModel FieldsOfLength(int degree, int name, int employer) => new()
+    {
+        Reliability = ReliabilityAnswers.AllNo(),
+        References = TestReferences.One(),
+        StreamConsent = true,
+        AcademicDegree = new string('x', degree),
+        Name = new string('x', name),
+        Employer = new string('x', employer),
+    };
+
     [Fact]
     public async Task SubmitAsync_StoresARefusedStream()
     {
