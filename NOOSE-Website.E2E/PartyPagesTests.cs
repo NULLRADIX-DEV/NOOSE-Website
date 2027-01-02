@@ -11,7 +11,7 @@ public sealed class PartyPagesTests(E2EFixture fixture)
         [
             ("stammdaten", "Was ist", "Stand der Akte"),
             ("einstufung", "eingestuft?", "Verdachtsfall"),
-            ("zusatzfelder", "Was gibt es noch zu", "FIB"),
+            ("zusatzfelder", "Was gibt es noch zu", "Noch kein Zusatzfeld ausgefüllt."),
             ("mitglieder", "Wer gehört dazu?", "Solomon Richards"),
             ("agents", "Wer kümmert sich darum?", "Ermittlungsleitung"),
             ("beziehungen", "Mit wem im Streit", "Syndikat"),

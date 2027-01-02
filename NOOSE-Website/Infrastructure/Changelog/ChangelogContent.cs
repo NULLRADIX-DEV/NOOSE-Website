@@ -1375,7 +1375,12 @@ public static class ChangelogContent
                 + "genehmigst du mit einem Klick.",
                 "Bedienung"),
             Fix("4.0.68-neuerungen-nummer", "Die Neuerungen zeigen jetzt die genaue Nummer des aktuellen Stands.", "Neuerungen"),
-            Besser("4.0.69-bewerbung-mit-chat", "In einer Bewerbung steht der Chat jetzt neben Anschreiben, Referenzen, Test und "
+            Fix("4.0.69-bild-folgt", "Auf Seiten mit mehreren Abschnitten folgt das Bild daneben wieder dem Eintrag unter der Maus. "
+                + "So leuchten auch die Orte auf der Karte.",
+                "Bedienung"),
+            Besser("4.0.70-aussehen-zugeklappt", "Das Aussehen ist in Bewerbungen und im Steckbrief zugeklappt, bis du es ändern willst.",
+                "Bedienung"),
+            Besser("4.0.71-bewerbung-mit-chat", "In einer Bewerbung steht der Chat jetzt neben Anschreiben, Referenzen, Test und "
                 + "Entscheidung. Die Sicherheitsüberprüfung hat ihre eigene Seite.",
                 "Bewerbungen"),
         ]),

@@ -1,6 +1,6 @@
 <SectionPage Key="@Link.Slug" Name="@Link.Name" Heading="@Link.Question" Notices="Notices" Lead="@Lead"
              Scene="@Scenes.Portrait(_draft ?? Picture.Look)">
-    <LookBuilder RecordId="@Person.Id" Look="Picture.Look" ReadOnly="@(!User.MayWrite() && !User.IsDemo())" TryOnly="@User.IsDemo()"
+    <LookBuilder RecordId="@Person.Id" Look="Picture.Look" ReadOnly="@(!User.MayWrite() && !User.IsDemo())" TryOnly="@User.IsDemo()" Folded="Folded"
                  CancelHref="@($"/personen/{Person.Id}")" DraftChanged="look => _draft = look" Save="Save" />
 </SectionPage>
 
@@ -17,7 +17,12 @@
 
     [Parameter] public RenderFragment? Notices { get; set; }
 
+    /// <summary>Set where the profile shares its page.</summary>
+    [CascadingParameter] private SectionPlace? Place { get; set; }
+
     private PersonLook? _draft;
 
-    private string? Lead => User.MayWrite() || User.IsDemo() ? "Wähle nur, was jemand gesehen hat. Alles andere bleibt offen." : null;
+    private bool Folded => Place is { Open: false };
+
+    private string? Lead => !Folded && (User.MayWrite() || User.IsDemo()) ? "Wähle nur, was jemand gesehen hat. Alles andere bleibt offen." : null;
 }
