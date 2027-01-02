@@ -50,6 +50,7 @@ using NOOSE_Website.Services.Usage;
 using NOOSE_Website.Infrastructure.Audit;
 using NOOSE_Website.Models.Abstractions;
 using NOOSE_Website.Models.Enums;
+using ApplicationFields = NOOSE_Website.Models.Recruiting.ApplicationFields;
 
 namespace NOOSE_Website.Data;
 
@@ -2552,9 +2553,9 @@ public class AppDbContext : IdentityDbContext<Agent>
         modelBuilder.Entity<Bewerbung>(b =>
         {
             b.Property(v => v.CaseNumber).HasMaxLength(32).IsRequired();
-            b.Property(v => v.AcademicDegree).HasMaxLength(64);
-            b.Property(v => v.Name).HasMaxLength(200).IsRequired();
-            b.Property(v => v.Employer).HasMaxLength(200);
+            b.Property(v => v.AcademicDegree).HasMaxLength(ApplicationFields.MaxDegreeLength);
+            b.Property(v => v.Name).HasMaxLength(ApplicationFields.MaxNameLength).IsRequired();
+            b.Property(v => v.Employer).HasMaxLength(ApplicationFields.MaxEmployerLength);
             b.Property(v => v.PriorExperience).HasColumnType("longtext");
             b.Property(v => v.CoverLetter).HasColumnType("longtext");
             b.Property(v => v.ReferencesJson).HasColumnType("longtext");

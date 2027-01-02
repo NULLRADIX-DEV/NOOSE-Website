@@ -69,6 +69,10 @@ public class BewerbungService(
         {
             throw new InvalidOperationException("Bitte geben Sie Ihren Namen an.");
         }
+        if (ApplicationFields.Validate(model) is { } lengthProblem)
+        {
+            throw new InvalidOperationException(lengthProblem);
+        }
         // the house knows its own agents
         var intern = applicant.AppliesInternally();
         if (!intern && model.StreamConsent is null)

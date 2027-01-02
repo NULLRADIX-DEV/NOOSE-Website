@@ -59,19 +59,19 @@ else if (_ready)
             {
                 <div class="gruppe hoch">
                     <label for="name">Name (Pflicht)</label>
-                    <input class="feld" id="name" autocomplete="name" aria-required="true" @bind="_model.Name" />
+                    <input class="feld" id="name" maxlength="@ApplicationFields.MaxNameLength" autocomplete="name" aria-required="true" @bind="_model.Name" />
                 </div>
             }
             else
             {
                 <div class="gruppe hoch">
                     <label for="grad">Akademischer Grad (freiwillig)</label>
-                    <input class="feld" id="grad" autocomplete="honorific-prefix" @bind="_model.AcademicDegree" />
+                    <input class="feld" id="grad" maxlength="@ApplicationFields.MaxDegreeLength" autocomplete="honorific-prefix" @bind="_model.AcademicDegree" />
                 </div>
                 <div class="paar">
                     <div class="gruppe hoch">
                         <label for="name">Name (Pflicht)</label>
-                        <input class="feld" id="name" autocomplete="name" aria-required="true" @bind="_model.Name" />
+                        <input class="feld" id="name" maxlength="@ApplicationFields.MaxNameLength" autocomplete="name" aria-required="true" @bind="_model.Name" />
                     </div>
                     <div class="gruppe hoch">
                         <label for="geburt">Geburtsdatum</label>
@@ -81,7 +81,7 @@ else if (_ready)
                 </div>
                 <div class="gruppe hoch">
                     <label for="arbeitgeber">Arbeitgeber</label>
-                    <input class="feld" id="arbeitgeber" @bind="_model.Employer" />
+                    <input class="feld" id="arbeitgeber" maxlength="@ApplicationFields.MaxEmployerLength" @bind="_model.Employer" />
                 </div>
             }
 
@@ -312,6 +312,11 @@ else if (_ready)
         if (string.IsNullOrWhiteSpace(_model.Name))
         {
             Snackbar.Add("Bitte geben Sie Ihren Namen an.", Severity.Warning);
+            return;
+        }
+        if (ApplicationFields.Validate(_model) is { } lengthProblem)
+        {
+            Snackbar.Add(lengthProblem, Severity.Warning);
             return;
         }
         if (!_agent && ApplicationReferences.Validate(_model.References) is { } referenceProblem)
