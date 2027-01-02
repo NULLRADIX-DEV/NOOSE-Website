@@ -12,11 +12,7 @@
 }
 
 <h3 class="klein">Eigene Auskünfte</h3>
-@if (_flagged > 0)
-{
-    <p class="lead"><span class="alarm">@_flagged mal Ja</span></p>
-}
-<EntryList Items="_answers" Empty="Keine Angaben zur Zuverlässigkeit." />
+<ApplicationAnswers Application="Application" />
 
 <BewerbungPersonPanel BewerbungId="@Application.Id" User="User" LinkedPersonId="@Application.LinkedPersonId" />
 
@@ -27,7 +23,7 @@
 }
 else
 {
-    <EntryList Items="_sources" From="_answers.Count" Empty="Noch keine Unterlagen." />
+    <EntryList Items="_sources" From="_answers" Empty="Noch keine Unterlagen." />
 }
 <p class="weiter"><a href="@ApplicationSections.Address(Application.Id, ApplicationSections.Sources)">Alle Unterlagen</a></p>
 
@@ -46,9 +42,8 @@ else
     /// <summary>Null when they could not be loaded.</summary>
     [Parameter] public IReadOnlyList<Source>? Sources { get; set; }
 
-    private IReadOnlyList<EntryView> _answers = [];
+    private int _answers;
     private IReadOnlyList<EntryView> _sources = [];
-    private int _flagged;
 
     private string Verdict => Application.SecurityCheckPassed switch
     {
@@ -59,12 +54,7 @@ else
 
     protected override void OnParametersSet()
     {
-        var answers = ReliabilityQuestions.Parse(Application.ReliabilityJson);
-        _flagged = answers.Count(a => a.Answer == true);
-        _answers = answers
-            .Select(a => new EntryView(ReliabilityQuestions.Find(a.Key)?.Label ?? a.Key,
-                a.Answer switch { true => "Ja", false => "Nein", null => "Keine Angabe" }, a.Details, Urgent: a.Answer == true))
-            .ToList();
+        _answers = ReliabilityQuestions.Parse(Application.ReliabilityJson).Count;
         _sources = Sources is null ? [] : RecordEntries.Sources(Sources);
     }
 }

@@ -143,8 +143,8 @@ public sealed class ApplicationRulesTests
         Assert.Equal(staff, viewer.Staff);
         Assert.Equal(write, viewer.Write);
         Assert.Equal(leadership, viewer.Leadership);
-        Assert.Equal(staff ? 9 : 0, ApplicationSections.For(viewer, "b1").Count);
-        Assert.Equal(staff ? 7 : 0, ApplicationSections.For(viewer, "b1", BewerbungKind.Muendlich).Count);
+        Assert.Equal(staff ? 12 : 0, ApplicationSections.For(viewer, "b1").Count);
+        Assert.Equal(staff ? 10 : 0, ApplicationSections.For(viewer, "b1", BewerbungKind.Muendlich).Count);
         Assert.Equal(staff, ApplicationPicture.For(B("1", BewerbungStatus.Eingereicht), viewer) is not null);
     }
 

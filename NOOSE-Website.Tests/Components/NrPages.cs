@@ -86,6 +86,7 @@ public static class NrPages
         "Components/Recruiting/Nr/ApplicationCourseBar.razor",
         "Components/Recruiting/Nr/ApplicationDetailsChapter.razor",
         "Components/Recruiting/Nr/ApplicationCheckChapter.razor",
+        "Components/Recruiting/Nr/ApplicationAnswers.razor",
         "Components/Recruiting/Nr/ApplicationLinksSection.razor",
         "Components/Recruiting/Nr/ApplicationDecisionSheet.razor",
         "Components/Recruiting/Nr/ApplicationMoveSheet.razor",
