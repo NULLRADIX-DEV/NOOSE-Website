@@ -186,6 +186,7 @@ if (!string.IsNullOrWhiteSpace(discordClientId) && !string.IsNullOrWhiteSpace(di
         options.SignInScheme = IdentityConstants.ExternalScheme;
         options.Scope.Add("email");
         options.SaveTokens = true;
+        options.Events.OnRemoteFailure = DiscordLoginFailure.HandleAsync;
     });
 }
 
