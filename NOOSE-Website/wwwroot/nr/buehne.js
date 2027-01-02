@@ -299,6 +299,7 @@ function stageFor(root, { modus, sichern } = {}) {
     // shown shape kind
     let asked = 'knoten';
     let [chapter, hovered, picked, pointed] = [null, null, null, -1];
+    let stood = null;
     let painted = KNOT;
     let [queued, scrolled, clock] = [0, 0, null];
     let [page, pending, listed, still] = [null, false, false, calm()];
@@ -518,8 +519,9 @@ function stageFor(root, { modus, sichern } = {}) {
             select(row);
             return row;
         }
-        chapter = atChapter();
+        stood = atChapter();
         if (hovered && !hovered.isConnected) hovered = null;
+        chapter = hovered?.closest('.teil > .kapitel') ?? stood;
         preview(hovered ?? chapter);
         return hovered ?? (chapter?.hasAttribute('data-szene') ? chapter : null);
     }
@@ -533,7 +535,9 @@ function stageFor(root, { modus, sichern } = {}) {
         const item = target.closest?.('[data-i][data-szene]');
         if (!item || !main.contains(item)) return;
         const box = item.closest('.kapitel');
-        if (box && box !== chapter) return;
+        // sections sharing a page
+        if (box && box !== chapter && !box.parentElement.classList.contains('teil')) return;
+        if (box) chapter = box;
         if (hovered !== item) release();
         hovered = item;
         item.classList.add('aktiv');
@@ -772,7 +776,7 @@ function stageFor(root, { modus, sichern } = {}) {
                 select(row);
                 return show(row);
             }
-            if (atChapter() === chapter) {
+            if (atChapter() === stood) {
                 if (drawn?.shape.folgt && !hovered) show(chapter);
                 return;
             }

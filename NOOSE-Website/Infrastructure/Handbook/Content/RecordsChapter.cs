@@ -40,7 +40,7 @@ internal static class RecordsChapter
                 <p>Im „Steckbrief“ stehen Decknamen, Telefonnummern, Fahrzeuge mit Kennzeichen und Waffen. Bekannte Orte stehen unter
                 „Orte“. Nach genau diesen Dingen wird gesucht, wenn jemand nur ein Kennzeichen oder einen Spitznamen
                 hat.</p>
-                <p>Weiter unten wählst du Frisur, Bart, Brille und Merkmale. Die Seite zeichnet daraus ein Gesicht. Wähle nur,
+                <p>Mit „Aussehen ändern“ wählst du Frisur, Bart, Brille und Merkmale. Die Seite zeichnet daraus ein Gesicht. Wähle nur,
                 was jemand wirklich gesehen hat.</p>
                 <p>Eine neue Angabe legst du mit „Angabe hinzufügen“ an, einen Ort mit „Ort hinzufügen“. Trag ein, was du belegen
                 kannst. Eine Vermutung gehört in eine Notiz.</p>
