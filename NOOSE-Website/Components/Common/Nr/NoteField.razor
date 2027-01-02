@@ -1,10 +1,12 @@
 @inject ICommentService CommentService
 @inject ISnackbar Snackbar
 
+<div class="offenfeld">
 <MentionInput @ref="_input" @bind-Text="_text" Label="Neue Notiz" Lines="2" AutoGrow="true" MaxLines="14" HelperText="@MentionInput.Hint"
               OnSubmit="SaveAsync" ImageOwnerType="@EntityType" ImageOwnerId="@EntityId" DraftKey="@($"vermerk:neu:{EntityType}:{EntityId}")" />
 <div class="taten">
     <button class="knopf" type="button" disabled="@(_saves || string.IsNullOrWhiteSpace(_text))" @onclick="SaveAsync">Notiz festhalten</button>
+</div>
 </div>
 
 @code {

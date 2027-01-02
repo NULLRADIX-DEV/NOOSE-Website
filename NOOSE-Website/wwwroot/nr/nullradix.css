@@ -2585,6 +2585,11 @@ html:has(.nr) .mud-input-control > .mud-input-control-input-container > .mud-inp
 @media (min-width: 75rem) { :where(.nr) { --text: min(46vw, 52rem); --stage: calc(var(--edge) + var(--rail) + 3rem + var(--text) + 2.5rem); } }
 :where(.nr) main .lead { max-width: 68ch; }
 
+/* ---------- a field that stands open on the page ---------- */
+:where(.nr) .offenfeld { margin-bottom: 2rem; }
+:where(.nr) .offenfeld .taten { margin-top: 0.75rem; }
+:where(.nr) .antwortfeld .arten { margin-bottom: 0.6rem; }
+
 /* ---------- a talk gets the room ---------- */
 @media screen and (min-width: 56.0625rem) {
     :where(.nr):not([data-amt], [data-breit], [data-gross]):has(.redewechsel:not(.dazwischen)) { --text: min(56vw, 68rem); --stage: calc(var(--edge) + var(--rail) + 3rem + var(--text) + 2.5rem); }
@@ -2595,8 +2600,10 @@ html:has(.nr) .mud-input-control > .mud-input-control-input-container > .mud-inp
     :where(.nr) .ticket .langtext.haupt { margin: 0.5rem 0 0; }
     :where(.nr) .ticket .langtext.haupt .gekuerzt { -webkit-line-clamp: 4; }
     :where(.nr) .ticket .langtext.auf .inhalt { max-height: 40vh; overflow-y: auto; }
-    :where(.nr):has(.ticket) #buehne, :where(.nr):has(.ticket) .vorn { bottom: 24rem; }
-    :where(.nr) .ticket .ticket-lage { max-height: 22rem; overflow-y: auto; scrollbar-width: thin; }
+    :where(.nr):has(.ticket) #buehne, :where(.nr):has(.ticket) .vorn { bottom: 26rem; }
+    :where(.nr) .ticket .ticket-lage { max-height: 25rem; overflow-y: auto; scrollbar-width: thin; }
+    :where(.nr) .ticket-lage .taten { gap: 0.5rem 0.6rem; }
+    :where(.nr) .ticket-lage .knopf { min-height: 2.5rem; padding: 0 1rem; font-size: 0.9375rem; }
     :where(.nr) main .kapitel:has(.redewechsel:not(.dazwischen)) h1.anker { font-size: 1.625rem; }
     /* one line until someone writes */
     html:has(.nr) .antwortfeld:has(.ql-editor.ql-blank:not(:focus)):not(:has(.ql-toolbar :focus-visible)) .ql-toolbar.ql-snow { display: none; }

@@ -9,8 +9,7 @@
 {
     <p class="muted" role="alert">Schreib zuerst etwas.</p>
 }
-<label class="zeig" for="@_placeId">Ort (freiwillig)</label>
-<input class="feld" id="@_placeId" autocomplete="off" maxlength="@OperationLogRules.MaxLocation" @bind="_location" @bind:event="oninput" />
+<input class="feld" aria-label="Ort (freiwillig)" placeholder="Ort (freiwillig)" autocomplete="off" maxlength="@OperationLogRules.MaxLocation" @bind="_location" @bind:event="oninput" />
 
 @code {
     [CascadingParameter] private Task<AuthenticationState> AuthStateTask { get; set; } = default!;
@@ -35,7 +34,6 @@
     private static readonly IReadOnlyList<(string Key, string Label)> Kinds =
         OperationLogKindDisplay.All.Select(k => (k.ToString(), OperationLogKindDisplay.Name(k))).ToList();
 
-    private readonly string _placeId = $"meldung-ort-{Guid.NewGuid():N}";
     private OperationLogKind _kind = OperationLogKind.Situation;
     private string? _location;
     private string _text = string.Empty;

@@ -73,7 +73,7 @@ else
                         {
                             <button class="knopf" type="button" disabled="@_busy" @onclick="AssignAsync">Übernehmen</button>
                         }
-                        @foreach (var target in TipRules.AllowedTargets(tip.Status).Where(s => s != TipStatus.Rueckfrage))
+                        @foreach (var target in TipRules.AllowedTargets(tip.Status).Where(s => s != TipStatus.Rueckfrage && (s != TipStatus.InPruefung || tip.HandlerId is not null)))
                         {
                             <button class="knopf zwei" type="button" disabled="@_busy" @onclick="() => SetStatusAsync(target)">@TipRecord.TargetLabel(target)</button>
                         }

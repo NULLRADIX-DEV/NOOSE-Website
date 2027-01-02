@@ -217,7 +217,7 @@ public sealed class CriticalChangeTests
         using var ctx = new SqliteTestContext();
         using (var db = ctx.NewContext())
         {
-            db.People.Add(Seed.Person("src", "Max Muster"));
+            db.People.Add(Seed.Person("src", "Max Muster", p => p.CaseNumber = "FIB-P-2026-0041"));
             db.People.Add(Seed.Person("dst", "Max Mustermann", p => p.CaseNumber = "FIB-P-2026-0042"));
             db.SaveChanges();
         }
@@ -241,7 +241,7 @@ public sealed class CriticalChangeTests
         using var ctx = new SqliteTestContext();
         using (var db = ctx.NewContext())
         {
-            db.People.Add(Seed.Person("src", "Max Muster"));
+            db.People.Add(Seed.Person("src", "Max Muster", p => p.CaseNumber = "FIB-P-2026-0041"));
             db.People.Add(Seed.Person("dst", "Geheimer Kopf", p =>
             {
                 p.CaseNumber = "FIB-P-2026-0042";
@@ -291,7 +291,7 @@ public sealed class CriticalChangeTests
         using var ctx = new SqliteTestContext();
         using (var db = ctx.NewContext())
         {
-            db.People.Add(Seed.Person("src", "Max Muster"));
+            db.People.Add(Seed.Person("src", "Max Muster", p => p.CaseNumber = "FIB-P-2026-0041"));
             db.People.Add(Seed.Person("dst", "Max Mustermann"));
             db.SaveChanges();
         }
@@ -525,7 +525,7 @@ public sealed class CriticalChangeTests
         using var ctx = new SqliteTestContext();
         using (var db = ctx.NewContext())
         {
-            db.People.Add(Seed.Person("src", "Max Muster"));
+            db.People.Add(Seed.Person("src", "Max Muster", p => p.CaseNumber = "FIB-P-2026-0041"));
             db.People.Add(Seed.Person("dst", "Max Mustermann"));
             db.SaveChanges();
         }

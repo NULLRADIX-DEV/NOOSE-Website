@@ -9,9 +9,11 @@
              Scene="@(_rows.Count > 0 ? Scenes.Trail(0) : Scenes.Figure("schrift"))">
     @if (_access.MayWrite)
     {
+        <div class="offenfeld">
         <OperationLogFields @ref="_fields" OperationId="@OperationId" Submit="SendAsync" />
         <div class="taten">
             <button class="knopf" type="button" disabled="@_sends" @onclick="SendAsync">@(_access.IsAddendum ? "Nachtrag eintragen" : "Melden")</button>
+        </div>
         </div>
     }
     @if (_load)
