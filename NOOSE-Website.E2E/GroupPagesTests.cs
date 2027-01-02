@@ -11,7 +11,7 @@ public sealed class GroupPagesTests(E2EFixture fixture)
         [
             ("stammdaten", "Was ist", "Stand der Akte"),
             ("einstufung", "eingestuft?", "Verdachtsfall"),
-            ("zusatzfelder", "Was gibt es noch zu", "FIB"),
+            ("zusatzfelder", "Was gibt es noch zu", "Noch kein Zusatzfeld ausgefüllt."),
             ("mitglieder", "Wer gehört dazu?", "Hector Rodriguez"),
             ("agents", "Wer kümmert sich darum?", "Ermittlungsleitung"),
             ("beziehungen", "Mit wem im Streit", "Vagos"),

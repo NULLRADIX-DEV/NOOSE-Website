@@ -1,10 +1,14 @@
 using Bunit;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Web;
+using Microsoft.Extensions.DependencyInjection;
+using MudBlazor;
 using NOOSE_Website.Components.Common.Nr;
+using NOOSE_Website.Components.People.Nr;
 using NOOSE_Website.Models.Enums;
 using NOOSE_Website.Models.Investigations;
 using NOOSE_Website.Models.Nr;
+using NSubstitute;
 
 namespace NOOSE_Website.Tests.Components;
 
@@ -127,6 +131,33 @@ public sealed class SharedSectionPageTests
 
         Assert.Empty(Text(context, "Nichts gesehen.").FindAll("button"));
         Assert.Empty(Text(context, new string('a', 900), interactive: false).FindAll("button"));
+    }
+
+    [Fact]
+    public async Task The_look_stays_folded_until_someone_changes_it()
+    {
+        await using var context = Context();
+        context.Services.AddSingleton(Substitute.For<ISnackbar>());
+
+        var look = context.Render<LookBuilder>(p => p.Add(l => l.RecordId, "b1").Add(l => l.CancelHref, "/x").Add(l => l.Folded, true));
+
+        Assert.Empty(look.FindAll("form"));
+        look.Find("button").Click();
+        Assert.NotEmpty(look.FindAll("form select, form fieldset"));
+        look.FindAll("button").Single(b => b.TextContent == "Zuklappen").Click();
+        Assert.Empty(look.FindAll("form"));
+    }
+
+    [Fact]
+    public async Task A_page_about_the_look_opens_it_at_once()
+    {
+        await using var context = Context();
+        context.Services.AddSingleton(Substitute.For<ISnackbar>());
+
+        var look = context.Render<LookBuilder>(p => p.Add(l => l.RecordId, "b1").Add(l => l.CancelHref, "/x"));
+
+        Assert.Single(look.FindAll("form"));
+        Assert.Equal("/x", look.FindAll("a").Single(a => a.TextContent == "Abbrechen").GetAttribute("href"));
     }
 
     private static InvestigationPersonView Person(string id, string role)

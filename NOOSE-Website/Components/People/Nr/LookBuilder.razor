@@ -4,6 +4,11 @@
 {
     <p class="lead" role="status">@_draft.Sentence</p>
 }
+else if (!_open)
+{
+    <p class="muted">@_draft.Sentence</p>
+    <div class="tun"><button class="leise" type="button" aria-expanded="false" @onclick="() => _open = true">Aussehen ändern</button></div>
+}
 else
 {
     <form @onsubmit="SaveAsync" @onsubmit:preventDefault>
@@ -24,7 +29,14 @@ else
                 <button class="knopf" type="submit" disabled="@_busy">Speichern</button>
             }
             <button class="leise" type="button" @onclick="ClearAsync">Alles zurücksetzen</button>
-            <a class="leise" href="@CancelHref" @onclick="CancelAsync">Abbrechen</a>
+            @if (Folded)
+            {
+                <button class="leise" type="button" @onclick="CancelAsync">Zuklappen</button>
+            }
+            else
+            {
+                <a class="leise" href="@CancelHref" @onclick="CancelAsync">Abbrechen</a>
+            }
         </div>
     </form>
 }
@@ -41,6 +53,9 @@ else
 
     /// <summary>The choices work, nothing is stored.</summary>
     [Parameter] public bool TryOnly { get; set; }
+
+    /// <summary>Among other content: one sentence until someone wants to change it.</summary>
+    [Parameter] public bool Folded { get; set; }
 
     /// <summary>The draft after every choice, for the chapter's picture.</summary>
     [Parameter] public EventCallback<PersonLook> DraftChanged { get; set; }
@@ -60,12 +75,14 @@ else
     private readonly LookDraft _draft = new();
     private string? _loadedId;
     private bool _busy;
+    private bool _open;
 
     private IReadOnlyCollection<string> ChosenMarks
         => _draft.Look.Marks.Select(m => PersonLook.MarkVocabulary[(int)m].Key).ToList();
 
     protected override void OnParametersSet()
     {
+        _open |= !Folded;
         if (_loadedId == RecordId)
         {
             _draft.Follow(Look);
@@ -73,6 +90,7 @@ else
         }
 
         _loadedId = RecordId;
+        _open = !Folded;
         _draft.Load(Look);
     }
 
@@ -97,6 +115,7 @@ else
     private Task CancelAsync()
     {
         _draft.Revert();
+        _open = !Folded;
         return DraftChanged.InvokeAsync(_draft.Look);
     }
 
@@ -111,6 +130,7 @@ else
         try
         {
             await Save.InvokeAsync(PersonLook.Stored(_draft.Look) is null ? null : _draft.Look);
+            _open = !Folded;
         }
         catch (Exception ex)
         {

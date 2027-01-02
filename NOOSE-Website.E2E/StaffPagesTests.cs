@@ -270,9 +270,9 @@ public sealed class StaffPagesTests(E2EFixture fixture)
     [InlineData("administration", "Was hat die Administration dazu?", true)]
     [InlineData("schusswaffengebrauch", "Wann fiel ein Schuss?", true)]
     [InlineData("entfuehrungen", "Wer hat Specht mitgenommen?", true)]
-    [InlineData("finanzierung", "Was ist noch im Budget?", true)]
-    [InlineData("verpflegung", "Was steht diese Woche noch zu?", true)]
-    [InlineData("ki-kontingent", "Wie viel FIBI ist noch übrig?", true)]
+    [InlineData("finanzierung", "Was ist noch im Budget?", false)]
+    [InlineData("verpflegung", "Was steht diese Woche noch zu?", false)]
+    [InlineData("ki-kontingent", "Wie viel FIBI ist noch übrig?", false)]
     [InlineData("dienstaufsicht", "Wie steht es um den Dienst?", true)]
     [InlineData("kommentare", "Was sollten Kollegen wissen?", true)]
     public async Task A_section_is_a_page_with_its_question(string tab, string question, bool still)

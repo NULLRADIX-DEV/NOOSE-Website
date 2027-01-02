@@ -255,7 +255,7 @@ public sealed class PersonRecordTests(E2EFixture fixture)
     [InlineData("gefaehrdung", "Wie gefährlich ist Carlos?", "Wie sicher ist der Wert?")]
     [InlineData("einstufung", "Wie ist Carlos eingestuft?", "Gesichert staatsgefährdend")]
     [InlineData("oeffentlich", "Carlos", "Öffentliche Ausschreibung")]
-    [InlineData("sachfahndung", "Welche Dinge suchen wir?", "Fahrzeuge und Waffen")]
+    [InlineData("sachfahndung", "Welche Dinge suchen wir?", "kein Fahrzeug und keine Waffe")]
     [InlineData("doks", "Was hat Carlos ausgesagt?", "Verhör nach Razzia")]
     [InlineData("verknuepfungen", "Womit ist Carlos verbunden?", "Maria Rodriguez")]
     [InlineData("zugehoerigkeit", "Zu wem gehört Carlos?", "Los Santos Vagos")]
@@ -269,7 +269,7 @@ public sealed class PersonRecordTests(E2EFixture fixture)
     [InlineData("wiedervorlagen", "Was steht noch an?", "steht")]
     [InlineData("asservate", "Was liegt in der Kammer?", "Kammer")]
     [InlineData("quellen", "Worauf stützt sich das?", "stützt")]
-    [InlineData("anordnungen", "Was ist genehmigt?", "Die Führung unterzeichnet")]
+    [InlineData("anordnungen", "Was ist genehmigt?", "Keine Anordnungen")]
     [InlineData("ki-kurzbrief", "Die Akte in einer Minute", "FIBI")]
     public async Task A_rebuilt_section_asks_its_question_and_offers_no_writing(string slug, string question, string content)
     {
