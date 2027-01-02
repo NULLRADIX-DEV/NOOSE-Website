@@ -1338,6 +1338,9 @@ public static class ChangelogContent
             Fix("4.0.51-antwortfeld", "In Tickets und Hinweisen ist das Antwortfeld jetzt flach und wächst beim Schreiben. So bleibt "
                 + "mehr Platz für das Gespräch.",
                 "Tickets"),
+            Fix("4.0.52-anmeldung-abgelaufen", "Wer bei der Anmeldung zu lange wartet oder sie bei Discord abbricht, landet wieder auf "
+                + "der Anmeldeseite und kann es gleich noch einmal versuchen.",
+                "Bedienung"),
         ]),
     ];
 }

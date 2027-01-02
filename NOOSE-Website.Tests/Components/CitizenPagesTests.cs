@@ -486,6 +486,22 @@ public sealed class CitizenPagesTests
 
         Assert.Equal("/Account/PerformExternalLogin", form.GetAttribute("action"));
         Assert.Null(form.QuerySelector("input[name='source']"));
+        Assert.Null(form.QuerySelector("input[name='inviteToken']"));
+    }
+
+    [Fact]
+    public async Task A_second_login_keeps_what_the_first_one_was_for()
+    {
+        await using var stage = new Stage();
+        stage.Context.Services.GetRequiredService<NavigationManager>()
+            .NavigateTo("/Account/Login?fehler=Nochmal&returnUrl=%2Fhinweis&source=invite&inviteToken=t1");
+
+        var page = stage.Context.Render<Login>();
+
+        Assert.Contains("Nochmal", page.Find("[role='alert']").TextContent, StringComparison.Ordinal);
+        Assert.Equal("/hinweis", page.Find("input[name='returnUrl']").GetAttribute("value"));
+        Assert.Equal("invite", page.Find("input[name='source']").GetAttribute("value"));
+        Assert.Equal("t1", page.Find("input[name='inviteToken']").GetAttribute("value"));
     }
 
     [Fact]

@@ -14,6 +14,14 @@
     <form method="post" action="/Account/PerformExternalLogin" class="taten">
         <AntiforgeryToken />
         <input type="hidden" name="returnUrl" value="@ReturnUrl" />
+        @if (!string.IsNullOrEmpty(Source))
+        {
+            <input type="hidden" name="source" value="@Source" />
+        }
+        @if (!string.IsNullOrEmpty(InviteToken))
+        {
+            <input type="hidden" name="inviteToken" value="@InviteToken" />
+        }
         <button type="submit" class="knopf">Mit Discord anmelden</button>
         <a class="leise" href="/">Zur Startseite</a>
     </form>
@@ -25,4 +33,10 @@
 
     [SupplyParameterFromQuery(Name = "returnUrl")]
     private string? ReturnUrl { get; set; }
+
+    [SupplyParameterFromQuery(Name = "source")]
+    private string? Source { get; set; }
+
+    [SupplyParameterFromQuery(Name = "inviteToken")]
+    private string? InviteToken { get; set; }
 }
