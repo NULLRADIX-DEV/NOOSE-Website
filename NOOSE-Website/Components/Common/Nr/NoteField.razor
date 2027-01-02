@@ -8,7 +8,7 @@
 </div>
 
 @code {
-    [CascadingParameter] private Task<AuthenticationState> AuthStateTask { get; set; } = default!;
+    [Parameter, EditorRequired] public ClaimsPrincipal User { get; set; } = default!;
 
     [Parameter, EditorRequired] public string EntityType { get; set; } = string.Empty;
 
@@ -30,7 +30,7 @@
         _saves = true;
         try
         {
-            await CommentService.CreateAsync(EntityType, EntityId, _text, (await AuthStateTask).User);
+            await CommentService.CreateAsync(EntityType, EntityId, _text, User);
             if (_input is not null)
             {
                 await _input.MarkSavedAsync();

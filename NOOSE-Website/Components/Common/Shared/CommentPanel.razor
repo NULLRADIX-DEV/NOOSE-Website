@@ -7,7 +7,7 @@
 <SectionPage Key="@Section.Slug" Name="@Section.Name" Heading="@Section.Question" Notices="Notices" Scene="@Scenes.Figure("schrift")">
     @if (_mayWrite)
     {
-        <NoteField EntityType="@EntityType" EntityId="@EntityId" Saved="WrittenAsync" />
+        <NoteField EntityType="@EntityType" EntityId="@EntityId" User="User" Saved="WrittenAsync" />
     }
     @if (_load)
     {
