@@ -1,17 +1,7 @@
-@inject IOperationLogService LogService
 @inject ISnackbar Snackbar
 
-<FormSheet Title="Was gibt es zu melden?" Verb="@(IsAddendum ? "Nachtrag eintragen" : "Melden")" Save="SaveAsync" Dirty="@(_text.Length > 0)">
-    <ChoiceChips Label="Art" Choices="Kinds" Value="@_kind.ToString()" ValueChanged="v => _kind = Enum.Parse<OperationLogKind>(v)" />
-    <MentionInput @ref="_input" @bind-Text="_text" Label="Meldung" Lines="3" AutoGrow="true" MaxLines="14" AutoFocus="true"
-                  MaxLength="@OperationLogRules.MaxText" HelperText="@MentionInput.Hint" OnSubmit="SubmitKeyAsync"
-                  DraftKey="@($"einsatztagebuch:{OperationId}")" />
-    @if (_empty && string.IsNullOrWhiteSpace(_text))
-    {
-        <p class="muted" role="alert">Schreib zuerst etwas.</p>
-    }
-    <label class="zeig" for="meldung-ort">Ort (freiwillig)</label>
-    <input class="feld" id="meldung-ort" autocomplete="off" maxlength="@OperationLogRules.MaxLocation" @bind="_location" @bind:event="oninput" />
+<FormSheet Title="Was gibt es zu melden?" Verb="@(IsAddendum ? "Nachtrag eintragen" : "Melden")" Save="@(() => _fields!.SaveAsync())" Dirty="@(_fields?.Dirty == true)">
+    <OperationLogFields @ref="_fields" OperationId="@OperationId" Last="Last" Focused="true" Delivered="Delivered" Typed="StateHasChanged" Submit="SubmitKeyAsync" />
 </FormSheet>
 
 @code {
@@ -19,8 +9,6 @@
     public sealed record Sent(OperationLogKind Kind, string? Location);
 
     [CascadingParameter] private IMudDialogInstance Dialog { get; set; } = default!;
-
-    [CascadingParameter] private Task<AuthenticationState> AuthStateTask { get; set; } = default!;
 
     [Parameter, EditorRequired] public string OperationId { get; set; } = string.Empty;
 
@@ -32,52 +20,13 @@
     /// <summary>Told once a report is stored.</summary>
     [Parameter] public EventCallback<Sent> Delivered { get; set; }
 
-    private static readonly IReadOnlyList<(string Key, string Label)> Kinds =
-        OperationLogKindDisplay.All.Select(k => (k.ToString(), OperationLogKindDisplay.Name(k))).ToList();
-
-    private OperationLogKind _kind = OperationLogKind.Situation;
-    private string? _location;
-    private string _text = string.Empty;
-    private MentionInput? _input;
-    private bool _sends;
-    private bool _empty;
-
-    protected override void OnInitialized()
-    {
-        _kind = Last?.Kind ?? OperationLogKind.Situation;
-        _location = Last?.Location;
-    }
-
-    private async Task<bool> SaveAsync()
-    {
-        _empty = string.IsNullOrWhiteSpace(_text);
-        if (_empty || _sends)
-        {
-            return false;
-        }
-        _sends = true;
-        try
-        {
-            await LogService.AddAsync(OperationId, _kind, _text, _location, (await AuthStateTask).User);
-            if (_input is not null)
-            {
-                await _input.MarkSavedAsync();
-            }
-            await Delivered.InvokeAsync(new Sent(_kind, _location));
-            Snackbar.Add("Meldung steht im Tagebuch.", Severity.Success);
-            return true;
-        }
-        finally
-        {
-            _sends = false;
-        }
-    }
+    private OperationLogFields? _fields;
 
     private async Task SubmitKeyAsync()
     {
         try
         {
-            if (await SaveAsync())
+            if (_fields is not null && await _fields.SaveAsync())
             {
                 Dialog.Close(DialogResult.Ok(true));
             }

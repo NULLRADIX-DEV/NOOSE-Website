@@ -15,7 +15,8 @@
             {
                 var charge = Detail.Charges[i];
                 <Entry @key="charge.Id" Item="_entries[i]" Index="i" Still="true" Anchor="@InvestigationTexts.Anchor(charge.Id)"
-                       Current="charge.Id == Highlight" Tools="@(MayEdit || Detail.Access.MayManage ? Tools(charge) : null)" />
+                       Current="charge.Id == Highlight" Tools="@(MayEdit ? Stand(charge) : null)"
+                       Below="@(MayEdit || Detail.Access.MayManage || Detail.RestrictedIds.Contains(charge.Id) ? Under(charge) : null)" />
             }
         </ul>
     }
@@ -47,22 +48,35 @@
 
     protected override void OnParametersSet()
         => _entries = InvestigationEntries.Charges(Detail)
-            .Select((e, i) => e with { Href = null, More = InvestigationEntries.LimitNote(Detail, Detail.Charges[i].Id) })
+            .Select(e => e with { Href = null, Meta = MayEdit ? null : e.Meta, Sub = null, More = e.Sub, MoreLabel = "Vorwurf" })
             .ToList();
+
+    private RenderFragment Under(InvestigationChargeView charge) => __builder =>
+    {
+        @if (InvestigationEntries.LimitNote(Detail, charge.Id) is { } limit)
+        {
+            <p class="sicht">@limit</p>
+        }
+        @if (MayEdit || Detail.Access.MayManage)
+        {
+            @Tools(charge)
+        }
+    };
+
+    private RenderFragment Stand(InvestigationChargeView charge) => __builder =>
+    {
+        <StandMenu Label="@($"Prüfung von {InvestigationEntries.Designation(charge)}")" Current="@InvestigationDisplay.Name(charge.Check)" Choices="Checks"
+                   Pick="@((string key) => SetCheckAsync(charge, Enum.Parse<InvestigationChargeCheck>(key)))" />
+    };
+
+    private static readonly IReadOnlyList<(string Key, string Label)> Checks
+        = InvestigationDisplay.Checks.Select(c => (c.ToString(), InvestigationDisplay.Name(c))).ToList();
 
     private RenderFragment Tools(InvestigationChargeView charge) => __builder =>
     {
         <InvestigationEntryMenu Detail="Detail" ItemType="@nameof(InvestigationCharge)" ItemId="@charge.Id"
                                 Name="@InvestigationEntries.Designation(charge)" User="User" Changed="Changed" MayEdit="MayEdit"
-                                OnEdit="() => EditAsync(charge)" OnDelete="() => DeleteAsync(charge.Id)">
-            @if (MayEdit)
-            {
-                @foreach (var check in InvestigationDisplay.Checks.Where(c => c != charge.Check))
-                {
-                    <button type="button" @onclick="() => SetCheckAsync(charge, check)">Prüfung: @InvestigationDisplay.Name(check)</button>
-                }
-            }
-        </InvestigationEntryMenu>
+                                OnEdit="() => EditAsync(charge)" OnDelete="() => DeleteAsync(charge.Id)" />
     };
 
     private async Task EditAsync(InvestigationChargeView? charge)

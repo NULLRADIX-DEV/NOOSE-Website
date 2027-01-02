@@ -15,7 +15,7 @@
     }
     @if (Closed)
     {
-        <p class="muted">Die Anwesenheit ist abgeschlossen. Spätere Abmeldungen ändern diese Liste nicht mehr.</p>
+        <p class="muted">Die Anwesenheit ist abgeschlossen.</p>
     }
 
     @if (Rows.Count == 0)
@@ -126,23 +126,25 @@
 
     private RenderFragment Marks(MeetingAttendanceRow row) => __builder =>
     {
-        <MoreMenu Down="true" Title="Ändern" Label="@($"Anwesenheit von {row.Codename} ändern")">
-            @if (row.Status != MeetingAttendanceStatus.Present)
-            {
-                <button type="button" @onclick="() => OnMark.InvokeAsync((row.AgentId, MeetingAttendanceStatus.Present))">Ist da</button>
-            }
+        <div class="tun">
+        @if (row.Status != MeetingAttendanceStatus.Present)
+        {
+            <button type="button" class="leise" aria-label="@($"{row.Codename} ist da")" @onclick="() => OnMark.InvokeAsync((row.AgentId, MeetingAttendanceStatus.Present))">Da</button>
+        }
+        @if (row.Status != MeetingAttendanceStatus.Missing)
+        {
+            <button type="button" class="leise" aria-label="@($"{row.Codename} fehlt")" @onclick="() => OnMark.InvokeAsync((row.AgentId, MeetingAttendanceStatus.Missing))">Fehlt</button>
+        }
+        <MoreMenu Down="true" Label="@($"Anwesenheit von {row.Codename} ändern")">
             @if (row.Status != MeetingAttendanceStatus.SignedOff)
             {
                 <button type="button" @onclick="() => OnMark.InvokeAsync((row.AgentId, MeetingAttendanceStatus.SignedOff))">Hat sich abgemeldet</button>
-            }
-            @if (row.Status != MeetingAttendanceStatus.Missing)
-            {
-                <button type="button" @onclick="() => OnMark.InvokeAsync((row.AgentId, MeetingAttendanceStatus.Missing))">Fehlt</button>
             }
             @if (row.MarkedAt is not null)
             {
                 <button type="button" @onclick="() => OnMark.InvokeAsync((row.AgentId, MeetingAttendanceStatus.Open))">Markierung zurücknehmen</button>
             }
         </MoreMenu>
+        </div>
     };
 }

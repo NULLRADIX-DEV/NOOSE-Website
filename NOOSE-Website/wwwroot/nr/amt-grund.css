@@ -392,6 +392,14 @@ html:has(.nr) .mud-dialog .nr .dokument-html { margin-top: 1rem; }
     :where(.nr) .fakten > div { flex: 1 1 40%; max-width: 100%; }
     :where(.nr) .fakten > div.lang { flex-basis: 100%; }
 }
+:where(.nr) :is(a, button).eintrag .mehr { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+:where(.nr) .eintrag .t.gross { font-size: 1.5rem; line-height: 1.2; letter-spacing: -0.02em; }
+:where(.nr) .eintrag .t.gross a { text-decoration: none; }
+:where(.nr) .eintrag .t.gross a:hover { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 0.2em; }
+@media (min-width: 75rem) {
+    :where(.nr) { --text: min(46vw, 52rem); --stage: calc(var(--edge) + var(--rail) + 3rem + var(--text) + 2.5rem); }
+}
+:where(.nr) main .lead { max-width: 68ch; }
 :where(.nr) .lesen { max-width: 62ch; }
 :where(.nr) .lesen p { margin-bottom: 1rem; color: color-mix(in oklab, var(--near) 86%, var(--void)); }
 :where(.nr) .lesen h2 { margin: 2.25rem 0 0.75rem; }

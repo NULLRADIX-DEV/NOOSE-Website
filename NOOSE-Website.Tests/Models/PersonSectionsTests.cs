@@ -75,14 +75,27 @@ public sealed class PersonSectionsTests
             .GroupBy(s => s.Group)
             .ToDictionary(g => g.Key, g => string.Join(' ', g.Select(s => s.Slug)));
 
-        Assert.Equal(new[] { "", "Steckbrief", "Gefahr", "Umfeld", "Orte", "Verlauf", "Unterlagen" }, groups.Keys);
+        Assert.Equal(new[] { "", "Person", "Akte" }, groups.Keys);
         Assert.Equal("alle-personen  inhalt", groups[""]);
-        Assert.Equal("steckbrief aussehen fotos zusatzfelder bearbeiten", groups["Steckbrief"]);
-        Assert.Equal("gefaehrdung einstufung oeffentlich sachfahndung", groups["Gefahr"]);
-        Assert.Equal("verknuepfungen zugehoerigkeit entfuehrungen hinweisgeber", groups["Umfeld"]);
-        Assert.Equal("orte ueberwachung drogenrouten", groups["Orte"]);
-        Assert.Equal("historie doks ermittlungen kommentare wiedervorlagen", groups["Verlauf"]);
-        Assert.Equal("asservate quellen anordnungen ki-kurzbrief", groups["Unterlagen"]);
+        Assert.Equal("steckbrief aussehen fotos zusatzfelder bearbeiten gefaehrdung einstufung oeffentlich sachfahndung "
+            + "verknuepfungen zugehoerigkeit entfuehrungen hinweisgeber orte ueberwachung drogenrouten", groups["Person"]);
+        Assert.Equal("historie doks ermittlungen kommentare wiedervorlagen asservate quellen anordnungen ki-kurzbrief", groups["Akte"]);
+    }
+
+    [Theory]
+    [InlineData("fotos", "steckbrief aussehen fotos zusatzfelder")]
+    [InlineData("gefaehrdung", "gefaehrdung einstufung")]
+    [InlineData("sachfahndung", "oeffentlich sachfahndung")]
+    [InlineData("zugehoerigkeit", "verknuepfungen zugehoerigkeit entfuehrungen hinweisgeber")]
+    [InlineData("drogenrouten", "orte ueberwachung drogenrouten")]
+    [InlineData("quellen", "asservate quellen anordnungen")]
+    [InlineData("wiedervorlagen", "kommentare wiedervorlagen")]
+    [InlineData("doks", "doks")]
+    public void An_address_opens_the_page_its_section_stands_on(string slug, string page)
+    {
+        var context = Internal() with { HasDrugRoutes = true };
+
+        Assert.Equal(page, string.Join(' ', SectionPages.Together(PersonSections.For(context), PersonSections.Find(context, slug)).Select(l => l.Slug)));
     }
 
     [Fact]

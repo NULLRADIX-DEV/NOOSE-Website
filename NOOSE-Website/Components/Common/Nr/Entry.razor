@@ -75,13 +75,16 @@
 
     private bool Linked => Item.Agents.Any(a => AgentLinks.Href(a.Id, _viewer) is not null);
 
-    private bool Quiet => Still || (Linked && !OnPick.HasDelegate && !Item.Large && Expanded is null);
+    private bool Quiet => Still || ((Linked || !string.IsNullOrWhiteSpace(Item.More)) && !OnPick.HasDelegate && !Item.Large && Expanded is null);
+
+    // no button inside a link
+    private bool Folds => Address is null && External is null && Quiet;
 
     // folds are buttons
     private bool Unfolds => Expanded is true && Linked;
 
     // no nested links
-    private IReadOnlyList<NamedAgent> Named => Address is null && External is null && Quiet ? Item.Agents : [];
+    private IReadOnlyList<NamedAgent> Named => Folds ? Item.Agents : [];
 
     private string? Told => (Preview is { Agents.Count: 0 } && Item.Agents.Count > 0 ? Preview with { Agents = Item.Agents } : Preview)?.ToAttribute(_viewer);
 
@@ -103,7 +106,14 @@
         }
         @if (!string.IsNullOrWhiteSpace(Item.More))
         {
-            <span class="mehr"><AgentText Text="@Item.More" Agents="Named" /></span>
+            @if (Folds)
+            {
+                <LongText Text="@Item.More" Label="@Item.MoreLabel"><AgentText Text="@Item.More" Agents="Named" /></LongText>
+            }
+            else
+            {
+                <span class="mehr">@(Item.MoreLabel is null ? null : $"{Item.MoreLabel}: ")<AgentText Text="@Item.More" Agents="Named" /></span>
+            }
         }
     };
 }

@@ -1341,6 +1341,39 @@ public static class ChangelogContent
             Fix("4.0.52-anmeldung-abgelaufen", "Wer bei der Anmeldung zu lange wartet oder sie bei Discord abbricht, landet wieder auf "
                 + "der Anmeldeseite und kann es gleich noch einmal versuchen.",
                 "Bedienung"),
+            Neu("4.0.53-stelle-wechseln", "Eine laufende Bewerbung lässt sich jetzt unter Mehr auf eine andere Stelle verschieben.",
+                "Bewerbungen"),
+            Besser("4.0.54-eine-bewerbung", "Wer schon eine Bewerbung laufen hat oder gesperrt ist, sieht das jetzt direkt auf der Seite "
+                + "jeder Stelle.",
+                "Bewerbungen"),
+            Besser("4.0.55-zeugen-lesbar", "Zeugen und Beschuldigte stehen jetzt nach Rolle geordnet und mit großem Namen. Darunter "
+                + "stehen die ersten zwei Zeilen, ein Klick öffnet den ganzen Text.",
+                "Ermittlung"),
+            Besser("4.0.56-bewerbung-eine-seite", "Eine Bewerbung steht jetzt auf einer Seite: Angaben, Anschreiben, Überprüfung, Test "
+                + "und Entscheidung. Die Nachrichten haben ihre eigene Seite.",
+                "Bewerbungen"),
+            Besser("4.0.57-weniger-unterseiten", "Akten haben weniger Unterseiten. Was zusammengehört, steht jetzt untereinander.", "Akten"),
+            Besser("4.0.58-status-am-ueberblick", "Die Lage einer Person und den Status einer Operation änderst du jetzt mit einem Klick "
+                + "darauf. Bearbeiten steht daneben.",
+                "Akten"),
+            Neu("4.0.59-naechster-fall", "In Bewerbungen, Tickets, Hinweisen und Anträgen führt ein Link gleich zum nächsten offenen Fall.",
+                "Bedienung"),
+            Besser("4.0.60-hinweis-gespraech", "Das Gespräch mit dem Melder und die Notizen stehen jetzt direkt unter dem Hinweis.",
+                "Hinweise"),
+            Neu("4.0.61-reminder-erledigt", "Reminder lassen sich direkt in Meine Schicht abhaken.", "Bedienung"),
+            Besser("4.0.62-mehr-platz", "Texte und Listen haben am Rechner mehr Platz, das Bild daneben ist etwas schmaler.", "Bedienung"),
+            Besser("4.0.63-lange-texte", "Lange Texte zeigen überall nur die ersten zwei Zeilen. Ein Klick darauf öffnet sie in groß.",
+                "Bedienung"),
+            Besser("4.0.64-platz-fuer-gespraeche", "Gespräche in Tickets, Hinweisen und Bewerbungen sind jetzt deutlich größer.", "Bedienung"),
+            Besser("4.0.65-weniger-klicks", "Notizen, Einsatzmeldungen und Aufgaben schreibst du direkt auf der Seite. Vieles, was unter "
+                + "Mehr lag, steht jetzt als Knopf daneben.",
+                "Bedienung"),
+            Neu("4.0.66-und-weitere", "Beim Eintragen von Personen, Beweismitteln, Tatvorwürfen und Stationen hält „Und weitere“ das "
+                + "Fenster für den nächsten Eintrag offen.",
+                "Bedienung"),
+            Besser("4.0.67-schneller-entscheiden", "Tickets und Hinweise übernimmst du direkt aus der Liste. Anträge im Rahmen "
+                + "genehmigst du mit einem Klick.",
+                "Bedienung"),
         ]),
     ];
 }

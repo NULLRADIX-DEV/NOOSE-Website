@@ -1,0 +1,30 @@
+@* one click opens, the next one sets *@
+<span class="standwahl @(Urgent ? "dringend" : null)">
+    <MoreMenu Down="true" Label="@($"{Label} ändern, jetzt {Current}")">
+        <Summary>@Current</Summary>
+        <ChildContent>
+            @foreach (var (key, name) in Choices.Where(c => c.Label != Current))
+            {
+                <button type="button" disabled="@Busy" @onclick="() => Pick.InvokeAsync(key)">@name</button>
+            }
+        </ChildContent>
+    </MoreMenu>
+</span>
+
+@code {
+    /// <summary>What is being set, for a screen reader.</summary>
+    [Parameter, EditorRequired] public string Label { get; set; } = string.Empty;
+
+    /// <summary>Word of the present state.</summary>
+    [Parameter, EditorRequired] public string Current { get; set; } = string.Empty;
+
+    [Parameter, EditorRequired] public IReadOnlyList<(string Key, string Label)> Choices { get; set; } = [];
+
+    /// <summary>Gets the key of the chosen state.</summary>
+    [Parameter, EditorRequired] public EventCallback<string> Pick { get; set; }
+
+    [Parameter] public bool Busy { get; set; }
+
+    /// <summary>The present state wants attention.</summary>
+    [Parameter] public bool Urgent { get; set; }
+}

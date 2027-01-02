@@ -73,9 +73,7 @@
     private RenderFragment<int> Tools => index => __builder =>
     {
         var affiliation = _current[index];
-        <MoreMenu Down="true">
-            <button type="button" @onclick="() => RemoveAsync(affiliation)">Entfernen</button>
-        </MoreMenu>
+        <button type="button" class="leise" aria-label="@($"{affiliation.Name} entfernen")" @onclick="() => RemoveAsync(affiliation)">Entfernen</button>
     };
 
     private async Task RefreshAsync()

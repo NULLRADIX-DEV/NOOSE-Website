@@ -74,14 +74,18 @@ public sealed class PersonRecordHeadTests
     public void The_side_list_groups_marks_and_counts()
     {
         var blocks = RecordSideList.Build(Links(new("p1", "Milo Varga", MayWrite: true)), "fotos",
-            new Dictionary<string, int> { ["fotos"] = 3, ["orte"] = 0 });
+            new Dictionary<string, int> { ["fotos"] = 3, ["orte"] = 0, ["ueberwachung"] = 0, ["kommentare"] = 2, ["wiedervorlagen"] = 1 });
 
-        Assert.Equal(new[] { null, "Steckbrief", "Gefahr", "Umfeld", "Orte", "Verlauf", "Unterlagen" }, blocks.Select(b => b.Title));
-        var current = Assert.Single(blocks.SelectMany(b => b.Links), l => l.Current);
-        Assert.Equal("Fotos", current.Label);
-        Assert.Equal(3, current.Count);
-        Assert.Equal(0, blocks.SelectMany(b => b.Links).Single(l => l.Slug == "orte").Count);
-        Assert.Null(blocks.SelectMany(b => b.Links).Single(l => l.Slug == "doks").Count);
+        Assert.Equal(new[] { null, "Person", "Akte" }, blocks.Select(b => b.Title));
+        var links = blocks.SelectMany(b => b.Links).ToList();
+        var current = Assert.Single(links, l => l.Current);
+        Assert.Equal("Steckbrief", current.Label);
+        Assert.Equal("/personen/p1?tab=fotos", current.Href);
+        // half counted misleads
+        Assert.Null(current.Count);
+        Assert.Equal(0, links.Single(l => l.Label == "Orte").Count);
+        Assert.Equal(3, links.Single(l => l.Label == "Notizen und Reminder").Count);
+        Assert.Null(links.Single(l => l.Slug == "doks").Count);
     }
 
     [Fact]
@@ -99,8 +103,8 @@ public sealed class PersonRecordHeadTests
         var blocks = RecordSideList.Build(Links(new("p1", "Milo Varga", IsPartner: true,
             VisibleTabs: new HashSet<string> { "fotos" })), "");
 
-        Assert.Equal(new[] { null, "Steckbrief" }, blocks.Select(b => b.Title));
-        Assert.Equal(["fotos"], blocks[1].Links.Select(l => l.Slug).ToArray());
+        Assert.Equal(new[] { null, "Person" }, blocks.Select(b => b.Title));
+        Assert.Equal("Fotos", Assert.Single(blocks[1].Links).Label);
     }
 
     [Fact]

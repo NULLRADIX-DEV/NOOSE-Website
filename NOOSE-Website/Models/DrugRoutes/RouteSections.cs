@@ -27,9 +27,9 @@ public static class RouteSections
         new(OrgSections.Overview, "Überblick", "", _ => true, c => c.Name),
         new(Search, "In dieser Akte suchen", "", OrgSections.HasContent, c => $"Alles zu {c.Name}"),
 
-        new(Master, "Stammdaten", "Akte", c => OrgSections.Released(c, Master), c => $"Was ist {c.Name}?"),
+        new(Master, "Stammdaten", "Akte", c => OrgSections.Released(c, Master), c => $"Was ist {c.Name}?") { Page = SectionPages.Master },
         new(OrgSections.Classification, "Einstufung", "Akte", c => OrgSections.Released(c, OrgSections.Classification),
-            _ => "Wie ist die Route eingestuft?"),
+            _ => "Wie ist die Route eingestuft?") { Page = SectionPages.Master },
         new(OrgSections.Edit, "Bearbeiten", "Akte", c => c.MayWrite, _ => "Was hat sich geändert?"),
 
         new(Stations, "Beweisbilder", "Route", c => OrgSections.Released(c, Stations), _ => "Welchen Weg nimmt die Ware?"),

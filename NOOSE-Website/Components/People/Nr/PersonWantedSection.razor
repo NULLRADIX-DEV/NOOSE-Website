@@ -20,11 +20,11 @@
 
     [Parameter] public RenderFragment? Notices { get; set; }
 
-    private string Lead => (Person.IsWanted, Published) switch
+    private string? Lead => (Person.IsWanted, Published) switch
     {
         (true, true) => "Sie läuft intern und ist öffentlich auf der Webseite zu sehen.",
-        (true, false) => "Sie läuft intern.",
+        (true, false) => null,
         (false, true) => "Intern läuft keine Fahndung, öffentlich ist eine Ausschreibung zu sehen.",
-        _ => "Bisher läuft keine Fahndung.",
+        _ => null,
     };
 }

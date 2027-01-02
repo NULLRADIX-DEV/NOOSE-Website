@@ -75,19 +75,16 @@
     private RenderFragment<int> Tools => index => __builder =>
     {
         var agent = _agents[index];
-        <MoreMenu Down="true" Label="@($"Mehr zu {agent.Name}")">
+        <div class="tun">
             @if (_isLeadership)
             {
-                <button type="button" @onclick="() => ToggleLeadAsync(agent)">
-                    @(agent.IsLead ? $"{LeadWord}-Markierung entfernen" : $"Als {LeadWord} markieren")
-                </button>
+                <button type="button" class="leise" @onclick="() => ToggleLeadAsync(agent)">@(agent.IsLead ? "Leitung nehmen" : "Leitung geben")</button>
             }
             @if (_canManage)
             {
-                <hr />
-                <button type="button" @onclick="() => RemoveAsync(agent)">Zuteilung aufheben</button>
+                <button type="button" class="leise" aria-label="@($"Zuteilung von {agent.Name} aufheben")" @onclick="() => RemoveAsync(agent)">Entfernen</button>
             }
-        </MoreMenu>
+        </div>
     };
 
     private async Task AllocateAsync()

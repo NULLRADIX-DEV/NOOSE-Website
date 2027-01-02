@@ -68,7 +68,7 @@
 
     private RenderFragment<int> Words => index => __builder =>
     {
-        <p class="lead brief">@_list[index].Text</p>
+        <LongText Text="@_list[index].Text">@_list[index].Text</LongText>
     };
 
     private RenderFragment<int> Tools => index => __builder =>

@@ -34,7 +34,7 @@ public enum ShiftPressure
 /// <summary>One thing the agent has to do.</summary>
 /// <param name="When">The day in words.</param>
 /// <param name="Note">What the stage tells about it.</param>
-/// <param name="MayFinish">A task this agent may mark as done.</param>
+/// <param name="MayFinish">A task or reminder this agent may mark as done.</param>
 /// <param name="Clock">The time of day where the thing has one.</param>
 public sealed record ShiftThing(ShiftThingKind Kind, string Id, string Title, string Href, ShiftPressure Pressure, DateOnly? Day,
     string When, string? Note = null, int Weight = 0, bool MayFinish = false, string? Clock = null)
@@ -148,7 +148,7 @@ public sealed class ShiftPlan
             };
         }
         return new ShiftThing(ShiftThingKind.Followup, item.Id, RecordNames.Short(item.Display), item.Href ?? FollowupPlanRules.Route, pressure, day, when,
-            note, 1, Clock: clock);
+            note, 1, MayFinish: true, Clock: clock);
     }
 
     private static ShiftThing FromTest(AgentTestRow test, DateTime nowUtc, DateOnly today)

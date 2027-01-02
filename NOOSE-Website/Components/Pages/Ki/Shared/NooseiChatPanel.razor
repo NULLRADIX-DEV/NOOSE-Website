@@ -263,7 +263,7 @@
     private string? Hint => Closed is not null ? (_messages.Count > 0 ? _isPartner ? "FIBI kann sich irren." : "FIBI kann sich irren, prüf die Quellen." : null)
         : _gifted ? $"Gerade geschenkt: Fragen kosten {(_isPartner ? "Sie" : "dich")} nichts, und FIBI läuft auf einem stärkeren Modell."
         : _isPartner ? "FIBI beantwortet hier nur Rechtsfragen und kann sich irren."
-        : "FIBI kann sich irren, prüf die Quellen. Mit @ nennst du eine Akte.";
+        : "FIBI kann sich irren.";
 
     private Scene Picture => _busy ? SearchScenes.Working(FibiWords.Phase(_steps[^1], _elapsed - _stepAt), _elapsed / Beat, FibiWords.Read(_steps))
         : _messages.LastOrDefault() is { FromUser: false, Sources.Count: > 1 } last

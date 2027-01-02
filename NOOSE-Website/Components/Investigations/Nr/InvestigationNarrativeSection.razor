@@ -22,7 +22,7 @@
         }
         else
         {
-            <RichHtml Html="@Detail.NarrativeHtml" User="User" />
+            <LongText Text="@RecordEntries.Plain(Detail.NarrativeHtml, int.MaxValue)" Main="true"><RichHtml Html="@Detail.NarrativeHtml" User="User" /></LongText>
         }
         @if (Detail.Access.CanEdit(InvestigationTabs.Narrative))
         {

@@ -17,19 +17,22 @@
                 var view = _entries[i];
                 var from = From(i);
                 <Entry @key="piece.Id" Item="view" Index="i" Still="true" Anchor="@InvestigationTexts.Anchor(piece.Id)"
-                       Current="piece.Id == Highlight" Tools="@(MayEdit || Detail.Access.MayManage ? Tools(piece) : null)"
-                       Below="@(piece.PhotoList.Count > 0 ? Pictures(piece, from) : null)">
+                       Current="piece.Id == Highlight" Tools="@(MayEdit ? Stand(piece) : null)"
+                       Below="@(piece.PhotoList.Count > 0 || MayEdit || Detail.Access.MayManage ? Under(piece, from) : null)">
                     <Body>
                         <span class="t">@view.Title</span>
-                        <span class="m">@view.Meta</span>
+                        @if (!MayEdit)
+                        {
+                            <span class="m">@view.Meta</span>
+                        }
                         <span class="s">@view.Sub</span>
                         @if (!string.IsNullOrWhiteSpace(piece.Description))
                         {
-                            <span class="mehr"><InvestigationText Text="@piece.Description" Resolved="_resolved" /></span>
+                            <LongText Text="@piece.Description" Label="Beschreibung"><InvestigationText Text="@piece.Description" Resolved="_resolved" /></LongText>
                         }
                         @if (InvestigationEntries.LimitNote(Detail, piece.Id) is { } limit)
                         {
-                            <span class="mehr">@limit</span>
+                            <span class="s sicht">@limit</span>
                         }
                     </Body>
                 </Entry>
@@ -86,19 +89,32 @@
         <EntryList Items="photos" From="from" />
     };
 
+    private RenderFragment Under(InvestigationEvidenceView piece, int from) => __builder =>
+    {
+        @if (piece.PhotoList.Count > 0)
+        {
+            @Pictures(piece, from)
+        }
+        @if (MayEdit || Detail.Access.MayManage)
+        {
+            @Tools(piece)
+        }
+    };
+
+    private RenderFragment Stand(InvestigationEvidenceView piece) => __builder =>
+    {
+        <StandMenu Label="@($"Status von {piece.Name}")" Current="@InvestigationDisplay.Name(piece.Status)" Choices="Statuses"
+                   Pick="@((string key) => SetStatusAsync(piece, Enum.Parse<InvestigationEvidenceStatus>(key)))" />
+    };
+
+    private static readonly IReadOnlyList<(string Key, string Label)> Statuses
+        = InvestigationDisplay.EvidenceStatuses.Select(s => (s.ToString(), InvestigationDisplay.Name(s))).ToList();
+
     private RenderFragment Tools(InvestigationEvidenceView piece) => __builder =>
     {
         <InvestigationEntryMenu Detail="Detail" ItemType="@nameof(InvestigationEvidence)" ItemId="@piece.Id" Name="@piece.Name"
                                 User="User" Changed="Changed" MayEdit="MayEdit" OnEdit="() => EditAsync(piece)"
-                                OnDelete="() => DeleteAsync(piece.Id)">
-            @if (MayEdit)
-            {
-                @foreach (var status in InvestigationDisplay.EvidenceStatuses.Where(s => s != piece.Status))
-                {
-                    <button type="button" @onclick="() => SetStatusAsync(piece, status)">Status: @InvestigationDisplay.Name(status)</button>
-                }
-            }
-        </InvestigationEntryMenu>
+                                OnDelete="() => DeleteAsync(piece.Id)" />
     };
 
     private async Task EditAsync(InvestigationEvidenceView? piece)

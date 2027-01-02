@@ -87,6 +87,7 @@ else
     private IReadOnlyList<TimelineEntry>? _timeline;
     private string? _loadedId;
     private RecordPhases _phases = default!;
+    private bool _settles;
 
     private bool Own => _request?.AgentId is { } agent && agent == _user.GetAgentId();
 
@@ -102,7 +103,7 @@ else
     {
         if (_request is { } written)
         {
-            <ReasonText Text="@written.Justification" Segments="_texts?[0]" />
+            <ReasonText Text="@written.Justification" Segments="_texts?[0]" Label="Begründung" />
             <ReasonText Text="@written.OverrunReason" Segments="_texts?[1]" Label="Warum über dem Limit" />
             <ReasonText Text="@written.DecisionNote" Segments="_texts?[2]" Label="Zur Entscheidung" />
         }
@@ -121,7 +122,15 @@ else
         @switch (Step)
         {
             case RequestStep.Decide:
-                <button class="knopf" type="button" disabled="@(_limit is null)" @onclick="DecideAsync">Entscheiden</button>
+                @if (AsAsked(request))
+                {
+                    <button class="knopf" type="button" disabled="@_settles" @onclick="ApproveAsync">Genehmigen</button>
+                    <button class="knopf zwei" type="button" disabled="@_settles" @onclick="DecideAsync">Kürzen oder ablehnen</button>
+                }
+                else
+                {
+                    <button class="knopf" type="button" disabled="@(_limit is null)" @onclick="DecideAsync">Entscheiden</button>
+                }
                 break;
             case RequestStep.DecideAgain:
                 <button class="knopf" type="button" disabled="@(_limit is null)" @onclick="DecideAsync">Doch genehmigen</button>
@@ -159,7 +168,15 @@ else
                 }
             </MoreMenu>
         }
+        @if (_rights.Decide)
+        {
+            <QueueNext Current="@request.Id" Open="OpenRequestsAsync" />
+        }
     };
+
+    private async Task<IReadOnlyList<QueueItem>> OpenRequestsAsync()
+        => FoodRows.Ordered((await FoodRequests.GetVisibleAsync(FoodRequestStatus.Requested, _user)).Where(r => r.Request.AgentId != _user.GetAgentId()), FoodRows.Orders[0].Key)
+            .Select(r => new QueueItem(r.Request.Id, $"{r.AgentCodename}, {r.Request.CaseNumber}", $"{AreaPages.Food.Address}/{r.Request.Id}")).ToList();
 
     protected override void OnInitialized() => _phases = new RecordPhases(() => InvokeAsync(StateHasChanged));
 
@@ -241,6 +258,35 @@ else
     }
 
     public void Dispose() => _phases.Dispose();
+
+    private static Dictionary<string, int> Whole(FoodRequest request)
+        => FoodRecord.Asked(request).ToDictionary(l => l.Id, l => l.Requested, StringComparer.Ordinal);
+
+    // within the limit
+    private bool AsAsked(FoodRequest request)
+        => _limit is { } limit && FoodRecord.Judge(request, limit, Whole(request)) is { TooMuch: false, Nothing: false };
+
+    private async Task ApproveAsync()
+    {
+        if (_request is not { } request || _settles)
+        {
+            return;
+        }
+        _settles = true;
+        try
+        {
+            if (await SettleAsync(request.Id, new DecisionDraft(true, Whole(request), null, null)) is { } problem)
+            {
+                Snackbar.Add(problem, Severity.Error);
+                return;
+            }
+            await ReloadAsync();
+        }
+        finally
+        {
+            _settles = false;
+        }
+    }
 
     private async Task DecideAsync()
     {

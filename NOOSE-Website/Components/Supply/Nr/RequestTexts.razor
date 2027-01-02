@@ -1,7 +1,7 @@
 @foreach (var (label, text) in Written)
 {
     <h2 class="klein">@label</h2>
-    <p class="lead brief"><MentionDisplay Text="@text" User="User" /></p>
+    <FoldedText Text="@text" User="User" Main="true" />
 }
 
 @code {

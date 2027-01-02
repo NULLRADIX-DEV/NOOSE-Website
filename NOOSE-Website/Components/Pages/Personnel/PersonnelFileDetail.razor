@@ -49,69 +49,72 @@ else
     }
     else
     {
-        <div @key="@($"{agent.Id}:{link.Slug}:{_reloadKey}")">
-            @switch (link.Slug)
-            {
-                case StaffRecord.Ranks:
-                    <RankHistorySection Link="link" Agent="agent" User="_user" />
-                    break;
-                case StaffRecord.Promotions:
-                    <PromotionSection Link="link" Agent="agent" User="_user" Changed="ReloadAsync" />
-                    break;
-                case StaffRecord.Modules:
-                    <TrainingSection Link="link" Agent="agent" User="_user" />
-                    break;
-                case StaffRecord.Tests:
-                    <StaffTestSection Link="link" Agent="agent" User="_user" />
-                    break;
-                case StaffRecord.Evaluations:
-                    <EvaluationSection Link="link" Agent="agent" User="_user" />
-                    break;
-                case StaffRecord.Look:
-                    <StaffLookSection Link="link" Agent="agent" User="_user" MayEdit="_rights.Look" Save="SaveLookAsync" />
-                    break;
-                case StaffRecord.Notes:
-                    <StaffNoteSection Link="link" Agent="agent" User="_user" />
-                    break;
-                case StaffRecord.Awards:
-                    <AwardSection Link="link" Agent="agent" User="_user" />
-                    break;
-                case StaffRecord.Badges:
-                    <BadgeSection Link="link" Agent="agent" />
-                    break;
-                case StaffRecord.Clearances:
-                    <ClearanceSection Link="link" Agent="agent" User="_user" />
-                    break;
-                case StaffRecord.Administration:
-                    <StaffAdministrationSection Link="link" Agent="agent" User="_user" TransfersOnly="@(!_access.Administration)" />
-                    break;
-                case StaffRecord.FirearmUse:
-                    <FirearmUseSection Link="link" Agent="agent" User="_user" />
-                    break;
-                case StaffRecord.Abductions:
-                    <AbductionsPanel Section="link" VictimAgentId="@agent.Id" />
-                    break;
-                case StaffRecord.Financing:
-                    <StaffFinancingSection Link="link" Agent="agent" User="_user" />
-                    break;
-                case StaffRecord.Food:
-                    <StaffFoodSection Link="link" Agent="agent" User="_user" />
-                    break;
-                case StaffRecord.Quota:
-                    <StaffQuotaSection Link="link" Agent="agent" User="_user" />
-                    break;
-                case StaffRecord.Supervision:
-                    <SupervisionSection Link="link" Agent="agent" User="_user" @bind-Days="_supervisionDays" />
-                    break;
-                case StaffRecord.Comments:
-                    <CommentPanel Section="link" EntityType="@nameof(Agent)" EntityId="@agent.Id" User="_user" />
-                    break;
-            }
-        </div>
+        <SectionStack @key="@($"{agent.Id}:{SectionPages.Key(link)}:{_reloadKey}")" Links="Links" Active="link" Section="part => Section(part, agent)" />
     }
 }
 
 @code {
+    private RenderFragment Section(SectionLink link, Agent agent) => __builder =>
+    {
+        switch (link.Slug)
+        {
+            case StaffRecord.Ranks:
+                <RankHistorySection Link="link" Agent="agent" User="_user" />
+                break;
+            case StaffRecord.Promotions:
+                <PromotionSection Link="link" Agent="agent" User="_user" Changed="ReloadAsync" />
+                break;
+            case StaffRecord.Modules:
+                <TrainingSection Link="link" Agent="agent" User="_user" />
+                break;
+            case StaffRecord.Tests:
+                <StaffTestSection Link="link" Agent="agent" User="_user" />
+                break;
+            case StaffRecord.Evaluations:
+                <EvaluationSection Link="link" Agent="agent" User="_user" />
+                break;
+            case StaffRecord.Look:
+                <StaffLookSection Link="link" Agent="agent" User="_user" MayEdit="_rights.Look" Save="SaveLookAsync" />
+                break;
+            case StaffRecord.Notes:
+                <StaffNoteSection Link="link" Agent="agent" User="_user" />
+                break;
+            case StaffRecord.Awards:
+                <AwardSection Link="link" Agent="agent" User="_user" />
+                break;
+            case StaffRecord.Badges:
+                <BadgeSection Link="link" Agent="agent" />
+                break;
+            case StaffRecord.Clearances:
+                <ClearanceSection Link="link" Agent="agent" User="_user" />
+                break;
+            case StaffRecord.Administration:
+                <StaffAdministrationSection Link="link" Agent="agent" User="_user" TransfersOnly="@(!_access.Administration)" />
+                break;
+            case StaffRecord.FirearmUse:
+                <FirearmUseSection Link="link" Agent="agent" User="_user" />
+                break;
+            case StaffRecord.Abductions:
+                <AbductionsPanel Section="link" VictimAgentId="@agent.Id" />
+                break;
+            case StaffRecord.Financing:
+                <StaffFinancingSection Link="link" Agent="agent" User="_user" />
+                break;
+            case StaffRecord.Food:
+                <StaffFoodSection Link="link" Agent="agent" User="_user" />
+                break;
+            case StaffRecord.Quota:
+                <StaffQuotaSection Link="link" Agent="agent" User="_user" />
+                break;
+            case StaffRecord.Supervision:
+                <SupervisionSection Link="link" Agent="agent" User="_user" @bind-Days="_supervisionDays" />
+                break;
+            case StaffRecord.Comments:
+                <CommentPanel Section="link" EntityType="@nameof(Agent)" EntityId="@agent.Id" User="_user" />
+                break;
+        }
+    };
+
     [Parameter] public string AgentId { get; set; } = default!;
     [SupplyParameterFromQuery(Name = "tab")] public string? Tab { get; set; }
     [CascadingParameter] private Task<AuthenticationState> AuthStateTask { get; set; } = default!;
@@ -294,7 +297,7 @@ else
             @* leadership only *@
             @if (_access.Personnel && !string.IsNullOrWhiteSpace(agent.TerminationReason))
             {
-                <div class="lesen"><MentionDisplay Text="@agent.TerminationReason" /></div>
+                <FoldedText Text="@agent.TerminationReason" Label="Grund" />
             }
         }
     };

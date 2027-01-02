@@ -110,7 +110,7 @@ public sealed class OperationRecordTests(E2EFixture fixture)
 
             await Assertions.Expect(page.Locator("#inhalt h1.mittel")).ToContainTextAsync(question,
                 new LocatorAssertionsToContainTextOptions { Timeout = 15_000 });
-            await Assertions.Expect(page.Locator("#inhalt .kapitel")).ToContainTextAsync(content,
+            await Assertions.Expect(page.Locator("#inhalt .kapitel:has(h1.mittel)")).ToContainTextAsync(content,
                 new LocatorAssertionsToContainTextOptions { Timeout = 15_000 });
             await KeepAsync(page, slug);
             await Assertions.Expect(page.Locator("#inhalt .kapitel .knopf")).ToHaveCountAsync(0);

@@ -39,9 +39,7 @@
     private RenderFragment<int> Tools => index => __builder =>
     {
         var person = People[index];
-        <MoreMenu Down="true" Label="@($"Mehr zu {person.Name}")">
-            <button type="button" @onclick="() => RemoveAsync(person)">Teilnahme aufheben</button>
-        </MoreMenu>
+        <button type="button" class="leise" aria-label="@($"Teilnahme von {person.Name} aufheben")" @onclick="() => RemoveAsync(person)">Entfernen</button>
     };
 
     private async Task AssignAsync()
@@ -55,15 +53,8 @@
         await RunAsync(() => Appointments.AgentAssignAsync(AppointmentId, choice.AgentId, User), "Teilnehmer hinzugefügt.");
     }
 
-    private async Task RemoveAsync(OrgAgent person)
-    {
-        var ok = await ConfirmDialog.ShowAsync(DialogService, "Teilnahme aufheben?",
-            $"„{person.Name}“ ist diesem Termin nicht mehr zugeteilt.", "Entfernen");
-        if (ok)
-        {
-            await RunAsync(() => Appointments.AgentRemoveAsync(person.Id, User), "Teilnahme aufgehoben.");
-        }
-    }
+    private Task RemoveAsync(OrgAgent person)
+        => RunAsync(() => Appointments.AgentRemoveAsync(person.Id, User), "Teilnahme aufgehoben.");
 
     private async Task RunAsync(Func<Task> action, string done)
     {

@@ -9,7 +9,7 @@
     {
         @if (!string.IsNullOrWhiteSpace(Person.Description))
         {
-            <p class="lead"><MentionDisplay Text="@Person.Description" User="User" /></p>
+            <FoldedText Text="@Person.Description" User="User" />
         }
         @if (MayInline)
         {
@@ -22,7 +22,6 @@
         {
             @if (_rows.Count > 0)
             {
-                <p class="lead muted">Ein Klick auf eine Angabe ändert sie.</p>
             }
             <div class="taten">
                 <button class="knopf" type="button" @onclick="() => OpenAsync(null)">Angabe hinzufügen</button>

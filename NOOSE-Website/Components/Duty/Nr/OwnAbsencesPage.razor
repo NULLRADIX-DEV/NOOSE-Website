@@ -45,11 +45,10 @@
     {
         if (row.MayEdit && User.MayWrite())
         {
-            <MoreMenu Label="@($"Mehr zur Abmeldung {AbsenceWords.Span(row.FromDate, row.ToDate)}")">
-                <button type="button" @onclick="() => EditAsync(row)">Bearbeiten</button>
-                <hr />
-                <button type="button" @onclick="() => DeleteAsync(row)">Löschen</button>
-            </MoreMenu>
+            <div class="tun">
+                <button type="button" class="leise" aria-label="@($"Abmeldung {AbsenceWords.Span(row.FromDate, row.ToDate)} bearbeiten")" @onclick="() => EditAsync(row)">Bearbeiten</button>
+                <button type="button" class="leise" aria-label="@($"Abmeldung {AbsenceWords.Span(row.FromDate, row.ToDate)} löschen")" @onclick="() => DeleteAsync(row)">Löschen</button>
+            </div>
         }
     };
 

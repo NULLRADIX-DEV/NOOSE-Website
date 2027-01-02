@@ -73,6 +73,9 @@ public interface IFileRecordKind<TRecord, TData>
 
     IReadOnlyList<FileChapter> Chapters(TRecord record, IReadOnlyList<SectionLink> links, TData data, IReadOnlyList<Tag> tags);
 
+    /// <summary>What is done on this record type most often, as its own button.</summary>
+    RenderFragment? Beside(TRecord record, IReadOnlyList<SectionLink> links, ClaimsPrincipal user, Func<Task> changed) => null;
+
     /// <summary>Numbers of the sections only this record type has.</summary>
     IReadOnlyDictionary<string, int?> Counts(TRecord record, IReadOnlyList<SectionLink> links, TData data);
 

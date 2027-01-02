@@ -419,11 +419,6 @@
 
     private async Task UnlinkAsync(LinkDisplay link)
     {
-        var ok = await ConfirmDialog.ShowAsync(DialogService, "Verknüpfung entfernen?", $"„{link.Shown}“ wird entfernt.", "Entfernen");
-        if (!ok)
-        {
-            return;
-        }
         await RunAsync(async () =>
         {
             await LinkService.RemoveAsync(link.LinkId, User);

@@ -1,7 +1,7 @@
 @inject ICommentService CommentService
 @inject ISnackbar Snackbar
 
-<FormSheet Title="@Title" Hint="Steht danach als Notiz in der Akte." Verb="Festhalten" Save="SaveAsync" Dirty="@(_text.Length > 0)">
+<FormSheet Title="@Title" Verb="Festhalten" Save="SaveAsync" Dirty="@(_text.Length > 0)">
     <MentionInput @ref="_input" @bind-Text="_text" Label="Notiz" Lines="4" AutoGrow="true" MaxLines="14" AutoFocus="true"
                   OnSubmit="SubmitKeyAsync" ImageOwnerType="@EntityType" ImageOwnerId="@EntityId"
                   DraftKey="@($"vermerk:neu:{EntityType}:{EntityId}")" />

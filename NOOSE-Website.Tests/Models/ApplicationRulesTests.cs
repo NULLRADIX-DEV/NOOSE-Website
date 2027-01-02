@@ -110,6 +110,15 @@ public sealed class ApplicationRulesTests
         Assert.Contains(ApplicationAction.AssignSelf, ApplicationSteps.Next(Step(BewerbungStatus.Eingereicht), Writer).More);
     }
 
+    [Theory]
+    [InlineData(BewerbungStatus.Eingereicht, true)]
+    [InlineData(BewerbungStatus.ImVorstellungsgespraech, true)]
+    [InlineData(BewerbungStatus.Angenommen, false)]
+    [InlineData(BewerbungStatus.Abgelehnt, false)]
+    [InlineData(BewerbungStatus.Geschlossen, false)]
+    public void Only_a_running_application_moves_to_another_posting(BewerbungStatus status, bool offered)
+        => Assert.Equal(offered, ApplicationSteps.Next(Step(status), Writer).Offers(ApplicationAction.Move));
+
     [Fact]
     public void A_reader_is_offered_nothing()
     {

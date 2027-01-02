@@ -43,7 +43,7 @@ internal static class DutyChapter
                 NavKey: "wiedervorlagen",
                 Steps:
                 [
-                    new Step("Event", "Abschnitt öffnen", "Wähle in der Akte links „Reminder“ und dann „Reminder setzen“."),
+                    new Step("Event", "Abschnitt öffnen", "Wähle in der Akte links „Notizen und Reminder“ und dann „Reminder setzen“."),
                     new Step("Schedule", "Zeit und Text", "Trag Tag, Uhrzeit und eine kurze Notiz ein."),
                     new Step("Person", "Zuständig", "Lass das Feld leer, wenn du selbst daran denken willst."),
                 ]),

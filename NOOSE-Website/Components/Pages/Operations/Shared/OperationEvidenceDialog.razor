@@ -29,7 +29,6 @@
                     }
 
                     <h3 class="klein">Bilder</h3>
-                    <p class="muted">Bis zu @IOperationEvidenceService.MaxPhotos Bilder, Strg+V geht auch. Hochgeladen wird beim Speichern.</p>
                     @if (_form.Pictures.Count > 0)
                     {
                         <div class="d-flex flex-wrap gap-4 mb-3">
@@ -146,7 +145,7 @@
                     <NumberInput Id="bp-bargeld" Min="0" Max="@OperationEvidenceRules.MaxMoney" Disabled="@(_busy || _form.Locked)" @bind-Value="_form.Cash" />
                     <label class="zeig" for="bp-schwarzgeld">Schwarzgeld ($)</label>
                     <NumberInput Id="bp-schwarzgeld" Min="0" Max="@OperationEvidenceRules.MaxMoney" Disabled="@(_busy || _form.Locked)" @bind-Value="_form.BlackMoney" />
-                    <p class="muted">Geld wird hier nur festgehalten. Gebucht wird es in der Kasse.</p>
+                    <p class="muted">Gebucht wird Geld in der Kasse.</p>
 
                     <h3 class="klein">Gesichert</h3>
                     <div class="reihe">

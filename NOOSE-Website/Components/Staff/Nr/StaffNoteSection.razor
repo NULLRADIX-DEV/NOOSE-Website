@@ -76,9 +76,7 @@
 
     private RenderFragment<int> Tools => index => __builder =>
     {
-        <MoreMenu Down="true" Label="@($"Mehr zum Vermerk vom {StaffRows.Date(_shown[index].EntryDate)}")">
-            <button type="button" @onclick="() => DeleteAsync(_shown[index])">Löschen</button>
-        </MoreMenu>
+        <button type="button" class="leise" aria-label="@($"Vermerk vom {StaffRows.Date(_shown[index].EntryDate)} löschen")" @onclick="() => DeleteAsync(_shown[index])">Löschen</button>
     };
 
     private async Task AddAsync()

@@ -1,0 +1,89 @@
+@inject IJSRuntime JS
+@implements IAsyncDisposable
+
+@if (_parts.Count == 1 && !Below)
+{
+    @Section(_parts[0])
+}
+else
+{
+    @for (var i = 0; i < _parts.Count; i++)
+    {
+        var part = _parts[i];
+        var place = new SectionPlace(Below ? i + 1 : i, !Below && part.Slug == Active?.Slug, Counts is not null && Counts.TryGetValue(part.Slug, out var count) && count == 0);
+        <div class="teil" @key="part.Slug" @ref="_places[part.Slug]">
+            <CascadingValue Value="place">@Section(part)</CascadingValue>
+        </div>
+    }
+}
+
+@code {
+    /// <summary>Every section of the record.</summary>
+    [Parameter, EditorRequired] public IReadOnlyList<SectionLink> Links { get; set; } = [];
+
+    /// <summary>The section the address names; null only where the page has a head of its own.</summary>
+    [Parameter, EditorRequired] public SectionLink? Active { get; set; }
+
+    /// <summary>Draws one section.</summary>
+    [Parameter, EditorRequired] public RenderFragment<SectionLink> Section { get; set; } = default!;
+
+    /// <summary>Entries per section, only where they are loaded.</summary>
+    [Parameter] public IReadOnlyDictionary<string, int>? Counts { get; set; }
+
+    /// <summary>The record's head stands above, so every section is a part of it.</summary>
+    [Parameter] public bool Below { get; set; }
+
+    /// <summary>Something inside the section is brought into view instead.</summary>
+    [Parameter] public bool Still { get; set; }
+
+    private readonly Dictionary<string, ElementReference> _places = new(StringComparer.Ordinal);
+    private IReadOnlyList<SectionLink> _parts = [];
+    private IJSObjectReference? _module;
+    private string? _last;
+    private bool _jump;
+
+    protected override void OnParametersSet()
+    {
+        _parts = Active is { } open ? SectionPages.Together(Links, open) : Links;
+        if (_last == (Active?.Slug ?? string.Empty))
+        {
+            return;
+        }
+        _last = Active?.Slug ?? string.Empty;
+        // first one starts the page
+        _jump = !Still && Active is not null && (Below || _parts[0].Slug != Active.Slug);
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!_jump || Active is not { } open || !_places.TryGetValue(open.Slug, out var place))
+        {
+            return;
+        }
+        _jump = false;
+        try
+        {
+            _module ??= await JS.InvokeAsync<IJSObjectReference>("import", ModuleImports.App);
+            await _module.InvokeVoidAsync("holdInView", place);
+        }
+        catch (Exception ex) when (ex is JSDisconnectedException or JSException or OperationCanceledException)
+        {
+            /* the place stays */
+        }
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        try
+        {
+            if (_module is not null)
+            {
+                await _module.DisposeAsync();
+            }
+        }
+        catch (JSDisconnectedException)
+        {
+            /* circuit gone */
+        }
+    }
+}

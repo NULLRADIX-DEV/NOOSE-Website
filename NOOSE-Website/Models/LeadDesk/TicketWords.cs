@@ -60,13 +60,12 @@ public static class TicketWords
     /// <param name="attached">Who is attached.</param>
     public static IReadOnlyList<FactView> Facts(TicketDetail ticket, IReadOnlyList<NamedAgent> attached) => new FactView[]
         {
-            new(Internal(ticket) ? "Eröffnet von" : "Bürger", Internal(ticket) ? ticket.OpenedByCodename ?? "Unbekannt" : ticket.CitizenName),
+            new("Eröffnet von", Internal(ticket) ? ticket.OpenedByCodename ?? "Unbekannt" : null),
             new("Konto", !Internal(ticket) && ticket.CitizenIsBlocked ? "Gesperrt" : null, Urgent: true),
             FactView.Agent("Bearbeiter", ticket.HandlerId, ticket.HandlerCodename, "Noch niemand"),
             new("Kategorie", TicketKategorieDisplay.Name(ticket.Category)),
             new("Priorität", ticket.PriorityOverride is { } fixedOrder ? $"{fixedOrder}, von Hand" : null),
             new("Eröffnet", MonthWords.Moment(ticket.CreatedAt)),
-            new("Zuletzt", MonthWords.Moment(ticket.LastActivityAt)),
             new("Beteiligt", Together(attached.Select(a => a.Name ?? "?").ToList())) { Agents = attached },
         }
         .Where(f => !string.IsNullOrWhiteSpace(f.Value)).ToList();
@@ -106,6 +105,6 @@ public static class TicketWords
     /// <summary>Who reads what is typed here; stands at the field.</summary>
     public static (string Mark, string Text) Reader(TicketMessageAudience audience, string? citizen)
         => audience == TicketMessageAudience.Intern
-            ? ("Bleibt im Haus", "Das lesen nur die Führungsebene, die Administration, der Bearbeiter und die Beteiligten.")
-            : ("Geht nach draußen", $"Das liest {(string.IsNullOrWhiteSpace(citizen) ? "der Bürger" : citizen)}. Als Absender steht „{TicketRules.AgencySender}“, nie dein Codename.");
+            ? ("Bleibt im Haus", "Der Bürger sieht das nicht.")
+            : ("Geht nach draußen", $"An {(string.IsNullOrWhiteSpace(citizen) ? "den Bürger" : citizen)}, Absender ist „{TicketRules.AgencySender}“.");
 }

@@ -127,7 +127,7 @@ public sealed class TicketDeskModelTests
 
         Assert.Equal("Geht nach draußen", outside.Mark);
         Assert.Contains("Jonas Weber", outside.Text, StringComparison.Ordinal);
-        Assert.Contains("nie dein Codename", outside.Text, StringComparison.Ordinal);
+        Assert.Contains("Absender", outside.Text, StringComparison.Ordinal);
         Assert.Equal("Bleibt im Haus", inside.Mark);
         Assert.DoesNotContain("Jonas Weber", inside.Text, StringComparison.Ordinal);
     }
@@ -139,7 +139,8 @@ public sealed class TicketDeskModelTests
 
         Assert.Equal("Falke", Assert.Single(facts.Single(f => f.Label == "Bearbeiter").Agents).Name);
         Assert.Equal(["a1", "a2"], facts.Single(f => f.Label == "Beteiligt").Agents.Select(a => a.Id));
-        Assert.Empty(facts.Single(f => f.Label == "Bürger").Agents);
+        // named in the head
+        Assert.DoesNotContain(facts, f => f.Value == "Jonas Weber");
         var open = TicketWords.Facts(Ticket(TicketStatus.Offen), []);
         Assert.Equal("Noch niemand", open.Single(f => f.Label == "Bearbeiter").Value);
         Assert.DoesNotContain(open, f => f.Label == "Beteiligt");

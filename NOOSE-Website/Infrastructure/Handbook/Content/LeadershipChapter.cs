@@ -236,7 +236,7 @@ internal static class LeadershipChapter
                 "Für Führung und Administration Division.",
                 """
                 <p>Führung und Administration Division ändern Artikel direkt hier. „Neuer Artikel“ steht neben der Suche, „Neues Kapitel“
-                daneben unter „Mehr“ und „Neuer Begriff“ im Glossar. Einen Artikel änderst du in der Liste seines Kapitels, unter „Mehr“ mit
+                daneben unter „Mehr“ und „Neuer Begriff“ im Glossar. Einen Artikel änderst du in der Liste seines Kapitels mit
                 „Bearbeiten“.</p>
                 <p>Schreib die Bedienung in das Feld „Anleitung“ und eure Regeln für das Spiel in „Im Rollenspiel bedeutet das …“.</p>
                 <p><strong>Achtung:</strong> Speicherst du einen mitgelieferten Artikel, bleibt er so, wie du ihn geschrieben hast. Neue Fassungen aus

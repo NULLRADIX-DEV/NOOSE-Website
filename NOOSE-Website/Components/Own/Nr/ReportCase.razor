@@ -27,7 +27,7 @@ else
         }
         else
         {
-            <p class="lead brief"><MentionDisplay Text="@row.Text" User="User" /></p>
+            <FoldedText Text="@row.Text" User="User" Main="true" />
             @if (row.EditedAt is not null || MayEdit)
             {
                 <div class="tun muted">
@@ -46,7 +46,7 @@ else
         @if (!MayDecide && row.DecidedAt is { } answered)
         {
             <h2 class="klein">Antwort der Führung</h2>
-            <p class="lead brief"><MentionDisplay Text="@(string.IsNullOrWhiteSpace(row.Response) ? "Ohne Worte, nur ein neuer Status." : row.Response)" User="User" /></p>
+            <FoldedText Text="@(string.IsNullOrWhiteSpace(row.Response) ? "Ohne Worte, nur ein neuer Status." : row.Response)" User="User" Main="true" />
             <p class="muted">@($"{(row.DeciderName is { } by ? $"{by}, " : null)}{MonthWords.Moment(answered)}")</p>
         }
         @if (MayDecide)

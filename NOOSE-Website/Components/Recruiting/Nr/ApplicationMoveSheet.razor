@@ -1,0 +1,47 @@
+@inject IJobPostingService Postings
+
+<FormSheet Title="Auf andere Stelle verschieben" Hint="Der Stand bleibt, wie er ist. Der Bewerber bekommt eine Nachricht mit der neuen Stelle."
+           Verb="Verschieben" Save="SaveAsync" Dirty="@(_postingId.Length > 0 || _note.Length > 0)" Blocked="@(_postingId.Length == 0)">
+    @if (_postings is null)
+    {
+        <BlankLines Count="1" />
+    }
+    else if (_postings.Count == 0)
+    {
+        <p class="muted" role="status">Keine andere passende Stelle ist ausgeschrieben.</p>
+    }
+    else
+    {
+        <p class="zeig">Bisher: @(Application.PostingTitle ?? "ohne Stelle")</p>
+        <label class="zeig" for="v-stelle">Neue Stelle</label>
+        <select class="feld" id="v-stelle" @bind="_postingId">
+            <option value="">Bitte wählen</option>
+            @foreach (var posting in _postings)
+            {
+                <option value="@posting.Id">@posting.Title</option>
+            }
+        </select>
+        <MentionInput @bind-Text="_note" Label="Begründung (nur intern)" Lines="2" HelperText="@MentionInput.Hint" />
+    }
+</FormSheet>
+
+@code {
+    [Parameter, EditorRequired] public Bewerbung Application { get; set; } = default!;
+
+    [Parameter, EditorRequired] public ClaimsPrincipal User { get; set; } = default!;
+
+    /// <summary>Saves posting and note; true closes the sheet.</summary>
+    [Parameter, EditorRequired] public Func<string, string?, Task<bool>> Run { get; set; } = default!;
+
+    private List<JobPosting>? _postings;
+    private string _postingId = string.Empty;
+    private string _note = string.Empty;
+
+    protected override async Task OnInitializedAsync()
+        => _postings = (await Postings.ListAsync(User)).Select(p => p.Posting)
+            .Where(p => JobPostingRules.MoveProblem(p, Application.PostingId, Application.IsInternal) is null)
+            .ToList();
+
+    private Task<bool> SaveAsync()
+        => _postingId.Length == 0 ? Task.FromResult(false) : Run(_postingId, string.IsNullOrWhiteSpace(_note) ? null : _note);
+}

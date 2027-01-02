@@ -5,6 +5,7 @@
 @inject TipsBroadcaster Broadcaster
 @inject IDialogService DialogService
 @inject ILogger<TipList> Logger
+@inject ISnackbar Snackbar
 @implements IDisposable
 
 @if (_kind is null)
@@ -14,7 +15,8 @@
 else
 {
     <RecordListPage TRow="TipRow" TFilter="TipFilter" TExtras="TipRow" Kind="_kind" Title="@Question" Placeholder="Aktenzeichen oder Text"
-                    Pages="TipPages.Pages(Tab, _counts)" Version="@_round.ToString()" FirstText="Hier liegt gerade nichts.">
+                    Pages="TipPages.Pages(Tab, _counts)" Version="@_round.ToString()" FirstText="Hier liegt gerade nichts."
+                    Beside="@(_user.MayWrite() ? Take : null)">
         <Lead>@(_counts is null ? null : TipListRules.Sentence(_counts))</Lead>
         <Actions Context="list"></Actions>
     </RecordListPage>
@@ -30,6 +32,7 @@ else
     private TipInboxCounts? _counts;
     private LiveReload? _live;
     private bool _disposed;
+    private bool _busy;
     private int _round;
 
     private string Question => Tab switch
@@ -79,6 +82,32 @@ else
             Id = row => row.Id,
             View = (row, order) => TipListRules.View(row, order == TipListRules.DefaultOrder),
         };
+    }
+
+    private RenderFragment<TipRow> Take => row => __builder =>
+    {
+        @if (row.HandlerCodename is null && !TipRules.IsClosed(row.Status))
+        {
+            <div class="handgriffe"><button type="button" class="leise" disabled="@_busy" aria-label="@($"{row.CaseNumber} übernehmen")" @onclick="() => TakeAsync(row)">Übernehmen</button></div>
+        }
+    };
+
+    private async Task TakeAsync(TipRow row)
+    {
+        _busy = true;
+        try
+        {
+            await Tips.AssignSelfAsync(row.Id, _user);
+            Snackbar.Add("Du kümmerst dich jetzt darum.", Severity.Success);
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Error);
+        }
+        finally
+        {
+            _busy = false;
+        }
     }
 
     private async Task<IReadOnlyDictionary<string, int>> PresetCountsAsync()

@@ -2,7 +2,7 @@
 @inject IDialogService DialogService
 
 <FormSheet Title="@($"{FirstName} wird Agent")" Verb="Hochstufen" Save="SaveAsync"
-           Hint="Der Bewerber-Zugang endet, der interne Zugang beginnt. Nur die Führung kann das.">
+           Hint="Der Bewerber-Zugang endet, der interne beginnt. Das lässt sich nicht zurücknehmen.">
     <label class="zeig" for="h-rang">Dienstgrad</label>
     <select class="feld" id="h-rang" value="@_rank.ToString()" @onchange="RankChanged">
         @foreach (var r in RankOptions)
@@ -134,12 +134,6 @@
         if (DepartmentRequired && _department is null)
         {
             throw new InvalidOperationException("Bitte ein Department wählen.");
-        }
-        if (!await ConfirmDialog.ShowAsync(DialogService, "Bewerber hochstufen?",
-                $"{ApplicantName ?? "Der Bewerber"} wird als {RankDisplay.Name(_rank, _division)} freigeschaltet und wird ein aktiver FIB-Agent.",
-                "Hochstufen"))
-        {
-            return false;
         }
         return await DivisionLimitConfirm.RunAsync(DialogService, confirm =>
             AgentService.PromoteApplicantToAgentAsync(ApplicantUserId, _rank, _division, _hrb, confirm, User, _mentorId, _department));

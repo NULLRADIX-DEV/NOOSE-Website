@@ -1,4 +1,5 @@
 using System.Globalization;
+using NOOSE_Website.Models.Common;
 using NOOSE_Website.Models.Enums;
 using NOOSE_Website.Models.Nr;
 using NOOSE_Website.Models.Scenes;
@@ -74,6 +75,34 @@ public static class InvestigationEntries
                 Scene: PeopleWeb(detail.People, partner, i)))
             .ToList();
 
+    /// <summary>The listed people under their role, suspects first; the numbers are their places in the file.</summary>
+    public static IReadOnlyList<(string Role, IReadOnlyList<int> Places)> PeopleByRole(IReadOnlyList<InvestigationPersonView> people)
+        => people.Select((p, i) => (Role: string.IsNullOrWhiteSpace(p.Role) ? NoRole : p.Role.Trim(), Place: i))
+            .GroupBy(x => x.Role, StringComparer.OrdinalIgnoreCase)
+            .OrderBy(g => RoleOrder(g.Key))
+            .Select(g => (RoleHeading(g.Key, g.Count()), (IReadOnlyList<int>)g.Select(x => x.Place).ToList()))
+            .ToList();
+
+    private const string NoRole = "Ohne Rolle";
+
+    private static int RoleOrder(string role)
+    {
+        var at = Array.FindIndex(CasePersonRoles.Suggestions, s => s.Equals(role, StringComparison.OrdinalIgnoreCase));
+        return at >= 0 ? at : role == NoRole ? int.MaxValue : CasePersonRoles.Suggestions.Length;
+    }
+
+    private static string RoleHeading(string role, int count) => count < 2 ? role : role.ToLowerInvariant() switch
+    {
+        "beschuldigter" => "Beschuldigte",
+        "tatverdächtiger" => "Tatverdächtige",
+        "zeuge" => "Zeugen",
+        "geschädigter" => "Geschädigte",
+        "informant" => "Informanten",
+        "kontaktperson" => "Kontaktpersonen",
+        "sachverständiger" => "Sachverständige",
+        _ => role,
+    };
+
     /// <summary>Number, owner, officer and moment of one piece.</summary>
     public static string EvidenceLine(InvestigationEvidenceView e)
         => string.Join(", ", new[]
@@ -119,7 +148,8 @@ public static class InvestigationEntries
             ? task.DoneAt is { } done ? $"erledigt {Day(done)}" : "erledigt"
             : task.DueAt is { } due ? $"fällig {Day(due)}" : "offen";
         var who = task.AssigneeName is { } name ? $"Zuständig: {name}" : "Niemand zugewiesen";
-        return new EntryView(Text(task.Text) ?? "Aufgabe", state, who,
+        var (title, more) = NoteText.Plain(task.Text);
+        return new EntryView(title.Length == 0 ? "Aufgabe" : title, state, who, Text(more),
             Href: InvestigationSections.Address(detail.Id, InvestigationTabs.Tasks, task.Id),
             Urgent: Overdue(task, nowUtc), Scene: Scenes.Scenes.Lines(detail.Tasks.Count, index)) { Agents = NamedAgent.Of(task.AssigneeId, task.AssigneeName) };
     }

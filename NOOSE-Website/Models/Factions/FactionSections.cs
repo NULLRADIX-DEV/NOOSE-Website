@@ -45,10 +45,10 @@ public static class FactionSections
         new(OrgSections.Overview, "Überblick", "", _ => true, c => c.Name),
         new(OrgSections.Search, "In dieser Akte suchen", "", OrgSections.HasContent, c => $"Alles zu {c.Name}"),
 
-        new(Master, "Stammdaten", "Akte", c => OrgSections.Released(c, Master), c => $"Was ist {c.Name}?"),
-        new(Classification, "Einstufung", "Akte", c => OrgSections.Released(c, Classification), c => $"Wie ist {c.Name} eingestuft?"),
-        new(Hazard, "Gefährdung", "Akte", c => OrgSections.Released(c, Hazard), c => $"Wie gefährlich ist {c.Name}?"),
-        new("zusatzfelder", "Zusatzfelder", "Akte", c => OrgSections.Released(c, "zusatzfelder"), c => $"Was gibt es noch zu {c.Name}?"),
+        new(Master, "Stammdaten", "Akte", c => OrgSections.Released(c, Master), c => $"Was ist {c.Name}?") { Page = SectionPages.Master },
+        new(Classification, "Einstufung", "Akte", c => OrgSections.Released(c, Classification), c => $"Wie ist {c.Name} eingestuft?") { Page = SectionPages.Master },
+        new(Hazard, "Gefährdung", "Akte", c => OrgSections.Released(c, Hazard), c => $"Wie gefährlich ist {c.Name}?") { Page = SectionPages.Master },
+        new("zusatzfelder", "Zusatzfelder", "Akte", c => OrgSections.Released(c, "zusatzfelder"), c => $"Was gibt es noch zu {c.Name}?") { Page = SectionPages.Master },
         new("ki-kurzbrief", "Kurzbrief", "Akte", OrgSections.Internal, _ => "Die Fraktion in einer Minute"),
         new(Public, "Öffentliches Profil", "Akte", OrgSections.Internal, _ => "Was weiß die Öffentlichkeit?"),
         new(OrgSections.Edit, "Bearbeiten", "Akte", c => c.MayWrite, _ => "Was hat sich geändert?"),
@@ -68,8 +68,8 @@ public static class FactionSections
         new("quellen", "Quellen", "Anhänge", c => OrgSections.Released(c, "quellen"), _ => "Worauf stützt sich das?"),
 
         new(Timeline, "Zeitstrahl", "Verlauf", c => OrgSections.Released(c, Timeline), _ => "Was ist der Reihe nach passiert?"),
-        new("kommentare", "Notizen", "Verlauf", c => OrgSections.Released(c, "kommentare"), _ => "Was sollten Kollegen wissen?"),
-        new("wiedervorlagen", "Reminder", "Verlauf", c => OrgSections.Released(c, "wiedervorlagen"), _ => "Was steht noch an?"),
+        new("kommentare", "Notizen", "Verlauf", c => OrgSections.Released(c, "kommentare"), _ => "Was sollten Kollegen wissen?") { Page = SectionPages.Notes },
+        new("wiedervorlagen", "Reminder", "Verlauf", c => OrgSections.Released(c, "wiedervorlagen"), _ => "Was steht noch an?") { Page = SectionPages.Notes },
     ];
 
     /// <summary>The sections this viewer gets.</summary>

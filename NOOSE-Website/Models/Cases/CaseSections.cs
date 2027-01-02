@@ -28,11 +28,11 @@ public static class CaseSections
         new(OrgSections.Overview, "Überblick", "", _ => true, c => c.Name),
         new(Search, "In dieser Akte suchen", "", OrgSections.HasContent, c => $"Alles zu {c.Name}"),
 
-        new(Master, "Stammdaten", "Akte", c => OrgSections.Released(c, Master), _ => "Worum geht es?"),
+        new(Master, "Stammdaten", "Akte", c => OrgSections.Released(c, Master), _ => "Worum geht es?") { Page = SectionPages.Master },
         new(OrgSections.Classification, "Einstufung", "Akte", c => OrgSections.Released(c, OrgSections.Classification),
-            _ => "Wie ist der Vorgang eingestuft?"),
+            _ => "Wie ist der Vorgang eingestuft?") { Page = SectionPages.Master },
         new(Warrants, "Anordnungen", "Akte", OrgSections.Internal, _ => "Was wurde angeordnet?"),
-        new("zusatzfelder", "Zusatzfelder", "Akte", c => OrgSections.Released(c, "zusatzfelder"), _ => "Was gibt es noch dazu?"),
+        new("zusatzfelder", "Zusatzfelder", "Akte", c => OrgSections.Released(c, "zusatzfelder"), _ => "Was gibt es noch dazu?") { Page = SectionPages.Master },
         new("ki-kurzbrief", "Kurzbrief", "Akte", OrgSections.Internal, _ => "Der Vorgang in einer Minute"),
         new(OrgSections.Edit, "Bearbeiten", "Akte", c => c.MayWrite, _ => "Was hat sich geändert?"),
 
@@ -43,7 +43,7 @@ public static class CaseSections
 
         new(OrgSections.Timeline, "Zeitstrahl", "Verlauf", c => OrgSections.Released(c, OrgSections.Timeline),
             _ => "Was ist der Reihe nach passiert?"),
-        new("kommentare", "Notizen", "Verlauf", c => OrgSections.Released(c, "kommentare"), _ => "Was sollten Kollegen wissen?"),
-        new("wiedervorlagen", "Reminder", "Verlauf", c => OrgSections.Released(c, "wiedervorlagen"), _ => "Was steht noch an?"),
+        new("kommentare", "Notizen", "Verlauf", c => OrgSections.Released(c, "kommentare"), _ => "Was sollten Kollegen wissen?") { Page = SectionPages.Notes },
+        new("wiedervorlagen", "Reminder", "Verlauf", c => OrgSections.Released(c, "wiedervorlagen"), _ => "Was steht noch an?") { Page = SectionPages.Notes },
     ];
 }

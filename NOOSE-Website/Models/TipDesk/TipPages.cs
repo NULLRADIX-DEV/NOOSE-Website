@@ -46,7 +46,7 @@ public static class TipPages
         new("Erledigt", Of(Done), counts?.Closed, current == Done),
     ];
 
-    /// <summary>The sections of one tip in side-list order.</summary>
+    /// <summary>The sections of one tip in side-list order; both conversations stand below the tip itself.</summary>
     public static IReadOnlyList<SectionLink> For(string id, bool mayWrite, bool duplicates, bool attachment)
     {
         var record = Record(id);
@@ -54,8 +54,6 @@ public static class TipPages
         [
             new(OrgSections.List, "Alle Hinweise", string.Empty, string.Empty, Address),
             new(OrgSections.Overview, "Hinweis", Group, "Was wurde gemeldet?", record),
-            new(Messages, "Schriftwechsel", Group, "Was schreiben wir dem Melder?", $"{record}?tab={Messages}"),
-            new(Notes, "Interne Notizen", Group, "Was sollten Kollegen wissen?", $"{record}?tab={Notes}"),
             new(Reporter, "Melder", Group, "Wer hat es gemeldet?", $"{record}?tab={Reporter}"),
         ];
         if (attachment)

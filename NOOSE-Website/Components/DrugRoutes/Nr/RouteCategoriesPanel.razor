@@ -4,7 +4,6 @@
 @inject ISnackbar Snackbar
 
 <ApplicationProcessPage Key="routen-kategorien" Name="Routen-Kategorien" Heading="Wofür gibt es Routen?"
-                        Lead="Jede Route gehört zu einer Kategorie oder noch zu keiner. In dieser Reihenfolge steht die Liste der Routen."
                         Scene="Picture(-1)" Loaded="!_load">
     <EntryList Items="_entries" Tools="@(_mayEdit ? Tools : null)" Empty="Noch keine Kategorie." />
     @if (_list.Without > 0)

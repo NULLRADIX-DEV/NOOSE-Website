@@ -31,10 +31,10 @@
                     <Body>
                         <span class="t"><AgentText Text="@view.Title" Agents="view.Agents" User="User" /></span>
                         <span class="m">@view.Meta</span>
-                        <span class="mehr"><InvestigationText Text="@note.Text" Resolved="_resolved" /></span>
+                        <LongText Text="@note.Text"><InvestigationText Text="@note.Text" Resolved="_resolved" /></LongText>
                         @if (InvestigationEntries.LimitNote(Detail, note.Id) is { } limit)
                         {
-                            <span class="mehr">@limit</span>
+                            <span class="s sicht">@limit</span>
                         }
                     </Body>
                 </Entry>

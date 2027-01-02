@@ -101,7 +101,7 @@ internal static class PersonnelChapter
             new Article("art-ehrungen", "ehrungen-und-urkunden", "Ehrungen und Urkunden",
                 "Kollegen vorschlagen, Ehrenzeichen verleihen und Urkunden drucken.",
                 """
-                <p><strong>Vorschlagen</strong> darf jeder: in der Personalakte des Kollegen unter „Ehrenzeichen“ mit „Für eine Ehrung
+                <p><strong>Vorschlagen</strong> darf jeder: in der Personalakte des Kollegen unter „Auszeichnungen“ mit „Für eine Ehrung
                 vorschlagen“. Die Administration Division entscheidet.</p>
                 <p><strong>Verleihen</strong> dürfen Führung und Administration Division, nie an sich selbst. Welche Ehrenzeichen es gibt,
                 steht in den „Einstellungen“ unter „Ehrenzeichen“. Mit „Korrigieren“ und „Aberkennen“ unter „Mehr“ lässt sich eine Ehrung

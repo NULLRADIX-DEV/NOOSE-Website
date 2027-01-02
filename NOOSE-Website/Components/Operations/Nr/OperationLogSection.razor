@@ -7,6 +7,13 @@
 
 <SectionPage Key="@Link.Slug" Name="@Link.Name" Heading="@Link.Question" Notices="Notices" Lead="@Hint"
              Scene="@(_rows.Count > 0 ? Scenes.Trail(0) : Scenes.Figure("schrift"))">
+    @if (_access.MayWrite)
+    {
+        <OperationLogFields @ref="_fields" OperationId="@OperationId" Submit="SendAsync" />
+        <div class="taten">
+            <button class="knopf" type="button" disabled="@_sends" @onclick="SendAsync">@(_access.IsAddendum ? "Nachtrag eintragen" : "Melden")</button>
+        </div>
+    }
     @if (_load)
     {
         <BlankLines Count="4" />
@@ -24,12 +31,6 @@
                     @Row(_rows[i], i)
                 }
             </ul>
-        </div>
-    }
-    @if (_access.MayWrite)
-    {
-        <div class="taten">
-            <button class="knopf" type="button" @onclick="WriteAsync">@(_access.IsAddendum ? "Nachtrag schreiben" : "Meldung schreiben")</button>
         </div>
     }
     @if (_mayApply && BodyLoaded && _rows.Count > 0)
@@ -67,13 +68,14 @@
     private string _dates = "[]";
     private OperationLogAccess _access = OperationLogAccess.None;
     private OperationStatus? _accessFor;
-    private OperationLogSheet.Sent? _last;
+    private bool _sends;
+    private OperationLogFields? _fields;
 
-    private string Hint => Status switch
+    private string? Hint => Status switch
     {
         OperationStatus.Planned => "Das Einsatztagebuch öffnet, sobald die Operation auf „Laufend“ steht.",
-        OperationStatus.Running => "Läuft mit: jede Meldung erscheint sofort bei allen, die die Akte offen haben.",
-        _ => "Die Operation ist beendet. Neue Zeilen werden als Nachtrag gekennzeichnet.",
+        OperationStatus.Running => null,
+        _ => "Die Operation ist beendet, neue Zeilen sind Nachträge.",
     };
 
     protected override async Task OnInitializedAsync()
@@ -106,43 +108,44 @@
     private RenderFragment Row(OperationLogLine line, int index) => __builder =>
     {
         var entry = line.Entry;
-        var parts = NoteText.Split(line.Segments);
         var view = new EntryView(string.Empty, OperationEntries.LogMoment(entry.CreatedAt), Scene: Scenes.Trail(index));
         var mayDelete = _mayWrite && (entry.CreatedById == User.GetAgentId() || User.IsLeadership());
         <Entry @key="entry.Id" Item="view" Index="index" Still="true" Tools="@(mayDelete ? Menu(entry) : null)">
             <Body>
-                <span class="t">
-                    @if (parts.Title.Count > 0)
-                    {
-                        <MentionText Segments="parts.Title" />
-                    }
-                    else
-                    {
-                        @OperationLogKindDisplay.Name(entry.Kind)
-                    }
-                </span>
+                <span class="t">@OperationEntries.LogSub(entry)</span>
                 <span class="m">@view.Meta</span>
-                <span class="s">@OperationEntries.LogSub(entry)</span>
-            </Body>
-            <Below>
-                @if (parts.Rest.Count > 0)
+                @if (line.Segments.Count > 0)
                 {
-                    <p class="muted"><MentionText Segments="parts.Rest" /></p>
+                    <LongText Text="@entry.Text"><MentionText Segments="line.Segments" /></LongText>
                 }
-            </Below>
+            </Body>
         </Entry>
     };
 
     private RenderFragment Menu(OperationLogEntry entry) => __builder =>
     {
-        <MoreMenu Down="true">
-            <button type="button" @onclick="() => DeleteAsync(entry)">Meldung zurückziehen</button>
-        </MoreMenu>
+        <button type="button" class="leise" @onclick="() => DeleteAsync(entry)">Zurückziehen</button>
     };
 
-    private async Task WriteAsync()
+    private async Task SendAsync()
     {
-        _last = await OperationLogSheet.ShowAsync(DialogService, OperationId, _access.IsAddendum, _last) ?? _last;
+        if (_fields is null || _sends)
+        {
+            return;
+        }
+        _sends = true;
+        try
+        {
+            await _fields.SaveAsync();
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Error);
+        }
+        finally
+        {
+            _sends = false;
+        }
     }
 
     private async Task DeleteAsync(OperationLogEntry entry)

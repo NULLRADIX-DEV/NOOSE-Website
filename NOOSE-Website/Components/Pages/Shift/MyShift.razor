@@ -293,7 +293,9 @@
         => RunAsync(() => Announcements.AcknowledgeAsync(thing.Id, _user), "Kenntnis genommen.");
 
     private Task FinishAsync(ShiftThing thing)
-        => RunAsync(() => Jobs.StatusSetAsync(thing.Id, JobStatus.Done, _user), "Aufgabe erledigt.");
+        => thing.Kind == ShiftThingKind.Followup
+            ? RunAsync(() => Followups.CompleteAsync(thing.Id, _user), "Reminder erledigt.")
+            : RunAsync(() => Jobs.StatusSetAsync(thing.Id, JobStatus.Done, _user), "Aufgabe erledigt.");
 
     private async Task RunAsync(Func<Task> action, string done)
     {

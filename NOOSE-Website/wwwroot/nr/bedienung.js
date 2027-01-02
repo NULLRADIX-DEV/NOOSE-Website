@@ -349,6 +349,24 @@
         }
     }, true);
 
+    /* ---------- the first field of a sheet ---------- */
+    var ASKED = 'textarea, input.feld:is([type=text], [type=search], :not([type])), .mud-input-control input[type=text]';
+    var sheets = new WeakMap();
+    document.addEventListener('focusin', function (event) {
+        var box = event.target.closest('.mud-dialog-container');
+        var form = box && box.querySelector('.nr form');
+        if (!form || !matchMedia('(pointer: fine)').matches) { return; }
+        if (!sheets.has(form)) { sheets.set(form, performance.now()); }
+        // dialog focuses itself first
+        if (form.contains(event.target) || performance.now() - sheets.get(form) > 1000) { return; }
+        sheets.set(form, -1000);
+        var left = event.relatedTarget;
+        var field = left && form.contains(left) && left.matches(ASKED) ? left : Array.from(form.querySelectorAll(ASKED)).find(function (one) {
+            return !one.disabled && !one.readOnly && one.offsetParent && !one.closest('.mud-picker');
+        });
+        if (field) { field.focus(); }
+    });
+
     /* ---------- number fields ---------- */
     var NUMBER = '.nr .zahl, .mud-input-number-control';
     var before = new WeakMap();

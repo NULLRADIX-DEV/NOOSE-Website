@@ -4,7 +4,7 @@
 @switch (Link.Slug)
 {
     case "einstufung":
-        <SectionPage Key="@Link.Slug" Name="@Link.Name" Heading="@Link.Question" Notices="Notices" Lead="@ClassificationLead" Scene="Scene">
+        <SectionPage Key="@Link.Slug" Name="@Link.Name" Heading="@Link.Question" Notices="Notices" Scene="Scene">
             <ClassificationPanel Current="Head.Classification" History="ClassificationHistory" User="User"
                                  OnSet="ClassificationSet" EntityType="@EntityType" EntityId="@Head.Id"
                                  TargetDesignation="@($"{Head.Name} ({Head.CaseNumber})")" />
@@ -12,7 +12,7 @@
         break;
     case "zusatzfelder":
         <SectionPage Key="@Link.Slug" Name="@Link.Name" Heading="@Link.Question" Notices="Notices" Scene="@Scenes.Lines(4, -1, true)"
-                     Lead="Felder, die das FIB selbst festgelegt hat.">
+                    >
             <CustomFieldsPanel EntityType="@EntityType" EntityId="@Head.Id" User="User" />
         </SectionPage>
         break;
@@ -59,9 +59,6 @@
     [Parameter] public DateTime? Since { get; set; }
 
     [Parameter] public Guid HistoryKey { get; set; }
-
-    private string? ClassificationLead
-        => User.MayWrite() ? "Wähle eine Stufe und begründe sie. Jede Änderung bleibt im Verlauf sichtbar." : null;
 
     /// <summary>Raised with the key of a written list.</summary>
     [Parameter] public Func<string, Task>? ListChanged { get; set; }

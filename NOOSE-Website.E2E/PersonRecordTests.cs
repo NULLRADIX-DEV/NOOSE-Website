@@ -68,14 +68,15 @@ public sealed class PersonRecordTests(E2EFixture fixture)
         try
         {
             await Assertions.Expect(page.Locator("#register h2")).ToHaveTextAsync(
-                new[] { "Steckbrief", "Gefahr", "Umfeld", "Orte", "Verlauf", "Unterlagen" });
+                new[] { "Person", "Akte" });
             await Assertions.Expect(page.Locator(Current)).ToHaveCountAsync(1);
             await Assertions.Expect(page.Locator(Current)).ToContainTextAsync("Überblick");
 
-            await page.Locator($"#register a[href='{path}?tab=fotos']").ClickAsync();
-            await RecordLinks.AddressAsync(page, u => u.Contains("tab=fotos", StringComparison.Ordinal));
-            await Assertions.Expect(page.Locator("#inhalt h1.mittel")).ToContainTextAsync("Welche Bilder gibt es von Vinnie?");
-            await Assertions.Expect(page.Locator(Current)).ToContainTextAsync("Fotos");
+            await page.Locator($"#register a[href='{path}?tab=steckbrief']").ClickAsync();
+            await RecordLinks.AddressAsync(page, u => u.Contains("tab=steckbrief", StringComparison.Ordinal));
+            await Assertions.Expect(page.Locator("#inhalt h1.mittel")).ToContainTextAsync("Was wissen wir über Vinnie?");
+            await Assertions.Expect(page.Locator("#inhalt h2.mittel").First).ToContainTextAsync("Wie sieht Vinnie aus?");
+            await Assertions.Expect(page.Locator(Current)).ToContainTextAsync("Steckbrief");
 
             await page.GoBackAsync();
             await Assertions.Expect(page.Locator(Loaded)).ToHaveCountAsync(1, Counted);
@@ -97,7 +98,7 @@ public sealed class PersonRecordTests(E2EFixture fixture)
             await page.EvaluateAsync("() => window.scrollTo({ top: 1500, behavior: 'instant' })");
             await page.WaitForFunctionAsync("() => window.scrollY > 100", null, Wait);
 
-            await page.Locator($"#register a[href='{path}?tab=fotos']").ClickAsync();
+            await page.Locator($"#register a[href='{path}?tab=historie']").ClickAsync();
 
             await Assertions.Expect(page.Locator("#inhalt h1.mittel")).ToHaveCountAsync(1, Counted);
             await page.WaitForFunctionAsync(
@@ -106,6 +107,30 @@ public sealed class PersonRecordTests(E2EFixture fixture)
             await page.GoBackAsync();
             await Assertions.Expect(page.Locator(Loaded)).ToHaveCountAsync(1, Counted);
             await page.WaitForFunctionAsync("() => window.scrollY < 5", null, Wait);
+        }
+        finally
+        {
+            await page.Context.CloseAsync();
+        }
+    }
+
+    [E2EFact]
+    public async Task An_address_inside_a_shared_page_opens_at_its_section()
+    {
+        var (page, path) = await OpenAsync();
+        try
+        {
+            await page.SetViewportSizeAsync(1440, 480);
+            await GoToAsync(page, $"{path}?tab=fotos");
+
+            await Assertions.Expect(page.Locator("#inhalt h1.mittel")).ToContainTextAsync("Welche Bilder gibt es von Vinnie?",
+                new LocatorAssertionsToContainTextOptions { Timeout = 15_000 });
+            await page.WaitForFunctionAsync("""
+                () => {
+                  const top = document.querySelector('#inhalt h1.mittel').getBoundingClientRect().top;
+                  return scrollY > 0 && top >= 0 && top < innerHeight;
+                }
+                """, null, Wait);
         }
         finally
         {
@@ -255,7 +280,7 @@ public sealed class PersonRecordTests(E2EFixture fixture)
 
             await Assertions.Expect(page.Locator("#inhalt h1.mittel")).ToContainTextAsync(question,
                 new LocatorAssertionsToContainTextOptions { Timeout = 15_000 });
-            await Assertions.Expect(page.Locator("#inhalt .kapitel")).ToContainTextAsync(content,
+            await Assertions.Expect(page.Locator("#inhalt .kapitel:has(h1.mittel)")).ToContainTextAsync(content,
                 new LocatorAssertionsToContainTextOptions { Timeout = 15_000 });
             // particles gather first
             await page.WaitForTimeoutAsync(1500);
@@ -397,13 +422,13 @@ public sealed class PersonRecordTests(E2EFixture fixture)
         {
             await GoToAsync(page, $"{path}?tab=aussehen");
             var chapter = page.Locator("#kapitel-aussehen");
-            var sentence = page.Locator("#inhalt form p.lead[role='status']");
+            var sentence = page.Locator("#kapitel-aussehen form p.lead[role='status']");
             await Assertions.Expect(sentence).ToHaveCountAsync(1, Counted);
-            await Assertions.Expect(page.Locator("#inhalt form")).Not.ToContainTextAsync("Haarfarbe");
+            await Assertions.Expect(page.Locator("#kapitel-aussehen form")).Not.ToContainTextAsync("Haarfarbe");
             var stored = await sentence.InnerTextAsync();
             var picture = await chapter.GetAttributeAsync("data-szene");
 
-            var choice = page.Locator("#inhalt form select").First;
+            var choice = page.Locator("#kapitel-aussehen form select").First;
             await choice.ScrollIntoViewIfNeededAsync();
             var before = await page.EvaluateAsync<double>("() => window.scrollY");
             var other = await choice.EvaluateAsync<int>("e => e.selectedIndex === 2 ? 3 : 2");

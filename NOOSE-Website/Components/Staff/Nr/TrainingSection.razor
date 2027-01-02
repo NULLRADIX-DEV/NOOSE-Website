@@ -103,7 +103,7 @@
     {
         @if (!string.IsNullOrWhiteSpace(status.Module.Description))
         {
-            <MentionDisplay Text="@status.Module.Description" />
+            <FoldedText Text="@status.Module.Description" />
         }
         @if (!string.IsNullOrWhiteSpace(status.Note))
         {

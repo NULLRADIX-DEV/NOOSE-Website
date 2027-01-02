@@ -80,7 +80,7 @@ else
                         }
                         else
                         {
-                            <p class="lead brief"><MentionDisplay Text="@appointment.Description" /></p>
+                            <FoldedText Text="@appointment.Description" Main="true" />
                         }
                         <FactGrid Facts="@([.. AppointmentRecord.Facts(appointment, Names, now), new FactView("Aktenzeichen", appointment.CaseNumber)])" />
                         @if (_mayEdit)

@@ -9,12 +9,12 @@
         <p role="alert">@_problem</p>
     }
     <MentionInput @bind-Text="_note" Label="Notiz (optional)" Lines="3" MaxLength="500"
-                  HelperText="@($"Worum geht es bei diesem Reminder? {MentionInput.Hint}")" />
+                  HelperText="@($"{MentionInput.Hint}")" />
     <MudAutocomplete T="Agent" Label="Zuständig (optional)" @bind-Value="_agent"
                      SearchFunc="@SearchAgents" ToStringFunc="@(a => a is null ? string.Empty : a.Codename)"
                      Variant="Variant.Outlined" Clearable="true" CoerceText="false" CoerceValue="false"
                      ResetValueOnEmptyText="true" MinCharacters="0" Immediate="true"
-                     HelperText="Leer = du selbst. Zuständiger und Follower der Akte bekommen die Meldung." form="kein">
+                     HelperText="Leer = du selbst." form="kein">
         <ItemTemplate Context="a">
             <span>
                 @a.Codename

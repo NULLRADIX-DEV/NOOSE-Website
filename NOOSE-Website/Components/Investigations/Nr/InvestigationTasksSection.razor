@@ -3,6 +3,13 @@
 @inject ISnackbar Snackbar
 
 <SectionPage Key="@Link.Slug" Name="@Link.Name" Heading="@Link.Question" Notices="Notices" Scene="@Scenes.Lines(Detail.Tasks.Count, -1)">
+    @if (MayEdit)
+    {
+        <form class="neuer-punkt" @onsubmit="AddAsync" @onsubmit:preventDefault>
+            <input class="feld" aria-label="Neue Aufgabe" placeholder="Neue Aufgabe" autocomplete="off" maxlength="500" @bind="_text" @bind:event="oninput" />
+            <button class="knopf zwei" type="submit" disabled="@(_busy || string.IsNullOrWhiteSpace(_text))">Hinzufügen</button>
+        </form>
+    }
     @if (Detail.Tasks.Count == 0)
     {
         <p class="lead muted">Keine offenen Aufgaben.</p>
@@ -14,15 +21,9 @@
             {
                 var task = Detail.Tasks[i];
                 <Entry @key="task.Id" Item="_entries[i]" Index="i" Still="true" Anchor="@InvestigationTexts.Anchor(task.Id)"
-                       Current="task.Id == Highlight" Tools="Tools(task)" />
+                       Current="task.Id == Highlight" Tools="Tools(task)" Below="@(InvestigationEntries.LimitNote(Detail, task.Id) is { } limit ? Seen(limit) : null)" />
             }
         </ul>
-    }
-    @if (MayEdit)
-    {
-        <div class="taten">
-            <button class="knopf" type="button" @onclick="() => EditAsync(null)">Aufgabe hinzufügen</button>
-        </div>
     }
 </SectionPage>
 
@@ -41,17 +42,24 @@
     [Parameter] public string? Highlight { get; set; }
 
     private List<EntryView> _entries = [];
+    private string _text = string.Empty;
+    private bool _busy;
 
     private bool MayEdit => Detail.Access.CanEdit(InvestigationTabs.Tasks);
 
     protected override void OnParametersSet()
         => _entries = InvestigationEntries.Tasks(Detail, DateTime.UtcNow)
-            .Select((e, i) => e with { Href = null, More = InvestigationEntries.LimitNote(Detail, Detail.Tasks[i].Id) })
+            .Select(e => e with { Href = null })
             .ToList();
+
+    private static RenderFragment Seen(string limit) => __builder =>
+    {
+        <p class="sicht">@limit</p>
+    };
 
     private RenderFragment Tools(InvestigationTaskView task) => __builder =>
     {
-        <div>
+        <div class="tun">
             <input type="checkbox" class="schalter" role="switch" aria-label="@($"Erledigt: {task.Text}")" @bind:get="task.Done" @bind:set="done => SetDoneAsync(task, done)"
                    disabled="@(!MayEdit)" />
             @if (MayEdit || Detail.Access.MayManage)
@@ -63,7 +71,31 @@
         </div>
     };
 
-    private async Task EditAsync(InvestigationTaskView? task)
+    // details by editing
+    private async Task AddAsync()
+    {
+        if (_busy || string.IsNullOrWhiteSpace(_text))
+        {
+            return;
+        }
+        _busy = true;
+        try
+        {
+            await Investigations.SaveTaskAsync(Detail.Id, new InvestigationTaskInput(null, _text, null, null), User);
+            _text = string.Empty;
+            await Changed.InvokeAsync();
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or UnauthorizedAccessException)
+        {
+            Snackbar.Add(ex.Message, Severity.Error);
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private async Task EditAsync(InvestigationTaskView task)
     {
         Func<InvestigationTaskInput, Task> store = input => Investigations.SaveTaskAsync(Detail.Id, input, User);
         if (await InvestigationTaskSheet.ShowAsync(DialogService, Detail, task, store))

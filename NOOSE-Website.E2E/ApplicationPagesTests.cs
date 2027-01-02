@@ -25,7 +25,8 @@ public sealed class ApplicationPagesTests(E2EFixture fixture)
         ("verknuepfungen", "Womit hängt das zusammen?"),
     ];
 
-    private static readonly string[] Topics = ["Angaben", "Sicherheit", "Test", "Gespräche", "Verlauf"];
+    /// <summary>What stands below the head of a written application.</summary>
+    private static readonly string[] Parts = ["angaben", "anschreiben", "pruefung", "test", "entscheidung"];
 
     private async Task<IPage> OpenAsync(string route, bool phone = false)
     {
@@ -115,7 +116,7 @@ public sealed class ApplicationPagesTests(E2EFixture fixture)
     [InlineData(Applicant, "bewerbung")]
     [InlineData("Desmond Grant", "bewertet")]
     [InlineData("Rosa Winter", "abgelehnt")]
-    public async Task One_screen_says_who_where_and_what_next(string applicant, string picture)
+    public async Task One_page_says_who_where_and_what_next(string applicant, string picture)
     {
         var page = await OpenAsync(Everyone);
         try
@@ -125,24 +126,13 @@ public sealed class ApplicationPagesTests(E2EFixture fixture)
             await Assertions.Expect(page.Locator("#inhalt h1")).ToHaveTextAsync(applicant);
             await Assertions.Expect(page.Locator("#inhalt .werdegang li")).ToHaveCountAsync(5);
             await Assertions.Expect(page.Locator("#inhalt .werdegang [aria-current='step']")).ToHaveCountAsync(1);
-            await Assertions.Expect(page.Locator("#inhalt .kern")).ToHaveTextAsync(new Regex("\\w+"));
-            await Assertions.Expect(page.Locator("#inhalt .sichten [data-name]")).ToHaveTextAsync(Topics);
+            await Assertions.Expect(page.Locator("#kapitel-ueberblick .kern")).ToHaveTextAsync(new Regex("\\w+"));
             await Assertions.Expect(page.Locator("#inhalt .kapitel .knopf")).ToHaveCountAsync(0);
             await Assertions.Expect(page.Locator("#labels")).ToContainTextAsync("Anschreiben öffnen",
                 new LocatorAssertionsToContainTextOptions { Timeout = 15_000 });
-            Assert.True(await page.EvaluateAsync<bool>("""
-                () => {
-                  const notice = document.querySelector('.hinweise');
-                  return document.documentElement.scrollHeight - (notice?.offsetHeight ?? 0) - 16 <= innerHeight;
-                }
-                """), "die Seite scrollt");
-            for (var i = 0; i < Topics.Length; i++)
-            {
-                await page.Locator("#inhalt .sichten [role='tab']").Nth(i).ClickAsync();
-                await Assertions.Expect(page.Locator("#inhalt .sichten [role='tab']").Nth(i)).ToHaveAttributeAsync("aria-selected", "true",
-                    new LocatorAssertionsToHaveAttributeOptions { Timeout = 15_000 });
-                await KeepAsync(page, i == 0 ? picture : $"{picture}-{i + 1}");
-            }
+            Assert.Equal(Parts, await page.EvaluateAsync<string[]>(
+                "() => [...document.querySelectorAll('#inhalt .teil .kapitel')].map(e => e.id.replace('kapitel-', ''))"));
+            await KeepAsync(page, picture);
         }
         finally
         {
@@ -162,9 +152,9 @@ public sealed class ApplicationPagesTests(E2EFixture fixture)
             await Assertions.Expect(open).ToHaveCountAsync(1, Counted);
             await open.ClickAsync();
             await RecordLinks.AddressAsync(page, u => u.Contains("tab=anschreiben", StringComparison.Ordinal));
-            await Assertions.Expect(page.Locator("#inhalt h1.mittel")).ToContainTextAsync("Was schreibt",
+            await Assertions.Expect(page.Locator("#kapitel-anschreiben .mittel")).ToContainTextAsync("Was schreibt",
                 new LocatorAssertionsToContainTextOptions { Timeout = 15_000 });
-            await Assertions.Expect(page.Locator("#inhalt .kapitel")).ToContainTextAsync("schwere Kriminalität");
+            await Assertions.Expect(page.Locator("#kapitel-anschreiben")).ToContainTextAsync("schwere Kriminalität");
         }
         finally
         {
@@ -184,7 +174,7 @@ public sealed class ApplicationPagesTests(E2EFixture fixture)
             foreach (var (slug, question) in Sections)
             {
                 await RecordLinks.OpenAsync(page, $"{path}?tab={slug}");
-                await Assertions.Expect(page.Locator("#inhalt h1.mittel")).ToContainTextAsync(question,
+                await Assertions.Expect(page.Locator($"#kapitel-{slug} .mittel")).ToContainTextAsync(question,
                     new LocatorAssertionsToContainTextOptions { Timeout = 15_000 });
                 await Assertions.Expect(page.Locator($"#register a[href='{path}?tab={slug}']")).ToHaveAttributeAsync("aria-current", "page",
                     new LocatorAssertionsToHaveAttributeOptions { Timeout = 15_000 });

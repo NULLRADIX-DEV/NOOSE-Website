@@ -25,7 +25,7 @@
         <FactGrid Facts="Facts(open)" />
         @if (LongReason(doc))
         {
-            <p class="lead"><MentionDisplay Text="@doc.Reason" User="User" /></p>
+            <FoldedText Text="@doc.Reason" User="User" />
         }
         @if (string.IsNullOrWhiteSpace(doc.ReceivedInformation))
         {
@@ -33,7 +33,7 @@
         }
         else
         {
-            <p class="lead"><MentionDisplay Text="@doc.ReceivedInformation" User="User" /></p>
+            <FoldedText Text="@doc.ReceivedInformation" User="User" Main="true" />
         }
         <div class="taten">
             @if (_mayWrite)

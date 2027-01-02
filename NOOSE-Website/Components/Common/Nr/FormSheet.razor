@@ -13,7 +13,11 @@
                 @ChildContent
                 <div class="taten">
                     <button class="knopf" type="submit" disabled="@(_busy || Blocked)">@Verb</button>
-                    <button class="leise" type="button" disabled="@_busy" @onclick="CancelAsync">@CancelText</button>
+                    @if (Again.HasDelegate)
+                    {
+                        <button class="leise" type="button" disabled="@(_busy || Blocked)" @onclick="AgainAsync">Und weitere</button>
+                    }
+                    <button class="leise" type="button" disabled="@_busy" @onclick="CancelAsync">@(_stored ? "Fertig" : CancelText)</button>
                     @More
                 </div>
             </form>
@@ -65,7 +69,11 @@
     /// <summary>The fields.</summary>
     [Parameter, EditorRequired] public RenderFragment ChildContent { get; set; } = default!;
 
+    /// <summary>Empties the fields after a save, so the next entry follows without opening the sheet anew.</summary>
+    [Parameter] public EventCallback Again { get; set; }
+
     private bool _busy;
+    private bool _stored;
     // names the dialog
     private readonly string _headingId = $"blatt-{Guid.NewGuid():N}";
 
@@ -93,11 +101,43 @@
         }
     }
 
+    private async Task AgainAsync()
+    {
+        if (_busy)
+        {
+            return;
+        }
+        _busy = true;
+        try
+        {
+            if (await Save())
+            {
+                _stored = true;
+                Snackbar.Add("Gespeichert.", Severity.Success);
+                await Again.InvokeAsync();
+            }
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Error);
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
     private async Task CancelAsync()
     {
         if (Dirty && !await ConfirmDialog.ShowAsync(DialogService, "Ohne Speichern schließen?", "Deine Änderungen gehen verloren.",
                 confirmText: "Schließen", cancelText: "Zurück"))
         {
+            return;
+        }
+        // page reads again
+        if (_stored)
+        {
+            Dialog.Close(DialogResult.Ok(Result?.Invoke() ?? true));
             return;
         }
         Dialog.Cancel();

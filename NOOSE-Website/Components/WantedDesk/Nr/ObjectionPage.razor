@@ -22,7 +22,7 @@
         var detail = _detail;
         <FactGrid Facts="Facts(detail)" />
         @* never as markup *@
-        <p class="lead brief">@detail.Text</p>
+        <LongText Text="@detail.Text" Main="true">@detail.Text</LongText>
         <p class="weiter">
             <a href="@($"/gesucht/{detail.WantedCaseNumber}")" target="_blank">Öffentliche Seite</a>
             @if (detail.LinkedCaseId is { Length: > 0 } caseId)
@@ -37,7 +37,7 @@
         @if (!string.IsNullOrWhiteSpace(detail.DecisionNote))
         {
             <h2 class="klein">Entscheidung <AgentLink Id="@detail.DecidedById" Name="@detail.DecidedByCodename" /></h2>
-            <p class="lead brief">@detail.DecisionNote</p>
+            <LongText Text="@detail.DecisionNote">@detail.DecisionNote</LongText>
         }
 
         @if (_mayDecide)
@@ -56,16 +56,10 @@
                             </button>
                         }
                     </p>
-                    <p class="muted">
-                        @if (_suggestCost is { } cost)
-                        {
-                            @($"FIBI-Entwurf: {cost:N0} Token" + (_suggestQuota is { } quota ? $", Restkontingent: {quota.Remaining:N0}" : ""))
-                        }
-                        else
-                        {
-                            <text>Schreib erst deine Stichpunkte ins Feld, FIBI formuliert sie aus.</text>
-                        }
-                    </p>
+                    @if (_suggestCost is { } cost)
+                    {
+                        <p class="muted">@($"FIBI-Entwurf: {cost:N0} Token" + (_suggestQuota is { } quota ? $", Restkontingent: {quota.Remaining:N0}" : ""))</p>
+                    }
                 }
             }
             <div class="taten">

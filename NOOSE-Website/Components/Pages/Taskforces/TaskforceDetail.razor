@@ -63,9 +63,8 @@ else if (view.Active.Slug == TaskforceSections.Search)
 }
 else
 {
-    <div @key="@($"{_taskforce.Id}:{view.Active.Slug}")">
-        @Section(view.Active, _taskforce, view.Head)
-    </div>
+    <SectionStack @key="@($"{_taskforce.Id}:{SectionPages.Key(view.Active)}")" Links="view.Links" Active="view.Active" Counts="view.Counts"
+                  Section="link => Section(link, _taskforce, view.Head)" />
 }
 
 @code {
@@ -326,12 +325,12 @@ else
                 if (!string.IsNullOrWhiteSpace(_body.Purpose))
                 {
                     <h2 class="klein">Sinn / Zweck</h2>
-                    <p class="lead"><MentionDisplay Text="@_body.Purpose" User="_user" /></p>
+                    <FoldedText Text="@_body.Purpose" User="_user" />
                 }
                 if (!string.IsNullOrWhiteSpace(_body.Remarks))
                 {
                     <h2 class="klein">Bemerkungen</h2>
-                    <p class="lead"><MentionDisplay Text="@_body.Remarks" User="_user" /></p>
+                    <FoldedText Text="@_body.Remarks" User="_user" />
                 }
                 if (string.IsNullOrWhiteSpace(_body.Purpose) && string.IsNullOrWhiteSpace(_body.Remarks))
                 {
@@ -367,7 +366,7 @@ else
         <RecordActions EntityType="@EntityType" RecordId="@record.Id" CaseNumber="@record.CaseNumber"
                        ListAddress="@TaskforceSections.ListAddress" User="_user" IsPartner="_isPartner" Followed="_headFollowed"
                        Header="_header" Archived="record.IsArchived" AgingDisabled="record.AgingDisabled" Dossier="false"
-                       HeaderChanged="ReloadHeaderAsync" EditTags="EditTagsAsync" ToggleAging="ToggleAgingAsync" Archive="ArchiveAsync"
+                       Written="@(() => ListChangedAsync("notes"))" HeaderChanged="ReloadHeaderAsync" EditTags="EditTagsAsync" ToggleAging="ToggleAgingAsync" Archive="ArchiveAsync"
                        Delete="DeleteAsync">
             <AuthorizeView Policy="@Policies.Leadership" Context="genehmigung">
                 <button type="button" disabled="@(record.Status == TaskforceStatus.Approved)" @onclick="() => StatusSetAsync(TaskforceStatus.Approved)">Genehmigen</button>

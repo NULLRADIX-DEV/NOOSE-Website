@@ -12,7 +12,8 @@ public sealed record OverviewTopic(string Key, string Name, IReadOnlyList<EntryV
 
 /// <summary>One line of a topic: what it is, its name, a short word at the end and what the stage tells about it.</summary>
 /// <param name="Wordy">The end is a whole sentence.</param>
-public sealed record OverviewRow(string? Side, string Title, string? End, PreviewView Preview, bool Wordy = false);
+/// <param name="Prose">The name is a text of several lines.</param>
+public sealed record OverviewRow(string? Side, string Title, string? End, PreviewView Preview, bool Wordy = false, bool Prose = false);
 
 /// <summary>Builds the topics every record's overview has.</summary>
 public static class OverviewTopics
@@ -36,6 +37,7 @@ public static class OverviewTopics
     private const int PreviewLimit = 280;
     // phones only
     private const int WordyLimit = 40;
+    private const int ProseLimit = 50;
 
     private const int NameLimit = 20;
 
@@ -99,7 +101,8 @@ public static class OverviewTopics
     {
         if (entry is { Meta: null, Sub: null, More: { } text })
         {
-            return new OverviewRow(entry.Title, text, null, new PreviewView(entry.Title, null, [], Short(text)) { Agents = entry.Agents });
+            return new OverviewRow(entry.Title, text, null, new PreviewView(entry.Title, null, [], Short(text)) { Agents = entry.Agents },
+                Prose: text.Length > ProseLimit);
         }
         var repeated = entry.Sub is { Length: > EndLimit } ? entry.Sub : null;
         return new OverviewRow(entry.Meta, entry.Title, entry.Sub,

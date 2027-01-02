@@ -66,7 +66,7 @@ else if (view.Active.Slug == PersonSections.Overview)
 {
     <PersonOverview @key="_person.Id" Person="_person" Context="view.Context" Links="view.Links" Data="_data"
                     Affiliations="_affiliations" Tags="@(_isPartner ? [] : _header?.Tags ?? [])"
-                    ProfileLoaded="_profileLoaded" Facts="view.Head.Facts"
+                    ProfileLoaded="_profileLoaded" Facts="view.Head.Facts" Contents="@Settable(view.Head)"
                     Notices="@Notices(view.Head)" Actions="Actions" />
 }
 else if (view.Active.Slug == PersonSections.Search)
@@ -76,12 +76,16 @@ else if (view.Active.Slug == PersonSections.Search)
 }
 else
 {
-    <PersonSectionView @key="@($"{_person.Id}:{view.Active.Slug}:{Dok}")" Link="view.Active" Person="_person" Picture="view.Picture" User="_user" IsPartner="_isPartner"
-                       ProfileLoaded="_profileLoaded" ThreatLoaded="_threatLoaded" MayInline="_mayInline" Patch="PatchAsync"
-                       Changed="NewLoadAsync" ListChanged="ListChangedAsync" ClassificationHistory="_classificationHistory" ClassificationSet="ClassificationSetAsync"
-                       ThreatShown="ThreatShownAsync" ThreatHidden="ThreatHidden" Since="_since" HistoryKey="_historyKey"
-                       SaveLook="SaveLookAsync" Notices="@Notices(view.Head)" Detail="view.Detail" DokId="@Dok"
-                       Published="@(_publicBanner is { Status: PublicWantedStatus.Veroeffentlicht })" />
+    <SectionStack @key="@($"{_person.Id}:{SectionPages.Key(view.Active)}:{Dok}")" Links="view.Links" Active="view.Active" Counts="view.Counts">
+        <Section Context="link">
+            <PersonSectionView Link="link" Person="_person" Picture="view.Picture" User="_user" IsPartner="_isPartner"
+                               ProfileLoaded="_profileLoaded" ThreatLoaded="_threatLoaded" MayInline="_mayInline" Patch="PatchAsync"
+                               Changed="NewLoadAsync" ListChanged="ListChangedAsync" ClassificationHistory="_classificationHistory" ClassificationSet="ClassificationSetAsync"
+                               ThreatShown="ThreatShownAsync" ThreatHidden="ThreatHidden" Since="_since" HistoryKey="_historyKey"
+                               SaveLook="SaveLookAsync" Notices="@Notices(view.Head)" Detail="view.Detail" DokId="@Dok"
+                               Published="@(_publicBanner is { Status: PublicWantedStatus.Veroeffentlicht })" />
+        </Section>
+    </SectionStack>
 }
 
 @code {
@@ -291,6 +295,9 @@ else
             {
                 <button class="knopf" type="button" @onclick="WriteEntryAsync">Eintrag schreiben</button>
             }
+            <AuthorizeView Policy="@Policies.WriteAccess" Context="bearbeiten">
+                <a class="knopf zwei" href="@($"/personen/{_person.Id}/bearbeiten")">Bearbeiten</a>
+            </AuthorizeView>
             <MoreMenu>
                 <span>Aktenzeichen @_person.CaseNumber</span>
                 <MenuGroup Title="Ansehen">
@@ -312,13 +319,9 @@ else
                     }
                 </MenuGroup>
                 <MenuGroup Title="Ändern" Long="true">
-                    <AuthorizeView Policy="@Policies.WriteAccess" Context="bearbeiten">
-                        <a href="@($"/personen/{_person.Id}/bearbeiten")">Bearbeiten</a>
-                    </AuthorizeView>
                     @if (_mayInline)
                     {
                         <button type="button" @onclick="EditNameAsync">Name ändern</button>
-                        <button type="button" @onclick="EditLifeStatusAsync">Lebensstatus ändern</button>
                         <button type="button" @onclick="EditClearanceAsync">Freigabestufe ändern</button>
                     }
                     @if (!_isPartner && _user.MayWrite() && _header is not null)
@@ -928,13 +931,26 @@ else
         }
     }
 
-    private Task EditNameAsync() => EditFieldAsync(PersonField.Name, "Name ändern", null);
+    private Task EditNameAsync() => EditFieldAsync(PersonField.Name, "Name ändern");
 
-    private Task EditLifeStatusAsync()
-        => EditFieldAsync(PersonField.LifeStatus, "Lebensstatus ändern",
-            LifeStatusDisplay.All.Select(s => (s.ToString(), LifeStatusDisplay.Name(s))).ToList());
+    // set where read
+    private IReadOnlyDictionary<string, RenderFragment>? Settable(PersonHeadFacts head)
+        => _mayInline && head.Facts.FirstOrDefault(f => f.Label == PersonFacts.Standing) is { Value: { } standing } fact
+            ? new Dictionary<string, RenderFragment> { [fact.Label] = LifeMenu(standing, fact.Urgent) }
+            : null;
 
-    private async Task EditFieldAsync(PersonField field, string title, IReadOnlyList<(string Key, string Label)>? choices)
+    private RenderFragment LifeMenu(string standing, bool urgent) => __builder =>
+    {
+        <StandMenu Label="Lebensstatus" Current="@standing" Urgent="@urgent" Choices="LifeChoices" Pick="@((string key) => SetLifeStatusAsync(key))" />
+    };
+
+    private IReadOnlyList<(string Key, string Label)> LifeChoices
+        => LifeStatusDisplay.All.Where(s => s != _person?.LifeStatus).Select(s => (s.ToString(), LifeStatusDisplay.Name(s))).ToList();
+
+    private Task SetLifeStatusAsync(string key)
+        => InlineRecord.PickAsync(Snackbar, () => PatchAsync(PersonField.LifeStatus, Of(PersonField.LifeStatus), key));
+
+    private async Task EditFieldAsync(PersonField field, string title)
     {
         if (_person is null)
         {
@@ -945,7 +961,6 @@ else
             { x => x.Title, title },
             { x => x.Label, PersonFieldDisplay.Label(field) },
             { x => x.Current, Of(field) },
-            { x => x.Choices, choices },
             { x => x.Save, SaveOf(field) },
         };
         await DialogService.ShowAsync<FieldSheet>(null, parameters, FormSheet.Options);

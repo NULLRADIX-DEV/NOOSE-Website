@@ -20,6 +20,10 @@
             <button type="button" aria-pressed="@(_all ? "false" : "true")" @onclick="() => Show(false)"><span data-name="Offen">Offen</span></button>
             <button type="button" aria-pressed="@(_all ? "true" : "false")" @onclick="() => Show(true)"><span data-name="Alle">Alle</span></button>
         </div>
+        @if (open.Count > 1 && User.MayWrite())
+        {
+            <p class="weiter"><button class="leise" type="button" disabled="@_busy" @onclick="() => AcknowledgeAllAsync(open)">@($"Alle {open.Count} zur Kenntnis nehmen")</button></p>
+        }
         <AbsenceLines Rows="shown.Take(_take).ToList()" Names="true" Tools="Menu"
                       Empty="@(rows.Count == 0 ? "Noch hat sich niemand abgemeldet." : "Hier wartet nichts.")" />
         @if (shown.Count > _take)
@@ -38,6 +42,7 @@
 
     private IReadOnlyList<AbsenceRow>? _rows;
     private bool _all;
+    private bool _busy;
     private int _take = Step;
 
     private RenderFragment<AbsenceRow> Menu => row => __builder =>
@@ -53,11 +58,8 @@
             }
             @if (row.MayEdit)
             {
-                <MoreMenu Label="@($"Mehr zu {row.Codename}")">
-                    <button type="button" @onclick="() => EditAsync(row)">Bearbeiten</button>
-                    <hr />
-                    <button type="button" @onclick="() => DeleteAsync(row)">Löschen</button>
-                </MoreMenu>
+                <button type="button" class="leise" aria-label="@($"Abmeldung von {row.Codename} bearbeiten")" @onclick="() => EditAsync(row)">Bearbeiten</button>
+                <button type="button" class="leise" aria-label="@($"Abmeldung von {row.Codename} löschen")" @onclick="() => DeleteAsync(row)">Löschen</button>
             }
         </div>
     };
@@ -73,6 +75,26 @@
         if (await AbsenceChanges.RunAsync(Snackbar, () => AbsenceService.AcknowledgeAsync(row.Id, User), "Zur Kenntnis genommen."))
         {
             await LoadAsync();
+        }
+    }
+
+    private async Task AcknowledgeAllAsync(IReadOnlyList<AbsenceRow> open)
+    {
+        _busy = true;
+        try
+        {
+            await AbsenceChanges.RunAsync(Snackbar, async () =>
+            {
+                foreach (var row in open)
+                {
+                    await AbsenceService.AcknowledgeAsync(row.Id, User);
+                }
+            }, "Alle zur Kenntnis genommen.");
+            await LoadAsync();
+        }
+        finally
+        {
+            _busy = false;
         }
     }
 

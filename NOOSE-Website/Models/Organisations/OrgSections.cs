@@ -52,9 +52,9 @@ public static class OrgSections
             new(Overview, "Überblick", "", _ => true, c => c.Name),
             new(Search, "In dieser Akte suchen", "", HasContent, c => $"Alles zu {c.Name}"),
 
-            new(Master, "Stammdaten", "Akte", c => Released(c, Master), c => $"Was ist {c.Name}?"),
-            new(Classification, "Einstufung", "Akte", c => Released(c, Classification), c => $"Wie ist {c.Name} eingestuft?"),
-            new("zusatzfelder", "Zusatzfelder", "Akte", c => Released(c, "zusatzfelder"), c => $"Was gibt es noch zu {c.Name}?"),
+            new(Master, "Stammdaten", "Akte", c => Released(c, Master), c => $"Was ist {c.Name}?") { Page = SectionPages.Master },
+            new(Classification, "Einstufung", "Akte", c => Released(c, Classification), c => $"Wie ist {c.Name} eingestuft?") { Page = SectionPages.Master },
+            new("zusatzfelder", "Zusatzfelder", "Akte", c => Released(c, "zusatzfelder"), c => $"Was gibt es noch zu {c.Name}?") { Page = SectionPages.Master },
             new("ki-kurzbrief", "Kurzbrief", "Akte", Internal, _ => $"Die {shortName} in einer Minute"),
             new(Edit, "Bearbeiten", "Akte", c => c.MayWrite, _ => "Was hat sich geändert?"),
 
@@ -75,8 +75,8 @@ public static class OrgSections
             new("quellen", "Quellen", "Anhänge", c => Released(c, "quellen"), _ => "Worauf stützt sich das?"),
 
             new(Timeline, "Zeitstrahl", "Verlauf", c => Released(c, Timeline), _ => "Was ist der Reihe nach passiert?"),
-            new("kommentare", "Notizen", "Verlauf", c => Released(c, "kommentare"), _ => "Was sollten Kollegen wissen?"),
-            new("wiedervorlagen", "Reminder", "Verlauf", c => Released(c, "wiedervorlagen"), _ => "Was steht noch an?"),
+            new("kommentare", "Notizen", "Verlauf", c => Released(c, "kommentare"), _ => "Was sollten Kollegen wissen?") { Page = SectionPages.Notes },
+            new("wiedervorlagen", "Reminder", "Verlauf", c => Released(c, "wiedervorlagen"), _ => "Was steht noch an?") { Page = SectionPages.Notes },
         ]);
         return sections;
     }
@@ -113,6 +113,6 @@ public static class OrgSections
             Edit => $"{record}/bearbeiten",
             _ => $"{record}?tab={section.Slug}",
         };
-        return new SectionLink(section.Slug, section.Name, section.Group, section.Question(context), href);
+        return new SectionLink(section.Slug, section.Name, section.Group, section.Question(context), href) { Page = section.Page };
     }
 }

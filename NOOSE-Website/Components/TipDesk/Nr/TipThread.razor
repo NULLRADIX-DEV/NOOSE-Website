@@ -6,12 +6,6 @@
 @inject ISnackbar Snackbar
 @implements IDisposable
 
-@* citizens see authorless *@
-@if (!CanWrite || Closed)
-{
-    <p class="muted">@_reader.Text</p>
-}
-
 <Talk Lines="_lines" Kind="@(IsInternal ? TalkKind.Notes : TalkKind.Outside)" Label="@(IsInternal ? "Interne Notizen" : "Schriftwechsel")"
       Empty="@(IsInternal ? "Noch keine Notiz." : "Noch keine Nachricht.")" Editing="@_editingId" OnHistory="HistoryAsync"
       FirstNew="@(IsInternal || Closed || _lines is null ? null : TalkRuns.Unanswered(_lines))" NewWord="Noch ohne Antwort">
@@ -209,8 +203,8 @@
     private TipMessageRow? Message(TalkLine line) => _messages.FirstOrDefault(m => m.Id == line.Id);
 
     private (string Mark, string Text) _reader => IsInternal
-        ? ("Bleibt im Haus", "Nur für Agenten sichtbar.")
-        : ("Geht nach draußen", "Der Hinweisgeber sieht diese Zeilen als Nachricht von „FIB“, nie mit Codename.");
+        ? ("Bleibt im Haus", "Der Melder sieht das nicht.")
+        : ("Geht nach draußen", "An den Melder, Absender ist „FIB“.");
 
     /// <summary>Fills the composer with a NOOSEI draft; sending it stays the agent's own act.</summary>
     private async Task SuggestAsync()

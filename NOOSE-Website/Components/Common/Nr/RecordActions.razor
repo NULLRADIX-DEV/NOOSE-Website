@@ -1,10 +1,16 @@
 @using NOOSE_Website.Models.Abstractions
 @using NOOSE_Website.Models.Records
+@inject IDialogService DialogService
 
 <div class="taten">
+    @if (User.MayWrite())
+    {
+        <button class="knopf" type="button" @onclick="WriteAsync">Eintrag schreiben</button>
+    }
     <AuthorizeView Policy="@Policies.WriteAccess" Context="haupt">
-        <a class="knopf" href="@($"{ListAddress}/{RecordId}/bearbeiten")">Bearbeiten</a>
+        <a class="knopf zwei" href="@($"{ListAddress}/{RecordId}/bearbeiten")">Bearbeiten</a>
     </AuthorizeView>
+    @Beside
     <MoreMenu>
         <span>Aktenzeichen @CaseNumber</span>
         <MenuGroup Title="Ansehen">
@@ -87,6 +93,12 @@
     /// <summary>Further entries about who decides and works on it, each behind its own check.</summary>
     [Parameter] public RenderFragment? ChildContent { get; set; }
 
+    /// <summary>What is done on this kind of record most often, as its own button.</summary>
+    [Parameter] public RenderFragment? Beside { get; set; }
+
+    /// <summary>Runs after a note was stored.</summary>
+    [Parameter] public EventCallback Written { get; set; }
+
     [Parameter, EditorRequired] public string ListAddress { get; set; } = string.Empty;
 
     [Parameter, EditorRequired] public ClaimsPrincipal User { get; set; } = default!;
@@ -128,4 +140,14 @@
     [Parameter] public EventCallback Archive { get; set; }
 
     [Parameter] public EventCallback Delete { get; set; }
+
+    private async Task WriteAsync()
+    {
+        var parameters = new DialogParameters<NoteSheet> { { x => x.EntityType, EntityType }, { x => x.EntityId, RecordId } };
+        var sheet = await DialogService.ShowAsync<NoteSheet>(null, parameters, FormSheet.Options);
+        if (await sheet.Result is { Canceled: false })
+        {
+            await Written.InvokeAsync();
+        }
+    }
 }

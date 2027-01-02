@@ -2,7 +2,7 @@
 @inject IAbsenceService AbsenceService
 
 <FormSheet Title="Agent zuteilen" Verb="Zuteilen" Save="SaveAsync" Dirty="@(_agent is not null)">
-    <MudAutocomplete T="Agent" Label="Agent" @bind-Value="_agent" AutoFocus="true"
+    <MudAutocomplete T="Agent" Label="Agent" @bind-Value="_agent" @bind-Value:after="PickedAsync" AutoFocus="true"
                      SearchFunc="@SearchAgents" ToStringFunc="@(a => a is null ? string.Empty : a.Codename)"
                      Variant="Variant.Outlined" Clearable="true" CoerceText="false" CoerceValue="false"
                      ResetValueOnEmptyText="true" MinCharacters="0" Immediate="true" form="kein">
@@ -99,6 +99,10 @@
                             || ((RealNames.Of(a) ?? string.Empty).Contains(search, StringComparison.OrdinalIgnoreCase)));
         return Task.FromResult(hit);
     }
+
+    // nothing else to ask
+    private Task PickedAsync()
+        => _agent is not null && !MayInvestigationLeadSet && SelectedAbsenceNote().Length == 0 ? SaveAsync() : Task.CompletedTask;
 
     private Task<bool> SaveAsync()
     {

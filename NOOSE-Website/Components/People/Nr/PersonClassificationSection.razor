@@ -1,4 +1,4 @@
-<SectionPage Key="@Link.Slug" Name="@Link.Name" Heading="@Link.Question" Notices="Notices" Lead="@Lead"
+<SectionPage Key="@Link.Slug" Name="@Link.Name" Heading="@Link.Question" Notices="Notices"
              Scene="@PersonEntries.SectionScene(Link.Slug, Picture)">
     <ClassificationPanel Current="Person.Classification" History="History" User="User" OnSet="Set"
                          EntityType="@nameof(Person)" EntityId="@Person.Id" TargetDesignation="@($"{Person.Name} ({Person.CaseNumber})")" />
@@ -8,7 +8,7 @@
         <p class="lead">Zur Fahndung ausgeschrieben.</p>
         @if (!string.IsNullOrWhiteSpace(Person.WantedReason))
         {
-            <p class="lead muted"><MentionDisplay Text="@Person.WantedReason" User="User" /></p>
+            <FoldedText Text="@Person.WantedReason" User="User" />
         }
     }
 </SectionPage>
@@ -29,6 +29,4 @@
     [Parameter] public EventCallback<(Classification New, string? Justification)> Set { get; set; }
 
     [Parameter] public RenderFragment? Notices { get; set; }
-
-    private string? Lead => User.MayWrite() ? "Wähle eine Stufe und begründe sie. Jede Änderung bleibt im Verlauf sichtbar." : null;
 }

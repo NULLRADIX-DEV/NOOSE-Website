@@ -63,21 +63,25 @@ else if (view.Active.Slug == SearchSlug)
 }
 else
 {
-    var args = ArgsOf(view);
-    var own = Kind.Section(args);
-    <div @key="@($"{_record.Id}:{view.Active.Slug}")">
-        @if (own is not null)
-        {
-            @own
-        }
-        else
-        {
-            <FileSharedSection Link="view.Active" EntityType="@Kind.EntityType" Head="view.Head" User="_user"
-                               Scene="view.Shown.Scene" Notices="args.Notices" ClassificationHistory="_classificationHistory"
-                               ClassificationSet="ClassificationSetAsync" Since="_since" HistoryKey="_historyKey"
-                               ListChanged="ListChangedAsync" />
-        }
-    </div>
+    <SectionStack @key="@($"{_record.Id}:{SectionPages.Key(view.Active)}")" Links="view.Links" Active="view.Active" Counts="view.Counts">
+        <Section Context="link">
+            @{
+                var args = ArgsOf(view, link);
+                var own = Kind.Section(args);
+            }
+            @if (own is not null)
+            {
+                @own
+            }
+            else
+            {
+                <FileSharedSection Link="link" EntityType="@Kind.EntityType" Head="view.Head" User="_user"
+                                   Scene="view.Shown.Scene" Notices="args.Notices" ClassificationHistory="_classificationHistory"
+                                   ClassificationSet="ClassificationSetAsync" Since="_since" HistoryKey="_historyKey"
+                                   ListChanged="ListChangedAsync" />
+            }
+        </Section>
+    </SectionStack>
 }
 
 @code {
@@ -158,8 +162,8 @@ else
         return new PageView(links, FindSection(head), head, counts, Kind.View(record, links, _data, _isPartner));
     }
 
-    private FileSectionArgs<TRecord, TData> ArgsOf(PageView view)
-        => new(view.Active!, _record!, view.Links, _data, _user, _isPartner, _mayInline, Notices(view.Head!))
+    private FileSectionArgs<TRecord, TData> ArgsOf(PageView view, SectionLink link)
+        => new(link, _record!, view.Links, _data, _user, _isPartner, _mayInline, Notices(view.Head!))
         {
             Changed = NewLoadAsync,
         };
@@ -217,6 +221,7 @@ else
                        ListAddress="@Kind.ListAddress" User="_user" IsPartner="_isPartner" Followed="_headFollowed" Header="_header"
                        HasChannels="_hasChannels" MayInline="_mayInline" Archived="head.Archived" AgingDisabled="head.AgingDisabled"
                        DeletePolicy="@Kind.DeletePolicy" AgingPolicy="@Kind.AgingPolicy"
+                       Beside="@Kind.Beside(_record, LinksOf(head), _user, NewLoadAsync)" Written="@(() => ListChangedAsync("notes"))"
                        HeaderChanged="ReloadHeaderAsync" EditClearance="EditClearanceAsync" EditTags="EditTagsAsync"
                        ToggleAging="ToggleAgingAsync" Archive="ArchiveAsync" Delete="DeleteAsync" />
     };

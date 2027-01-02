@@ -1,13 +1,23 @@
-<Chapter View="@(new ChapterView(Key, Name, Scene: Scene))" Number="0" Single="true">
+<Chapter View="@(new ChapterView(Key, Name, Scene: Scene))" Number="@(Place?.Number ?? 0)" Single="true">
     @if (Heading is not null)
     {
-        <h1 class="anker mittel">@Heading</h1>
+        if (Place is null or { Open: true })
+        {
+            <h1 class="anker mittel">@Heading</h1>
+        }
+        else
+        {
+            <h2 class="anker mittel @(Place.Blank ? "still-leer" : null)">@Heading</h2>
+        }
     }
     @if (!string.IsNullOrWhiteSpace(Lead))
     {
         <p class="lead">@CaseNumberText.Of(Lead)</p>
     }
-    @Notices
+    @if (Place is null or { Number: 0 })
+    {
+        @Notices
+    }
     @ChildContent
 </Chapter>
 
@@ -29,4 +39,7 @@
     [Parameter] public RenderFragment? Notices { get; set; }
 
     [Parameter, EditorRequired] public RenderFragment ChildContent { get; set; } = default!;
+
+    /// <summary>Set where several sections share the page.</summary>
+    [CascadingParameter] private SectionPlace? Place { get; set; }
 }

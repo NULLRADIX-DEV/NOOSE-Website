@@ -5,6 +5,7 @@
 @using NOOSE_Website.Models.Recruiting
 @inject IJobPostingService Postings
 @inject IRecruitingAutomationService Automation
+@inject IBewerbungService Applications
 
 <PageTitle>@(_posting?.Title ?? "Karriere") · FIB</PageTitle>
 
@@ -44,6 +45,16 @@ else
                 {
                     <p class="lead">Mit diesem Konto können Sie sich nicht bewerben.</p>
                 }
+                else if (_obstacle == ApplicationObstacle.Banned)
+                {
+                    <p class="lead">Sie sind derzeit für alle Stellen gesperrt.</p>
+                    <div class="taten"><a class="knopf" href="/portal">Sperre ansehen</a></div>
+                }
+                else if (_obstacle == ApplicationObstacle.Running)
+                {
+                    <p class="lead">Sie haben sich schon beworben. Mehr als eine Bewerbung ist nicht möglich.</p>
+                    <div class="taten"><a class="knopf" href="/portal/status">Ihre Bewerbung ansehen</a></div>
+                }
                 else if (JobPostingRules.Admits(_posting.Audience, account.User.AppliesInternally()))
                 {
                     <BewerbenAuswahl Label="Jetzt bewerben" Posting="@_posting.Slug" Oral="_oral" />
@@ -74,11 +85,15 @@ else
 </PublicModuleGate>
 
 @code {
+    [CascadingParameter]
+    private Task<AuthenticationState>? AuthStateTask { get; set; }
+
     [Parameter]
     public string Slug { get; set; } = string.Empty;
 
     private PublicJobPosting? _posting;
     private bool _oral;
+    private ApplicationObstacle _obstacle;
 
     protected override async Task OnParametersSetAsync()
     {
@@ -86,6 +101,10 @@ else
         {
             _posting = await Postings.GetOpenAsync(Slug);
             _oral = (await Automation.GetAsync()).OralEnabled;
+            if (_posting is not null && AuthStateTask is not null)
+            {
+                _obstacle = await Applications.GetObstacleAsync((await AuthStateTask).User);
+            }
         }
         catch
         {

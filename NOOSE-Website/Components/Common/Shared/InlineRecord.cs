@@ -23,6 +23,25 @@ public static class InlineRecord
         return InlineEditingRules.MayInline(mode, user, level, onSapList);
     }
 
+    /// <summary>Saves a state picked from its menu and says how it went.</summary>
+    public static async Task PickAsync(ISnackbar snackbar, Func<Task<InlineSaveOutcome>> save)
+    {
+        try
+        {
+            var outcome = await save();
+            if (outcome.Cancelled)
+            {
+                return;
+            }
+            snackbar.Add(outcome.Saved ? "Gespeichert." : "Jemand anderes hat den Wert gerade geändert. Jetzt steht der neue Stand da.",
+                outcome.Saved ? Severity.Success : Severity.Warning);
+        }
+        catch (Exception ex)
+        {
+            snackbar.Add(ex.Message, Severity.Error);
+        }
+    }
+
     /// <summary>Asks for a new level and saves it; false when the agent backed out.</summary>
     public static async Task<bool> EditClearanceAsync<TField>(IDialogService dialog, ISnackbar snackbar, ISapGrantService grants,
         string entityType, string entityId, DocumentClassification level, TField field, ClaimsPrincipal user,

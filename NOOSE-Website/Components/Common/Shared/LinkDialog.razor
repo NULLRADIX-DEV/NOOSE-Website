@@ -53,11 +53,11 @@
         <label class="zeig" for="verknuepfen-text">@(Roles is null ? LabelCaption : RoleCaption)</label>
         @if (Roles is { } roles)
         {
-            <SuggestInput Id="verknuepfen-text" Label="@RoleCaption" Placeholder="z. B. Zeuge, Beschuldigter" Suggestions="roles" Value="@_label" ValueChanged="@(v => _label = v)" />
+            <SuggestInput @ref="_role" Id="verknuepfen-text" Label="@RoleCaption" Placeholder="z. B. Zeuge, Beschuldigter" Suggestions="roles" Value="@_label" ValueChanged="@(v => _label = v)" />
         }
         else
         {
-            <input class="feld" id="verknuepfen-text" autocomplete="off" placeholder="@LabelPlaceholder" @bind="_label" />
+            <input @ref="_labelField" class="feld" id="verknuepfen-text" autocomplete="off" placeholder="@LabelPlaceholder" @bind="_label" />
         }
     }
     else
@@ -81,7 +81,7 @@
             {
                 @foreach (var hit in _hits)
                 {
-                    <li @key="hit.Id"><button type="button" @onclick="() => _hit = hit"><b>@hit.Name</b><small>@hit.Note</small></button></li>
+                    <li @key="hit.Id"><button type="button" @onclick="() => Take(hit)"><b>@hit.Name</b><small>@hit.Note</small></button></li>
                 }
             }
         </ul>
@@ -118,6 +118,9 @@
     private bool _mayRegulation;
     private bool _mayWarrant;
     private DocumentViewerScope _docScope;
+    private ElementReference _labelField;
+    private SuggestInput? _role;
+    private bool _asksLabel;
     private ViewerScope _scope;
 
     protected override async Task OnInitializedAsync()
@@ -342,6 +345,23 @@
         nameof(Warrant) => (await SearchWarrants(value, token)).Select(w => new Hit(w.Warrant.Id, WarrantText(w), w.PersonName, WarrantText(w))),
         _ => [],
     };
+
+    private void Take(Hit hit)
+    {
+        _hit = hit;
+        _asksLabel = true;
+    }
+
+    // Enter then links
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!_asksLabel)
+        {
+            return;
+        }
+        _asksLabel = false;
+        await (Roles is not null && _role is not null ? _role.FocusAsync() : _labelField.FocusAsync().AsTask());
+    }
 
     private object Chosen()
         => new LinkInput { TargetType = _targetType, TargetId = _hit!.Id, Label = _label, Display = _hit.Display };

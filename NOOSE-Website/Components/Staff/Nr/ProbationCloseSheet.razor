@@ -1,5 +1,4 @@
 @inject IProbationService ProbationService
-@inject IDialogService DialogService
 
 <FormSheet Title="Hat es gepasst?" Hint="Das Ergebnis steht danach als Vermerk in der Personalakte." Verb="Abschließen" Save="SaveAsync" Dirty="@(_note.Length > 0)">
     <ChoiceChips Label="Probezeit" Choices="Outcomes" Value="@_outcome?.ToString()" ValueChanged="o => _outcome = Enum.Parse<ProbationOutcome>(o)" />
@@ -32,11 +31,6 @@
         {
             _problem = "Wähle, wie die Probezeit ausgegangen ist.";
             StateHasChanged();
-            return false;
-        }
-        if (!await ConfirmDialog.ShowAsync(DialogService, "Einarbeitung abschließen?",
-                $"Die Probezeit wird als {(outcome == ProbationOutcome.Passed ? "bestanden" : "nicht bestanden")} vermerkt.", "Abschließen"))
-        {
             return false;
         }
         await ProbationService.CloseAsync(AgentId, outcome, _note, (await AuthStateTask).User);

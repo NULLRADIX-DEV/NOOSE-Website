@@ -97,7 +97,7 @@ public sealed class MoneyPagesTests(E2EFixture fixture)
             await Assertions.Expect(page.Locator("#inhalt .kern")).ToContainTextAsync(sentence, Holds);
             var tabs = page.Locator("#inhalt .sichten button");
             await Assertions.Expect(tabs).ToHaveCountAsync(topics.Split(',').Length, Counted);
-            Assert.True(await page.Locator("#inhalt .wofuer p").First.EvaluateAsync<bool>("e => e.innerText.trim().length > 10 && e.scrollHeight <= e.clientHeight + 1"),
+            Assert.True(await page.Locator("#inhalt .wofuer .inhalt").First.EvaluateAsync<bool>("e => e.innerText.trim().length > 10 && e.scrollHeight <= e.clientHeight + 1"),
                 "Die Begründung ist abgeschnitten.");
             await StillAsync(page);
             await UnfocusedAsync(page);

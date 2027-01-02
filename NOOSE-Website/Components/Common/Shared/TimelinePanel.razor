@@ -121,7 +121,14 @@
                 <span class="s">@view.Sub, <AgentLabel Name="@e.ActorName" AgentId="@e.ActorId" Linked="@(view.Href is null && !view.Large)" /></span>
                 @if (!string.IsNullOrWhiteSpace(view.More))
                 {
-                    <span class="mehr text">@CaseNumberText.Of(view.More)</span>
+                    @if (view.Href is null && !view.Large)
+                    {
+                        <LongText Text="@view.More">@CaseNumberText.Of(view.More)</LongText>
+                    }
+                    else
+                    {
+                        <span class="mehr">@CaseNumberText.Of(view.More)</span>
+                    }
                 }
                 @foreach (var change in e.Changes ?? [])
                 {

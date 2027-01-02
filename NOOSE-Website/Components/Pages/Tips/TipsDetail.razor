@@ -39,77 +39,82 @@ else
     var link = Active;
     if (link.Slug == OrgSections.Overview)
     {
-        <Chapter View="@(new ChapterView("ueberblick", "Hinweis", Scene: Paper(tip)))" Number="0" Start="true">
-            <h1 class="anker mittel">@CaseNumberText.Of(tip.CaseNumber)</h1>
-            <p class="alias">@TipRecord.Alias(tip)</p>
+        <section class="kapitel start seite ticket" id="kapitel-hinweis" data-k="0" data-szene="@Paper(tip).ToAttribute()">
+            <header class="gespraechskopf">
+                <h1 class="mittel">@CaseNumberText.Of(tip.CaseNumber)</h1>
+                <p class="stand">@TipRecord.Alias(tip)</p>
+            </header>
             @* never as markup *@
-            <p class="kern brief">@tip.Text</p>
-            <FactGrid Facts="TipRecord.Facts(tip)" />
-            @if (tip.Kind == TipKind.Ergreifung)
-            {
-                <p class="lead">
-                    <span class="alarm">@TipRecord.Handover(tip)</span>
-                    @(string.IsNullOrWhiteSpace(tip.HandoverLocation) ? "" : $" Ort: {tip.HandoverLocation}.")
-                    Nach der Übergabe die Ausschreibung auf „gefasst“ setzen, erst dann lässt sich das Kopfgeld auszahlen.
-                </p>
-            }
-            @if (tip.WantedCaseNumber is not null)
-            {
-                <p class="lead">Zur Ausschreibung @tip.WantedDisplayName, <a href="@($"/gesucht/{tip.WantedCaseNumber}")" target="_blank">@CaseNumberText.Of(tip.WantedCaseNumber)</a></p>
-            }
-            @if (_rewards.Count > 0)
-            {
-                @* payer unnamed *@
-                <p class="lead">Belohnt: @Money.Format(_rewards.Sum(r => r.Amount)), Beleg @string.Join(", ", _rewards.Select(r => r.ReceiptNumber).Distinct())</p>
-            }
-            <p class="muted">@TipRecord.Progress(tip)</p>
-            @if (tip.HasAttachment)
-            {
-                <p class="weiter"><a href="@($"{TipPages.Record(Id)}?tab={TipPages.Attachment}")">Mit Anhang</a></p>
-            }
-            @if (_canWrite)
-            {
-                <div class="taten">
-                    @if (tip.HandlerId is null)
-                    {
-                        <button class="knopf" type="button" disabled="@_busy" @onclick="AssignAsync">Übernehmen</button>
-                    }
-                    @foreach (var target in TipRules.AllowedTargets(tip.Status))
-                    {
-                        <button class="knopf zwei" type="button" disabled="@_busy" @onclick="() => SetStatusAsync(target)">@TipRecord.TargetLabel(target)</button>
-                    }
-                    <MoreMenu>
-                        @if (MayPinNow)
+            <LongText Text="@tip.Text" Main="true">@tip.Text</LongText>
+            <div class="ticket-lage">
+                <p class="kern" role="status">@TipRecord.Standing(tip)</p>
+                <FactGrid Facts="TipRecord.Facts(tip)" />
+                @if (tip.Kind == TipKind.Ergreifung)
+                {
+                    <p class="lead"><span class="alarm">@TipRecord.Handover(tip)</span>@(string.IsNullOrWhiteSpace(tip.HandoverLocation) ? "" : $" Ort: {tip.HandoverLocation}.")</p>
+                }
+                @if (tip.WantedCaseNumber is not null)
+                {
+                    <p class="lead">Zu @tip.WantedDisplayName, <a href="@($"/gesucht/{tip.WantedCaseNumber}")" target="_blank">@CaseNumberText.Of(tip.WantedCaseNumber)</a></p>
+                }
+                @if (_rewards.Count > 0)
+                {
+                    @* payer unnamed *@
+                    <p class="lead">Belohnt: @Money.Format(_rewards.Sum(r => r.Amount)), Beleg @string.Join(", ", _rewards.Select(r => r.ReceiptNumber).Distinct())</p>
+                }
+                @if (tip.HasAttachment)
+                {
+                    <p class="weiter"><a href="@($"{TipPages.Record(Id)}?tab={TipPages.Attachment}")">Mit Anhang</a></p>
+                }
+                @if (_canWrite)
+                {
+                    <div class="taten">
+                        @if (tip.HandlerId is null)
                         {
-                            <button type="button" @onclick="PinPriorityAsync">Priorität setzen</button>
-                            @if (tip.PriorityOverride is not null)
-                            {
-                                <button type="button" @onclick="ResetPriorityAsync">Priorität wieder errechnen</button>
-                            }
+                            <button class="knopf" type="button" disabled="@_busy" @onclick="AssignAsync">Übernehmen</button>
                         }
-                        <hr />
-                        <button type="button" disabled="@_busy" @onclick="DeleteAsync">Löschen</button>
-                    </MoreMenu>
-                </div>
-            }
-        </Chapter>
+                        @foreach (var target in TipRules.AllowedTargets(tip.Status).Where(s => s != TipStatus.Rueckfrage))
+                        {
+                            <button class="knopf zwei" type="button" disabled="@_busy" @onclick="() => SetStatusAsync(target)">@TipRecord.TargetLabel(target)</button>
+                        }
+                        <MoreMenu>
+                            @if (MayPinNow)
+                            {
+                                <button type="button" @onclick="PinPriorityAsync">Priorität setzen</button>
+                                @if (tip.PriorityOverride is not null)
+                                {
+                                    <button type="button" @onclick="ResetPriorityAsync">Priorität wieder errechnen</button>
+                                }
+                            }
+                            <hr />
+                            <button type="button" disabled="@_busy" @onclick="DeleteAsync">Löschen</button>
+                        </MoreMenu>
+                        <QueueNext Current="@tip.Id" Open="OpenTipsAsync" />
+                    </div>
+                }
+            </div>
+            <div class="sichten" role="tablist" aria-label="Gespräch">
+                @foreach (var (key, name) in Threads)
+                {
+                    <button type="button" role="tab" id="@($"faden-{key}")" aria-controls="@($"gespraech-{key}")" aria-selected="@(key == _thread ? "true" : "false")"
+                            @key="key" @onclick="() => _thread = key"><span data-name="@name">@name</span></button>
+                }
+            </div>
+            @* keeps half-typed answers *@
+            <div role="tabpanel" id="gespraech-nachrichten" aria-labelledby="faden-nachrichten" hidden="@(_thread != TipPages.Messages)">
+                <TipThread TipId="@tip.Id" User="_user" Audience="TipMessageAudience.Buerger" CaseNumber="@tip.CaseNumber"
+                           CitizenName="@tip.CitizenName" CanWrite="_canWrite" Closed="@TipRules.IsClosed(tip.Status)" />
+            </div>
+            <div role="tabpanel" id="gespraech-notizen" aria-labelledby="faden-notizen" hidden="@(_thread != TipPages.Notes)">
+                <TipThread TipId="@tip.Id" User="_user" Audience="TipMessageAudience.Intern" CanWrite="_canWrite" />
+            </div>
+        </section>
     }
     else
     {
         <div @key="@($"{Id}:{link.Slug}")">
             @switch (link.Slug)
             {
-                case TipPages.Messages:
-                    <SectionPage Key="@link.Slug" Name="@link.Name" Heading="@link.Question" Scene="Paper(tip)">
-                        <TipThread TipId="@tip.Id" User="_user" Audience="TipMessageAudience.Buerger" CaseNumber="@tip.CaseNumber"
-                                   CitizenName="@tip.CitizenName" CanWrite="_canWrite" Closed="@TipRules.IsClosed(tip.Status)" />
-                    </SectionPage>
-                    break;
-                case TipPages.Notes:
-                    <SectionPage Key="@link.Slug" Name="@link.Name" Heading="@link.Question" Scene="Paper(tip)">
-                        <TipThread TipId="@tip.Id" User="_user" Audience="TipMessageAudience.Intern" CanWrite="_canWrite" />
-                    </SectionPage>
-                    break;
                 case TipPages.Reporter:
                     <SectionPage Key="@link.Slug" Name="@link.Name" Heading="@link.Question" Scene="@Scenes.Figure("maske")">
                         @if (tip.CitizenName is not null)
@@ -151,7 +156,6 @@ else
                     break;
                 case TipPages.Takeover:
                     <SectionPage Key="@link.Slug" Name="@link.Name" Heading="@link.Question" Scene="@Scenes.Figure("klammer")">
-                        <p class="muted">Jede Übernahme hinterlässt eine Verknüpfung, damit die Herkunft an der Akte sichtbar bleibt.</p>
                         <label class="zeig" for="h-neu">Name der neuen Personenakte</label>
                         <div class="reihe">
                             <input class="feld" id="h-neu" autocomplete="off" @bind="_newPersonName" @bind:event="oninput" />
@@ -163,8 +167,7 @@ else
                         <h2 class="klein">Bestehende Person</h2>
                         <form class="schreiben" @onsubmit="SearchPeopleAsync" @onsubmit:preventDefault>
                             <label class="visually-hidden" for="h-suche">Person suchen</label>
-                            <input class="feld" id="h-suche" autocomplete="off" placeholder="Person suchen" @bind="_personSearch" @bind:event="oninput" />
-                            <button class="knopf zwei" type="submit" disabled="@_busy">Suchen</button>
+                            <input class="feld" id="h-suche" autocomplete="off" placeholder="Person suchen" @bind="_personSearch" @bind:event="oninput" @bind:after="TypeAsync" />
                         </form>
                         @if (_people.Count > 0)
                         {
@@ -176,10 +179,10 @@ else
                                             <span class="t">@person.Name</span>
                                             <span class="m">@person.CaseNumber</span>
                                         </a>
-                                        <MoreMenu Down="true" Title="Übernehmen" Label="@($"Hinweis zu {person.Name} übernehmen")">
-                                            <button type="button" @onclick="() => AttachPersonAsync(person.Id)">Verknüpfen</button>
-                                            <button type="button" @onclick="() => ToObservationAsync(person.Id)">Als Observation</button>
-                                        </MoreMenu>
+                                        <div class="tun">
+                                            <button type="button" class="leise" aria-label="@($"Hinweis mit {person.Name} verknüpfen")" @onclick="() => AttachPersonAsync(person.Id)">Verknüpfen</button>
+                                            <button type="button" class="leise" aria-label="@($"Als Observation zu {person.Name}")" @onclick="() => ToObservationAsync(person.Id)">Als Observation</button>
+                                        </div>
                                     </li>
                                 }
                             </ul>
@@ -187,8 +190,7 @@ else
                     </SectionPage>
                     break;
                 case TipPages.Duplicates:
-                    <SectionPage Key="@link.Slug" Name="@link.Name" Heading="@link.Question" Scene="Paper(tip)"
-                                 Lead="Diese Meldungen beschreiben nach Textvergleich denselben Vorfall.">
+                    <SectionPage Key="@link.Slug" Name="@link.Name" Heading="@link.Question" Scene="Paper(tip)">
                         <EntryList Items="TipRecord.Duplicates(_duplicates)" Empty="Keine Dublette." />
                     </SectionPage>
                     break;
@@ -212,6 +214,7 @@ else
     private List<Person> _people = new();
     private string _newPersonName = string.Empty;
     private string _personSearch = string.Empty;
+    private readonly SearchDebounce _typing = new(TimeSpan.FromMilliseconds(250));
     private string _reason = string.Empty;
     private bool _load = true;
     private bool _busy;
@@ -219,6 +222,9 @@ else
     private bool _mayPin;
     private IReadOnlyList<RewardRow> _rewards = [];
     private string? _loadedId;
+    private string _thread = TipPages.Messages;
+
+    private static readonly IReadOnlyList<(string Key, string Name)> Threads = [(TipPages.Messages, "Mit dem Melder"), (TipPages.Notes, "Nur im Haus")];
 
     private IReadOnlyList<SectionLink> Links => _tip is { } tip
         ? TipPages.For(tip.Id, _canWrite, _duplicates.Count > 0, tip.HasAttachment)
@@ -249,6 +255,11 @@ else
         _canWrite = _user.MayWrite();
         // pinning the inbox order is a leadership call, not every handler
         _mayPin = _user.IsLeadership() && _canWrite;
+        // old addresses name it
+        if (Tab is TipPages.Messages or TipPages.Notes)
+        {
+            _thread = Tab;
+        }
         if (_loadedId == Id)
         {
             return;
@@ -297,6 +308,10 @@ else
         }
     }
 
+    private async Task<IReadOnlyList<QueueItem>> OpenTipsAsync()
+        => TipListRules.Shown(await Tips.GetInboxAsync(TipInboxScope.Eingang, null, onlyMine: false, _user), new TipFilter(), TipListRules.DefaultOrder)
+            .Select(r => TipListRules.View(r, false)).Select(v => new QueueItem(v.Id, v.Name, v.Href)).ToList();
+
     private Task AssignAsync() => RunAsync(() => Tips.AssignSelfAsync(Id, _user));
 
     private Task ToNewPersonAsync() => RunAsync(async () =>
@@ -327,6 +342,15 @@ else
         _personSearch = string.Empty;
         Snackbar.Add("Als Observation erfasst und verknüpft.", Severity.Success);
     });
+
+    private async Task TypeAsync()
+    {
+        var token = _typing.Begin();
+        if (await _typing.WaitAsync(token))
+        {
+            await SearchPeopleAsync();
+        }
+    }
 
     private async Task SearchPeopleAsync()
     {
@@ -395,5 +419,9 @@ else
         InvokeAsync(async () => { await LoadAsync(); StateHasChanged(); });
     }
 
-    public void Dispose() => Broadcaster.Modified -= OnModified;
+    public void Dispose()
+    {
+        Broadcaster.Modified -= OnModified;
+        _typing.Dispose();
+    }
 }

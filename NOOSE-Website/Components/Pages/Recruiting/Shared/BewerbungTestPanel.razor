@@ -78,6 +78,11 @@ else
         {
             _selectedTestId = null;
         }
+        // nothing to choose
+        if (Assignable is [var only])
+        {
+            _selectedTestId = only.Id;
+        }
         _version++;
         _first = false;
     }

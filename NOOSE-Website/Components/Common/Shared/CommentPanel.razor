@@ -5,6 +5,10 @@
 @inject IPartnerShareService PartnerShareService
 
 <SectionPage Key="@Section.Slug" Name="@Section.Name" Heading="@Section.Question" Notices="Notices" Scene="@Scenes.Figure("schrift")">
+    @if (_mayWrite)
+    {
+        <NoteField EntityType="@EntityType" EntityId="@EntityId" Saved="WrittenAsync" />
+    }
     @if (_load)
     {
         <BlankLines Count="3" />
@@ -21,12 +25,6 @@
                 @Row(_entries[i], i)
             }
         </ul>
-    }
-    @if (_mayWrite)
-    {
-        <div class="taten">
-            <button class="knopf" type="button" @onclick="WriteAsync">Notiz schreiben</button>
-        </div>
     }
 </SectionPage>
 
@@ -59,20 +57,10 @@
 
     private sealed record Note(Comment K, IReadOnlyList<MentionSegment> Segments);
 
-    private async Task WriteAsync()
+    private async Task WrittenAsync()
     {
-        var parameters = new DialogParameters<NoteSheet>
-        {
-            { x => x.EntityType, EntityType },
-            { x => x.EntityId, EntityId },
-            { x => x.Title, "Was sollten Kollegen wissen?" },
-        };
-        var dialog = await DialogService.ShowAsync<NoteSheet>(null, parameters, FormSheet.Options);
-        if (await dialog.Result is { Canceled: false })
-        {
-            await LoadAsync();
-            await Changed.InvokeAsync();
-        }
+        await LoadAsync();
+        await Changed.InvokeAsync();
     }
 
     // one draft key
@@ -90,7 +78,6 @@
         var mayEdit = _mayWrite && MayEdit(e.K) && !editing;
         var mayDelete = _mayWrite && MayDelete(e.K);
         var menu = _canShareChildren || mayEdit || mayDelete ? Menu(e.K, mayEdit, mayDelete) : null;
-        var parts = NoteText.Split(e.Segments);
         var view = new EntryView(string.Empty, PersonEntries.Moment(e.K.CreatedAt),
             Scene: NOOSE_Website.Models.Scenes.Scenes.Figure("schrift"));
         @if (editing)
@@ -106,26 +93,11 @@
         {
             <Entry @key="e.K.Id" Item="view" Index="index" Still="true" Tools="menu">
                 <Body>
-                    <span class="t">
-                        @if (parts.Title.Count > 0)
-                        {
-                            <MentionText Segments="parts.Title" />
-                        }
-                        else if (parts.Rest.Count == 0)
-                        {
-                            @:Notiz
-                        }
-                    </span>
+                    <span class="t"><AgentLabel Name="@e.K.AuthorName" AgentId="@e.K.CreatedById" Fallback="Unbekannt" /></span>
                     <span class="m">@view.Meta</span>
-                    <span class="s">
-                        <AgentLabel Name="@e.K.AuthorName" AgentId="@e.K.CreatedById" Fallback="Unbekannt" />
-                    </span>
+                    <LongText Text="@e.K.Text"><MentionText Segments="e.Segments" /></LongText>
                 </Body>
                 <Below>
-                    @if (parts.Rest.Count > 0)
-                    {
-                        <p class="muted"><MentionText Segments="parts.Rest" /></p>
-                    }
                     @if (e.K.ModifiedAt is { } at)
                     {
                         <div class="tun muted"><EditedMark Words="@($"bearbeitet {MonthWords.Moment(at)}")" Open="@(_mayWrite ? () => HistoryAsync(e.K) : null)" /></div>
@@ -137,18 +109,27 @@
 
     private RenderFragment Menu(Comment comment, bool mayEdit, bool mayDelete) => __builder =>
     {
-        <MoreMenu Down="true">
-            <PartnerChildShareButton Show="_canShareChildren" ChildType="@nameof(Comment)" ChildId="@comment.Id" />
+        <div class="tun">
             @if (mayEdit)
             {
-                <button type="button" @onclick="() => BeginEdit(comment)">Bearbeiten</button>
+                <button type="button" class="leise" @onclick="() => BeginEdit(comment)">Bearbeiten</button>
             }
-            @if (mayDelete)
+            @if (_canShareChildren)
             {
-                <hr />
-                <button type="button" @onclick="() => DeleteAsync(comment)">Löschen</button>
+                <MoreMenu Down="true">
+                    <PartnerChildShareButton Show="true" ChildType="@nameof(Comment)" ChildId="@comment.Id" />
+                    @if (mayDelete)
+                    {
+                        <hr />
+                        <button type="button" @onclick="() => DeleteAsync(comment)">Löschen</button>
+                    }
+                </MoreMenu>
             }
-        </MoreMenu>
+            else if (mayDelete)
+            {
+                <button type="button" class="leise" @onclick="() => DeleteAsync(comment)">Löschen</button>
+            }
+        </div>
     };
 
     protected override async Task OnInitializedAsync()

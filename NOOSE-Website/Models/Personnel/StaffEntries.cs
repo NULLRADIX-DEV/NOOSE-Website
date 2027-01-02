@@ -134,12 +134,12 @@ public static class StaffEntries
     public static IReadOnlyList<EntryView> Clearances(IReadOnlyList<ClearanceHoldingView> holdings)
         => holdings.Select(h => new EntryView(h.Ended ? h.Program : DocumentClassificationDisplay.Label(h.Level), h.Ended ? "Abgelaufen" : null,
                 Words(h.Source, h.GrantedAt is { } at ? $"vergeben am {MeetingTime.Text(at)}{(h.GrantedBy is { } by ? $" von {by}" : string.Empty)}" : null),
-                h.Reason, Scene: Scenes.Scenes.Figure("schluessel")) { Agents = NamedAgent.Of(h.GrantedById, h.GrantedBy) })
+                h.Reason, Scene: Scenes.Scenes.Figure("schluessel")) { MoreLabel = "Grund", Agents = NamedAgent.Of(h.GrantedById, h.GrantedBy) })
             .ToList();
 
     public static IReadOnlyList<EntryView> FirearmUses(IReadOnlyList<FirearmUseRow> rows)
         => rows.Select(r => new EntryView(MonthWords.Moment(r.Timestamp), null, r.CoAgents.Count == 0 ? null : FirearmUseViews.With(r), r.Reason,
-                Scene: Scenes.Scenes.Figure("waffe")) { Agents = r.With })
+                Scene: Scenes.Scenes.Figure("waffe")) { MoreLabel = "Grund", Agents = r.With })
             .ToList();
 
     // ---------- administration ----------

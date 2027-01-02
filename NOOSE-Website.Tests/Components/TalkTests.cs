@@ -104,7 +104,6 @@ public sealed class TalkTests
         var thread = Thread(context, TipMessageAudience.Buerger, false, false, Row("a", true, false), Row("b", false, true));
 
         Assert.Empty(thread.FindAll(".antwortfeld, .tun button"));
-        Assert.Contains("nie mit Codename", thread.Markup);
     }
 
     [Fact]

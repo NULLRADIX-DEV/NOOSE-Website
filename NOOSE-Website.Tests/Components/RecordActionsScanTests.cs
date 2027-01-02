@@ -55,7 +55,8 @@ public sealed class RecordActionsScanTests
     [InlineData(Shared, @"@if \(!IsPartner && User\.MayWrite\(\) && Header is not null\)\s*\{[^}]*EditTags")]
     [InlineData(Operation, @"@if \(!_isPartner && _user\.MayWrite\(\) && _header is not null\)\s*\{[^}]*EditTagsAsync")]
     [InlineData(Shared, @"@if \(MayInline\)\s*\{[^}]*EditClearance")]
-    [InlineData(Operation, @"@if \(_mayInline\)\s*\{[^}]*EditStatusAsync[^}]*EditClearanceAsync")]
+    [InlineData(Operation, @"@if \(_mayInline\)\s*\{[^}]*EditClearanceAsync")]
+    [InlineData(Operation, @"_mayInline && _operation is not null \? [^;]*StatusMenu")]
     public void An_action_keeps_its_condition(string file, string pattern)
         => Assert.Matches(pattern, Source(file));
 

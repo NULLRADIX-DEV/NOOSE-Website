@@ -49,7 +49,7 @@ else
             <SectionPage Key="@active.Slug" Name="@active.Name" Heading="@active.Question" Scene="WarrantRecord.Paper(view)">
                 <FactGrid Facts="PaperFacts(view)" />
                 <h2 class="klein">Gegenstand</h2>
-                <p class="lead" style="white-space:pre-line">@w.Subject</p>
+                <LongText Text="@w.Subject" Main="true">@w.Subject</LongText>
                 <h2 class="klein">Rechtsgrundlage</h2>
                 @foreach (var line in WarrantRules.LegalBasisLines(w))
                 {
@@ -65,7 +65,7 @@ else
                     </p>
                 }
                 <h2 class="klein">Begründung (intern, nicht auf dem Papier)</h2>
-                <p class="lead" style="white-space:pre-line">@w.Justification</p>
+                <LongText Text="@w.Justification">@w.Justification</LongText>
             </SectionPage>
         }
         else if (active.Slug == WarrantSections.Course)
@@ -148,9 +148,7 @@ else
             }
             @if (MayDelete)
             {
-                <MoreMenu>
-                    <button type="button" @onclick="DeleteAsync">Löschen</button>
-                </MoreMenu>
+                <button type="button" class="leise" @onclick="DeleteAsync">Löschen</button>
             }
         </div>
     };

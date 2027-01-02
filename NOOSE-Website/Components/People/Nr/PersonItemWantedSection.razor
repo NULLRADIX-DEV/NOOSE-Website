@@ -2,7 +2,7 @@
 @inject IPublicWantedService Wanted
 @inject ISnackbar Snackbar
 
-<SectionPage Key="@Link.Slug" Name="@Link.Name" Heading="@Link.Question" Notices="Notices" Lead="Fahrzeuge und Waffen kommen aus dem Steckbrief."
+<SectionPage Key="@Link.Slug" Name="@Link.Name" Heading="@Link.Question" Notices="Notices"
              Scene="@Scenes.Figure("wagen")">
     @if (_load)
     {
@@ -31,22 +31,14 @@
             }
             else
             {
-                <label class="zeig" for="s-quelle">Aus dem Steckbrief</label>
-                <select class="feld" id="s-quelle" @onchange="e => _selected = e.Value as string">
-                    <option value="" selected="@string.IsNullOrEmpty(_selected)">Bitte wählen</option>
-                    @foreach (var source in _sources)
-                    {
-                        <option value="@source.Id" disabled="@source.Advertised" selected="@(_selected == source.Id)">
-                            @PublicWantedKindDisplay.Name(source.Kind): @source.Label@(source.Advertised ? " (bereits ausgeschrieben)" : string.Empty)
-                        </option>
-                    }
-                </select>
-                <div class="taten">
-                    <button class="knopf" type="button" disabled="@(_busy || string.IsNullOrEmpty(_selected))" @onclick="CreateAsync">Ausschreibung anlegen</button>
-                </div>
+                <h2 class="klein">Aus dem Steckbrief</h2>
+                <EntryList Items="_offers" From="_shown.Count" Tools="OfferTools" />
             }
         }
-        <p class="fuss">@OutwardHint</p>
+        @if (_rows.Count > 0)
+        {
+            <p class="fuss">@OutwardHint</p>
+        }
     }
 </SectionPage>
 
@@ -65,7 +57,7 @@
     private IReadOnlyList<PublicWantedEdit> _rows = [];
     private IReadOnlyList<PublicWantedItemSource> _sources = [];
     private readonly HashSet<string> _open = new(StringComparer.Ordinal);
-    private string? _selected;
+    private List<EntryView> _offers = [];
     private bool _load = true;
     private bool _busy;
     private bool _mayWrite;
@@ -102,17 +94,15 @@
         {
             _rows = _mayOpen ? await Wanted.GetItemsForPersonAsync(PersonId, User) : [];
             _sources = _mayWrite ? await Wanted.GetItemSourcesAsync(PersonId, User) : [];
-            // rows get replaced
-            if (_selected is not null && _sources.All(s => s.Id != _selected))
-            {
-                _selected = null;
-            }
+            _offers = _sources.Select(s => new EntryView(s.Label, PublicWantedKindDisplay.Name(s.Kind), s.Advertised ? "Bereits ausgeschrieben" : null,
+                Scene: Picture(s.Kind))).ToList();
         }
         catch
         {
             /* best effort */
             _rows = [];
             _sources = [];
+            _offers = [];
         }
         finally
         {
@@ -133,14 +123,17 @@
         await Changed.InvokeAsync();
     }
 
-    private async Task CreateAsync()
+    private RenderFragment<int> OfferTools => index => __builder =>
     {
-        var source = _sources.FirstOrDefault(s => s.Id == _selected);
-        if (source is null)
+        var source = _sources[index];
+        @if (!source.Advertised)
         {
-            return;
+            <button type="button" class="leise" disabled="@_busy" aria-label="@($"Ausschreibung anlegen: {source.Label}")" @onclick="() => CreateAsync(source)">Ausschreiben</button>
         }
+    };
 
+    private async Task CreateAsync(PublicWantedItemSource source)
+    {
         _busy = true;
         try
         {
@@ -152,7 +145,6 @@
             {
                 await Wanted.CreateDraftFromWeaponAsync(source.Id, User);
             }
-            _selected = null;
             Snackbar.Add("Entwurf angelegt, er ist noch nicht öffentlich.", Severity.Success);
             await ReloadAsync();
         }

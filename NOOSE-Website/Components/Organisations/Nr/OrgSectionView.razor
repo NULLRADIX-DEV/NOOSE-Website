@@ -18,7 +18,7 @@ else
     switch (link.Slug)
     {
         case "einstufung":
-            <SectionPage Key="@link.Slug" Name="@link.Name" Heading="@link.Question" Notices="Args.Notices" Lead="@ClassificationLead"
+            <SectionPage Key="@link.Slug" Name="@link.Name" Heading="@link.Question" Notices="Args.Notices"
                          Scene="@Args.Picture.Image">
                 <ClassificationPanel Current="head.Classification" History="ClassificationHistory" User="Args.User"
                                      OnSet="ClassificationSet" EntityType="@Kind.EntityType" EntityId="@head.Id"
@@ -27,7 +27,7 @@ else
             break;
         case "zusatzfelder":
             <SectionPage Key="@link.Slug" Name="@link.Name" Heading="@link.Question" Notices="Args.Notices" Scene="@Scenes.Lines(4, -1, true)"
-                         Lead="Felder, die das FIB selbst festgelegt hat.">
+                        >
                 <CustomFieldsPanel EntityType="@Kind.EntityType" EntityId="@head.Id" User="Args.User" />
             </SectionPage>
             break;
@@ -109,9 +109,6 @@ else
         await Args.LeadChanged();
         await Args.ListChanged("agents");
     }
-
-    private string? ClassificationLead
-        => Args.User.MayWrite() ? "Wähle eine Stufe und begründe sie. Jede Änderung bleibt im Verlauf sichtbar." : null;
 
     private Task<List<OrgAgent>> LoadAgentsAsync() => Kind.GetAgentsAsync(RecordId, CancellationToken.None);
 

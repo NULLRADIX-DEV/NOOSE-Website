@@ -35,7 +35,7 @@
         <section class="kapitel start seite" id="kapitel-frei" data-k="0" data-szene="@LeadScenes.Rest.ToAttribute()">
             <h1 class="mittel">Wer wartet auf dich?</h1>
             <p class="gesuch">Niemand</p>
-            <p class="kern">@($"{WaitingDesk.Sentence(_items, DateTime.UtcNow)} Mach dir einen schönen Abend.")</p>
+            <p class="kern">@($"{WaitingDesk.Sentence(_items, DateTime.UtcNow)}")</p>
             <div class="taten"><button class="leise" type="button" @onclick="ReloadAsync">Noch einmal nachsehen</button></div>
         </section>
     }
@@ -82,6 +82,14 @@
                 }
                 else
                 {
+                    @if (item.Kind is WaitingKind.Upgrade or WaitingKind.PartnerShare)
+                    {
+                        <MentionInput @bind-Text="Note" Label="Notiz (optional)" Lines="1" MaxLength="2000" />
+                    }
+                    else if (item.Kind is WaitingKind.NameChange or WaitingKind.Picture or WaitingKind.Publication or WaitingKind.Bounty or WaitingKind.PartnerInquiry)
+                    {
+                        <input class="feld" aria-label="Notiz (optional)" placeholder="Notiz (optional)" autocomplete="off" maxlength="2000" @bind="Note" @bind:event="oninput" />
+                    }
                     <div class="taten">
                         @if (item.Kind == WaitingKind.Warrant)
                         {
@@ -110,7 +118,6 @@
                     <button class="leise" type="button" data-blatt="vor" disabled="@(_at == 0)" @onclick="() => StepAsync(-1)">Vorige</button>
                     <span class="muted">@($"{_at + 1} von {_items.Count}")</span>
                     <button class="leise" type="button" data-blatt="nach" disabled="@(_at == _items.Count - 1)" @onclick="() => StepAsync(1)">Nächste</button>
-                    <span class="muted tasten">Blättern geht auch mit den Pfeiltasten.</span>
                 </div>
             }
         </section>
@@ -126,6 +133,16 @@
     private WaitingStock? _stock;
     private IReadOnlyList<WaitingItem> _items = [];
     private int _at;
+    private string _note = string.Empty;
+    private string? _noteFor;
+
+    // per case only
+    private string Note
+    {
+        get => _noteFor == Open?.Key ? _note : string.Empty;
+        set => (_note, _noteFor) = (value, Open?.Key);
+    }
+
     private bool _busy;
     private PromotionStanding _standing;
     private IReadOnlyList<PartnerUnitView> _partnerUnits = [];
@@ -280,9 +297,6 @@
 
     private static string? Blank(string note) => string.IsNullOrWhiteSpace(note) ? null : note;
 
-    private Task<string?> NoteAsync(string title, string text, bool yes, bool mentions = false)
-        => ReasonDialog.ShowAsync(DialogService, title, text, confirmText: yes ? "Genehmigen" : "Ablehnen", label: "Notiz (optional)", mentions: mentions);
-
     private Task<string?> RefusalAsync(string title, string text)
         => ReasonDialog.ShowAsync(DialogService, title, text, confirmText: "Ablehnen", label: "Begründung (optional)");
 
@@ -349,9 +363,9 @@
         {
             await RunAsync(() => AgentService.NameChangeApproveAsync(item.Id, _user), $"Namensänderung von {item.Name} genehmigt.", Severity.Success);
         }
-        else if (await RefusalAsync($"Namensänderung von {item.Name} ablehnen?", "Der Antrag wird verworfen. Die Begründung wird protokolliert.") is { } reason)
+        else
         {
-            await RunAsync(() => AgentService.NameChangeRejectAsync(item.Id, Blank(reason) ?? "Namensänderung abgelehnt", _user),
+            await RunAsync(() => AgentService.NameChangeRejectAsync(item.Id, Blank(Note) ?? "Namensänderung abgelehnt", _user),
                 $"Namensänderung von {item.Name} abgelehnt.", Severity.Info);
         }
     }
@@ -362,9 +376,9 @@
         {
             await RunAsync(() => AgentService.AvatarApproveAsync(item.Id, _user), $"Profilbild von {item.Name} genehmigt.", Severity.Success);
         }
-        else if (await RefusalAsync($"Profilbild von {item.Name} ablehnen?", "Das Bild wird verworfen. Die Begründung wird protokolliert.") is { } reason)
+        else
         {
-            await RunAsync(() => AgentService.AvatarRejectAsync(item.Id, Blank(reason) ?? "Profilbild abgelehnt", _user),
+            await RunAsync(() => AgentService.AvatarRejectAsync(item.Id, Blank(Note) ?? "Profilbild abgelehnt", _user),
                 $"Profilbild von {item.Name} abgelehnt.", Severity.Info);
         }
     }
@@ -403,25 +417,16 @@
             yes ? Severity.Success : Severity.Info);
     }
 
-    private async Task UpgradeAsync(Request request, bool yes)
-    {
-        var note = await NoteAsync(yes ? $"Hochstufung von {request.TargetDesignation} genehmigen?" : $"Hochstufung von {request.TargetDesignation} ablehnen?",
-            yes ? "Die Akte wird auf „Gesichert staatsgefährdend“ eingestuft. Eine Notiz ist optional." : "Der Antrag wird abgelehnt. Eine Notiz ist optional.",
-            yes, mentions: true);
-        if (note is not null)
-        {
-            await RunAsync(() => RequestService.DecideAsync(request.Id, yes, Blank(note), _user),
-                yes ? $"Hochstufung von {request.TargetDesignation} genehmigt." : $"Hochstufungs-Antrag von {request.TargetDesignation} abgelehnt.",
-                yes ? Severity.Success : Severity.Info);
-        }
-    }
+    private Task UpgradeAsync(Request request, bool yes)
+        => RunAsync(() => RequestService.DecideAsync(request.Id, yes, Blank(Note), _user),
+            yes ? $"Hochstufung von {request.TargetDesignation} genehmigt." : $"Hochstufungs-Antrag von {request.TargetDesignation} abgelehnt.",
+            yes ? Severity.Success : Severity.Info);
 
     private async Task PublicationAsync(PublicWantedRequestRow row, bool yes)
     {
-        var note = await NoteAsync(yes ? $"Veröffentlichung von {row.DisplayName} genehmigen?" : $"Veröffentlichung von {row.DisplayName} ablehnen?",
-            yes ? "Der Steckbrief wird sofort anonym abrufbar. Eine Notiz ist optional."
-                : "Der Antrag wird abgelehnt und die Ausschreibung bleibt ein Entwurf. Eine Notiz ist optional.", yes);
-        if (note is null)
+        // goes outside at once
+        if (yes && !await ConfirmDialog.ShowAsync(DialogService, $"Veröffentlichung von {row.DisplayName} genehmigen?",
+                "Der Steckbrief wird sofort anonym abrufbar.", "Genehmigen"))
         {
             return;
         }
@@ -430,32 +435,23 @@
         {
             if (yes)
             {
-                return await OpeningPrompt.RunAsync(DialogService, open => PublicWanted.ApprovePublicationRequestAsync(row.RequestId, note, _user, open));
+                return await OpeningPrompt.RunAsync(DialogService, open => PublicWanted.ApprovePublicationRequestAsync(row.RequestId, Note, _user, open));
             }
-            await PublicWanted.RejectPublicationRequestAsync(row.RequestId, note, _user);
+            await PublicWanted.RejectPublicationRequestAsync(row.RequestId, Note, _user);
             return true;
         }, yes ? "Veröffentlichung genehmigt." : "Antrag abgelehnt.", Severity.Success);
     }
 
-    private async Task BountyAsync(BountyRequestRow row, bool yes)
-    {
-        var note = await NoteAsync(yes ? $"Kopfgeld für {row.DisplayName} genehmigen?" : $"Kopfgeld für {row.DisplayName} ablehnen?",
-            yes ? $"${row.Amount:N0} zählen danach zur öffentlich sichtbaren Summe. Eine Notiz ist optional."
-                : "Der Anteil wird zurückgezogen und zählt nie zur öffentlichen Summe. Eine Notiz ist optional.", yes);
-        if (note is not null)
-        {
-            await RunAsync(() => yes ? Bounty.ApproveRequestAsync(row.RequestId, note, _user) : Bounty.RejectRequestAsync(row.RequestId, note, _user),
-                yes ? "Kopfgeld genehmigt." : "Antrag abgelehnt.", Severity.Success);
-        }
-    }
+    private Task BountyAsync(BountyRequestRow row, bool yes)
+        => RunAsync(() => yes ? Bounty.ApproveRequestAsync(row.RequestId, Note, _user) : Bounty.RejectRequestAsync(row.RequestId, Note, _user),
+            yes ? "Kopfgeld genehmigt." : "Antrag abgelehnt.", Severity.Success);
 
     private async Task PartnerShareAsync(Request request, bool yes)
     {
         var agency = request.FreigabeAgency.HasValue ? PartnerAgencyDisplay.Name(request.FreigabeAgency.Value) : "Behörde";
-        var note = await NoteAsync(yes ? $"Freigabe von {request.TargetDesignation} für {agency} genehmigen?" : $"Freigabe-Antrag für {request.TargetDesignation} ablehnen?",
-            yes ? $"Die Akte wird für die Behörde freigegeben, Gültigkeit: {PartnerShareExpiry.Describe(request.FreigabeValidUntil, DateTime.UtcNow)}. Eine Notiz ist optional."
-                : "Der Antrag wird abgelehnt. Eine Notiz ist optional.", yes, mentions: true);
-        if (note is null)
+        // goes outside at once
+        if (yes && !await ConfirmDialog.ShowAsync(DialogService, $"Freigabe von {request.TargetDesignation} für {agency} genehmigen?",
+                $"Die Akte wird für die Behörde freigegeben, Gültigkeit: {PartnerShareExpiry.Describe(request.FreigabeValidUntil, DateTime.UtcNow)}.", "Genehmigen"))
         {
             return;
         }
@@ -463,9 +459,9 @@
         {
             if (yes)
             {
-                return await OpeningPrompt.RunAsync(DialogService, open => PartnerShareService.ApprovePartnerShareRequestAsync(_user, request.Id, Blank(note), open));
+                return await OpeningPrompt.RunAsync(DialogService, open => PartnerShareService.ApprovePartnerShareRequestAsync(_user, request.Id, Blank(Note), open));
             }
-            await PartnerShareService.RejectPartnerShareRequestAsync(_user, request.Id, Blank(note));
+            await PartnerShareService.RejectPartnerShareRequestAsync(_user, request.Id, Blank(Note));
             return true;
         }, yes ? $"Freigabe von {request.TargetDesignation} genehmigt." : $"Freigabe-Antrag von {request.TargetDesignation} abgelehnt.",
             yes ? Severity.Success : Severity.Info);
@@ -475,13 +471,7 @@
     {
         if (!yes)
         {
-            var note = await ReasonDialog.ShowAsync(DialogService, "Anfrage ablehnen?",
-                $"„{inquiry.TargetDesignation}“ wird abgelehnt. Eine Notiz sieht die anfragende Behörde.",
-                confirmText: "Ablehnen", label: "Notiz (optional)");
-            if (note is not null)
-            {
-                await RunAsync(() => PartnerShareService.RejectPartnerInquiryAsync(_user, inquiry.Id, Blank(note)), "Anfrage abgelehnt.", Severity.Info);
-            }
+            await RunAsync(() => PartnerShareService.RejectPartnerInquiryAsync(_user, inquiry.Id, Blank(Note)), "Anfrage abgelehnt.", Severity.Info);
             return;
         }
         if (await InquiryAnswerSheet.ShowAsync(DialogService, inquiry.TargetDesignation, inquiry.Justification) is { } answer)

@@ -80,7 +80,7 @@ else
         _entries = _mine.Select(r => new EntryView(r.TargetDesignation, StatusName(r.Status), $"gestellt am {MonthWords.Moment(r.CreatedAt)}",
             string.IsNullOrWhiteSpace(r.DecisionNote) ? null : r.DecisionNote,
             r.Status == RequestStatus.Approved ? SearchNavigation.For(r.TargetType, r.TargetId) : null, r.Status == RequestStatus.Rejected,
-            Scenes.Figure(r.Status switch { RequestStatus.Approved => "haken", RequestStatus.Rejected => "schloss", _ => "schluessel" }))).ToList();
+            Scenes.Figure(r.Status switch { RequestStatus.Approved => "haken", RequestStatus.Rejected => "schloss", _ => "schluessel" })) { MoreLabel = "Antwort" }).ToList();
     }
 
     private async Task SubmitAsync()
